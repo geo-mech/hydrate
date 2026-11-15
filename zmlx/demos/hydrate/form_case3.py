@@ -55,7 +55,7 @@ def create(jx=150, jz=250):
 
     def get_denc(x, y, z):  # 体积热容，单位J/(m^3*K)
         if abs(z - z0) < 0.1 or abs(z - z1) < 0.1:
-            return 1.0e20  # 边界绝热
+            return 1.0e20  # 边界取极大体积热容，使边界温度保持在初值
         else:
             return 1.0e6
 

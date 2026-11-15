@@ -4,7 +4,7 @@
 真正可编辑的数据；子类只需重写 ``on_figure()`` 决定怎么画。
 
 Modified by Claude, 2026-08-12
-Modified by DeepSeek, 2026-10-22: 注册移到插件 ``zmlx/ui/plugins/builtin/editors.py``，删掉未使用的 import
+Modified by DeepSeek, 2026-10-22: 注册移到插件 ``zmlx/ui/plugins/editors.py``，删掉未使用的 import
 """
 
 from zmlx.ui.pyqt import QtCore, QtWidgets

@@ -40,7 +40,7 @@
 ======================  ==============================================
 用户 ``add_file()`` 登记  追加到**末尾**（按添加先后）
 自动发现并入（首次扫描）   扫描顺序，接在已有记录之后
-``builtin/`` 内置插件     按**文件名**排序
+本包目录的内置插件         按**文件名**排序
 （上述任一）旧名 ``zml_gui_setup.py``  在同段内沉到最后
 ======================  ==============================================
 
@@ -89,9 +89,9 @@
    顺序已由名单本身表达，搬过来只会多一份互相矛盾的数据；
 3. 清空旧键：老版本再启动时看到「没有额外登记」，与迁移后的语义一致。
 
-⚠️ **内置插件路径改写**（2026-10-19 起，见 :func:`migrate_builtin_paths`）：内置插件
-从 ``plugins/`` 下沉到 ``plugins/builtin/``，名单里的**绝对路径**必须跟着改，
-否则用户的启用选择会**静默丢失**（旧记录被当成「文件缺失」跳过，新路径没有任何
+⚠️ **内置插件路径改写**（2026-10-19 / 2026-11-10，见 :func:`migrate_builtin_paths`）：内置
+插件在 ``plugins/`` 根与 ``plugins/builtin/`` 子目录之间搬过两次，名单里的**绝对路径**必须
+跟着改，否则用户的启用选择会**静默丢失**（旧记录被当成「文件缺失」跳过，新路径没有任何
 记录 ⇒ 回到插件自报的默认值）。
 
 ⚠️ **幂等**：清空空键之后再次进入时没有任何可搬的东西，什么也不做。
@@ -382,28 +382,46 @@ def add_file(path):
 
 
 def remove_file(path):
-    """把一个**手动登记**的插件移出名单（**只移出名单，不删磁盘文件**）.
+    """把一条插件记录移出名单（**只移出名单，不删磁盘文件**）.
 
-    ⚠️ 与 :func:`add_file` 成对：**只有用 :func:`add_file` 加进来的才能移除**。
-    自动发现的插件（``is_standard`` 为真）**不会被移除**，直接返回 False ——
-    不这么做的话，移除了也会在下次启动扫描时**自己回来**，等于给了用户一个
-    假的「删除」按钮。不想让自动发现的插件执行，请用 :func:`set_disabled`。
+    ⚠️ 判据是「**移了还会不会回来**」，而不是「这条记录是谁加进来的」：
+
+    ====================  ==============================================
+    记录                    能不能移除
+    手动登记                  **能** —— :func:`add_file` 加进来的，名单删掉就没了
+    自动发现、**文件还在**         不能（返回 False）—— 目录扫描下次启动又会发现它，
+                          移了只是给用户一个假的「删除」按钮
+    自动发现、**文件已删**         **能** —— 这是「以前扫到过、后来文件被删了」的残留
+                          （2026-11-06 修）：扫描**再也发现不了**它，不移除就
+                          永远占着一行、界面永远显示「文件不存在」，既回不来
+                          也删不掉
+    ====================  ==============================================
+
+    ⚠️ 「不想让自动发现的插件执行」与「移除」是两件事：前者请用
+    :func:`set_disabled`（勾掉「默认加载」），行仍然留着、还能勾回来。
 
     Args:
         path: 插件文件路径。
 
     Returns:
-        bool: 真的移出了返回 True；不在名单里、或是自动发现的（``is_standard``）
-        返回 False。
+        bool: 真的移出了返回 True；不在名单里、或「自动发现且文件还在」返回 False。
     """
     key = norm(path)
     if len(key) == 0:
         return False
-    entries = get_entries()
-    kept = [(item, flags) for item, flags in entries
-            if norm(item) != key or _Flags.STANDARD in flags]
-    if len(kept) == len(entries):
-        return False  # 不在这条名单里，或者它是自动发现的（被留下）
+    kept = []
+    removed = False
+    for item, flags in get_entries():
+        if norm(item) != key:
+            kept.append((item, flags))
+            continue
+        # 命中这条记录：自动发现的**只有文件已不存在时才允许移除**（残留）
+        if _Flags.STANDARD in flags and os.path.isfile(item):
+            kept.append((item, flags))
+            continue
+        removed = True
+    if not removed:
+        return False   # 不在名单里，或它是「自动发现且文件还在」的（被留下）
     _write_state(kept)
     return True
 
@@ -449,25 +467,33 @@ def migrate_legacy():
 
 
 def migrate_builtin_paths():
-    """把名单里指向 ``plugins/<名>.py`` 的旧记录改写到 ``plugins/builtin/<名>.py``.
+    """把名单里指向**旧目录**的内置插件记录改写到现在的 ``plugins/<名>.py``.
 
-    ⚠️⚠️ **2026-10-19 内置插件下沉到 ``builtin/`` 之后，这一步是必需的**：名单里存的是
-    **绝对路径**，文件一搬，旧记录就指向不存在的文件 ——
-    :func:`zmlx.ui.plugins.load_all` 会把它当成「文件缺失」跳过（不会报错），
-    而新路径在名单里**没有任何记录** ⇒ :func:`is_disabled` 退回插件自报的默认值。
-    结果：用户手动勾开过的彩蛋（默认 ``enabled = False``）会**静默**变回关闭，
-    表现为「我明明开过，怎么又没了」，且没有任何提示。
+    ⚠️⚠️ **内置插件的位置改过两次，名单里存的是绝对路径，所以每次都要跟着改写**：
 
-    只改写「父目录恰好是本包目录、且 ``builtin/`` 下确实存在同名文件」的记录，以及
-    :data:`_relocated_paths` 点名的几条；其余记录（外部插件、用户已删除的文件）原样
-    保留 —— 这条规则让函数**幂等**，重复调用不会产生第二次改写。
+    ============  ==================================  ===============================
+    时间           插件在哪                             名单里的路径
+    ============  ==================================  ===============================
+    2026-10-19 起  下沉到 ``plugins/builtin/``        ``.../plugins/builtin/<名>.py``
+    2026-11-10 起  回到 ``plugins/``（``_`` 前缀区分）  ``.../plugins/<名>.py``
+    ============  ==================================  ===============================
+
+    文件一挪，旧记录就指向不存在的文件 —— :func:`zmlx.ui.plugins.load_all` 会把它当成
+    「文件缺失」跳过（不会报错），而新路径在名单里**没有任何记录** ⇒
+    :func:`is_disabled` 退回插件自报的默认值。结果：用户手动勾开过的彩蛋（默认
+    ``enabled = False``）会**静默**变回关闭，表现为「我明明开过，怎么又没了」，
+    且没有任何提示。
+
+    只改写「父目录恰好是 ``plugins/builtin/``、且本包目录下确实存在同名文件」的记录，
+    以及 :func:`_relocated_paths` 点名的几条；其余记录（外部插件、用户已删除的文件）
+    原样保留 —— 这条规则让函数**幂等**，重复调用不会产生第二次改写。
 
     ⚠️ **2026-10-22 起还负责第二类搬迁**（见 :func:`_relocated_paths` 的表）：
-    数据编辑器的两个内置插件合并成 ``builtin/editors.py``（先经过
+    数据编辑器的两个内置插件合并成 ``plugins/editors.py``（先经过
     ``zmlx/scen/editors/``，同日再合并进一个文件），两个彩蛋
-    （``tetris.py`` + ``lianliankan.py``）合并搬到 ``zmlx/scen/easter_eggs/``。
-    规则与上面同一套 —— 标记原样保留、新旧记录合并成一条，否则用户勾过的状态丢失、
-    或插件被执行两次。
+    （``tetris.py`` + ``lianliankan.py``）合并搬到 ``zmlx/scen/easter_eggs/``，
+    「示例浏览」搬进 ``zmlx/scen/demo_center/``。规则与上面同一套 —— 标记原样保留、
+    新旧记录合并成一条，否则用户勾过的状态丢失、或插件被执行两次。
 
     ⚠️ 若新旧两条记录同时存在（例如搬迁后用户又在新路径上勾过一次），合并成一条：
     否则插件会被**执行两次**（:func:`zmlx.ui.plugins.get_files` 会给出两个路径）。
@@ -477,15 +503,15 @@ def migrate_builtin_paths():
         bool: 真的改写/合并了记录返回 True（没有旧记录时返回 False）。
     """
     folder = os.path.dirname(os.path.abspath(__file__))
-    builtin = os.path.join(folder, 'builtin')
+    legacy = os.path.join(folder, 'builtin')
     moved = _relocated_paths()
     result = []
     pos = {}  # 规范化路径 -> 在 result 里的下标
     changed = False
     for path, flags in get_entries():
         target = moved.get(norm(path), None)
-        if target is None and norm(os.path.dirname(path)) == norm(folder):
-            candidate = os.path.join(builtin, os.path.basename(path))
+        if target is None and norm(os.path.dirname(path)) == norm(legacy):
+            candidate = os.path.join(folder, os.path.basename(path))
             if os.path.isfile(candidate):
                 target = candidate
         if target is None:
@@ -512,19 +538,30 @@ def _relocated_paths():
     旧记录就指向不存在的文件 —— ``load_all`` 会把它当成「文件缺失」**静默跳过**，而
     新路径没有任何记录，于是用户的启用选择凭空消失。
 
-    目前有两条规则（都是 2026-10-22 的搬迁，都是「几个旧文件 → 一个插件」）：
+    目前有三条规则（前两条是 2026-10-22 的搬迁，第三条是 2026-11-10 的示例入口合并）：
 
-    ==========================  ==================================================
-    旧路径（``builtin/`` 下）     新入口
-    ==========================  ==================================================
-    ``editors_menu.py`` +        ``builtin/editors.py``（经 ``zmlx/scen/editors/``
-    ``seepage_menu.py``          ，同日再合并进一个文件）
-    ``tetris.py`` +              ``zmlx/scen/easter_eggs/zml_plugin.py``
-    ``lianliankan.py``
-    ==========================  ==================================================
+    ==============================  ==============================================
+    旧路径                           新入口
+    ==============================  ==============================================
+    ``builtin/editors_menu.py`` +   ``plugins/editors.py``（经 ``zmlx/scen/editors/``
+    ``builtin/seepage_menu.py``     ，同日再合并进一个文件）
+    ``builtin/tetris.py`` +         ``zmlx/scen/easter_eggs/zml_plugin.py``
+    ``builtin/lianliankan.py``
+    ``builtin/demo_menu.py``        ``zmlx/scen/demo_center/zml_plugin.py``
+    ==============================  ==============================================
+
+    ⚠️ **每个旧名都认两个目录**：2026-10-19 ~ 2026-11-10 之间的记录在
+    ``plugins/builtin/`` 下，更早的（2026-10-19 之前）在 ``plugins/`` 根 —— 两条都要
+    改写，否则用户在那段时期之前勾过的状态会随着目录变动丢失。
+
+    ⚠️ **2026-11-10 加的第三条**：``builtin/demo_menu.py`` 并入
+    ``zmlx/scen/demo_center/zml_plugin.py``（「示例浏览」成为「示例中心」的入口，
+    卡片墙 ``view.py`` 删除）。这条要保留用户对「示例浏览」的启用/禁用选择；
+    旧 demo_center 自己的记录（默认关）也会因为指向同一个新路径而合并进来，
+    合并规则仍是 :func:`_Flags.merge`（更早的记录优先）。
 
     数据编辑器那批另外还认 ``zmlx/scen/editors/zml_plugin.py``（2026-10-22 的中间形态，
-    该目录已删除）：名单里指向它的记录也要改写到现在的 ``builtin/editors.py``，
+    该目录已删除）：名单里指向它的记录也要改写到现在的 ``plugins/editors.py``，
     否则用户在这期间勾过的状态会随文件一起消失。
 
     ⚠️ 同一批里两个旧文件都映射到**同一个**新路径时，调用方（:func:`migrate_builtin_paths`）
@@ -537,15 +574,17 @@ def _relocated_paths():
         dict: ``{规范化的旧路径: 新路径}``（新文件不存在的规则已略去）。
     """
     folder = os.path.dirname(os.path.abspath(__file__))
-    builtin = os.path.join(folder, 'builtin')
+    legacy = os.path.join(folder, 'builtin')
     # zmlx/ui/plugins -> zmlx/ui -> zmlx -> zmlx/scen/<包>/zml_plugin.py
     scen = os.path.join(folder, os.pardir, os.pardir, 'scen')
     batches = [
         # 数据编辑器：两个旧内置插件 + 中途那个自包含插件的入口
-        (('editors_menu.py', 'seepage_menu.py'), builtin, 'editors.py'),
-        ((os.path.join(scen, 'editors', PLUGIN_NAME),), builtin, 'editors.py'),
+        (('editors_menu.py', 'seepage_menu.py'), folder, 'editors.py'),
+        ((os.path.join(scen, 'editors', PLUGIN_NAME),), folder, 'editors.py'),
         (('tetris.py', 'lianliankan.py'), os.path.join(scen, 'easter_eggs'),
          PLUGIN_NAME),
+        # 示例浏览并入示例中心（2026-11-10）：旧内置插件 → scen 包入口
+        (('demo_menu.py',), os.path.join(scen, 'demo_center'), PLUGIN_NAME),
     ]
     result = {}
     for old_names, new_folder, new_name in batches:
@@ -554,10 +593,12 @@ def _relocated_paths():
             continue
         for name in old_names:
             if os.path.isabs(name):
-                source = name
+                sources = (name,)
             else:
-                source = os.path.join(builtin, name)
-            result[norm(source)] = target
+                # 两条旧位置都认：builtin/（2026-10-19 起）与插件包根（更早）
+                sources = (os.path.join(legacy, name), os.path.join(folder, name))
+            for source in sources:
+                result[norm(source)] = target
     return result
 
 

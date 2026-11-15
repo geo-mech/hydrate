@@ -1,6 +1,11 @@
 """代码编辑器（QsciScintilla + QTextEdit 回退，支持语法高亮）.
 
+支持**只读模式**（``read_only=True`` / :meth:`CodeEdit.set_read_only`）：用户不能改内容，
+但仍可选中复制，语法高亮、行号、主题照常。只读时 :meth:`CodeEdit.save` **直接返回** ——
+``textChanged`` 在程序化 ``setText()`` 时同样会触发，不挡就会覆盖原文件。
+
 Modified by Claude, 2026-08-12
+Modified by DeepSeek, 2026-11-07: 加只读模式（供示例代码预览等「只看不改」的场合使用）
 """
 
 import hashlib
@@ -377,8 +382,12 @@ except ImportError as import_error:
             self.__highlighter = _PythonHighlighter(self.document())
 
         def event(self, event):
+            # ⚠️ 只读时必须让 Tab 交给 Qt 处理（它会挡掉）：这里走的是**程序化**
+            #    ``cursor.insertText()``，QTextEdit 的只读**挡不住**它 —— 真踩过，
+            #    只读预览里按 Tab 仍会插入 4 个空格并触发 textChanged。
             if (event.type() == QtCore.QEvent.Type.KeyPress
-                    and event.key() == QtCore.Qt.Key.Key_Tab):
+                    and event.key() == QtCore.Qt.Key.Key_Tab
+                    and not self.isReadOnly()):
                 cursor = self.textCursor()
                 cursor.insertText("    ")
                 return True
@@ -386,12 +395,53 @@ except ImportError as import_error:
 
 
 class CodeEdit(_PythonEdit):
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, read_only=False):
         super(CodeEdit, self).__init__(parent)
         self.__fname = None
+        #: 只读标志。**必须自己记**，不能每次去问 Qt —— 见 :meth:`is_read_only` 的说明。
+        self.__read_only = False
         self.setText(get_default_code())
         self.textChanged.connect(self.save)
         self.textChanged.connect(self.show_status)
+        if read_only:
+            self.set_read_only(True)
+
+    def set_read_only(self, value=True):
+        """切换只读模式.
+
+        Args:
+            value: ``True`` 进入只读 —— 用户不能修改内容，但仍可选中 / 复制，
+                语法高亮、行号、主题照常；``False`` 恢复可编辑。
+
+        ⚠️ 只读挡的是**用户输入**，程序化的 ``setText()`` 仍然有效（预览控件正是靠它
+        换内容）。真正保证「零副作用」的是 :meth:`save`：只读时它**直接返回**，所以
+        任何路径都不会写回原文件、也不会在 ``editing_history/`` 下留副本。
+
+        ⚠️ 只读时右键菜单同时收掉「运行 / 编辑历史 / 在主线程执行」—— 它们的前提是
+        「控件里的内容就是某个文件的内容」，只读预览没有这个前提。
+        """
+        self.__read_only = bool(value)
+        self.setReadOnly(self.__read_only)
+
+    def is_read_only(self):
+        """当前是否只读.
+
+        Returns:
+            bool: 只读为 ``True``；取不到状态时按可编辑（``False``）处理。
+
+        ⚠️ **不能只问 Qt**：``QsciScintilla.setText()`` 在换文本时会**临时**把只读
+        关掉（实测 ``SCI_GETREADONLY`` 从 1 变 0，换完再恢复），而 ``textChanged``
+        正是在那个窗口期发出的 —— 此时 ``isReadOnly()`` 返回 ``False``，只读控件
+        照样会写盘。所以这里以 :meth:`set_read_only` 记下的标志为准，Qt 的状态只
+        用来兼容「有人直接调 ``setReadOnly()``」的情况。
+        """
+        if self.__read_only:
+            return True
+        try:
+            return bool(self.isReadOnly())
+        except Exception as err:  # 防御性：拿不到就按「可编辑」处理
+            print(err)
+            return False
 
     def contextMenuEvent(self, event):
         # 创建菜单并添加清除动作
@@ -399,11 +449,20 @@ class CodeEdit(_PythonEdit):
 
     def get_context_menu(self):
         menu = super().createStandardContextMenu()
-        menu.addSeparator()
-        menu.addAction(
-            create_action(
-                self, "运行", icon='begin', slot=self.console_exec))
+
+        # ── 只读预览：菜单里只留「复制 / 全选」一类标准项 ──
+        # 「运行 / 编辑历史 / 在主线程执行」都以「控件内容 == 某个文件的完整内容」为前提：
+        # 只读预览既没有文件名、也不该执行，挂了只会让人以为能跑。
+        read_only = self.is_read_only()
+        if not read_only:
+            menu.addSeparator()
+            menu.addAction(
+                create_action(
+                    self, "运行", icon='begin', slot=self.console_exec))
+
         if QsciScintilla is None and is_pyqt6:  # 尝试添加安装Qsci的动作
+            if read_only:  # 只读预览同样受益：没有 Qsci 就没有语法高亮
+                menu.addSeparator()
 
             def install_qsci():
                 if not gui.is_running():
@@ -418,6 +477,9 @@ class CodeEdit(_PythonEdit):
                     self,
                     "安装PyQt6.Qsci以获得更好的代码编辑功能",
                     icon='set', slot=install_qsci))
+
+        if read_only:
+            return menu
 
         folder = self._history_folder()
         if os.path.isdir(folder):
@@ -452,7 +514,13 @@ class CodeEdit(_PythonEdit):
     def save(self):
         """
         尝试保存文件
+
+        ⚠️ 只读时**直接返回**：``textChanged`` 在程序化 ``setText()`` 时同样会触发，
+        不挡的话只读控件（如示例代码预览）也会覆盖原文件，并在 ``editing_history/``
+        下留一份副本 —— 这正是 :meth:`set_read_only` 存在的理由。
         """
+        if self.is_read_only():
+            return
         if self.__fname is not None:
             names = [self.__fname]
             try:  # 尝试生成临时保存的路径

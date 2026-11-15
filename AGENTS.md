@@ -3,6 +3,21 @@
 Guidance for AI agents working in `projects/zml/` — the Python side (IGG-Hydrate, package
 `IggHydrate`, `import zmlx`). For the C++ kernel (`zml/`), see the repository-root `AGENTS.md`.
 
+⚠️ **Before running any Git operation** (`提交` / `追加` / `合并` / `发布` / `测试`), read
+**[GIT.md](GIT.md) first**. It holds the workflow: never `git push`, bump the patch version in
+two places and write one CHANGELOG entry per version **when `zmlx/` itself changed**, and use
+`git commit -F <file>` (not `-m`) for multi-line messages. Changes **outside** `zmlx/` are
+committed as usual but are **outside** version-number / CHANGELOG tracking.
+
+> ⚠️ **GIT.md is internal** — it is not in the sync scope and not packaged
+> (`pyproject.toml` only ships `zmlx/`), which is why these rules live there rather than in this
+> file (this file is synced to the release repo). The authoritative full version is in the
+> repository-root [AGENTS.md](../../AGENTS.md), section 「工作流」.
+>
+> ⚠️ **跟踪范围只看 `zmlx/`**（2026-11-11）：本文件与仓库根 `AGENTS.md`、`GIT.md`、`PLAN.md`、
+> `pyproject.toml`、`tools/` 等**都在版本号与 CHANGELOG 的跟踪范围之外** —— 只改这些时
+> **不升版本号、不写 CHANGELOG**，但仍然照常提交。
+
 ## Project overview
 
 **IGG-Hydrate** is a reservoir multi-field coupling simulator (Thermal-Hydraulic-Mechanical-Chemical).
@@ -98,6 +113,13 @@ Produce figures via a callback + `zmlx.ui.plot(on_figure, caption="...")` (the c
 
 - **Imports**: stdlib → typing → zmlx → local.
 - **Docstrings**: Google-style, Chinese module docs. `"""简述。\n\nArgs:\n    p: 说明\n\nReturns:\n    值\n"""`
+- **AI 署名与修改记录（2026-11-15 起，硬要求）**: AI **新建**的函数在 docstring **末尾**写
+  `Created by <AI 名字>, <YYYY-MM-DD>`。AI **修改**已有函数时，必须在 docstring 末尾留下
+  **具体改了哪些逻辑**的修改记录：`Modified by <AI 名字>, <YYYY-MM-DD>: <改动说明>`，
+  不要只写「优化」「修复」这种没信息量的话；改动较多时写成 `修改记录:` 小节。
+  目的：看函数文档就知道它是 AI 写的 / 改的、以及改了什么。**只加在函数 docstring 里，
+  不要写成普通注释**；模块/文件级的 `Created by` / `Modified by` 照旧写在模块 docstring
+  末尾。
 - **Signatures**: `fn(P, T)` pressure-first, SI units. `Optional[X]` for nullable. `*` for keyword-only.
 - **Validation**: `if x <= 0: raise ValueError(...)` — not `assert` (stripped by `-O`).
 - **Naming**: `snake_case` functions, `PascalCase` classes, `_private` modules.

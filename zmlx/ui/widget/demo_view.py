@@ -1,16 +1,17 @@
-"""旧模块名（兼容层，**已弃用**）：``demo_view`` -> :mod:`zmlx.ui.plugins.builtin.demo_menu`.
+"""旧模块名（兼容层，**已弃用**）：``demo_view`` -> :mod:`zmlx.scen.demo_center.demo_view`.
 
-⚠️ **本模块只是一层转发**，真正的实现在插件 ``zmlx/ui/plugins/builtin/demo_menu.py`` 里
-（2026-10-22 随 ``show_demo`` 一起搬入）—— 本文件除了下面那几行 import / 别名不该再有
-任何内容。
+⚠️ **本模块只是一层转发**，真正的实现在 ``zmlx/scen/demo_center/demo_view.py`` 里
+（2026-11-10 随「示例浏览」并入「示例中心」插件；2026-11-11 模块由 ``panel.py``
+改名 ``demo_view.py``）—— 本文件除了下面那几行 import / 别名不该再有内容。
 
 ⚠️⚠️ **本转发层将于 2027-10-16 删除**（2026-10-16 起弃用，保留一年）。导入本模块时
 会发出 :class:`DeprecationWarning`。**新代码请写**
-``from zmlx.ui.plugins.builtin.demo_menu import DemoView``。
+``from zmlx.scen.demo_center.demo_view import DemoView``。
 
-⚠️ 目标在 2026-10-22 变过一次：原来转发到 ``zmlx.ui.tabs.demo_view``，而 ``DemoView``
-**只有「示例浏览」插件在用**，于是它随插件一起搬走（「完全自含」形态，见
-``plugins/AGENTS.md`` §0.2）。本垫片随之改指新位置，老路径继续可用。
+⚠️ 目标变过三次：2026-10-22 由 ``zmlx.ui.tabs.demo_view`` 改为
+``zmlx.ui.plugins.demo_menu``；2026-11-10 又随面板并入
+``zmlx.scen.demo_center.panel``；2026-11-11 起 ``panel`` 改名
+``zmlx.scen.demo_center.demo_view``。老路径继续可用。
 
 为什么留着而不删
 ----------------
@@ -24,32 +25,43 @@
 ① 外部脚本与用户在控制台敲的命令；② 历史标签页的 ``gui_restore``（重启时按存下来的
 字符串重放）；③ 更早的兼容层（``license_count`` / ``license_feedback``）。
 
-⚠️ 这是 ``ui`` → ``plugins`` 的**逆向 import**，只允许出现在兼容层（同
-``ui/widgets/seepage.py`` 转发到 ``zmlx.ui.widgets.editors`` 的情形）。正常代码不要效仿。
+⚠️ 这是 ``ui`` → ``scen`` 的**逆向 import**，只允许出现在兼容层（同
+``ui/widgets/seepage.py`` 转发到 ``zmlx.ui.widgets.editors`` 的情形）。正常代码不要效仿：
+面板与参数界面都只服务 ``demo_center`` 插件，`ui` 层的 anchor（``widgets/base.py``）
+**不再** import 它。
 
 Created by DeepSeek, 2026-10-16
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
-Modified by DeepSeek, 2026-10-22: 目标改为 ``zmlx.ui.plugins.builtin.demo_menu``
+Modified by DeepSeek, 2026-10-22: 目标改为 ``zmlx.ui.plugins.demo_menu``
     （``DemoView`` 随 show_demo 并入插件）
+Modified by DeepSeek, 2026-11-06: 显式导入清单里删掉 ``HtmlDelegate``（示例页改版时
+     那个委托已删除）；否则本兼容层会 ``ImportError``。
+Modified by DeepSeek, 2026-11-10: 目标改为 ``zmlx.scen.demo_center.panel``
+    （示例浏览并入示例中心插件）。
+Modified by DeepSeek, 2026-11-11: 目标改为 ``zmlx.scen.demo_center.demo_view``
+    （原 ``panel.py`` 改名，类 ``DemoView`` 与文件名一致）。
 """
 from zmlx.system import warn
 
 
 warn(
     '``zmlx.ui.widgets.demo_view`` 已弃用（2026-10-16）：控件 ``DemoView`` 已随插件搬到 '
-    '``zmlx.ui.plugins.builtin.demo_menu``；本转发层将于 **2027-10-16** 删除。'
-    '请改用 ``from zmlx.ui.plugins.builtin.demo_menu import DemoView``。',
+    '``zmlx.scen.demo_center.demo_view``；本转发层将于 **2027-10-16** 删除。'
+    '请改用 ``from zmlx.scen.demo_center.demo_view import DemoView``。',
     DeprecationWarning,
     stacklevel=2,
 )
 
-from zmlx.ui.plugins.builtin.demo_menu import *  # noqa: F401,F403
-from zmlx.ui.plugins.builtin.demo_menu import (  # noqa: F401
+from zmlx.scen.demo_center.demo_view import *  # noqa: F401,F403
+# ⚠️ 这里**只能**列 ``demo_view`` 里真实存在的名字：少一个，本模块就 import 失败
+#    （它是兼容层，但 import 失败会连累任何还在走老路径的调用方）。
+#    ``HtmlDelegate`` 已于 2026-11-06 随「示例页改成导读 + 列表 + 详情」一并删除 ——
+#    那是表格行高的委托，新界面用固定行高的 QTreeWidget，不再需要它。
+from zmlx.scen.demo_center.demo_view import (  # noqa: F401
     DemoScanThread,
     DemoView,
     EMPTY_TEXT,
-    HtmlDelegate,
     RESCAN_INTERVAL,
     WAITING_TEXT,
     scan_demo_files

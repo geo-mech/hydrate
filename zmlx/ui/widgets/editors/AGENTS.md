@@ -35,7 +35,7 @@
 **「只有插件在用」不代表它是插件的东西**，它们是纯控件（`field_edit` 连 `zmlx.exts`
 都不 import），而「包自己就是一个插件」的形态应该只装装配代码。现在：控件在本子包，
 **装配**（`gui.reg_file_type` 那 7 条 + 「帮助 → 其它 → 生成测试数据」6 条）在
-[`../../plugins/builtin/editors.py`](../../plugins/builtin/editors.py) 一个文件里。
+[`../../plugins/editors.py`](../../plugins/editors.py) 一个文件里。
 下文凡提 `seepage_edit` / `field_edit` 的地方，指的就是**本子包**里的那两个模块。
 
 ⚠️ **已知遗留例外**：`../edit_by_text.py` 的 `ObjEditByText` 同样成对实现了
@@ -154,7 +154,7 @@ edit.get_data()           # 返回 model 本身（引用模型型）
    ⚠️ 这两件事是**分开的**：先看 `get_data()` 该返回什么（决定语义），再看要不要一组子编辑器
    （决定结构）。别把「容器」当成第三种语义。
 3. **要不要注册文件类型？**
-   - **要** → 在 [`../../plugins/builtin/editors.py`](../../plugins/builtin/editors.py) 的
+   - **要** → 在 [`../../plugins/editors.py`](../../plugins/editors.py) 的
      `setup_file_types()` 里**加一条表项**（`dict(desc=..., exts=..., name=..., init=..., widget_type=本类)`）；
    - **不要** → 什么都不用加（`Slider` / `Dial` 就是这样：它们从不注册文件类型）。
 
@@ -163,7 +163,7 @@ edit.get_data()           # 返回 model 本身（引用模型型）
      调用方要逐个拼）；
    - 子包里**没有** `setup_ui.py`（那是 2026-10-22 之前的形态）；
    - **不要再往回加**：`reg_file_type` 会往主窗口挂东西，属于导入期副作用。装配一律走
-     **插件** [`plugins/builtin/editors.py`](../../plugins/builtin/editors.py)，
+     **插件** [`plugins/editors.py`](../../plugins/editors.py)，
      子包导入必须保持轻量。
 
    ⚠️ 那个插件的**函数体**才是注册发生的地方；它的**模块顶层什么都不做** ——
@@ -173,8 +173,8 @@ edit.get_data()           # 返回 model 本身（引用模型型）
    ⚠️ 本包是**显式转发**，不做 `import *` 兜底 —— 漏一处，老路径
    `from zmlx.ui.widgets.editors import X` 就断。
 5. **更新 [`../../ReadMe.md`](../../ReadMe.md) 里 `editors/` 那一行**（约第 151 行，唯一清单）。
-6. 若有外部复用，改动前先搜：`plugins/builtin/editors.py` 是**唯一**的装配包装方
-   （2026-10-22 起 `plugins/builtin/editors_menu.py` / `seepage_menu.py`、
+6. 若有外部复用，改动前先搜：`plugins/editors.py` 是**唯一**的装配包装方
+   （2026-10-22 起 `plugins/editors_menu.py` / `seepage_menu.py`、
    `ui/setups/editors.py` 与 `zmlx/scen/editors/` 都已删除）。
 
 ## 3. 本子包特有的硬性规范
@@ -262,7 +262,7 @@ finally:
 - 不需要 `except` —— 只负责复位，异常照常往上抛，由调用方决定是否处理；
 - 若要「恢复原状」更严格，可 `old = self.blockSignals(True)` 再 `blockSignals(old)`，
   别一律写 `False`（会误开原本就屏蔽的对象）。本子包内都用同一对象的瞬时开关，写 `False` 即可。
-- 现成范例：`../env_edit.py` 的 `_set_raw`、`../plugin_list_edit.py`、`../../plugins/builtin/user_admin.py`。
+- 现成范例：`../env_edit.py` 的 `_set_raw`、`../plugin_list_edit.py`、`../../plugins/user_admin.py`。
 
 ⚠️ **声明了 `sig_changed` 不等于会发**。2026-10-22 审计发现 `Interp1Edit` 右键
 「转化为均匀间隔的数据」改了数据却**既不重绘也不发信号**（lambda 直接调

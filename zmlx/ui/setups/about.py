@@ -442,7 +442,7 @@ class About(QtWidgets.QTableWidget):
                 # ★ 2026-10-26：最后一列加「架构」按钮 —— 代码行数那一行正好是
                 #   「源码有多少」的信息，"想看看这些代码是怎么组织的"是紧接着的下一步。
                 #   ⚠️ 走 ``_show_architecture`` 而不是直接调 ``gui.show_architecture``：
-                #   后者由插件 ``plugins/builtin/architecture.py`` 注册（2026-10-31 前在
+                #   后者由插件 ``plugins/architecture.py`` 注册（2026-10-31 前在
                 #   ``setups/``），插件被禁用时就不在；按命令名取不到就打印一句
                 #   可操作提示，而不是抛异常。
                 btn = QtWidgets.QPushButton("架构")
@@ -490,13 +490,13 @@ class About(QtWidgets.QTableWidget):
         """「代码行数」那一行的「架构」按钮：打开「帮助 → 架构」那个页面（2026-10-26）.
 
         ⚠️ 按**命令名**取，不直接 ``gui.show_architecture()``：那条命令由插件
-        ``plugins/builtin/architecture.py`` 注册（2026-10-31 前在 ``setups/``），
+        ``plugins/architecture.py`` 注册（2026-10-31 前在 ``setups/``），
         插件被禁用 / 临时加载失败时它就不在；这里给一句可操作的提示，
         而不是让按钮点了抛异常。
         """
         try:
             if gui.get_func('show_architecture') is None:
-                print('「架构」页面暂不可用：它由插件 plugins/builtin/architecture.py 注册，'
+                print('「架构」页面暂不可用：它由插件 plugins/architecture.py 注册，'
                       '请在「设置 → 插件」里确认「架构」已勾选「默认加载」。')
                 return
             gui.show_architecture()

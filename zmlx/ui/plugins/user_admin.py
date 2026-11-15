@@ -63,7 +63,7 @@
 ⚠️ 至此 `ui/tabs/` 与 `ui/widget/` 里**再也找不到**这三个控件的任何痕迹 —— 老路径
 ``from zmlx.ui.tabs import CheckCountView`` / ``from zmlx.ui.widget import FeedbacksView``
 等都会直接失败（**这是有意的**，用户明确要求不留垫片）。新代码请用
-``from zmlx.ui.plugins.builtin.user_admin import UserAdminView, CheckCountView, FeedbacksView``，
+``from zmlx.ui.plugins.user_admin import UserAdminView, CheckCountView, FeedbacksView``，
 或直接调 ``gui.show_user_admin()`` / ``gui.show_check_count_view()`` / ``gui.show_feedbacks_view()``。
 
 为什么是插件（``plugins/``）而不是 ``setups/``
@@ -195,7 +195,7 @@ license_button.py`` 里，与本文件无关。
 命令 + 菜单项），由 ``@execute_once`` 与末尾的 ``if __name__ == '__zml_plugin__':``
 调起。在挂上之前，也可以用控制台直接打开::
 
-    from zmlx.ui.plugins.builtin.user_admin import show_user_admin
+    from zmlx.ui.plugins.user_admin import show_user_admin
     show_user_admin()
 
 Created by 小助手 (DeepSeek), 2026-10-18
@@ -204,7 +204,7 @@ Modified by DeepSeek, 2026-10-18: 菜单由「帮助 → 查询 → 用户管理
 Modified by DeepSeek, 2026-10-19: 「用户」整体并回「帮助」，菜单为「帮助 → 用户 → 管理」
 Modified by DeepSeek, 2026-10-31: ``tabs/user_admin_view.py`` 的内容整体并入本文件，
     原模块删除、**不留垫片**；随后本文件由 ``setups/user_admin.py`` 搬到
-    ``plugins/builtin/user_admin.py``（改为可关闭的插件、默认加载）。
+    ``plugins/user_admin.py``（改为可关闭的插件、默认加载）。
     命令名 ``gui.show_user_admin``、action ``name='user_admin_view'``、控件公开接口
     （``show_user_admin`` / ``UserAdminView``）均未变。
 Modified by DeepSeek, 2026-10-31: ``setups/license_query.py`` 的内容（登录记录 /
@@ -4419,7 +4419,7 @@ class _Layout:
 
     #: 左侧列表的固定宽度（像素）。
     #:
-    #: ⚠️ 与 ``plugins/builtin/user_admin.py`` 取同一个值：两个页面并排看时左侧栏**对齐**，
+    #: ⚠️ 与 ``plugins/user_admin.py`` 取同一个值：两个页面并排看时左侧栏**对齐**，
     #: 而固定宽度也保证邮箱 / 文件名不会把右侧的正文挤扁。
     LIST_WIDTH = 200
 
@@ -4509,7 +4509,7 @@ class _Layout:
 #: —— ``close_tab`` 走 ``deleteLater()``，**根本不发** ``closeEvent``。
 #:
 #: 挂在这里线程一定能跑完；控件销毁后迟到结果由 :func:`_FbIsDeleted` 拦掉。
-#: （与 ``plugins/builtin/user_admin.py`` / ``demo_view.py`` 是同一条纪律。）
+#: （与 ``plugins/user_admin.py`` / ``demo_view.py`` 是同一条纪律。）
 _RUNNING_WORKERS = []
 
 
@@ -4532,7 +4532,7 @@ def _FbIsDeleted(obj):
 
         RuntimeError: wrapped C/C++ object of type QPlainTextEdit has been deleted
 
-    ⚠️ 与 ``plugins/builtin/user_admin.py`` 里那个**同名同实现**（照抄而非 import：两个控件
+    ⚠️ 与 ``plugins/user_admin.py`` 里那个**同名同实现**（照抄而非 import：两个控件
     互不依赖，将来各自演进时不会互相牵连）。改动其一请**两处一起改**。
 
     Args:
@@ -4794,7 +4794,7 @@ class _FbUserListWorker(QtCore.QThread):
 class FeedbacksView(QtWidgets.QWidget):
     """反馈查看控件：一个日期 + 一个邮箱 → 一批文件名 → 一条反馈的内容。
 
-    ★ 与「授权记录」（``plugins/builtin/user_admin.CheckCountView``）是**同构的兄弟**：同一套
+    ★ 与「授权记录」（``plugins/user_admin.CheckCountView``）是**同构的兄弟**：同一套
     权限模型、同一条线程纪律、同一套版式约定。用户能感知的唯一差别是内容形态
     —— 那边是柱状图，这边是**一批文件 + 一段文本**。
 
@@ -4838,7 +4838,7 @@ class FeedbacksView(QtWidgets.QWidget):
         #: 见 :meth:`FeedbacksView._abandon_current_query`。
         self._query_generation = 0
         #: 右键菜单的扩展点：外部可以往里塞自己的 QAction（与
-        #: ``plugins/builtin/user_admin.py`` 的 ``context_actions`` 是同一套写法）。
+        #: ``plugins/user_admin.py`` 的 ``context_actions`` 是同一套写法）。
         #: ⚠️ **必须在这里初始化**：``get_context_menu()`` 会读它，一旦漏了，
         #: 右键就会抛 ``AttributeError`` —— 而 PyQt 对**从事件处理器里逃出的**
         #: 异常会调用 ``qFatal()`` 直接终止进程，不是打印一行报错就算了。
@@ -4852,7 +4852,7 @@ class FeedbacksView(QtWidgets.QWidget):
             # ⚠️ 这里写的是**只读回显框**（``email_view``，表单里那个），不是另一个
             #    可编辑输入口 —— 邮箱以左侧列表 / 这一份为准。
             #    （⚠️ 别写成 ``email_edit``：本控件没有那个成员，那是
-            #    ``plugins/builtin/user_admin.py`` 的写法，误抄会直接 AttributeError。）
+            #    ``plugins/user_admin.py`` 的写法，误抄会直接 AttributeError。）
             self.email_view.setText(str(email))
             self._bound_email = str(email).strip() or None
         self._refresh_email_list()
@@ -4872,7 +4872,7 @@ class FeedbacksView(QtWidgets.QWidget):
         - 其余各行（横幅 / 表单 / 原始答复）都是固定高度，**永不参与拉伸**。
 
         ⚠️ **不要**去覆写别的控件的 ``sizeHint``、更不要改 ``__class__``
-        （``plugins/builtin/user_admin.py`` 里真踩过，会偶发卡死）：正文区这里只需要
+        （``plugins/user_admin.py`` 里真踩过，会偶发卡死）：正文区这里只需要
         ``setMinimumHeight`` + ``Expanding``。
         """
         shell = QtWidgets.QHBoxLayout(self)
@@ -5269,7 +5269,7 @@ class FeedbacksView(QtWidgets.QWidget):
         # ⚠️ **连接必须放在 ``status_view`` 建好之后**：``setVisible`` 那条槽要用
         #    到它。若在它被创建之前连上，槽函数一跑就抛 ``AttributeError`` ——
         #    而 PyQt 会把槽里的异常**静默吞掉**，表现为「标题能勾，但内容区纹丝
-        #    不动」（``plugins/builtin/user_admin.py`` 里真踩过）。
+        #    不动」（``plugins/user_admin.py`` 里真踩过）。
         box.toggled.connect(self.status_view.setVisible)
         # ⚠️ 必须**显式**设为不可见：``setChecked(False)`` 是在连接之前调的，
         #    那个信号没有发出，光靠它藏不住这个控件。
@@ -5614,7 +5614,7 @@ class FeedbacksView(QtWidgets.QWidget):
         """往标准输出记一行（排错用）。
 
         ⚠️ **必须兜住异常**：Windows 控制台默认是 GBK，装不下一些符号
-        （``plugins/builtin/user_admin.py`` 里真踩过：UnicodeEncodeError 直接把控件构造打断）。
+        （``plugins/user_admin.py`` 里真踩过：UnicodeEncodeError 直接把控件构造打断）。
 
         ⚠️ **绝不把反馈正文写进日志**：那是**别人的**私密文本。这里只记文件名、
         邮箱、条数、状态码这类元信息。
@@ -6782,7 +6782,7 @@ def test_3():
 # 反馈记录页的离线自测（原 ``zmlx/ui/tabs/_test_feedbacks_view.py``）
 #
 # ⚠️ 2026-10-31 随控件一并并入本文件：断言**数据结构与显示文本**，不看像素、
-# 不联网、不需要 DLL。跑法：``python zmlx/ui/plugins/builtin/user_admin.py --self-test 4``。
+# 不联网、不需要 DLL。跑法：``python zmlx/ui/plugins/user_admin.py --self-test 4``。
 # ======================================================================
 
 

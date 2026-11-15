@@ -86,7 +86,7 @@ def create(jx, jy, xr=None, yr=None):
         # 边界和生产井的孔隙度设为大值以固定压力/温度条件
         porosity=lambda *args: 1e6 if boundary(*args) or is_prod(*args) else 0.3,
         pore_modulus=100e6,      # 孔隙模量 100 MPa
-        denc=lambda *args: 1e20 if boundary(*args) else 5e6,  # 边界高密度以固定温度
+        denc=lambda *args: 1e20 if boundary(*args) else 5e6,  # 边界取极大体积热容以固定温度
         temperature=285.0,       # 初始温度 285 K (约12°C)
         p=lambda *args: 3e6 if is_prod(*args) else 10e6,  # 生产井3 MPa，储层10 MPa
         s=get_s,

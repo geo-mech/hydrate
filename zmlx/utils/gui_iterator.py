@@ -173,9 +173,12 @@ class GuiIterator:
             #    因为要传 ``oper`` 把**本对象自己**绑进去 —— 走命令的话 ``data``
             #    参数得序列化过 gui 缓冲区，没必要。
             from zmlx.ui.setups.gui_iter_edit import GuiIteratorEdit
+            # 2026-11-11 按用户要求：迭代器页开在右侧栏（窄高布局更适合看耗时曲线）；
+            #    传 position='top' 可回到原来的顶部标签页。
             gui.get_widget(
                 the_type=GuiIteratorEdit, caption='迭代器',
-                on_top=False, oper=lambda w: w.set_data(self)
+                on_top=False, position='right',
+                oper=lambda w: w.set_data(self)
             )
         else:
             if self._max_history_shown >= 10 and not self.gui_only:

@@ -11,8 +11,8 @@ import sys
 
 sys.dont_write_bytecode = True
 if __package__:
-    from zmlx.scen.geothermal.cases.carbonate_enhancement import settings as cfg
-    from zmlx.scen.geothermal.cases.carbonate_enhancement.fractures import FractureBands, make_fractures
+    from zmlx.scen.geothermal.HDR import settings as cfg
+    from zmlx.scen.geothermal.HDR.fractures import FractureBands, make_fractures
 else:
     import settings as cfg
     from fractures import FractureBands, make_fractures
@@ -123,7 +123,7 @@ def run_case(case):
     import numpy as np
     from zmlx import tfc
     from zmlx.fluids.cp import create_fludef, h2o_density
-    from zmlx.scen.geothermal.cases.carbonate_enhancement.new._well_cross_section import create, solve
+    from zmlx.scen.geothermal.HDR._well_cross_section import create, solve
 
     output = cfg.RESULTS / case.name
     if output.exists() and any(output.iterdir()):

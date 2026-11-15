@@ -615,7 +615,7 @@ def show_demo():
     gui.start(body,
               text_beg='开始实时绘图演示（推送 20 帧/秒，绘制上限 10 帧/秒）…',
               text_end='实时绘图演示结束',
-              post_task=lambda: gui.progress(visible=False),  # 任务抛异常也会执行
+              post_task=lambda: gui.progress(visible=False),  # 通常执行（不保证）
               add_history=False)
 
 

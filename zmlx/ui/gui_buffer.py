@@ -139,7 +139,7 @@ class GuiBuffer:
 
     def start(
             self, func, *, text_beg=None, text_end=None, post_task=None,
-            file=None, name=None, add_history=True):
+            file=None, name=None, add_history=True, on_cleanup=None):
         """在**控制台线程**里执行 ``func`` —— 界面里跑长任务的唯一正规通道.
 
         转发到 ``Console.start_func``（``main.py`` 里注册为命令 ``start``）。
@@ -152,20 +152,26 @@ class GuiBuffer:
         ⚠️ 任务体里操作界面**必须**走 ``gui.xxx`` / :meth:`call` / ``print``
         （``sys.stdout`` 会自己投递到 GUI 线程），不能直接碰控件。
 
-        ⚠️ ``post_task`` 在任务结束后执行，**运行在 GUI 线程**（``Console`` 的
-        ``__kernel_exited`` 槽），即使任务抛异常也会执行 —— 适合回写按钮/状态。
-        任务的返回值存在 ``Console.result`` 里（``gui.command('get_console')`` 可拿）。
+        ⚠️ ``post_task`` 只在任务**已被接受**时执行，运行在 GUI 线程，正常结束 /
+        普通异常 / ``SystemExit`` 等都会走到（被忙丢弃 / 文件不存在时不执行）。
+        适合回写按钮/状态。任务的返回值存在 ``Console.result`` 里
+        （``gui.command('get_console')`` 可拿）。
 
         Args:
             func: 要执行的可调用对象（**不要**传字符串：字符串走 ``exec`` 分支，
                 那是给「运行脚本文件」用的）。
             text_beg: 开始提示（蓝色打印到控制台），如 ``'Start: xxx'``。
             text_end: 结束提示。
-            post_task: 任务结束后的收尾回调（GUI 线程执行，异常也会执行）。
+            post_task: 任务完成后的收尾回调（GUI 线程；只对已接受的任务执行，
+                未接受 / 进程退出等情况不保证）。
             file: 记录用的文件名（只影响提示与历史）。
             name: 记录用的 ``__name__``（只影响 ``app_data.space``）。
             add_history: 是否记进「运行历史」（可再点「运行上一次」重跑）。
                 临时性任务（例如插件「临时加载」）应当传 ``False``。
+            on_cleanup: **必然执行**的清理回调（无参数，GUI 线程，最多一次）。
+                任务被接受时在任务结束后执行（``post_task`` 之后）；被忙拒绝 /
+                文件不存在 / ``code=None`` 时立即执行；线程启动失败时也会执行。
+                它必须能处理「任务根本没跑」的情形；异常只打印。
 
         Returns:
             None
@@ -174,12 +180,21 @@ class GuiBuffer:
             try:
                 return func()
             finally:
-                if callable(post_task):
-                    post_task()
+                try:
+                    if callable(post_task):
+                        post_task()
+                except Exception as err:
+                    print(err, file=sys.stderr)
+                finally:
+                    if callable(on_cleanup):
+                        try:
+                            on_cleanup()
+                        except Exception as err:
+                            print(err, file=sys.stderr)
         return self.command(
             'start', func, text_beg=text_beg, text_end=text_end,
             post_task=post_task, file=file, name=name,
-            add_history=add_history)
+            add_history=add_history, on_cleanup=on_cleanup)
 
     def add_task(self, task):
         """把 ``task`` 投递到 GUI 线程执行（**异步**、不返回结果）.

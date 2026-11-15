@@ -11,6 +11,10 @@ Modified by DeepSeek, 2026-10-07: write() 的状态栏提示过滤 ANSI 转义�
 Modified by DeepSeek, 2026-10-07: sys.stderr 包装成 _RedStderr（异常钩子也改走 stderr），并补齐 encoding/fileno/isatty
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
+
+Modified by DeepSeek, 2026-11-11: 保存/恢复「关闭时置顶的标签页」 ——
+    ``tab_start_code.json`` 增加 ``current`` 字段；按 ``gui_restore`` 原文匹配（不按序号），
+    重放完全部标签后再把它切回当前页
 """
 
 import datetime
@@ -157,7 +161,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 "func": {"open_file": self.open_text, "new_file": new_empty_file},
             },
             # ⚠️ 「二维裂缝」(.fn2) 2026-10-22 **已移出**：它指向的 ``show_fn2`` 连同
-            #    ``Fn2Widget`` 控件都搬进了插件 ``plugins/builtin/fn2_view.py``，
+            #    ``Fn2Widget`` 控件都搬进了插件 ``plugins/fn2_view.py``，
             #    ``.fn2`` 文件类型由那个插件自己注册（默认启用，所以「文件 → 打开」
             #    照常能选到 .fn2）。
             # ⚠️ 「图片」走 ``self.open_image``：它是**底层能力**（欢迎页在构造期就要用），
@@ -228,7 +232,7 @@ class MainWindow(QtWidgets.QMainWindow):
         # 连接信号
         self.sig_cwd_changed.connect(self.refresh)
         # ⚠️ 「工作路径变了就刷新浏览页」原来直接连 ``self.view_cwd``，但那个方法
-        #    2026-10-22 已搬进插件 ``plugins/builtin/viewers.py``。这里改成**按命令名**调
+        #    2026-10-22 已搬进插件 ``plugins/viewers.py``。这里改成**按命令名**调
         #    ``gui.view_cwd``（插件注册的命令）—— 插件被禁用 / 未装时命令不存在，
         #    安静跳过，不会让界面启动就崩。
         self.sig_cwd_changed.connect(self.__refresh_cwd_view_if_any)
@@ -956,7 +960,7 @@ class MainWindow(QtWidgets.QMainWindow):
         #    已保存的界面布局都按 name 定位这个动作）—— 见 ``ReadMe.md``「命名遗留」一节。
 
         # ★ 「设置 → 求解器」**不在这里**（2026-10-18 移）：那一行 ``add_action``
-        #    已搬进插件 ``plugins/builtin/solver_menu.py``（默认不加载）。
+        #    已搬进插件 ``plugins/solver_menu.py``（默认不加载）。
         #    ⚠️ 2026-10-22 起 ``show_solver_selector`` 方法**也搬过去了**（连同控件），
         #    命令由那边 `gui.add_func` 注册；本类**不留**同名方法 —— 见
         #    「``show_solver_selector`` 已搬到插件」那段注释。
@@ -968,7 +972,7 @@ class MainWindow(QtWidgets.QMainWindow):
         #    现在在那边写成 ``lambda: show_gui_iter(on_top=True)`` —— 语义不变。
 
         # ★ 「设置 → 样式表」**不在这里**（2026-10-18 移）：那一行 ``add_action``
-        #    已搬进插件 ``plugins/builtin/style_sheet_menu.py``（**默认启用** —— 样式是用户
+        #    已搬进插件 ``plugins/style_sheet_menu.py``（**默认启用** —— 样式是用户
         #    随时会调的外观设置，做成插件只是为了**可被禁用**，不是为了藏起来）。
         #    ⚠️ 2026-10-22 起 ``show_style_sheet`` 方法与 ``StyleSheetEdit`` 控件也一并搬到
         #    那个插件了（它只有这个插件在用 → 完全自含）。命令 ``gui.show_style_sheet``
@@ -1008,10 +1012,10 @@ class MainWindow(QtWidgets.QMainWindow):
         #       「示例」（插件后挂）之前。
         #    2. 普通条目由下面的 ``add_action`` 按顺序追加；**这里写的顺序就是显示顺序**。
         #
-        #   ⚠️ 「示例」不在这里：它由插件 ``demo_menu`` 在**控制台内核**里注册，
+        #   ⚠️ 「示例」不在这里：它由插件 ``scen/demo_center`` 在**控制台内核**里注册，
         #   晚于 ``__init_actions`` —— 所以它是「插件条目」，排在子菜单之后。
         #
-        # ⚠️⚠️ **菜单路径必须逐字一致**：``plugins/builtin/user_admin.py`` 注册那三条
+        # ⚠️⚠️ **菜单路径必须逐字一致**：``plugins/user_admin.py`` 注册那三条
         #   条目时写的是 ``['帮助', '用户']``。
         #   任何一处写成别的（例如旧的 ``['帮助', '查询']``），``get_menu`` 就会**另建**
         #   一个同名子菜单，界面上出现两个「用户」。
@@ -1048,8 +1052,9 @@ class MainWindow(QtWidgets.QMainWindow):
         #    ``not gui.is_running()`` —— ``is_running`` 本来就会被自动注册成同名命令，
         #    所以两者是同一个函数，语义不变。
 
-        # ⚠️ 「帮助 → 示例」2026-10-22 **已搬到插件** ``plugins/builtin/demo_menu.py``
-        #    （默认启用）：菜单项与 ``gui.show_demo`` 命令都由那边的 ``setup_ui()`` 注册。
+        # ⚠️ 「帮助 → 示例」2026-10-22 **已搬到插件**，2026-11-10 起在
+        #    ``scen/demo_center/zml_plugin.py``（默认启用）：菜单项与 ``gui.show_demo``
+        #    命令都由那边的 ``setup_ui()`` 注册。
         #    ⚠️ 这里**不要再加菜单项** —— 加回来会出现**两个**「帮助 → 示例」。
         #    ``gui.show_demo`` 的**占位**在 ``setups/plugin_placeholders.py`` 里。
 
@@ -1058,7 +1063,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         # ★ 「管理 / 登录记录 / 反馈记录」三项都注册在「帮助 → 用户」下（2026-10-24
         #    起「查询」不再单独存在）。它们**不在这里注册**：全部在插件
-        #    ``plugins/builtin/user_admin.py``（2026-10-31 起；此前分散在
+        #    ``plugins/user_admin.py``（2026-10-31 起；此前分散在
         #    ``setups/user_admin.py`` 与 ``setups/license_query.py``，
         #    后两者都已并入该插件并删除）。
         #
@@ -1346,7 +1351,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 #    文件  工作路径 · 打开 · 新建 · 脚本 · 导入 · 保存 · 导出 · 退出   →  ▸ 浏览
                 #    帮助  关于 · ReadMe · 登录 · 反馈   →  ▸ 用户   →  示例（插件后挂的）
                 #
-                #    为什么不是「追加到末尾」：插件（``demo_menu`` 等）在启动后才往菜单里
+                #    为什么不是「追加到末尾」：插件（``scen/demo_center`` 等）在启动后才往菜单里
                 #    **追加**普通条目，子菜单于是被挤到它们后面（实测「帮助 → 用户」跑到
                 #    「示例」之后、「文件 → 浏览」跑到「更新」之后）。
                 #    为什么不是「第一个普通条目之前」：``get_menu`` 在构造期就会被调用
@@ -2496,24 +2501,52 @@ class MainWindow(QtWidgets.QMainWindow):
         self.console.exec_file(filename)
 
     def start_func(self, *args, **kwargs):
-        """
-        在控制台执行代码
+        """在控制台执行任务（命令 ``gui.start`` 的落地；转发到 :meth:`Console.start_func`）.
+
+        ``gui.start(...)`` 会经 ``GuiApi`` **派发到 GUI 线程**，再调用本方法；
+        本方法只是转发，不检查忙闲、不改变参数、也不返回是否启动成功。
 
         Args:
-            code: 要执行的东西 —— 可调用对象（函数/闭包）、``CodeFile``（脚本文件），
-                或 ``None``（只清掉「最后一次」的记录）。
+            code: 要执行的内容 —— 可调用对象（函数 / 闭包）、``CodeFile``
+                （脚本文件）、源码字符串，或 ``None``（只清掉「最后一次」记录）。
             text_beg: 开始提示，蓝色打印到控制台。
-            text_end: 结束提示。
-            post_task: 任务结束后的收尾回调，**在 GUI 线程执行**，任务抛异常也会执行。
-            file: 记录用的文件名（只影响提示与历史）。
+            text_end: 结束提示；``CodeFile`` 会统一改成 ``'Done'``。
+            post_task: **任务完成后的收尾回调**，**在 GUI 线程执行**。只对
+                **已被接受**的任务调用：正常结束、普通异常、``SystemExit`` 等都会
+                走到；忙时被丢弃、``CodeFile`` 不存在、``code=None``、窗口提前
+                退出、强杀线程等情况不会调用。适合「恢复按钮 / 状态栏」。
+            file: 记录用的文件名（只影响提示与运行历史）。
             name: 记录用的 ``__name__``。
-            add_history: 是否记进运行历史（默认 ``True``）；临时任务（如插件「临时加载」）
-                传 ``False``。
+            add_history: 是否记进运行历史（默认 ``True``）；临时任务（如插件
+                「临时加载」）传 ``False``。
+            on_cleanup: **必然执行**的清理回调（无参数，GUI 线程，最多一次）。
+                任务被接受时在任务结束后执行（``post_task`` 之后）；被拒绝
+                （忙 / 文件不存在 / ``code=None``）时立即执行；线程启动失败也会
+                执行。它必须能处理「任务根本没跑」的情形；异常只打印。
+                ⚠️ 进程被强杀 / 事件循环先退出 / 参数准备阶段异常时无法保证。
 
-        ⚠️ **单任务**：忙的时候调用会被**静默丢弃**（只响一声 ``play_error``），
-        调前必须判 ``gui.is_running()``。
-        ⚠️ 别名 ``gui.start`` 指向同一个函数，两者可以互称。
-        ⚠️ 任务体内部动界面**只能**走 ``gui.xxx`` / ``gui.call`` / ``print``。
+        Returns:
+            None: **不表示启动成功**。忙时请求会被**静默丢弃**（只响一声
+            ``play_error``）；调前必须判 ``gui.is_running()``。它也是「同步返回、
+            异步执行」：返回时任务通常才刚开始，结果在 ``Console.result``，
+            异常在 ``Console.kernel_err``。
+
+        Raises:
+            正常路径不抛异常；``QThread.start()`` 等底层失败可能抛出，此时
+            ``post_task`` / ``on_cleanup`` 仍会经过收尾路径执行。
+
+        ⚠️ **线程约束**：``gui.start(...)`` 可从任意线程调用（命令会派发到 GUI
+        线程）；但**直接**调用 ``MainWindow.start_func`` /
+        ``Console.start_func`` **不会派发**，必须在 GUI（Qt 主）线程调用。
+
+        ⚠️ **单任务、不排队**：控制台只有一个线程槽位；已有任务时新请求被丢弃，
+        不会排队、也不会抛异常。
+
+        ⚠️ **``post_task`` 只对已接受的任务执行**；被拒绝 / 无法收尾时的兜底是
+        ``on_cleanup``。详细语义见
+        :meth:`zmlx.ui.console.Console.start_func`。
+
+        ⚠️ 别名 ``gui.start`` 指向同一个函数（命令名 ``start``），两者可以互称。
 
         Example:
             >>> def work():
@@ -2521,7 +2554,9 @@ class MainWindow(QtWidgets.QMainWindow):
             ...         print(i)
             ...         gui.break_point()      # 可被暂停/停止
             >>> if not gui.is_running():
-            ...     gui.start(work, text_beg='Start: work')
+            ...     gui.start(work, text_beg='Start: work',
+            ...               post_task=lambda: gui.status('done'),
+            ...               on_cleanup=lambda: gui.status('cleanup'))
         """
         self.console.start_func(*args, **kwargs)
 
@@ -2597,7 +2632,7 @@ class MainWindow(QtWidgets.QMainWindow):
     def __refresh_cwd_view_if_any(self):
         """工作路径变了：若「浏览」页存在就刷新它（2026-10-22）.
 
-        ⚠️ 「浏览」页（`CwdView`）已搬进插件 `plugins/builtin/viewers.py`，
+        ⚠️ 「浏览」页（`CwdView`）已搬进插件 `plugins/viewers.py`，
         `view_cwd` 不再是本类的方法。所以
         :attr:sig_cwd_changed 连的是本函数，由它**按命令名**去调 ——
 
@@ -2863,14 +2898,14 @@ class MainWindow(QtWidgets.QMainWindow):
             **kwargs,
         )
 
-    # ⚠️ ``show_fn2`` 2026-10-22 **已搬到插件** ``plugins/builtin/fn2_view.py``
+    # ⚠️ ``show_fn2`` 2026-10-22 **已搬到插件** ``plugins/fn2_view.py``
     #    （默认启用）：方法、``Fn2Widget`` 控件、``.fn2`` 文件类型都在那边，
     #    那个插件现在**完全自含**。
     #    ⚠️ 它**一直是弃用的**（方法体里有 ``warn('gui.show_fn2 will be removed after
     #    2026-3-5, please use zmlx.plt.show_fn2 instead')``）—— 那条警告搬过去时**原样保留**。
     #    ⚠️ 本类**不留方法**；占位在 ``setups/plugin_placeholders.py``。
 
-    # ⚠️ `view_cwd` 2026-10-22 **已搬到插件** `plugins/builtin/viewers.py`
+    # ⚠️ `view_cwd` 2026-10-22 **已搬到插件** `plugins/viewers.py`
     #    （默认启用）：方法、`CwdView` 控件与「文件 → 浏览 → 工作目录」菜单项都在那边
     #    （2026-10-26 起收进「浏览」子菜单，与「图片」并列）；本类**不留方法**；
     #    占位在 ``setups/plugin_placeholders.py``。
@@ -2949,62 +2984,86 @@ class MainWindow(QtWidgets.QMainWindow):
                     tooltip="控制台动态属性的拷贝",
                 )
 
-    def open_code(self, fname, caption=None, position=None):
+    def open_code(self, fname, caption=None, position=None, read_only=False):
         """用**代码编辑器**打开一个 Python 文件（已有同名标签页就直接切过去）.
 
         Args:
             fname: 文件路径。必须是字符串，且非空；其它情况**什么也不做**。
             caption: 标签页标题；``None`` 时用文件名（``os.path.basename``）。
+                只读时自动加「（只读）」后缀，免得和可编辑的同名文件混在一起
+                —— 两者是**两个**标签页，靠标题区分。
             position: 容器位置，``'top'``（默认）或 ``'right'``。
+            read_only: 只读预览。``True`` 时打开 ``CodeEdit(read_only=True)``：
+                语法高亮 / 行号照常，能选中复制，但**用户改不了**，也不会写回文件、
+                不在 ``editing_history/`` 下留副本（见 ``CodeEdit.set_read_only``）。
+                只读页**不写 ``gui_restore``**：预览是一次性的，不该每次重启都弹回来。
 
         ⚠️ 打开后**不会自动运行**：要在编辑器里点「运行」，或者直接 ``gui.exec_file``。
-        ⚠️ 标签页状态会被记住（``gui_restore``），重启后自动恢复这个编辑页。
+        ⚠️ **可编辑页**的标签状态会被记住（``gui_restore``），重启后自动恢复；只读预览不会。
 
         Example:
             >>> gui.open_code(r'D:/cases/demo.py')
             >>> gui.open_code(r'D:/cases/demo.py', caption='示例')   # 换个标题
+            >>> gui.open_code(r'D:/cases/demo.py', read_only=True)  # 只看不改
         """
-        if not isinstance(fname, str):
+        if not isinstance(fname, str) or len(fname) == 0:
             return
         tab_widget = self.get_tab_widget(position=position)
 
-        def get_widget(name_1):
+        def find_opened(name_1):
+            """找到**同一个文件、同一种模式**的 CodeEdit；没有返回 ``None``.
+
+            ⚠️ 循环里**不能**一遇到非 CodeEdit 就 ``return None``（旧实现就是这样）：
+            那样只看得到第 0 个标签，后面的同名文件都会再开一页。这里跳过继续找。
+            ⚠️ 模式也要比：同一个 demo 的「只读预览」与「可编辑」是两页，
+            比漏了就会出现「点只读却切到可编辑页」。
+            """
             for i in range(tab_widget.count()):
                 widget_ = tab_widget.widget(i)
-                if isinstance(widget_, CodeEdit):
-                    if samefile(name_1, widget_.get_fname()):
-                        return widget_
-                    return None
-                return None
+                if not isinstance(widget_, CodeEdit):
+                    continue
+                try:
+                    if bool(widget_.is_read_only()) != bool(read_only):
+                        continue
+                except Exception:  # 防御性：取不到模式就当作不匹配
+                    continue
+                if samefile(name_1, widget_.get_fname()):
+                    return widget_
             return None
 
-        if len(fname) > 0:
-            widget = get_widget(fname)
-            if widget is not None:
-                tab_widget.setCurrentWidget(widget)
-                return
-            else:
+        widget = find_opened(fname)
+        if widget is not None:
+            tab_widget.setCurrentWidget(widget)
+            return
 
-                def oper(x):
-                    x.open(fname)
-                    kwds = dict(fname=fname, caption=caption, position=position)
-                    x.gui_restore = f"""gui.open_code(**{kwds!r})"""  # 用于重启
+        if caption is None:
+            base = os.path.basename(fname)
+            caption = f'{base}（只读）' if read_only else base
 
-                if caption is None:
-                    caption = os.path.basename(fname)
+        def oper(x):
+            x.open(fname)
+            if not read_only:
+                kwds = dict(fname=fname, caption=caption, position=position)
+                x.gui_restore = f"""gui.open_code(**{kwds!r})"""  # 用于重启
 
-                self.get_widget(
-                    the_type=CodeEdit,
-                    caption=caption,
-                    on_top=True,
-                    oper=oper,
-                    icon="python",
-                    tooltip="代码编辑窗口，点击工具栏的运行按钮可以执行",
-                )
-                if app_data.getenv("show_info_after_code_open", default="") != "No":
-                    print(
-                        f"文件已打开: \n\t{fname}\n\n请点击工具栏上的<运行>按钮以运行!\n\n"
-                    )
+        self.get_widget(
+            the_type=CodeEdit,
+            caption=caption,
+            on_top=True,
+            position=position,
+            type_kw={'read_only': True} if read_only else None,
+            is_ok=lambda w: bool(w.is_read_only()) == bool(read_only)
+            and samefile(fname, w.get_fname()),
+            oper=oper,
+            icon="python",
+            tooltip=("代码预览（只读）：可选中复制，不能修改" if read_only
+                     else "代码编辑窗口，点击工具栏的运行按钮可以执行"),
+        )
+        if not read_only and app_data.getenv(
+                "show_info_after_code_open", default="") != "No":
+            print(
+                f"文件已打开: \n\t{fname}\n\n请点击工具栏上的<运行>按钮以运行!\n\n"
+            )
 
     def open_text(self, fname, caption=None, position=None):
         """用**纯文本编辑器**打开一个文件（已有同名标签页就直接切过去）.
@@ -3059,11 +3118,11 @@ class MainWindow(QtWidgets.QMainWindow):
             caption: 标签页标题；缺省用文件名。
             on_top: 是否置顶。
 
-        ⚠️ **本方法 2026-10-22 曾搬进插件** ``plugins/builtin/image_browser.py``，
+        ⚠️ **本方法 2026-10-22 曾搬进插件** ``plugins/image_browser.py``，
         同日**还原**：它是**底层能力**，不该随插件开关而消失 —— 打开标签页 / 恢复标签页
         这类「主窗口骨架本来就要有」的动作，不能被插件是否启用左右。
         （它当年的一项**使用者**「启动即显示欢迎页」已于 2026-10-28 删除，但理由不变：
-        ``readme_browser`` 显示二维码、``plugins/builtin/image_browser.py``、以及
+        ``readme_browser`` 显示二维码、``plugins/image_browser.py``、以及
         ``gui_restore`` 的重放都依赖它。）
 
         ⚠️ ``gui_restore`` 里写的是 ``gui.open_image(**{...})``：命令名与参数名都不能改。
@@ -3091,7 +3150,7 @@ class MainWindow(QtWidgets.QMainWindow):
     # ⚠️ ``open_pdf`` 2026-10-22 **已移除**（``MainWindow`` 不再提供它，也不再注册
     #    ``.pdf`` 文件处理器）。PDF 查看依赖**可选库** ``QWebEngineView``，与核心骨架无关。
     #    ⚠️ 如果将来要把「用浏览器打开 PDF」加回来，请做成**插件**（放到
-    #    ``ui/plugins/builtin/``，或在 ``scen/<包>/zml_plugin.py``），并在插件里自己
+    #    ``ui/plugins/``，或在 ``scen/<包>/zml_plugin.py``），并在插件里自己
     #    ``gui.add_func('open_pdf', ...)`` —— 它原来之所以是 ``gui.open_pdf``，靠的是
     #    本类「所有公开方法自动注册」这条规则，方法搬走/删除后命令名会一起消失。
 
@@ -3456,7 +3515,7 @@ class MainWindow(QtWidgets.QMainWindow):
             if os.path.isfile(filename):
                 self.sig_play_sound.emit(filename)
 
-    # ⚠️ `show_tab_details` 2026-10-22 **已搬到插件** `plugins/builtin/viewers.py`
+    # ⚠️ `show_tab_details` 2026-10-22 **已搬到插件** `plugins/viewers.py`
     #    （默认启用）：方法与 `TabDetailView` 控件、「显示 → 标签列表」菜单项都在那边；
     #    本类**不留方法**；占位在 ``setups/plugin_placeholders.py``。
     #    ⚠️ 插件用 `gui.get_tab_widgets()`（本类的**公开方法**，自动注册成命令）
@@ -3479,10 +3538,9 @@ class MainWindow(QtWidgets.QMainWindow):
     #    所以 ``gui.show_output_history()`` 与历史标签页的 ``gui_restore`` 都照旧可用。
     #    ⚠️ 本类**不留方法**。
 
-    # ⚠️ ``show_demo`` 2026-10-22 **已搬到插件** ``plugins/builtin/demo_menu.py``
-    #    （默认启用）：它只是在「开一个 DemoView 标签页」，控件本体在 ``ui/tabs/``，
-    #    与主窗口骨架无关。命令 ``gui.show_demo`` 由那边的 ``setup_ui()`` 用
-    #    ``gui.add_func`` 注册；本类**不留方法**，占位在 ``setups/plugin_placeholders.py``。
+    # ⚠️ ``show_demo`` 2026-10-22 **已搬到插件**；2026-11-10 起在
+    #    ``scen/demo_center/zml_plugin.py``（默认启用）：它只是在「开一个 DemoView
+    #    标签页」，控件本体在 ``scen/demo_center/demo_view.py``，与主窗口骨架无关。
 
     # ⚠️ ``show_memory`` 2026-10-31 **已搬到** ``setups/mem_view.py``：
     #    那个控件与「显示 → 变量」菜单项、命令 ``gui.show_memory`` 一起住在那儿
@@ -3493,12 +3551,12 @@ class MainWindow(QtWidgets.QMainWindow):
     #    ``gui.show_memory()`` 与历史标签页的 ``gui_restore`` 都照旧可用。
     #    ⚠️ 本类**不留方法**（连同「显示 → 变量」那条 ``add_action`` 一起搬走）。
 
-    # ⚠️ `show_timer` 2026-10-22 **已搬到插件** `plugins/builtin/viewers.py`
+    # ⚠️ `show_timer` 2026-10-22 **已搬到插件** `plugins/viewers.py`
     #    （默认启用）：方法、`TimerView` 控件与「显示 → 耗时」菜单项都在那边；
     #    本类**不留方法**；占位在 ``setups/plugin_placeholders.py``。
 
     # ⚠️ ``show_pg_console`` 2026-10-22 **已搬到插件**
-    #    ``plugins/builtin/pg_console.py``（默认启用）：方法、``PgConsole`` 控件都在那边，
+    #    ``plugins/pg_console.py``（默认启用）：方法、``PgConsole`` 控件都在那边，
     #    那个插件现在**完全自含**。
     #    ⚠️ 命令 ``gui.show_pg_console`` 由插件 ``setup_ui()`` 用 ``gui.add_func`` 显式注册
     #    （它原来靠的是本类「所有公开方法自动注册」）。
@@ -3506,11 +3564,11 @@ class MainWindow(QtWidgets.QMainWindow):
     #    静默 ``return``（点了没反应，无从排查）。
     #    ⚠️ 本类**不留方法**；占位在 ``setups/plugin_placeholders.py``。
 
-    # ⚠️ `show_file_finder` 2026-10-22 **已搬到插件** `plugins/builtin/viewers.py`
+    # ⚠️ `show_file_finder` 2026-10-22 **已搬到插件** `plugins/viewers.py`
     #    （默认启用）：方法、`AppPathEdit` 控件与「设置 → 路径」菜单项都在那边；
     #    本类**不留方法**；占位在 ``setups/plugin_placeholders.py``。
 
-    # ⚠️ ``show_solver_selector`` 2026-10-22 **已搬到插件** ``plugins/builtin/solver_menu.py``：
+    # ⚠️ ``show_solver_selector`` 2026-10-22 **已搬到插件** ``plugins/solver_menu.py``：
     #    方法、控件 ``SolverSelector``（原 ``ui/tabs/solver_selector.py``）与
     #    「设置 → 求解器」菜单项都在那边，合成一个可关闭的单元。命令
     #    ``gui.show_solver_selector`` 由那边的 ``setup_ui()`` 显式注册（它原来靠本类
@@ -3528,7 +3586,7 @@ class MainWindow(QtWidgets.QMainWindow):
     #    ⚠️ 本类**不留方法**。
 
     # ⚠️ ``show_style_sheet`` 2026-10-22 **已搬到插件**
-    #    ``plugins/builtin/style_sheet_menu.py``（默认启用）：方法与「设置 → 样式表」
+    #    ``plugins/style_sheet_menu.py``（默认启用）：方法与「设置 → 样式表」
     #    菜单项、以及控件 ``StyleSheetEdit`` 都在那边，那个插件现在**完全自含**。
     #    ⚠️ 命令 ``gui.show_style_sheet`` 仍可用 —— 由插件 ``setup_ui()`` 用
     #    ``gui.add_func`` 显式注册（它原来靠的是本类「所有公开方法自动注册」）。
@@ -3537,7 +3595,7 @@ class MainWindow(QtWidgets.QMainWindow):
     #    ``__init_gui_api`` 里（它们直接转接 Qt 的 ``setStyleSheet`` / ``styleSheet``，
     #    与插件无关）—— 所以禁用插件时已落盘的样式照常生效，只是没有可视化编辑器。
 
-    # ⚠️ ``show_calendar`` 2026-10-22 **已搬到插件** ``plugins/builtin/admin_menu.py``：
+    # ⚠️ ``show_calendar`` 2026-10-22 **已搬到插件** ``plugins/admin_menu.py``：
     #    它只是「开一个 Qt 自带的 QCalendarWidget 标签页」，而这个功能的条目本来就在
     #    那个插件里（「帮助 → 显示 → 日历」）。
     #    ⚠️ 命令 ``gui.show_calendar`` 由插件 ``setup_ui()`` 用 ``gui.add_func`` 显式注册 ——
@@ -3548,7 +3606,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
     # ⚠️ ``show_string_table`` 2026-10-31 **已搬到** ``setups/string_table.py``：
     #    控件 ``StringTable`` 与「开标签页」的入口一起住在那儿。
-    #    ⚠️ 它是给插件 / scen / 脚本用的**通用出口**（``plugins/builtin/admin_menu.py``
+    #    ⚠️ 它是给插件 / scen / 脚本用的**通用出口**（``plugins/admin_menu.py``
     #    4 处、``scen/ai_assistant/action.py`` 按命令名调用），做成插件就会让这些
     #    调用方在插件关掉时报「找不到命令」⇒ 归 ``setups/``。
     #    ⚠️ 命令原本靠「本类所有公开方法被自动注册」得来，方法搬走后由那边的
@@ -3582,7 +3640,7 @@ class MainWindow(QtWidgets.QMainWindow):
     #    ⚠️ 本类**不留方法**。
 
     # ⚠️ ``show_changelog`` / ``show_roadmap`` / ``_show_md`` 2026-10-22 **已搬到插件**
-    #    ``plugins/builtin/doc_view.py``（默认启用）：它们只是「读包内 md → 开一个
+    #    ``plugins/doc_view.py``（默认启用）：它们只是「读包内 md → 开一个
     #    ``TextBrowser`` 标签页」，与骨架无关。命令 ``gui.show_changelog`` /
     #    ``gui.show_roadmap`` 由那边的 ``setup_ui()`` 显式注册（原先靠本类「所有公开
     #    方法自动注册」）—— ``ui/tabs/about.py`` 的「日志 / 路线图」按钮与历史标签页的
@@ -3618,7 +3676,7 @@ class MainWindow(QtWidgets.QMainWindow):
         self.console.start_func(task, add_history=False)
 
     # ⚠️ ``_show_md`` 2026-10-22 随 ``show_changelog`` / ``show_roadmap`` 一起搬进了
-    #    插件 ``plugins/builtin/doc_view.py``（见上方那段注释）。
+    #    插件 ``plugins/doc_view.py``（见上方那段注释）。
 
     # ⚠️ ``show_reg_tool`` 2026-10-31 **已搬到** ``setups/license_register.py``：
     #    方法、命令 ``gui.show_reg_tool``、菜单项「帮助 → 登录」与 ``LicenseRegister``
@@ -3637,7 +3695,7 @@ class MainWindow(QtWidgets.QMainWindow):
     #    方法、命令 ``gui.show_feedback``、菜单项「帮助 → 反馈」与 ``FeedbackTool``
     #    控件都在那边。
     #    ⚠️ **命令名 ``show_feedback`` 不能改**：ReadMe 的「新建Issue」链接、
-    #    ``plugins/builtin/user_admin.py`` 的「反馈」按钮按名字调它；
+    #    ``plugins/user_admin.py`` 的「反馈」按钮按名字调它；
     #    ``scen/gui_bridge`` 与 ``scen/ai_assistant`` 把它列进**黑名单**（会往开发者邮箱
     #    发东西）—— 那也是按名字排除的。
     #    ⚠️ ``text`` 参数与「每段 text 各占一个标签页 / 只在 init 里填」的语义原样保留。
@@ -4044,9 +4102,112 @@ def __check():
             gui.information("注意", text)
 
 
+def __parse_tab_state(data):
+    """把 ``tab_start_code.json`` 的内容拆成「重放代码列表」与「置顶标签信息」.
+
+    兼容两种格式：老版本只有一份**字符串数组**（每个标签页一条 ``gui_restore``）；
+    新版本是 ``{'tabs': [...], 'current': {'top': {...}, 'right': {...}}}``。
+
+    Args:
+        data: ``read_json`` 读出来的对象（文件坏了就是 ``None``）。
+
+    Returns:
+        tuple: ``(代码列表, 置顶信息)``。置顶信息缺失 / 格式不对时是 ``None``。
+    """
+    if isinstance(data, dict):
+        codes = data.get('tabs', None)
+        current = data.get('current', None)
+    else:
+        codes = data
+        current = None
+    if not isinstance(codes, list):
+        codes = []
+    if not isinstance(current, dict):
+        current = None
+    return codes, current
+
+
+def __find_tab_widget(tabs, code=None, caption=None):
+    """在标签页容器里找「关闭时置顶」的那个控件.
+
+    Args:
+        tabs: 标签页容器（TabWidget）。
+        code: 关闭时记下的 ``gui_restore`` 原文；``None`` 表示不按它匹配。
+        caption: 标签标题；``None`` 表示不按它匹配。
+
+    Returns:
+        控件对象；找不到时返回 ``None``。
+
+    ⚠️ **先按 ``code`` 找，``code`` 存在但没找到就直接放弃**（不再退到
+    ``caption``）：按原文匹配上的才是「这条恢复命令重放出来的同一个页」；只按
+    标题猜，可能切到一个同名但不相关的页。``caption`` 只给**没有**
+    ``gui_restore`` 的常驻标签页（例如右侧「控制台」）兜底。
+    """
+    if isinstance(code, str):
+        for idx in range(tabs.count()):
+            widget = tabs.widget(idx)
+            if getattr(widget, 'gui_restore', None) == code:
+                return widget
+        return None
+    if isinstance(caption, str):
+        for idx in range(tabs.count()):
+            if tabs.tabText(idx) == caption:
+                return tabs.widget(idx)
+    return None
+
+
+def __select_current_tab(current):
+    """在 **GUI 线程**里把关闭时置顶的标签页重新切回当前页.
+
+    这是 :func:`__restore_current_tab` 的实体（它负责派发到 GUI 线程）。
+
+    Args:
+        current: 形如 ``{'top': {'code': ..., 'caption': ...}, 'right': {...}}``。
+    """
+    win = gui.window()
+    if win is None:
+        return
+    for position in ('top', 'right'):
+        info = current.get(position, None)
+        if not isinstance(info, dict):
+            continue
+        tabs = win.get_tab_widget(position=position)
+        widget = __find_tab_widget(
+            tabs,
+            code=info.get('code', None),
+            caption=info.get('caption', None),
+        )
+        if widget is not None:
+            tabs.setCurrentWidget(widget)
+
+
+def __restore_current_tab(current):
+    """把关闭时**置顶**的那个标签页恢复成当前页（找不到就保持现状）.
+
+    Args:
+        current: :func:`__parse_tab_state` 返回的置顶信息；``None`` 时什么都不做。
+
+    ⚠️ 本函数由**控制台线程**里的 :func:`__restore_tabs` 调用，而匹配控件、
+    ``setCurrentWidget`` 都要碰 Qt 对象 —— 所以真正的活儿交给 ``gui.call``
+    派发到 GUI 线程（见 :func:`__select_current_tab`）。
+    """
+    if not isinstance(current, dict) or len(current) == 0:
+        return
+    try:
+        gui.call(__select_current_tab, current)
+    except Exception as err:
+        print(f'Error: {err}')
+
+
 def __restore_tabs(filename=None):
     """
     恢复标签状态
+
+    ⚠️ **顺序**：先按 ``gui_restore`` 逐条重放，把标签页按关闭时的顺序建回来；
+    全部重放完之后，才把关闭时**置顶**的那一页切回当前页。不能边重放边记当前页 ——
+    每条重放命令里的 ``get_widget`` 都会把它新建的页设为当前页（``on_top`` 默认
+    开启），所以最后新建的那个总会胜出（3 个标签、关闭时显示第 2 个，重启后会跳到
+    第 3 个）。
     """
     if filename is None:
         filename = app_data.temp("tab_start_code.json")
@@ -4058,13 +4219,14 @@ def __restore_tabs(filename=None):
             os.remove(filename)
         except Exception as err:
             print(err)
-        if isinstance(data, list):
-            for text in data:
-                try:
-                    space = {"gui": gui}
-                    exec(text, space)
-                except Exception as err:
-                    print(err)
+        codes, current = __parse_tab_state(data)
+        for text in codes:
+            try:
+                space = {"gui": gui}
+                exec(text, space)
+            except Exception as err:
+                print(err)
+        __restore_current_tab(current)
     if app_data.getenv("show_readme", default="Yes") != "No":
         if gui.count_tabs() == 0:
             gui.show_readme()
@@ -4139,19 +4301,42 @@ def __console_done(win, code, close_after_done):
 
 def __save_tabs(filename=None):
     """
-    保存标签状态
+    保存标签状态（供下次启动 :func:`__restore_tabs` 重放）
+
+    写进 ``tab_start_code.json`` 的内容是::
+
+        {
+            'tabs':    ['gui.show_xxx()', ...],   # 按标签栏顺序，重启时逐条重放
+            'current': {'top': {'code': ..., 'caption': ...}, 'right': {...}}
+        }
+
+    ``current`` 记的是**关闭时每个容器置顶的那一页**（``code`` 是它的
+    ``gui_restore`` 原文，``caption`` 是标签标题）。只存 ``tabs`` 的话，重放时
+    最后新建的那一页会胜出 —— 用户看到的就是「重启后跳到了最后一个标签」。
     """
     from zmlx.io.json_ex import write as write_json
 
-    data = []
+    codes = []
     for tabs in gui.get_tab_widgets():
         for idx in range(tabs.count()):
             code = getattr(tabs.widget(idx), "gui_restore", None)
             if isinstance(code, str):
-                data.append(code)
+                codes.append(code)
+
+    current = {}
+    for position in ("top", "right"):
+        tabs = gui.get_tab_widget(position=position)
+        widget = tabs.currentWidget()
+        if widget is not None:
+            code = getattr(widget, "gui_restore", None)
+            current[position] = {
+                "code": code if isinstance(code, str) else None,
+                "caption": tabs.tabText(tabs.currentIndex()),
+            }
+
     if filename is None:
         filename = app_data.temp("tab_start_code.json")
-    write_json(filename, data)
+    write_json(filename, {"tabs": codes, "current": current})
 
 
 def __save_tab_files():

@@ -83,7 +83,7 @@ def create():
         else:
             return {'h2o': 0.6, 'ch4_hydrate': 0.4}
 
-    # 定义密度/渗透率乘数: 顶部边界不透，内部正常值5e6
+    # 定义体积热容（密度×比热）：顶部边界取极大值（1e20），使边界温度保持在初值；内部 5e6 J/(m³·K)
     def denc(*pos):
         return 1e20 if is_upper(*pos) else 5e6
 
@@ -100,12 +100,12 @@ def create():
         mesh=mesh,                # 网格对象
         porosity=0.3,             # 孔隙度
         pore_modulus=100e6,       # 孔隙模量 (Pa)
-        denc=denc,                # 密度/渗透率乘数函数
+        denc=denc,                # 体积热容分布函数
         temperature=273.15 + 3.0, # 初始温度 (K) = 3°C (更低，接近海底温度)
         p=4e6,                    # 初始压力 (Pa) = 4 MPa (更低的初始压力)
         s=get_s,                  # 初始饱和度函数
         perm=1.0e-14,             # 绝对渗透率 (m^2) ≈ 10 mD
-        dist=0.001,               # 裂隙/网格特征尺度 (m)
+        dist=0.001,               # 换热距离 (m)：取网格尺度 (0.01 m) 的 1/10
         heat_cond=heat_cond,      # 热导率函数
         prods=[{'index': -1,      # 生产井: 连接最后一个单元
                 't': [0, 1e20],   # 从0时刻到无穷大持续生产

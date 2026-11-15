@@ -19,7 +19,7 @@
 ``FludefEdit`` / 三个容器 / 三个组合编辑器）与 ``field_edit.py``（三个字段行）曾一度
 搬进插件包 ``zmlx/scen/editors/``，同日又**搬回本子包** —— 它们是**纯控件**，不属于
 任何「包自己就是一个插件」的形态。只有它们的**文件类型注册**仍是插件的事
-（``zmlx/ui/plugins/builtin/editors.py``）。
+（``zmlx/ui/plugins/editors.py``）。
 ⚠️ 老路径 ``zmlx.ui.widgets.seepage`` / ``zmlx.ui.widget.seepage`` 仍可用（弃用垫片，
 指向本子包）。
 
@@ -85,7 +85,7 @@
 
 ⚠️ **本子包只定义控件，不挂界面**（2026-10-22 起）：文件类型的注册（``gui.open_xxx``）
 **不在本子包**，也不在 ``ui/`` 的装配层 —— 它是插件
-``zmlx/ui/plugins/builtin/editors.py`` 的 ``setup_file_types()`` 完成的。类上**没有**
+``zmlx/ui/plugins/editors.py`` 的 ``setup_file_types()`` 完成的。类上**没有**
 ``setup_ui``，模块里也**没有** ``setup_ui.py``。
 
 依赖方向：本子包可以 import 上层的 ``widgets/plt.py``（``MatplotWidget``）、
@@ -97,7 +97,7 @@
 在第 3 层 —— 那是从 ``widgets/seepage.py`` 时代就有的越界，记录在 ``AGENTS.md`` §4.6。
 用到的只是 ``list_fludefs`` / ``get_dt`` 等 getter/setter，本属模型侧。
 
-⚠️ 已有多个名字被其它控件复用：插件 ``plugins/builtin/editors.py`` 用 ``NumpyAlgs`` 与
+⚠️ 已有多个名字被其它控件复用：插件 ``plugins/editors.py`` 用 ``NumpyAlgs`` 与
 ``ArrayEdit`` / ``XyEdit`` / ``XyzEdit`` / ``Interp1Edit`` / ``Interp2Edit`` / ``SeepageEdit`` /
 ``FludefEdit``。改本包的公开名字时先搜那里。
 
@@ -106,7 +106,7 @@
 ``Label`` ……），编辑器全部集中在本子包。
 
 ⚠️ **不转发 ``setup_ui``**（2026-10-22 起）：注册文件类型属于「把控件挂到界面上」的
-装配动作，已整体搬进插件 ``zmlx/ui/plugins/builtin/editors.py``。本包只定义控件 ——
+装配动作，已整体搬进插件 ``zmlx/ui/plugins/editors.py``。本包只定义控件 ——
 装配层在上、控件层在下，反向 import 会倒置分层。
 
 Modified by DeepSeek, 2026-10-21: 由单文件 ``editors.py`` 拆成子包（文件名与类一一对应）
@@ -140,7 +140,7 @@ from zmlx.ui.widgets.editors.object_edit import (
 # 单浮点数编辑器（自己持有值）
 from zmlx.ui.widgets.editors.float_edit import Dial, Slider
 
-# 渗流相关的控件（2026-10-22 起回到本子包；只被插件 plugins/builtin/editors.py 注册）
+# 渗流相关的控件（2026-10-22 起回到本子包；只被插件 plugins/editors.py 注册）
 from zmlx.ui.widgets.editors.field_edit import (
     FloatFieldEdit, IntFieldEdit, TextFieldEdit)
 from zmlx.ui.widgets.editors.seepage_edit import (
@@ -154,7 +154,7 @@ from zmlx.ui.widgets.editors.seepage_edit import (
 )
 
 # ⚠️ 本包**不**转发 ``setup_ui``（2026-10-22 起）：注册文件类型属于「把控件挂到界面上」的
-#    装配动作，在插件 ``zmlx/ui/plugins/builtin/editors.py`` 里。本包只定义控件 ——
+#    装配动作，在插件 ``zmlx/ui/plugins/editors.py`` 里。本包只定义控件 ——
 #    装配层在上、控件层在下，反向 import 会倒置分层。
 
 # ⚠️ 以下三个名字**不是**本子包的控件，但旧 ``editors.py`` 里 ``import *`` 会一并导出它们，

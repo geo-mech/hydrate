@@ -35,14 +35,14 @@
 ⚠️ **命令名 ``show_feedback`` 不能改** —— 它被至少三处按**名字**引用：
 
 1. ``setups/readme_browser.py`` 的「新建Issue」链接；
-2. ``plugins/builtin/user_admin.py`` 的「反馈」按钮；
+2. ``plugins/user_admin.py`` 的「反馈」按钮；
 3. ``scen/gui_bridge`` 与 ``scen/ai_assistant`` 把它列进**黑名单**
    （「会往开发者邮箱发东西」）—— 那也是按名字排除的。
 
 ⚠️ **``is_enabled`` 写成 ``not gui.is_running()``**：原实现是 ``not_running()``
 （闭包住 ``self.is_running()``）。搬出 ``MainWindow`` 后没有 ``self`` 了，改用
 ``gui.is_running()`` —— ``MainWindow`` 的公开方法本来就会被自动注册成同名命令，
-所以两者**是同一个函数**，语义完全一致。这是 ``plugins/builtin/user_admin.py``
+所以两者**是同一个函数**，语义完全一致。这是 ``plugins/user_admin.py``
 早就在用的写法。
 
 下面是控件本身的说明
@@ -467,11 +467,11 @@ class FeedbackTool(QtWidgets.QWidget):
         #
         # ⚠️ **走 GUI 命令而不是直接 import 那个控件类**：``gui.show_feedbacks_view()``
         #    正是菜单「帮助 → 用户 → 反馈记录」执行的那一句（登记在插件
-        #    ``plugins/builtin/user_admin.py`` 的 ``setup_ui`` 里，菜单项的 ``slot``
+        #    ``plugins/user_admin.py`` 的 ``setup_ui`` 里，菜单项的 ``slot``
         #    就是它）。这样「怎么打开 / 开在哪 / 复用已有标签页」全部由那一个函数
         #    决定，本控件不重复实现一遍；而且与 ``license_button`` /
         #    ``readme_browser`` 里 ``gui.show_reg_tool()`` 的写法**完全一致**。
-        #    ⚠️ 若改成直接 ``FeedbacksView(...)``（现住 ``plugins/builtin/user_admin.py``）
+        #    ⚠️ 若改成直接 ``FeedbacksView(...)``（现住 ``plugins/user_admin.py``）
         #    自己造一个窗口，就会绕过 ``get_widget`` 的「已开则切过去」逻辑，
         #    点两次会出现两个页面。
         #

@@ -207,7 +207,7 @@ def create():
         p=get_p,
         s=get_s,
         perm=get_k,
-        # dist=1.0, # 单元内部，假设流体和固体没有充分接触的，导热的距离
+        # dist=1.0,  # 换热距离：模拟流体与固体接触不充分的情况
         heat_cond=heat_cond,
         prods=[{'index': mesh.cell_number - 1,
                 't': [0, 1e20], 'p': [3e6, 3e6]}]

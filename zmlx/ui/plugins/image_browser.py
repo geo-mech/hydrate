@@ -1936,7 +1936,7 @@ def setup_ui():
 def test_1():
     """直接运行本文件时的自测：浏览 ``sys.argv[1]`` 或当前工作路径下的图片。
 
-    直接跑：``python zmlx/ui/plugins/builtin/image_browser.py [目录]``
+    直接跑：``python zmlx/ui/plugins/image_browser.py [目录]``
 
     ⚠️ 这里**只**造控件来测「相册浏览」本身，不调 ``setup_ui()``（那样会把菜单挂进
     一个没有主窗口的进程里）。要验「菜单 / 命令」那一侧，按 ``../AGENTS.md`` 的验收

@@ -1,12 +1,17 @@
 # ** desc = '与test_01相同的静力问题（左侧固定、右侧向下面力1e3N），改用zmlx.fem.xy高级API建模，避免手动计算刚度矩阵'
 # ** highlight = '#fdae61'
+# ** has_option = True
+# ** caption = '有限元静力（高级 API）'
+# ** icon = 'matplotlib'
+# ** tip = '填参数后计算：xy.create_dyn 一行建好模型，左侧固定、右侧受向下载荷'
 #
 # 【详细说明】
-# 本案例与test_01.py模拟相同的物理问题（3m × 1m矩形弹性体，左侧固定，右侧受到向下的面力），
+# 本案例与test_01.py模拟相同的物理问题（矩形弹性体，左侧固定，右侧受到向下的面力），
 # 但采用不同的实现方式：使用zmlx.fem.xy模块的高级API（xy.create_dyn）来创建动力学模型，
 # 避免了手动设置单元属性和计算刚度矩阵的步骤，使代码更加简洁。
 #
-# 展示了zmlx.fem.xy模块的使用方法，该模块封装了常见的二维弹性力学建模流程。
+# 可调参数：
+# 全部参数都是 main 的命名参数，默认值只此一份。常用的是：尺寸 / 网格 / 材料 / 载荷。
 
 from zmlx import *
 from zmlx.fem import xy
@@ -15,53 +20,113 @@ from zmlx.plt import add_tricontourf
 from zmlx.plt.on_figure import add_axes2
 
 
-def main():
-    """
-    主函数：创建网格、组装模型、施加边界条件和载荷、求解并可视化。
+def hint(options):
+    """给出网格尺寸与载荷（纯提示，不参与计算）.
 
-    通过xy.create_dyn一行代码即可完成单元刚度计算和系统组装，
-    与test_01.py中手动调用compute_face_stiff2和FemAlg.create2的方式形成对比。
+    Args:
+        options: 参数字典（至少含 ``x_max`` / ``y_max`` / ``nx`` / ``ny`` /
+            ``load`` / ``load_dir``）。
+
+    Returns:
+        str: 一行提示；参数不合法时返回空串。
     """
-    # 定义矩形区域的边界 [m]
-    X_MIN = 0
-    X_MAX = 3
-    Y_MIN = 0
-    Y_MAX = 1
+    try:
+        x_max = float(options['x_max'])
+        y_max = float(options['y_max'])
+        nx = int(options['nx'])
+        ny = int(options['ny'])
+    except (KeyError, TypeError, ValueError):
+        return ''
+    if x_max <= 0 or y_max <= 0 or nx <= 0 or ny <= 0:
+        return ''
+    return (f'单元尺寸约 {x_max / nx:.3g} × {y_max / ny:.3g} m；'
+            f'右侧载荷 {float(options["load"]):g} N（{options["load_dir"]}）')
+
+
+def main(x_max=3.0, y_max=1.0, nx=30, ny=10,
+         ym=1.0e9, mu=0.2, den=1000.0, thickness=1.0,
+         load=1.0e3, load_dir='down', logger=print):
+    """
+    主函数：使用xy.create_dyn创建模型，施加边界条件和载荷、求解并可视化。
+
+    Args:
+        x_max: 矩形长度，m。
+        y_max: 矩形高度，m。
+        nx: x 方向网格划分数。
+        ny: y 方向网格划分数。
+        ym: 杨氏模量，Pa。
+        mu: 泊松比。
+        den: 密度，kg/m³。
+        thickness: 厚度，m。
+        load: 右侧边界的总载荷，N。
+        load_dir: 载荷方向：'down' / 'up' / 'left' / 'right'。
+        logger: 打印函数，传 None 则不打印（参数界面就是这么调的）。
+
+    Options:
+        x_max: label=矩形长度; unit=m; group=几何; range=0.1~100
+        y_max: label=矩形高度; unit=m; group=几何; range=0.1~100
+        nx: label=x 网格数; group=网格; range=2~300
+        ny: label=y 网格数; group=网格; range=2~300
+        ym: label=杨氏模量; unit=Pa; group=材料; style=log; range=1e5~1e12
+        mu: label=泊松比; group=材料; range=0~0.49
+        den: label=密度; unit=kg/m³; group=材料; range=100~10000
+        thickness: label=厚度; unit=m; group=材料; range=0.01~10
+        load: label=右侧载荷; unit=N; group=载荷; style=log; range=1~1e9
+        load_dir: label=载荷方向; group=载荷
+
+    Raises:
+        ValueError: 任一参数越界。
+    """
+    # ── 参数校验（不靠 assert：-O 会把它去掉）──────────────────────
+    if x_max <= 0 or y_max <= 0:
+        raise ValueError(f'几何尺寸必须为正，实际 {x_max}, {y_max}')
+    if nx < 2 or ny < 2:
+        raise ValueError(f'网格数必须 >= 2，实际 {nx}, {ny}')
+    if ym <= 0 or den <= 0 or thickness <= 0:
+        raise ValueError('材料参数必须为正')
+    if not 0.0 <= mu < 0.5:
+        raise ValueError(f'泊松比必须在 [0, 0.5)，实际 {mu}')
+    if load == 0:
+        raise ValueError('载荷不能为 0')
+    if load_dir not in ('down', 'up', 'left', 'right'):
+        raise ValueError(f'载荷方向必须是 down/up/left/right，实际 {load_dir!r}')
+
+    nx, ny = int(nx), int(ny)
+    sign = {'down': -1.0, 'up': 1.0, 'left': -1.0, 'right': 1.0}[load_dir]
+    dof = 1 if load_dir in ('down', 'up') else 0
 
     # 生成结构化三角形网格
-    mesh = layered_triangles(X_MIN, X_MAX, 30, Y_MIN, Y_MAX, 10, as_mesh=True)
+    mesh = layered_triangles(0.0, x_max, nx, 0.0, y_max, ny, as_mesh=True)
 
     # 获取面的数量，用于创建材料属性列表
     face_n = mesh.face_number
 
-    # 使用xy.create_dyn高级API创建动力学系统
-    # 该函数内部自动完成：单元刚度计算、质量矩阵组装、系统初始化
+    # 使用xy.create_dyn高级API创建动力学系统（自动完成刚度计算与组装）
     model = xy.create_dyn(
-        mesh=mesh, face_ym=[1.0e9] * face_n, face_mu=[0.2] * face_n,
-        face_density=[1000.0] * face_n,
-        face_thickness=[1.0] * face_n
+        mesh=mesh, face_ym=[ym] * face_n, face_mu=[mu] * face_n,
+        face_density=[den] * face_n,
+        face_thickness=[thickness] * face_n
     )
 
-    # 施加边界条件和载荷（与test_01.py相同）
+    # 施加边界条件和载荷
     for i in range(mesh.node_number):
         x = mesh.get_node(i).pos[0]
-        if x < 0.01:  # 对于左侧的所有node，增大质量，确保位置不变（固定边界）
+        if x < 0.01:  # 左侧固定（质量放大）
             model.set_mass(i * 2, model.get_mass(i * 2) * 1.0e20)
             model.set_mass(i * 2 + 1, model.get_mass(i * 2 + 1) * 1.0e20)
-        if x > 2.99:  # 对于右侧的node，添加一个纵向（y方向）向下的压力
-            f = model.get_p2f(i * 2 + 1)
-            f.c -= 1e3
+        if x > x_max - 0.01:  # 右侧载荷
+            f = model.get_p2f(i * 2 + dof)
+            f.c += sign * load
 
-    # 执行一个时间步的静态求解（不指定solver时使用默认求解器）
+    # 执行一个时间步的静态求解
     model.iterate(dt=1)
 
-    def on_figure(fig):
-        """
-        绘制位移场云图的回调函数。
+    if logger is not None:
+        logger(f'{nx} × {ny} 网格（{x_max:g} × {y_max:g} m），'
+               f'E = {ym:g} Pa，右侧载荷 {load:g} N（{load_dir}）。')
 
-        Args:
-            fig: matplotlib图形对象
-        """
+    def on_figure(fig):
+        """绘制位移场云图的回调函数。"""
         dx = [model.get_pos(i * 2) for i in range(mesh.node_number)]
         dy = [model.get_pos(i * 2 + 1) for i in range(mesh.node_number)]
         vx = [mesh.get_node(i).pos[0] for i in range(mesh.node_number)]
@@ -74,7 +139,7 @@ def main():
         add_axes2(*args, dy, cbar=dict(label='dy/m'), title='y位移', index=2, **kwds)
         fig.tight_layout()
 
-    plot(on_figure, gui_mode=True)
+    plot(on_figure, caption='位移场')
 
 
 if __name__ == '__main__':

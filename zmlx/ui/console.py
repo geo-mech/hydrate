@@ -36,8 +36,9 @@
 信号（都在 GUI 线程被处理）
 --------------------------
 - ``sig_kernel_started`` / ``sig_kernel_done`` —— 起止。``sig_done`` 由 ConsoleThread
-  发出、连到 :meth:`Console.__kernel_exited`（GUI 线程的槽），``post_task`` 就在那里跑：
-  **任务抛异常也会执行**，所以「回写按钮 / 状态栏」应当放这里。
+  发出、连到 :meth:`Console.__kernel_exited`（GUI 线程的槽），``post_task`` 就在那里跑；
+  普通 Exception / ``SystemExit`` 也会走到。``on_cleanup`` 更晚一步执行，且任务被拒绝时
+  在 ``start_func`` 内立即执行 —— 详见 :meth:`start_func`。
 - ``sig_kernel_err`` —— 异常，打印到 stderr（界面里显示成红字）。
 - ``sig_refresh`` —— 让主窗口刷新状态。它同时会刷新**当前标签页**（版本按钮借它显示
   「运行中 / 已暂停」）—— 这就是「内核一结束，插件页会自动重扫」的来源。
@@ -87,19 +88,35 @@ class ConsoleThread(QtCore.QThread):
         self.code = code
         self.result = None
         self.post_task = None
+        self.on_cleanup = None
         self.text_end = None
         self.time_beg = None
 
     def run(self):
-        """在线程中执行代码，捕获 KeyboardInterrupt 和通用异常。"""
-        if self.code is not None:
-            try:
-                self.result = self.code()
-            except KeyboardInterrupt:
-                print('KeyboardInterrupt')
-            except Exception as err:
-                self.sig_err.emit(f'{err}')
-        self.sig_done.emit()
+        """在线程中执行代码，捕获 KeyboardInterrupt 和通用异常。
+
+        ⚠️ ``sig_done`` 放在 ``finally`` 里：即使任务抛出 ``SystemExit`` 等
+        ``BaseException``，也要让 GUI 线程收到「线程已结束」的通知；否则
+        ``Console.thread`` 会永远非空（控制台一直显示运行中）。
+
+        ⚠️ ``SystemExit`` **在这里被截住**，只作为错误报告，不会让 PyQt 的
+        未捕获异常钩子退出整个进程 —— 否则 ``post_task`` 根本没有机会执行。
+        任务里想关闭程序请调 ``gui.close()``，不要依赖 ``sys.exit()``。
+        """
+        try:
+            if self.code is not None:
+                try:
+                    self.result = self.code()
+                except KeyboardInterrupt:
+                    print('KeyboardInterrupt')
+                except Exception as err:
+                    self.sig_err.emit(f'{err}')
+                except SystemExit as err:
+                    self.sig_err.emit(f'SystemExit: {err.code}')
+                except BaseException as err:
+                    self.sig_err.emit(f'{type(err).__name__}: {err}')
+        finally:
+            self.sig_done.emit()
 
 
 class Console(QtCore.QObject):
@@ -166,28 +183,119 @@ class Console(QtCore.QObject):
 
     def start_func(
             self, code, text_beg=None, text_end=None,
-            post_task=None, file=None, name=None, add_history=True):
+            post_task=None, file=None, name=None, add_history=True,
+            on_cleanup=None):
+        """启动一个控制台任务（**只能在 GUI 线程调用；单任务、不排队**）.
+
+        这是界面上唯一允许运行长任务的入口：创建一个 :class:`ConsoleThread`，
+        记到 ``self.thread``，然后在内核线程里执行 ``code``。
+
+        Args:
+            code: 要执行的内容：
+                - 可调用对象（函数 / 闭包）：在**内核线程**里调用；
+                - :class:`CodeFile`：读取文件后执行其中的源码；
+                - ``str``：直接作为 Python 源码 ``exec``；
+                - ``None``：只清掉「最后一次运行」的历史（``add_history=True``
+                  时），不启动任务。
+            text_beg: 启动提示，蓝色打印到控制台；``None`` 不打印。
+            text_end: 结束提示；``CodeFile`` 会统一改成 ``'Done'``；``None`` 不打印。
+            post_task: **任务完成后的收尾回调**（无参数，**在 GUI 线程执行**）。
+                只在任务**已被接受**时登记：正常结束、普通异常、``SystemExit``
+                等都会走到这里；被拒绝（忙 / 文件不存在 / ``code=None``）不会执行。
+                适合恢复按钮 / 状态栏。
+            file: 记录用的文件名（只影响提示与运行历史）；同时写入
+                ``app_data.space['__file__']``。
+            name: 记录用的 ``__name__``；同时写入 ``app_data.space['__name__']``。
+            add_history: 是否记进「运行历史」（默认 ``True``）；临时加载等传
+                ``False``。
+            on_cleanup: **必然执行**的清理回调（无参数，GUI 线程，最多一次）。
+                与 ``post_task`` 的区别：
+                - 任务被接受：任务结束（含异常 / ``SystemExit``）后执行，顺序是
+                  ``post_task`` → ``on_cleanup``；
+                - 任务未被接受（忙 / ``CodeFile`` 不存在 / ``code=None``）：
+                  **立即执行**（此时别的任务可能还在跑）；
+                - 线程启动失败：也会执行。
+                ⚠️ 因此它**必须能处理「任务根本没跑」**的情形，不要假设结果 /
+                控件状态属于本次任务。回调抛异常只打印，不会向外传播。
+                ⚠️ 进程被强杀 / 事件循环先退出 / ``start_func`` 自身在参数准备
+                阶段抛异常时，任何 Python 回调都无法保证执行。
+
+        Returns:
+            None: **没有返回值，也不表示启动成功**。忙 / 文件不存在时只是
+            ``play_error()`` 响一声或直接返回；不会抛「忙」异常，也不会返回
+            ``False``。调用方若关心是否真的跑起来，应在调用前判
+            :meth:`is_running`，调用后也可再检查一次（注意瞬间完成的任务可能
+            已经结束）。
+
+        Raises:
+            正常路径不抛异常；``QThread.start()`` 等底层失败可能抛出，
+            此时 ``post_task`` / ``on_cleanup`` 仍会经过收尾路径执行。
+
+        ⚠️ **线程约束**：必须在 **GUI（Qt 主）线程**调用 —— 本方法会创建
+        ``QThread``、连接信号、改 ``self.thread``。``gui.start(...)`` 会先派发
+        到 GUI 线程；**直接**调用 ``Console.start_func`` /
+        ``MainWindow.start_func`` 不会派发，从内核 / 后台线程直接调是未定义行为。
+
+        ⚠️ **单任务、不排队**：``self.thread`` 是唯一槽位。已有任务时本方法只
+        ``play_error()`` 响一声就返回，请求被**静默丢弃**（不排队、不抛异常），
+        ``post_task`` 不会执行；``on_cleanup`` 仍会立即执行。
+
+        ⚠️ ``post_task`` / ``on_cleanup`` 被调用时 ``self.thread`` **已经置为
+        ``None``**（``is_running()`` 为 ``False``），``sig_kernel_done`` /
+        ``sig_refresh`` 也已发出；此时可以安全地恢复按钮 / 刷新状态栏。
+
+        ⚠️ **``post_task`` 只对「已接受」的任务执行**。以下情况不会调用它：
+        - ``code is None``：只清历史，直接返回；
+        - 控制台正忙（``is_running()``）：请求被丢弃；
+        - ``CodeFile`` 指向的文件不存在：丢弃并清掉「最后一次」历史；
+        - 窗口关闭或事件循环在 ``sig_done`` 被处理前退出；
+        - 任务被 ``QThread.terminate()`` 强杀且 ``finished`` 未送达。
+
+        这些「未接受 / 无法收尾」的情形，如果传了 ``on_cleanup``，会在
+        ``start_func`` 返回前（被拒绝）或线程结束兜底路径里执行。
         """
-        启动方程，注意，这个函数的调用不支持多线程（务必再主线程中调用）
-        """
+        cleanup_done = False
+
+        def _cleanup_once():
+            """执行 on_cleanup（最多一次；异常只打印）."""
+            nonlocal cleanup_done
+            if cleanup_done:
+                return
+            cleanup_done = True
+            if callable(on_cleanup):
+                try:
+                    on_cleanup()
+                except Exception as err:
+                    print(err, file=sys.stderr)
+
         if code is None:  # 清除最后一次调用的信息
-            if add_history:
-                add_exec_history(None)
+            try:
+                if add_history:
+                    add_exec_history(None)
+            finally:
+                _cleanup_once()
             return
 
         if self.is_running():
-            play_error()
+            try:
+                play_error()
+            finally:
+                _cleanup_once()
             return
 
         if add_history:
             add_exec_history(dict(
                 code=code, text_beg=text_beg, text_end=text_end,
-                post_task=post_task, file=file, name=name, add_history=add_history))
+                post_task=post_task, file=file, name=name, add_history=add_history,
+                on_cleanup=on_cleanup))
 
         if isinstance(code, CodeFile):  # 此时，执行脚本文件
             if not code.exists():
-                if add_history:
-                    add_exec_history(None)
+                try:
+                    if add_history:
+                        add_exec_history(None)
+                finally:
+                    _cleanup_once()
                 return
             file = code.abs_path()
             code = code.get_text()
@@ -209,8 +317,12 @@ class Console(QtCore.QObject):
             self.thread = ConsoleThread(code)
 
         self.thread.post_task = post_task
+        self.thread.on_cleanup = _cleanup_once
         self.thread.text_end = text_end
         self.thread.sig_done.connect(self.__kernel_exited)
+        # 兜底：任务抛 SystemExit 等 BaseException 时 ConsoleThread.run 没发
+        # sig_done；QThread.finished 仍会发出，保证控制台能收尾、post_task 能执行。
+        self.thread.finished.connect(self.__kernel_exited)
         self.thread.sig_err.connect(self.__kernel_err)
         priority = load_priority()
         if text_beg is not None:
@@ -220,7 +332,12 @@ class Console(QtCore.QObject):
         self.thread.time_beg = timeit.default_timer()
         self.set_stop(False)
         self.set_pause(False)
-        self.thread.start(priority_value(priority))
+        try:
+            self.thread.start(priority_value(priority))
+        except Exception:
+            # 线程没启动成功：同样走一次收尾，避免 self.thread 永远非空、按钮永远灰着
+            self.__kernel_exited()
+            raise
         self.sig_kernel_started.emit()
         self.sig_refresh.emit()
 
@@ -231,9 +348,24 @@ class Console(QtCore.QObject):
             self.start_func(**last_history)
 
     def __kernel_exited(self):
-        """内核线程完成后的回调：获取结果，打印耗时，执行善后任务。"""
-        if self.thread is not None:
-            self.result = self.thread.result  # 首先，要获得结果
+        """内核线程完成后的回调：获取结果，打印耗时，执行善后任务.
+
+        ⚠️ 有**两条触发路径**：``ConsoleThread.sig_done``（正常）与
+        ``QThread.finished``（兜底：即使任务抛出 ``SystemExit`` 等没有发
+        ``sig_done`` 的 ``BaseException``，线程结束时也会走到这里）。
+        ``self.thread`` 是「只处理一次」的闸门：第一次进来就置 ``None``。
+
+        ⚠️ ``post_task`` 放在 ``finally`` 里：即使前面的状态复位 / 信号处理
+        抛异常，也会尝试执行它；它自己抛异常则只打印，不影响控制台收尾。
+        """
+        thread = self.thread
+        if thread is None:
+            return
+        self.thread = None  # 先清槽位：重入 / 二条信号路径都只会处理一次
+        post_task = thread.post_task
+        on_cleanup = thread.on_cleanup
+        try:
+            self.result = thread.result  # 首先，要获得结果
 
             self.set_stop(False)
             self.set_pause(False)
@@ -248,27 +380,30 @@ class Console(QtCore.QObject):
                     parent.get_output_widget().flush_pending()
             except Exception as err:
                 print(err, file=sys.stderr)
-            if self.thread.text_end is not None:
+            if thread.text_end is not None:
                 # 与 Start 同一角色（系统提示），用同一个蓝
-                print(f'\033[34m{self.thread.text_end}\033[0m')
+                print(f'\033[34m{thread.text_end}\033[0m')
 
             time_end = timeit.default_timer()
-            if self.thread.time_beg is not None and time_end is not None:
-                t = time2str(time_end - self.thread.time_beg)
+            if thread.time_beg is not None and time_end is not None:
+                t = time2str(time_end - thread.time_beg)
                 # 蓝色（ANSI 34）：浅色主题下深蓝、暗色主题下浅蓝（见 OutputWidget 的 _Ansi）
                 print(f'\033[34mTime used = {t}\033[0m\n')
 
-            post_task = self.thread.post_task
-            self.thread = None  # 到此未知，线程结束
-
             self.sig_kernel_done.emit()
             self.sig_refresh.emit()
-
-            try:  # 完成了所有的工作，再执行善后
+        finally:
+            try:
                 if callable(post_task):
                     post_task()
             except Exception as err:
                 print(err, file=sys.stderr)
+            finally:
+                if callable(on_cleanup):
+                    try:
+                        on_cleanup()
+                    except Exception as err:
+                        print(err, file=sys.stderr)
 
     def __kernel_err(self, err):
         """内核线程异常回调：记录错误信息。"""

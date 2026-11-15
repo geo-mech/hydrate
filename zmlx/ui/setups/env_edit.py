@@ -208,7 +208,7 @@ def _env_override(key):
 def _blend(color_a, color_b, ratio):
     """把两种颜色按比例混合（``ratio=0`` 全取 a，``1`` 全取 b）。
 
-    与 ``plugins/builtin/user_admin.py`` 的同名做法一致：只在调色板内部混合，
+    与 ``plugins/user_admin.py`` 的同名做法一致：只在调色板内部混合，
     不引入任何写死的色值 —— 亮色 / 暗色主题因此自动跟随。
 
     Args:

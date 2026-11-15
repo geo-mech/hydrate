@@ -12,8 +12,8 @@
 调用方，分处两个包::
 
     zmlx/ui/tabs/license_register.py     登录表单：绑定状态、机器码、答复耗时
-    zmlx/ui/plugins/builtin/user_admin.py  查询记录页：表单初值（已绑定的邮箱）
-    zmlx/ui/plugins/builtin/user_admin.py 反馈记录页：同上
+    zmlx/ui/plugins/user_admin.py  查询记录页：表单初值（已绑定的邮箱）
+    zmlx/ui/plugins/user_admin.py 反馈记录页：同上
     zmlx/ui/tabs/about.py                「关于」页：管理员权限判定
     zmlx/ui/widget/license_button.py     状态栏：这一格该显示哪句话
 

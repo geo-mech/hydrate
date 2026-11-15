@@ -18,13 +18,14 @@
 2. **自动发现**（只扫一次，见下）：:func:`zmlx.system.app_data.get_paths` 及
    ``zmlx.scen`` 目录下，**每个目录只找一层子目录**里的标准文件名。新发现的文件会
    并入名单并记上 ``*``，下次启动**不再扫描**；
-3. **本包的 ``builtin/`` 子目录**下的 ``.py``（``__init__.py`` 除外）—— 这是「随包分发的
-   内置插件」的位置，界面「设置 → 插件」里默认启用的「图片浏览」「样式表」就在那里。
+3. **本包目录**下**不以 ``_`` 开头**的 ``.py`` —— 这是「随包分发的内置插件」的位置，
+   界面「设置 → 插件」里默认启用的「图片浏览」「样式表」就在那里。
 
-⚠️ **2026-10-19 起内置插件下沉到 ``builtin/``**（此前与机制文件同目录，靠「文件名不以
-``_`` 开头」区分）。原判据是隐式的：往 ``plugins/`` 丢任何 ``.py`` 都会被启动时执行；
-现在「是不是插件」由**所在目录**回答，``plugins/`` 本身只剩机制（``__init__`` / ``_alg`` /
-``_registry``），加内部辅助模块不必再靠下划线约定兜着。
+⚠️ **2026-11-10 起内置插件回到本包目录**（2026-10-19 ~ 2026-11-10 之间住在 ``builtin/``
+子目录里）。判据回到「**文件名是否以 ``_`` 开头**」：``_`` 开头的是内部实现
+（``__init__`` / ``_alg`` / ``_registry`` …），其余 ``.py`` 一律是插件。⚠️ 因此**不要**
+往本包目录丢不以 ``_`` 开头的临时脚本 / 实验文件 / 单测 —— 它们会在启动时被 ``exec``
+执行；这类文件请以 ``_`` 开头，或放到本包之外。
 
 ⚠️ 与旧实现的差别：旧实现**每次启动**都扫遍 ``sys.path`` 的全部一级子目录
 （实测 360 个目录、14 ms），而结果**不写进任何清单** —— 于是自动发现的插件在
@@ -103,40 +104,30 @@ def _path(*args):
     return os.path.join(os.path.dirname(__file__), *args)
 
 
-#: 内置插件所在的子目录（相对本包）。见 :func:`_package_files`。
-_BUILTIN = 'builtin'
-
-
-def _builtin_path(*args):
-    """``builtin/`` 子目录下的路径（内置插件都放这里）."""
-    return _path(_BUILTIN, *args)
-
-
 def _package_files():
-    """``builtin/`` 目录里随包分发的内置插件.
+    """本包目录里随包分发的内置插件.
 
-    规则：**目录即语义** —— ``builtin/`` 下的 ``.py``（``__init__.py`` 除外）**一律**
-    是插件。不再需要任何文件名约定。
+    规则：**``_`` 前缀即语义**（2026-11-10 起）—— 本包目录下**不以 ``_`` 开头**的
+    ``.py`` **一律**是插件；``__init__.py`` / ``_alg.py`` / ``_registry.py`` 都以下划线
+    开头，因此自动排除，不需要逐个点名。
 
-    ⚠️ 早先的写法是「本包目录下的 ``.py``、不以 ``_`` 开头即插件」，那是一条**隐式**
-    判据：往 ``plugins/`` 放一个临时脚本 / 实验文件 / 单测，它就会在每次启动时被
-    ``exec`` 执行，而作者以为自己只是在旁边放了个文件。改成「内部实现在上一层、
-    插件在本层」之后，放错位置的代价从「静默执行」降到「不会被执行」。
-
-    ⚠️ 因此**不要**往 ``builtin/`` 放工具模块：它会被当成插件。工具放上一层并以
-    ``_`` 开头（``_`` 前缀是「内部实现」的既有约定，与执行判据无关）。
+    ⚠️ **2026-10-19 ~ 2026-11-10 之间插件住在 ``builtin/`` 子目录**，靠「所在目录」
+    区分机制与插件。现在回到本包目录（少一级目录、查看更清晰），判据也回到文件名 ——
+    于是**放错位置的代价又变回「静默执行」**：往本包目录丢一个不以 ``_`` 开头的临时
+    脚本 / 实验文件 / 单测，它就会在每次启动时被 ``exec``。这类文件请以 ``_`` 开头，
+    或放到本包之外。
 
     Returns:
         list[str]: 内置插件的绝对路径（按文件名排序）。
     """
     files = []
-    folder = _builtin_path()
+    folder = _path()
     try:
         for name in sorted(os.listdir(folder)):
             if not name.endswith('.py'):
                 continue
-            if name == '__init__.py':
-                continue  # 本目录的包说明，不是插件
+            if name.startswith('_'):
+                continue  # 内部实现 / 包标记，不是插件
             files.append(os.path.join(folder, name))
     except OSError as err:
         warn(f'读取内置插件目录失败：{err}', stacklevel=2)
@@ -270,7 +261,8 @@ def _scan_once():
     """首次调用时：迁移旧数据 + 把「尚未进名单的标准插件」自动并入名单.
 
     ⚠️ 迁移分两种，缺一不可：① 旧实现（``zml_gui_setup_files`` + 浮点 rank）的记录；
-    ② **内置插件从 ``plugins/`` 搬到 ``plugins/builtin/`` 之后的路径改写**（见
+    ② **内置插件目录变动之后的路径改写**（2026-10-19 曾下沉到 ``plugins/builtin/``、
+    2026-11-10 又回到本包目录，见
     :func:`zmlx.ui.plugins._registry.migrate_builtin_paths`）。不做 ② 的话，名单里
     指向旧路径的记录会因为"文件不存在"被跳过，用户曾经手动打开过的彩蛋会**静默**
     退回默认关闭。
@@ -299,16 +291,19 @@ def _scan_once():
 
 
 def _is_builtin(path):
-    """这个插件是不是**随包分发的内置插件**（就在 ``builtin/`` 目录里）.
+    """这个插件是不是**随包分发的内置插件**（就在本包目录里、且不以 ``_`` 开头）.
 
     Args:
         path: 插件文件路径。
 
     Returns:
-        bool: 在 ``zmlx/ui/plugins/builtin/`` 目录里返回 True。
+        bool: 在 ``zmlx/ui/plugins/`` 目录里、且文件名不以 ``_`` 开头时返回 True。
     """
     folder = _norm(os.path.dirname(os.path.abspath(path)))
-    return folder == _norm(os.path.abspath(_builtin_path()))
+    if folder != _norm(os.path.dirname(os.path.abspath(__file__))):
+        return False
+    name = os.path.basename(path)
+    return name.endswith('.py') and not name.startswith('_')
 
 
 def is_standard(path):
@@ -316,7 +311,7 @@ def is_standard(path):
 
     「自动」包括两类 —— 它们的共同点是**没人手动加它**：
 
-    1. **内置插件**：随包分发在 ``zmlx/ui/plugins/builtin/`` 目录里（``_is_builtin``）；
+    1. **内置插件**：随包分发在本包目录里（不以 ``_`` 开头的 ``.py``，见 ``_is_builtin``）；
     2. **自动发现**：目录扫描找到、并入名单时记了 ``*``（``_registry`` 的标记）。
 
     只有用户通过 :func:`add_file`（或「设置 → 插件」的「添加」）登记进来的才算
@@ -1108,6 +1103,17 @@ def test_1():
         path, flags = _registry._Text.split_path(text)
         assert path == 'C:\\a\\b\\zml_plugin.py', path
         assert flags == ['*', 'high', 'disabled'], flags
+
+        # 「自动发现的残留」也能移除（2026-11-06）：判据是**文件还在不在**
+        _registry.set_entries([])
+        assert _registry.merge([made[2]], standard=True) == 1
+        assert _registry.is_standard(made[2]) is True
+        assert remove_file(made[2]) is False   # 文件还在：移了下次扫描又会发现它
+        assert len(_registry.get_entries()) == 1
+        os.remove(made[2])                     # 文件被删 ⇒ 这条记录成了残留
+        assert remove_file(made[2]) is True    # 残留可以移除（否则永远占一行）
+        assert len(_registry.get_entries()) == 0
+        assert remove_file(made[2]) is False   # 已经不在名单里了
         print('test_1 passed.')
     finally:
         _registry.set_entries(original)

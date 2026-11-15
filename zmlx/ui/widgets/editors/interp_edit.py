@@ -4,7 +4,7 @@
 真正可编辑的数据是 ``self.data``（``Interp1`` / ``Interp2``），``get_data()`` 返回它。
 
 Modified by Claude, 2026-08-12
-Modified by DeepSeek, 2026-10-22: 注册移到插件 ``zmlx/ui/plugins/builtin/editors.py``
+Modified by DeepSeek, 2026-10-22: 注册移到插件 ``zmlx/ui/plugins/editors.py``
 Modified by DeepSeek, 2026-10-22: 「转化为均匀间隔的数据」补重绘与 ``sig_changed``
 """
 

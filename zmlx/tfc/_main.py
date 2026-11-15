@@ -1131,8 +1131,8 @@ def set_model(
         model (Seepage): Seepage 模型对象
         porosity: 孔隙度；
         pore_modulus: 空隙的刚度，单位Pa；正常取值在100MPa到1000MPa之间；
-        denc: 土体的密度，单位kg/m^3；
-                假设土体密度2000kg/m^3，比热1000，denc取值就是2.0e6；
+        denc: 土体的体积热容（密度×比热），单位 J/(m^3·K)；
+                假设土体密度2000kg/m^3，比热1000，denc取值就是2.0e6 J/(m^3·K)；
         dist: 一个单元包含土体和流体两个部分，dist是土体和流体换热的距离。
                 这个值越大，换热就越慢。如果希望土体和流体的温度非常接近，
                 就可以把dist设置得比较小。一般，可以设置为网格大小的几分之一；
@@ -1336,7 +1336,8 @@ def set_cell_ini(cell: Seepage.Cell, ca_mc, ca_t, fa_t, fa_c, pos=None, vol=1.0,
         vol (float, optional): Cell的体积，默认为1.0。
         porosity (float, optional): 孔隙度，默认为0.1。
         pore_modulus (float, optional): 孔隙模量，默认为1000e6。
-        denc (float, optional): 密度和比热的乘积，默认为1.0e6。
+        denc (float, optional): 密度和比热的乘积（体积热容），
+            单位 J/(m^3·K)，默认为1.0e6。
         temperature (float, optional): 温度，默认为280.0。
         p (float, optional): 压力，默认为1.0。
         s (list or None, optional): 饱和度数组，默认为None。
@@ -1436,8 +1437,8 @@ def set_cell(
         vol: 单元格的体积，可选参数
         porosity: 孔隙度，默认值为0.1
         pore_modulus: 孔隙模量，默认值为1000e6
-        denc: 密度，默认值为1.0e6
-        dist: 距离，默认值为0.1
+        denc: 体积热容（密度×比热），单位 J/(m^3·K)，默认值为1.0e6
+        dist: 换热距离，单位 m，默认值为0.1；这个值越大，换热就越慢
         temperature: 温度，默认值为280.0
         p: 压力，默认值为1.0
         s: 饱和度，可选参数
@@ -1449,7 +1450,7 @@ def set_cell(
     Returns:
         None
 
-    该函数通过设置单元格的位置、体积、孔隙度、孔隙模量、密度、距离、温度、压力、饱和度等属性，
+    该函数通过设置单元格的位置、体积、孔隙度、孔隙模量、体积热容、换热距离、温度、压力、饱和度等属性，
     来初始化单元格的状态。
     """
     assert isinstance(cell, Seepage.Cell)

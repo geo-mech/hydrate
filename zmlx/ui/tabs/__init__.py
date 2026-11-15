@@ -21,12 +21,12 @@
 `StyleSheetEdit` / `SolverSelector` / `TimerView` / `CwdView` / `TabDetailView` /
 `AppPathEdit`）。为了不让老路径断掉，它们仍可由本包按名字取用 —— 由末尾的
 ``__getattr__`` **惰性转发**到插件模块（本包是兼容层）。**新代码**请直接写
-``from zmlx.ui.plugins.builtin.<插件> import <类>``，或改用 ``gui.show_xxx()``。
+``from zmlx.ui.plugins.<插件> import <类>``，或改用 ``gui.show_xxx()``。
 
 Modified by DeepSeek, 2026-10-22: 搬进插件的 9 个控件补回包级**惰性**转发
     （`__getattr__` / `__dir__`），老路径 `from zmlx.ui.tabs import X` 不再失效
 Modified by DeepSeek, 2026-10-31: `CheckCountView` 随插件并入
-    `plugins/builtin/user_admin.py`（原 `check_count_view.py` 删除、**不留垫片**，
+    `plugins/user_admin.py`（原 `check_count_view.py` 删除、**不留垫片**，
     **不补**惰性转发）；`UserAdminView` / `CheckCountView` / `FeedbacksView` 同一批搬走（均不留垫片）；
     `MessageEdit` / `MemView` 搬去 ``setups/``（也不是转发）
 """
@@ -38,9 +38,9 @@ Modified by DeepSeek, 2026-10-31: `CheckCountView` 随插件并入
 #    新代码请写 ``from zmlx.ui.setups.about import About``，
 #    或直接用 ``gui.show_about()``。
 # ⚠️ ``CheckCountView`` 2026-10-31 **不再在这里**：控件随 `gui.show_check_count_view`
-#    并入插件 ``plugins/builtin/user_admin.py``，原 ``check_count_view.py`` 删除、
+#    并入插件 ``plugins/user_admin.py``，原 ``check_count_view.py`` 删除、
 #    **不留垫片**（包级 `__getattr__` 也**没有**它的转发）。
-#    新代码请写 ``from zmlx.ui.plugins.builtin.user_admin import CheckCountView``，
+#    新代码请写 ``from zmlx.ui.plugins.user_admin import CheckCountView``，
 #    或直接用 ``gui.show_check_count_view()``。
 # ⚠️ ``CodeHistoryView`` 2026-10-31 **不再在这里**：脚本执行历史控件连同命令
 #    `gui.show_code_history` 一起搬进 ``setups/code_history_view.py``（它被控制台与代码
@@ -48,9 +48,10 @@ Modified by DeepSeek, 2026-10-31: `CheckCountView` 随插件并入
 #    （包级 `__getattr__` 也**没有**它的转发）。
 #    新代码请写 ``from zmlx.ui.setups.code_history_view import CodeHistoryView``，
 #    或直接用 ``gui.show_code_history(folder=...)``。
-# ⚠️ ``DemoView`` 2026-10-22 **不再静态转发**：它随 `show_demo` 整体并入插件
-#    ``plugins/builtin/demo_menu.py``（只有那个插件在用）。新代码请写
-#    ``from zmlx.ui.plugins.builtin.demo_menu import DemoView``；
+# ⚠️ ``DemoView`` 2026-10-22 **不再静态转发**：它随 `show_demo` 整体并入插件；
+#    2026-11-10 又随「示例浏览」并入 ``zmlx.scen.demo_center``；2026-11-11 起在
+#    ``zmlx.scen.demo_center.demo_view``（原 ``panel.py`` 改名）。新代码请写
+#    ``from zmlx.scen.demo_center.demo_view import DemoView``；
 #    老路径 ``from zmlx.ui.tabs import DemoView`` 仍可用（见末尾 ``__getattr__``）。
 # ⚠️ ``EnvEdit`` 2026-10-31 **不再在这里**：「设置 → 系统」整块（控件 + 菜单项
 #    + 命令 ``gui.show_env_edit``）搬进 ``setups/env_edit.py``（它改的是**全局配置**、
@@ -65,13 +66,13 @@ Modified by DeepSeek, 2026-10-31: `CheckCountView` 随插件并入
 #    新代码请写 ``from zmlx.ui.setups.feedback_tool import FeedbackTool``，
 #    或直接用 ``gui.show_feedback(text=...)``。
 # ⚠️ ``FeedbacksView`` 2026-10-31 **不再在这里**：控件随 `gui.show_feedbacks_view`
-#    并入插件 ``plugins/builtin/user_admin.py``，原 ``feedbacks_view.py`` 与它的离线
+#    并入插件 ``plugins/user_admin.py``，原 ``feedbacks_view.py`` 与它的离线
 #    自测 ``_test_feedbacks_view.py`` 一并删除、**不留垫片**（包级 `__getattr__`
 #    也**没有**它的转发）。新代码请写
-#    ``from zmlx.ui.plugins.builtin.user_admin import FeedbacksView``，
+#    ``from zmlx.ui.plugins.user_admin import FeedbacksView``，
 #    或直接用 ``gui.show_feedbacks_view()``。
 # ⚠️ ``Fn2Widget`` 2026-10-22 **不再静态转发**：它随 `show_fn2` 整体并入插件
-#    ``plugins/builtin/fn2_view.py``；新代码请从插件模块导入，
+#    ``plugins/fn2_view.py``；新代码请从插件模块导入，
 #    老路径 ``from zmlx.ui.tabs import Fn2Widget`` 仍可用（末尾惰性转发）。
 # ⚠️ ``GuiIteratorEdit`` 2026-10-31 **不再在这里**：「设置 → 迭代器」整块（控件 +
 #    菜单项 + 命令 ``gui.show_gui_iter``）搬进 ``setups/gui_iter_edit.py``（这一页
@@ -97,9 +98,9 @@ from zmlx.ui.tabs.img import ImageView
 #    新代码请写 ``from zmlx.ui.setups.message import MessageEdit``，
 #    或直接用 ``gui.show_messages()``。
 # ⚠️ ``OutputHistoryView`` 2026-10-31 **不再在这里**：控制台输出历史控件连同命令\n#    `gui.show_output_history` 一起搬进 ``setups/output_history_view.py``（它与\n#    ``code_history_view`` 是同一条链，被控制台右键菜单按命令名调用），原模块删除、\n#    **不留垫片**（包级 `__getattr__` 也**没有**它的转发）。\n#    新代码请写 ``from zmlx.ui.setups.output_history_view import OutputHistoryView``，\n#    或直接用 ``gui.show_output_history()``。\n# ⚠️ ``TimerView`` / ``CwdView`` / ``TabDetailView`` / ``AppPathEdit`` 2026-10-22 随
-#    ``show_*`` 并入插件 ``plugins/builtin/viewers.py``；包级老路径仍可用（末尾惰性转发）。
+#    ``show_*`` 并入插件 ``plugins/viewers.py``；包级老路径仍可用（末尾惰性转发）。
 # ⚠️ ``PgConsole`` 2026-10-22 **不再静态转发**：它随 `show_pg_console` 并入插件
-#    ``plugins/builtin/pg_console.py``（⚠️ 缺 pyqtgraph 时那里是 `None`）；
+#    ``plugins/pg_console.py``（⚠️ 缺 pyqtgraph 时那里是 `None`）；
 #    包级老路径仍可用（末尾惰性转发）。
 # ⚠️ ``PluginListEdit`` 2026-10-31 **不再在这里**：「设置 → 插件」整块（控件 + 菜单项
 #    + 命令 ``gui.edit_setup_files``）搬进 ``setups/plugin_list_edit.py``（它是插件机制的
@@ -115,7 +116,7 @@ from zmlx.ui.tabs.img import ImageView
 #    或直接用 ``gui.show_readme()``。
 from zmlx.ui.tabs.reg_tool import RegTool
 # ⚠️ ``SolverSelector`` 2026-10-22 **不再静态转发**：它随 ``show_solver_selector``
-#    整体并入插件 ``plugins/builtin/solver_menu.py``；包级老路径仍可用（末尾惰性转发）。
+#    整体并入插件 ``plugins/solver_menu.py``；包级老路径仍可用（末尾惰性转发）。
 # ⚠️ ``StringTable`` 2026-10-31 **不再在这里**：通用字符串表格连同命令
 #    ``gui.show_string_table`` 一起搬进 ``setups/string_table.py``（它是给插件 / scen /
 #    脚本用的通用出口，`admin_menu` 与 `ai_assistant` 按命令名调用它），
@@ -123,7 +124,7 @@ from zmlx.ui.tabs.reg_tool import RegTool
 #    新代码请写 ``from zmlx.ui.setups.string_table import StringTable``，
 #    或直接用 ``gui.show_string_table(data, caption)``。
 # ⚠️ ``StyleSheetEdit`` 2026-10-22 **不再静态转发**：它随 `show_style_sheet` 并入插件
-#    ``plugins/builtin/style_sheet_menu.py``；包级老路径仍可用（末尾惰性转发）。
+#    ``plugins/style_sheet_menu.py``；包级老路径仍可用（末尾惰性转发）。
 from zmlx.ui.tabs.text_file_edit import TextFileEdit
 
 
@@ -131,15 +132,15 @@ from zmlx.ui.tabs.text_file_edit import TextFileEdit
 #: 转发（PEP 562）。⚠️ 只有真正取用时才 import 插件模块 —— 本包在导入期就会执行，
 #: 静态 import 等于「import 一下标签页包就把插件拉起来」，还可能撞上循环导入。
 _PLUGINS = {
-    'SolverSelector': ('zmlx.ui.plugins.builtin.solver_menu', 'SolverSelector'),
-    'TimerView': ('zmlx.ui.plugins.builtin.viewers', 'TimerView'),
-    'CwdView': ('zmlx.ui.plugins.builtin.viewers', 'CwdView'),
-    'TabDetailView': ('zmlx.ui.plugins.builtin.viewers', 'TabDetailView'),
-    'AppPathEdit': ('zmlx.ui.plugins.builtin.viewers', 'AppPathEdit'),
-    'DemoView': ('zmlx.ui.plugins.builtin.demo_menu', 'DemoView'),
-    'StyleSheetEdit': ('zmlx.ui.plugins.builtin.style_sheet_menu', 'StyleSheetEdit'),
-    'Fn2Widget': ('zmlx.ui.plugins.builtin.fn2_view', 'Fn2Widget'),
-    'PgConsole': ('zmlx.ui.plugins.builtin.pg_console', 'PgConsole'),
+    'SolverSelector': ('zmlx.ui.plugins.solver_menu', 'SolverSelector'),
+    'TimerView': ('zmlx.ui.plugins.viewers', 'TimerView'),
+    'CwdView': ('zmlx.ui.plugins.viewers', 'CwdView'),
+    'TabDetailView': ('zmlx.ui.plugins.viewers', 'TabDetailView'),
+    'AppPathEdit': ('zmlx.ui.plugins.viewers', 'AppPathEdit'),
+    'DemoView': ('zmlx.scen.demo_center.demo_view', 'DemoView'),
+    'StyleSheetEdit': ('zmlx.ui.plugins.style_sheet_menu', 'StyleSheetEdit'),
+    'Fn2Widget': ('zmlx.ui.plugins.fn2_view', 'Fn2Widget'),
+    'PgConsole': ('zmlx.ui.plugins.pg_console', 'PgConsole'),
 }
 
 

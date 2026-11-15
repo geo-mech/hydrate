@@ -288,7 +288,7 @@ class _ReadMeContent(MarkdownView):
 
         链接里写的是 :attr:`GuiApi.funcs` 里的**函数名**（也就是 ``gui.xxx()`` 里的
         ``xxx``）—— 「设置 → 系统」是 ``show_env_edit``、「帮助 → 用户 → 反馈记录」
-        是 ``show_feedbacks_view``（见 ``plugins/builtin/user_admin.py`` 的
+        是 ``show_feedbacks_view``（见 ``plugins/user_admin.py`` 的
         ``gui.add_func``）。菜单项的 ``slot`` 就是它们, 所以点链接与点菜单**走同一个函数**。
 
         ⚠️ 为什么不写 ``zmlx://menu/<动作名>`` 再去 ``MainWindow.trigger``: 那样要多绕一层

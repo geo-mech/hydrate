@@ -266,7 +266,7 @@ thread is still running` / 退出码 `0xC0000409`，**不是异常**，`try/exce
 
 ⚠️ **lambda 连的槽不会被 Qt 自动断连**（lambda 没有接收者 QObject）：控件销毁后迟到结果仍会调到
 它，碰子控件即抛 `RuntimeError: wrapped C/C++ object ... has been deleted`。这类槽开头先判
-`_is_deleted(self)`（实现见 `plugins/builtin/user_admin.py`）；写成**绑定方法**则 Qt 会自动断连，更好。
+`_is_deleted(self)`（实现见 `plugins/user_admin.py`）；写成**绑定方法**则 Qt 会自动断连，更好。
 
 ### 跨线程调用 GUI
 
@@ -279,7 +279,7 @@ thread is still running` / 退出码 `0xC0000409`，**不是异常**，`try/exce
 | 只是稍后在 GUI 线程跑一下 | `gui.add_task(func)`（异步、无结果） |
 | 长任务 | `gui.start(func, post_task=...)`（**单任务**，忙时会被丢弃） |
 
-⚠️ 完整规则（单任务约束、`post_task` 在异常时也会执行、死锁禁忌、
+⚠️ 完整规则（单任务约束、`post_task` 通常执行但不保证、死锁禁忌、
 排查表）见 [`../AGENTS.md`](../AGENTS.md) §6 —— 那里是**唯一**的权威描述，本节只是入口。
 
 ### 要主窗口的能力：**转接 Qt 现成的接口**，别往 `MainWindow` 加方法
@@ -412,7 +412,7 @@ except Exception:
 ### 控件里的颜色：用图标 / 调色板，别在控件里写 `color` / `background`
 
 本程序会加载用户可编辑的 `zml_window_style.qss`，还有暗色模式；控件里一旦写死色值，要么在暗色
-下看不清，要么把用户主题盖掉（`system_state_label.py` / `tabs/license_register.py` / `plugins/builtin/user_admin.py`
+下看不清，要么把用户主题盖掉（`system_state_label.py` / `tabs/license_register.py` / `plugins/user_admin.py`
 的模块文档里各记了一遍）。**要在控件里显示一个颜色**（例如取色按钮的色块），用 `QIcon` 画：
 
 ```python
@@ -458,11 +458,11 @@ self.setIcon(QtGui.QIcon(pixmap))                     # ✅ 不受样式表 / �
 
 | 想学什么 | 看哪个文件 |
 |---|---|
-| 最小控件 + 缩放/交互 | `../tabs/img.py`（`ImageView`，QGraphicsView，滚轮缩放 + 拖拽平移）。⚠️ 2026-10-22 它一度被并入插件 `plugins/builtin/image_browser.py`，**同日已还原** —— 它由 `gui.open_image` 使用、是底层能力 |
+| 最小控件 + 缩放/交互 | `../tabs/img.py`（`ImageView`，QGraphicsView，滚轮缩放 + 拖拽平移）。⚠️ 2026-10-22 它一度被并入插件 `plugins/image_browser.py`，**同日已还原** —— 它由 `gui.open_image` 使用、是底层能力 |
 | 上下文菜单 + 状态栏提示 + 导出 | `text_browser.py`（本目录多数控件的基类） |
 | 可选依赖 + 整套回退 | `code_edit.py`（QsciScintilla → QTextEdit） |
 | 后台线程 + 信号回主线程 | `demo_view.py`（`DemoScanThread`）、`tabs/about.py`（`AboutThread`） |
-| 原生 `QPainter` 绘图（简单展示图别用 matplotlib） | `gui_iter_edit.py`、`plugins/builtin/user_admin.py` |
+| 原生 `QPainter` 绘图（简单展示图别用 matplotlib） | `gui_iter_edit.py`、`plugins/user_admin.py` |
 | `app_data` 开关 + 复选框 | `_parallel.py`（`CoreParallelEdit`）、`env_edit.py` |
 | 从**包级**路径取本目录的控件 | `from zmlx.ui.widgets import CodeEdit, CoreParallelEdit, OutputWidget, TabWidget` —— ⚠️ `CoreParallelEdit` 2026-10-31 起**也**在包级转发里了（原只能走子模块路径 `widgets._parallel`） |
 | Markdown / 可选库 / 设置键 / 右键勾选项 | `md_view.py` |

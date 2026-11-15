@@ -9,7 +9,7 @@
   用同目录 :mod:`zmlx.ui.widgets.editors.field_edit` 的行编辑器与
   :mod:`zmlx.ui.widgets.editors.interp_edit` 的插值编辑器拼成一屏；
 - ``SeepageEdit`` / ``FludefEdit``：**顶层编辑器**，各自的文件类型（``gui.open_seepage`` /
-  ``gui.open_fludef``）由插件 ``zmlx/ui/plugins/builtin/editors.py`` 注册。
+  ``gui.open_fludef``）由插件 ``zmlx/ui/plugins/editors.py`` 注册。
 
 ⚠️ 与 ``ui/widgets/editors/`` 里其它模块一致：``set_data()`` 把数据交给控件，
 ``get_data()`` 取回（这里的“数据”是**模型对象本身**，控件只是它的视图 —— 改动直接
@@ -21,14 +21,14 @@
 这里就能去掉。
 
 ⚠️ **文件类型注册不在这里**：类上没有 ``setup_ui``（2026-10-22 起），注册由插件
-``zmlx/ui/plugins/builtin/editors.py`` 调 ``gui.reg_file_type`` 完成 —— 控件子包
+``zmlx/ui/plugins/editors.py`` 调 ``gui.reg_file_type`` 完成 —— 控件子包
 导入必须保持轻量，不做挂界面的副作用。
 
 Created by Claude, 2026-08-12
 Modified by DeepSeek, 2026-10-22: 注册移到插件里的装配代码，删掉未使用的 import
 Modified by DeepSeek, 2026-10-22: 整模块搬进 ``zmlx/scen/editors/``
 Modified by DeepSeek, 2026-10-22: ``scen/editors`` 删除，随 ``field_edit`` 搬回
-    ``ui/widgets/editors/``；注册改由插件 ``plugins/builtin/editors.py`` 负责
+    ``ui/widgets/editors/``；注册改由插件 ``plugins/editors.py`` 负责
 Modified by DeepSeek, 2026-10-22: 按 ``widgets/AGENTS.md`` 补 ``test_1`` / 自测入口
 """
 

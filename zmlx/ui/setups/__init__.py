@@ -66,7 +66,7 @@ def setup_ui():
         #    不再是 ``tabs/`` 里的控件 —— 原 ``zmlx.ui.tabs.string_table`` 已删除、不留垫片。
         #    它注册命令 ``gui.show_string_table``（原先由 ``MainWindow.show_string_table``
         #    提供），是给插件 / scen / 脚本用的**通用出口**：
-        #    ``plugins/builtin/admin_menu.py``（4 处）与 ``scen/ai_assistant/action.py``
+        #    ``plugins/admin_menu.py``（4 处）与 ``scen/ai_assistant/action.py``
         #    都按命令名调它 —— 做成插件的话，那些调用方在插件关掉时就会「找不到命令」。
         from zmlx.ui.setups.string_table import setup_ui
 
@@ -184,7 +184,7 @@ def setup_ui():
         print(f"Error when setup check_license: {err}")
 
     # ⚠️ 数据编辑器的「文件类型 / 打开 / 新建」与「帮助 → 其它 → 生成测试数据」**在插件里**
-    #    ``zmlx/ui/plugins/builtin/editors.py``（2026-10-22，默认启用）：编辑器是一个可
+    #    ``zmlx/ui/plugins/editors.py``（2026-10-22，默认启用）：编辑器是一个可
     #    关闭的单元，它的装配代码也一起搬走了（原 ``setups/editors.py`` 已删，
     #    中途那个 ``zmlx/scen/editors/`` 插件包也已取消、控件退回 ``ui/widgets/editors/``）。
     #    于是「文件 → 打开 / 新建」里那 7 种类型由**插件**注册，而不是这里的常驻调用。
@@ -205,15 +205,15 @@ def setup_ui():
         print(f"Error when setup plugin_placeholders: {err}")
 
     # ⚠️ 「帮助 → 加载 → Admin功能」那一批已整体移入插件
-    #    ``plugins/builtin/admin_menu.py``（默认不加载）—— 里面多数是开发 / 调试用的入口，
+    #    ``plugins/admin_menu.py``（默认不加载）—— 里面多数是开发 / 调试用的入口，
     #    见那边的模块文档。这里不再登记。
     #
-    # ⚠️ 「设置 → 运行环境」也已移入插件 ``plugins/builtin/runtime_env.py``
+    # ⚠️ 「设置 → 运行环境」也已移入插件 ``plugins/runtime_env.py``
     #    （**2026-11-01 起默认加载**，由默认不加载改为默认启用）。
     #    它整个模块就是「控件 + 注册」，没有别处复用，所以整体搬走即可。
 
     # ⚠️ 「帮助 → 用户」整个子菜单 2026-10-31 **已全部搬进插件**
-    #    ``plugins/builtin/user_admin.py``（默认加载）——现在是**一个文件管三条菜单项**：
+    #    ``plugins/user_admin.py``（默认加载）——现在是**一个文件管三条菜单项**：
     #
     #      - 管理        gui.show_user_admin
     #      - 登录记录     gui.show_check_count_view
@@ -227,7 +227,7 @@ def setup_ui():
     #
     # ⚠️ 因此本目录不再有任何「帮助 → 用户」相关的登记 —— 只剩下面两条通用装配。
 
-    # ⚠️ 「帮助 → 架构」2026-10-31 **已搬进插件** ``plugins/builtin/architecture.py``
+    # ⚠️ 「帮助 → 架构」2026-10-31 **已搬进插件** ``plugins/architecture.py``
     #    （默认加载）：它是纯文档页，关掉它软件照常可用 ⇒ 按 §1 判据属于「可关闭的
     #    扩展」，不该占着「必加载」的位置。那里用标准的 ``setup_ui`` + ``@execute_once``，
     #    不再需要这里原来那段 ``getattr(..., 'provide_gui_setup')`` 类型探测。

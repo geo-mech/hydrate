@@ -85,7 +85,7 @@ GUI 命令                      ``gui.show_architecture()``
 
 判据是 ``setups/AGENTS.md`` §1 那一条：**关掉它，软件还能不能正常用？**
 本页是纯文档页 —— 关掉它，菜单里少一个「帮助 → 架构」，建模、求解、绘图一概不受
-影响，**能**。所以它属于「可关闭的扩展」，住 ``plugins/builtin/``，用户可以
+影响，**能**。所以它属于「可关闭的扩展」，住 ``plugins/``，用户可以
 在「设置 → 插件」里关掉。
 
 搬过来带来的三个变化（都只是形式，命令名 / 菜单项 / 控件接口一律未变）：
@@ -139,7 +139,7 @@ GUI 命令                      ``gui.show_architecture()``
 
 Created by DeepSeek, 2026-10-18
 Modified by DeepSeek, 2026-10-31: 由 ``zmlx/ui/setups/architecture.py`` 整体搬到
-    ``zmlx/ui/plugins/builtin/architecture.py``（判据：关掉它软件还能正常用 → 可关闭的
+    ``zmlx/ui/plugins/architecture.py``（判据：关掉它软件还能正常用 → 可关闭的
     扩展）。命令名 ``gui.show_architecture``、菜单项（``name='architecture'``）、
     控件公开接口均**未变**；原文件删除、**不留垫片**。``provide_gui_setup()`` 改名
     ``setup_ui()``，由 ``__name__ == '__zml_plugin__'`` 分支调起。
@@ -1568,7 +1568,7 @@ xlim / ylim / legend / grid`；图元素 `fig.subplot / axes2 / axes3 / auto_lay
 `zml_plugin.py` 与两个游戏模块放在同一个包里，默认不启用，挂「帮助 → 彩蛋」。
 其它场景只是在包根放一个 `zml_plugin.py` 当入口（`quick_look` / `frac`），实现仍在各处。
 ⚠️ 数据编辑器一度也是这种形态（`scen/editors/`），同一天取消了 —— 控件退回
-`zmlx/ui/widgets/editors/`，装配合成 `zmlx/ui/plugins/builtin/editors.py` 一个文件。
+`zmlx/ui/widgets/editors/`，装配合成 `zmlx/ui/plugins/editors.py` 一个文件。
 '''),
 
         E('gui', '图形界面（zmlx/ui/）', '''\
@@ -1623,7 +1623,7 @@ python script.py --headless     # 等效
 | `zmlx/ui/widgets/` | **底层控件**：会被别的控件当作零件用（编辑器、Markdown 视图、图表……） |
 | `zmlx/ui/tabs/` | **顶层控件**：只被打开成一个标签页，不被任何控件复用 |
 | [`zmlx/ui/setups/`](zmlx://doc/zmlx/ui/setups/) | **额外菜单动作**：新增菜单项放这里，**不动 `main.py`** |
-| [`zmlx/ui/plugins/`](zmlx://doc/zmlx/ui/plugins/) | **插件机制**（发现 / 记录状态 / 执行 `zml_plugin.py`），内置插件在 `builtin/` 子目录 —— 用户能关掉的功能放那里 |
+| [`zmlx/ui/plugins/`](zmlx://doc/zmlx/ui/plugins/) | **插件机制 + 内置插件**（发现 / 记录状态 / 执行 `zml_plugin.py`；`_` 开头的是机制，其余 `.py` 是插件）—— 用户能关掉的功能放那里 |
 
 ### 控件分两处，判据只有一条
 
@@ -1696,7 +1696,7 @@ python script.py --headless     # 等效
 
 ⚠️ 上面那张表按**真实显示顺序**写：`工作路径 → 打开 → 新建 → 脚本 → 导入 → 保存 → 导出 →
 退出`，最后才是**子菜单**「▸浏览」（``get_menu`` 让子菜单永远排在所有普通条目之后）。
-子菜单内部按**登记先后**排 —— ``builtin/`` 按文件名加载，``image_browser.py``（i）先于
+子菜单内部按**登记先后**排 —— 插件目录按文件名加载，``image_browser.py``（i）先于
 ``viewers.py``（v），所以「图片」在「工作目录」之前。
 
 ### 显示
@@ -1794,7 +1794,7 @@ python script.py --headless     # 等效
 ⚠️ **「帮助 → 加载」这一层已经空了**（2026-10-18）：原来它下面的 `Admin功能`、
 `Editors`、`Seepage功能` 三项都是「点一下才生成子菜单」，现在全部做成了**插件**。
 
-插件一被执行菜单就**当场出现**，不需要再点「加载」。当前 `plugins/builtin/` 里的：
+插件一被执行菜单就**当场出现**，不需要再点「加载」。当前 `plugins/` 里的：
 
 | 插件 | 菜单 | 默认 |
 |---|---|---|
@@ -1805,10 +1805,10 @@ python script.py --headless     # 等效
 
 ⚠️ 2026-10-22 起，原来的 `tetris` + `lianliankan` **合并成一个插件**
 `zmlx/scen/easter_eggs/`（彩蛋，默认**不启用**）：一个开关，「帮助 → 彩蛋」下两项
-（连连看 / 螺螺是方块）。它也**不在** `plugins/builtin/` 里。
+（连连看 / 螺螺是方块）。它也**不在** `plugins/` 里。
 
 ⚠️ 2026-10-22 起，原来的 `editors_menu` + `seepage_menu` **合并成一个插件**
-`builtin/editors.py`（数据编辑器，默认**启用**）：它同时注册 7 种文件类型
+`plugins/editors.py`（数据编辑器，默认**启用**）：它同时注册 7 种文件类型
 （「文件 → 打开 / 新建」）与「帮助 → 其它 → 生成测试数据」下 6 条示例数据
 （2026-10-25 由「文件 → 生成测试数据」下沉到「帮助 → 其它」下 —— 造示例是调试入口，
 不是日常的文件操作）。
@@ -2107,7 +2107,7 @@ python zmlx/scripts/write_pip_config.py  # 换成清华镜像源（下载慢时�
 | 一个**顶层**页面（只当标签页用） | `zmlx/ui/tabs/` | 判据：不被别的控件当零件用 |
 | 一个**底层**控件（会被别人嵌进去） | `zmlx/ui/widgets/` | 规范见 [`widgets/AGENTS.md`](zmlx://doc/zmlx/ui/widgets/AGENTS.md) |
 | 一个**菜单项 / 命令**（产品功能） | `zmlx/ui/setups/` | **不要改 `main.py`** |
-| 一个**菜单项 / 命令**（用户能关掉的工具 / 文档页） | `zmlx/ui/plugins/builtin/` | 第六节「插件体系」有完整对照 |
+| 一个**菜单项 / 命令**（用户能关掉的工具 / 文档页） | `zmlx/ui/plugins/` | 第六节「插件体系」有完整对照 |
 | 一个**跨线程调用** | `zmlx/ui/utils/` 里的 `GuiApi` | 不要从后台线程直接碰控件 |
 
 ### 往 `setups/` 里加菜单项的最小写法
@@ -2150,7 +2150,7 @@ def setup_ui():
 1. **命令名不能和 `MainWindow` 的公开方法撞名** —— 会被悄悄顶掉；
 2. **命令名一旦发布就不能改** —— `gui_restore` 里存的是 `gui.show_xxx()` 原文，
    重启时按原文重放（要改就照
-   [`user_admin.py`](zmlx://doc/zmlx/ui/plugins/builtin/user_admin.py) 末尾那样留旧名别名）；
+   [`user_admin.py`](zmlx://doc/zmlx/ui/plugins/user_admin.py) 末尾那样留旧名别名）；
 3. **`is_visible` 缺省会跟着 `is_enabled`** —— 想"运行中置灰"而不是"运行中消失"，
    必须显式写 `is_visible=lambda: True`；
 4. **`oper` 里不要放有副作用的动作** —— 点一次菜单就会执行一次。
@@ -2167,12 +2167,12 @@ def setup_ui():
 
 | 放哪 | 收什么 | 用户能关掉吗 |
 |---|---|---|
-| `zmlx/ui/plugins/builtin/` | **非核心功能**：工具、演示、彩蛋、文档页 | ✅ 能 |
+| `zmlx/ui/plugins/` | **非核心功能**：工具、演示、彩蛋、文档页 | ✅ 能 |
 | [`zmlx/ui/setups/`](zmlx://doc/zmlx/ui/setups/) | **产品功能**：授权查询、用户管理 | ❌ 不能 |
 
 把「授权查询」做成插件，等于允许用户关掉产品功能 —— 那是错的；反过来，把一页纯文档
 塞进「必须加载」，等于让用户没法定制自己的界面，同样是错的（**本页 2026-10-31 正是
-因此从 `setups/` 搬进了 `plugins/builtin/`**）。
+因此从 `setups/` 搬进了 `plugins/`**）。
 
 #### 插件就是一段代码，没有接口要继承
 
@@ -2235,7 +2235,7 @@ if __name__ == '__main__':
 | 位置 | 文件名 | 谁把它登记进名单 |
 |---|---|---|
 | 你的工程目录（任意搜索路径下，或 `zmlx/scen/` 的一层子目录） | `zml_plugin.py` | **首次启动自动发现**（只扫一次；之后可在「设置 → 插件」里手动添加 / 移除） |
-| `zmlx/ui/plugins/builtin/` | 任意名（但**不要**叫 `zml_plugin.py`） | **不需要登记** —— 目录即语义，除 `__init__.py` 外每个 `.py` 都是插件 |
+| `zmlx/ui/plugins/` | 任意名（**不要**叫 `zml_plugin.py`，也**不要**以 `_` 开头 —— 那是机制） | **不需要登记** —— `_` 前缀即语义：`_` 开头的是机制，其余每个 `.py` 都是插件 |
 
 执行时机：界面启动时 `main.py` 在控制台内核线程里调 `plugins.load_all()`，
 把**启用**的插件在各自**独立命名空间**里逐个 `exec`。
@@ -2261,7 +2261,7 @@ if __name__ == '__main__':
 
 1. **把注册代码整段放进 `if __name__ == '__main__':`** —— 机制执行时 `__name__` 是
    `'__zml_plugin__'`，那段**不会执行**，表现为「勾上了、菜单却没出现」且不报错；
-2. **往 `plugins/builtin/` 放工具模块** —— 会被当成插件执行。工具放上一层并以 `_` 开头；
+2. **往 `plugins/` 放工具模块** —— 会被当成插件执行。工具放上一层并以 `_` 开头；
 3. **插件文件不是 UTF-8** —— 读取按 UTF-8，读不出即记为失败（其余插件照常执行）；
 4. **改了插件文件名却忘了路径迁移** —— 名单里存的是**绝对路径**，旧记录会被当「文件缺失」
    静默跳过，用户勾开过的插件悄悄退回默认状态。
@@ -4119,7 +4119,7 @@ def setup_ui():
 # ======================================================================
 
 def test_1():
-    """直接运行本文件时的自测：``python zmlx/ui/plugins/builtin/architecture.py``.
+    """直接运行本文件时的自测：``python zmlx/ui/plugins/architecture.py``.
 
     ⚠️ 这里**只**造控件来测「架构页」本身，不调 ``setup_ui()``（那样会把菜单挂进
     一个没有主窗口的进程里）。要验「菜单 / 命令」那一侧，按 ``../AGENTS.md`` 的验收

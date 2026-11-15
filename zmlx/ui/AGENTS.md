@@ -19,7 +19,7 @@
 
 ```python
 from zmlx.ui.tabs.about import About                       # ✅ 子模块路径（默认这样写）
-from zmlx.ui.plugins.builtin.image_browser import ImageBrowser  # ✅
+from zmlx.ui.plugins.image_browser import ImageBrowser  # ✅
 from zmlx.ui.tabs import About                             # ❌ 新元素不要靠这条
 ```
 
@@ -36,7 +36,7 @@ from zmlx.ui.tabs import About                             # ❌ 新元素不要
 **它会不会被别的控件当子控件用**，与「有没有被 `__init__` 转发」**无关**。
 `ImageBrowser` 就是现成范例：它是顶层控件、**已挂菜单**，也**没有**进 `tabs/__init__.py`。
 ⚠️ 2026-10-30 起它连 `tabs/` 都不在了 —— 控件与入口一起住进
-`plugins/builtin/image_browser.py`（只服务那一个可关闭的插件 ⇒ 按 `plugins/AGENTS.md`
+`plugins/image_browser.py`（只服务那一个可关闭的插件 ⇒ 按 `plugins/AGENTS.md`
 §0.2「独立、完整」并入）。**它的归属变了，但「不转发」这条规矩没变**。
 
 ## 2. 那什么时候才转发
@@ -67,7 +67,7 @@ from zmlx.ui.tabs import About                             # ❌ 新元素不要
 | 关掉它，软件还能不能正常用？ | 放哪 |
 |---|---|
 | **不能** | [`setups/`](setups/)（必加载） |
-| **能** | 插件：[`plugins/builtin/`](plugins/AGENTS.md) 或 `scen/<包>/zml_plugin.py` |
+| **能** | 插件：[`plugins/`](plugins/AGENTS.md) 或 `scen/<包>/zml_plugin.py` |
 
 ⚠️ 两者**运行环境几乎完全一样**（都在 `__console_kernel` 里、console 线程、`MainWindow`
 构造之后、都走 `gui.xxx`）—— 唯一的分界线就是上面那个「能不能关」，不是「重不重要」。
@@ -101,13 +101,13 @@ def setup_ui():
 `try/except` 风格加一段调用（那里是**唯一**需要登记的地方 —— 那不算「转发公共 API」，
 而是「让装配层知道有这个 setup」，正是 `setups` 的用途）。
 
-⚠️ **三个必须注意的点**（都是真踩过的，细节见 `plugins/builtin/image_browser.py` 的模块文档）：
+⚠️ **三个必须注意的点**（都是真踩过的，细节见 `plugins/image_browser.py` 的模块文档）：
 
 1. **命令名要与 `MainWindow` 的方法名不撞车** —— `__init_gui_api` 会把主窗口的**所有公开
    方法自动注册**进命令表，撞名会把那个方法悄悄顶掉；
 2. **命令名一旦发布就不能改** —— 标签页状态里存的就是 `gui.show_xxx()` 这串原文，
    重启时按原文重放（`gui_restore`）。要改就得照
-   [`plugins/builtin/user_admin.py`](plugins/builtin/user_admin.py) 末尾那样留旧名别名；
+   [`plugins/user_admin.py`](plugins/user_admin.py) 末尾那样留旧名别名；
 3. **`oper` 里不要放有副作用的动作** —— `get_widget` 每次调用都会跑到它（点菜单也不例外），
    放个 `refresh()` 就等于「点一次菜单重扫一次」。
 
@@ -121,7 +121,7 @@ def setup_ui():
 | `ui/tabs/__init__.py` | 静态转发 27 个顶层控件中的一部分 | ⚠️ 同为**兼容层**；**新控件不要加进去**（`ImageBrowser` 就没加） |
 | `ui/utils/__init__.py` | 转发需要 Qt 的基础设施 | 见该文件 docstring：「三条转发」与「两条不转发」 |
 | `ui/setups/*` | **不**转发 | 靠 `setups/__init__.py` 的 `setup_ui()` 登记 |
-| [`ui/plugins/`](plugins/AGENTS.md) | **不**转发 | 机制（`_alg` / `_registry`）不对外暴露；`builtin/` 里的插件由启动时 `exec` 加载，不走 `import`。加插件的规范见 [`plugins/AGENTS.md`](plugins/AGENTS.md) |
+| [`ui/plugins/`](plugins/AGENTS.md) | **不**转发 | 机制（`_alg` / `_registry`）不对外暴露；`_` 开头的是机制、其余 `.py` 是插件，由启动时 `exec` 加载，不走 `import`。加插件的规范见 [`plugins/AGENTS.md`](plugins/AGENTS.md) |
 
 ## 5. 历史
 
@@ -131,12 +131,12 @@ def setup_ui():
   共 44 个模块 + 包级名字），导入即发 `DeprecationWarning`，**2027-10-16 删除**。
   ⚠️ 这也让「哪里是兼容层」变得一眼可见：**整个 `widget/` 就是**。
 - **2026-10-16**：确立本约定「**新增界面元素默认不在 `__init__` 转发**」。
-  同日 `ImageBrowser` 挂菜单时即按此办：挂载点 `plugins/builtin/image_browser.py` 按子模块
+  同日 `ImageBrowser` 挂菜单时即按此办：挂载点 `plugins/image_browser.py` 按子模块
   路径导入 `zmlx.ui.tabs.image_browser.ImageBrowser`，**没有**动 `tabs/__init__.py`。
   此前 `widgets/AGENTS.md` §2「注册」一节写的是相反的规则（「想让
   `from zmlx.ui.widget import XxxView` 可用就追加一行 import」），已改为指向本文件。
 - **2026-10-30**：`ImageBrowser` 连同它的 `tabs/image_browser.py` **整体并入插件**
-  `plugins/builtin/image_browser.py`，原文件删除、**不留垫片**（已核实全仓与外部工作区
+  `plugins/image_browser.py`，原文件删除、**不留垫片**（已核实全仓与外部工作区
   都没有别处 import 它）。⚠️ 这条不影响 §1 的规矩，反而印证它：控件「归 `tabs/`」从来
   不是「不转发」的对立面 —— 归属看顶层性，转发看是否需要不断老路径，与住址无关。
 
@@ -294,11 +294,15 @@ if self.is_running():
 2. **不能在任务体里再 `gui.start`**（自嵌套）：要么被丢弃，要么把外层顶掉。
    要串行就在**同一个** `func` 里顺序写。
 3. **「跑完再做」用 `post_task`**，不要再 `start` 一个。`post_task` 由
-   `Console.__kernel_exited`（GUI 线程的槽）调用，**即使任务抛了异常也会执行** ——
-   这正是「回写按钮/状态栏」应该待的地方。
-4. `gui.start` 应**在 GUI 线程调用**（`Console.start_func` 的 docstring 明说
-   「不支持多线程」）：它要建 `QThread`、连信号、改 `self.thread`。在控件的槽里直接调，
-   或从后台线程用 `gui.call(lambda: gui.start(...))` 转一手。
+   `Console.__kernel_exited`（GUI 线程的槽）调用；普通 `Exception`、`SystemExit`
+   等通常也会执行，但**只对已接受的任务**执行（忙时丢弃 / 文件不存在 / `code=None`
+   不执行，详见 `Console.start_func`）。所以它是「恢复按钮 / 状态栏」的地方。
+   需要「任务没启动也要执行」的清理，用 `gui.start(..., on_cleanup=...)`：
+   它在被拒绝时立即执行、任务结束时（`post_task` 之后）也执行，最多一次。
+4. **`Console.start_func` 必须在 GUI 线程调用**（它要建 `QThread`、连信号、改
+   `self.thread`）；`gui.start(...)` 会先派发到 GUI 线程，所以**从后台线程调
+   `gui.start` 是安全的**。直接调 `Console.start_func` / `MainWindow.start_func`
+   不会派发 —— 那种写法才必须在 GUI 线程。
 5. 界面侧的配套：`操作 → 运行` 的 `is_enabled` 就是 `not is_running()`；暂停/继续/停止
    也都按 `is_running()` 开关（见 `main.py` 的 `console_exec` / `console_pause` …）。
 6. **「多个短/中任务并发」不归本节管** —— 单槽位只约束「长任务」。要并行跑几个短任务，
@@ -535,7 +539,7 @@ cancel_all(wait=0.2)    # 立刻叫停；返回「没能停下来」的个数
 | 用途 | **一个**长任务（仿真、脚本） | **多个**短/中任务并发 |
 | 排队 | 单槽位，忙时**丢弃**（§6.3） | 默认不限并发；超 `max_threads` **抛错**，不静默丢 |
 | 暂停/停止 | 工具栏按钮 + `gui.break_point()` | ❌ 不参与；只能协作取消 + 放弃 |
-| 完成回调 | `post_task`（GUI 线程，异常也执行） | `on_done`（默认回投 GUI 线程） |
+| 完成回调 | `post_task`（GUI 线程；只对已接受的任务执行，普通异常 / `SystemExit` 通常执行）；`on_cleanup`（必然执行，含被拒绝 / 启动失败） | `on_done`（默认回投 GUI 线程） |
 | 线程类型 | `QThread`（内核线程） | daemon `threading.Thread` |
 
 ⚠️ **判断口诀**：需要「暂停/继续/停止」⇒ `gui.start`；只是「并行做完再回写界面」⇒

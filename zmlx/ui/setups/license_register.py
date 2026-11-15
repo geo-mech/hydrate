@@ -415,7 +415,7 @@ class _ProfileBox:
     按widget/AGENTS.md §2「模块级内容」：模块级只留 import / 类定义 / ``test_1()``
     / 主入口，所以新增的常量与工具函数一律收进类里。⚠️ 模块里那几个老的模块级
     函数（:func:`is_sent` / :func:`find_field` …）**本次不动** —— 它们已被
-    ``about`` / ``license_button`` / ``plugins/builtin/user_admin``
+    ``about`` / ``license_button`` / ``plugins/user_admin``
     四个模块 import 走，改名会牵动一片，且与本功能无关。
     """
 
@@ -1812,7 +1812,7 @@ class LicenseRegister(QtWidgets.QWidget):
         no = QtWidgets.QMessageBox.StandardButton.No
         box.setStandardButtons(yes | no)
         # ⚠️ 改按钮文字而不是用 addButton(text, role)：StandardButton 是本项目
-        #    已经在用的那一套（见 plugins/builtin/style_sheet_menu.py 的「恢复默认」），
+        #    已经在用的那一套（见 plugins/style_sheet_menu.py 的「恢复默认」），
         #    ButtonRole 反而没有先例。
         box.button(yes).setText(_Logout.BUTTON)
         box.button(no).setText('取消')
@@ -2964,7 +2964,7 @@ class LicenseRegister(QtWidgets.QWidget):
         # ★ 「在这台电脑上退出」：除了「空闲 + 有硬件码」，还**要求当前没有
         #   计算在跑** —— 退出会让本机立刻变成未登录，而正在跑的迭代下一步就会
         #   报「未登录」并反复弹本窗口，那种打扰没有意义（见 :meth:`logout`）。
-        #   ⚠️ 判据用 ``gui.is_running()``（与 plugins/builtin/user_admin.py 里
+        #   ⚠️ 判据用 ``gui.is_running()``（与 plugins/user_admin.py 里
         #   「查询」类菜单项同一条）：主窗口的 not_running 是它内部的闭包，这里拿不到。
         self.logout_button.setEnabled(
             idle and has_machine and not self._is_running())

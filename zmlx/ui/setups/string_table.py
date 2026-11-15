@@ -13,7 +13,7 @@
 判据是 ``setups/AGENTS.md`` §1 那条：**关掉它，软件还能不能正常用？**
 
 - ``gui.show_string_table`` 是一个**通用的「把一堆字符串丢进表格窗口看」的出口**，
-  被**插件**与 **scen** 直接调用：``plugins/builtin/admin_menu.py``（4 处：命令列表 /
+  被**插件**与 **scen** 直接调用：``plugins/admin_menu.py``（4 处：命令列表 /
   Action 列表 / 运行日志 / 系统路径）与 ``scen/ai_assistant/action.py``。
   做成插件的话，关掉它这些调用方就会报「找不到命令」。
 - 它也不只是「被装配层打开成页面的顶层控件」：入口带**参数**（``data`` / ``caption`` /

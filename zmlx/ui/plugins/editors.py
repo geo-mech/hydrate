@@ -36,12 +36,12 @@
 ``zmlx/scen/editors/__init__.py + _setup.py + zml_plugin.py``  本文件（原先的插件包已删除）
 ======================  ========================================================
 
-⚠️ 为什么回到 ``plugins/builtin/``：「可关掉的功能，它的代码也应当能一起关掉」仍然成立 ——
+⚠️ 为什么回到 ``plugins/``：「可关掉的功能，它的代码也应当能一起关掉」仍然成立 ——
 本文件**就是**那段可关掉的代码。原先它按「包自己就是一个插件」的形态住进
 ``zmlx/scen/editors/``（里面还带着三个控件模块），但控件本身并不属于 ``scen`` ——
 它们是 `ui/widgets/editors/` 的普通编辑器（``seepage_edit`` / ``field_edit`` 本来就是纯控件，
 ``seepage_edit`` 只额外依赖 ``zmlx.tfc``）。于是把控件退回 ``ui/widgets/editors/``、
-把装配（原先的 ``_setup.py`` + ``zml_plugin.py``）合成这**一个**文件放进 ``builtin/``，
+把装配（原先的 ``_setup.py`` + ``zml_plugin.py``）合成这**一个**文件放进插件目录，
 两者各自回到该在的地方。
 
 ⚠️ 旧名单记录（``scen/editors/zml_plugin.py``）由
@@ -52,7 +52,7 @@
 **常驻**的，与插件无关；现在它跟着本插件走。**这是有意的**：编辑器整体就是一个可关闭
 的单元。代价：禁用后 ``gui.open_seepage`` 等命令不再存在（见 ``ui/ReadMe.md``）。
 
-Created by DeepSeek, 2026-10-22: 由 ``ui/plugins/builtin/editors_menu.py`` +
+Created by DeepSeek, 2026-10-22: 由 ``ui/plugins/editors_menu.py`` +
     ``seepage_menu.py`` + ``ui/setups/editors.py`` 合并而成
 Modified by DeepSeek, 2026-10-22: 与 ``zmlx/scen/editors/`` 的 ``_setup.py`` +
     ``zml_plugin.py`` 再合成这一个文件；控件退回 ``ui/widgets/editors/``

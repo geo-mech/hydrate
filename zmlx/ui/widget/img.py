@@ -1,12 +1,12 @@
-"""旧模块名（兼容层，**已弃用**）：``img`` -> :mod:`zmlx.ui.plugins.builtin.image_browser`.
+"""旧模块名（兼容层，**已弃用**）：``img`` -> :mod:`zmlx.ui.plugins.image_browser`.
 
 ⚠️ **本模块只是一层转发**，真正的实现（``ImageView``）现在在插件
-``zmlx/ui/plugins/builtin/image_browser.py`` 里 —— 本文件除了下面那几行 import / 别名
+``zmlx/ui/plugins/image_browser.py`` 里 —— 本文件除了下面那几行 import / 别名
 不该再有任何内容。
 
 ⚠️⚠️ **本转发层将于 2027-10-16 删除**（2026-10-16 起弃用，保留一年）。导入本模块时
 会发出 :class:`DeprecationWarning`。**新代码请写**
-``from zmlx.ui.plugins.builtin.image_browser import ImageView``
+``from zmlx.ui.plugins.image_browser import ImageView``
 （⚠️ 那是**插件内部**的路径，正常业务代码根本不需要直接造 ``ImageView`` ——
 开图片请调 ``gui.open_image(...)``）。
 
@@ -30,7 +30,7 @@
 Created by DeepSeek, 2026-10-16
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
-Modified by DeepSeek, 2026-10-22: 目标改为插件 ``plugins/builtin/image_browser.py`` ——
+Modified by DeepSeek, 2026-10-22: 目标改为插件 ``plugins/image_browser.py`` ——
     ``ImageView`` 随 ``open_image`` 并入了「图片浏览」插件
 """
 from zmlx.system import warn

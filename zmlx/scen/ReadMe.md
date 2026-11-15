@@ -25,6 +25,7 @@
 | `rkt/` | 否 | Reaktoro 化学热力学基准测试/教程 |
 | `quick_look/` | 否 | 2D 单相流压力快速评估 |
 | `uv_equilibrium/` | 否 | 气-水固定体积-内能（UV）平衡计算 |
+| `demo_center/` | 是 | **示例中心（插件包，默认加载）**：右侧栏的示例面板（列表 / 说明 / 运行 / 打开代码）+ 通用参数界面，挂在「帮助 → 示例」 |
 | `easter_eggs/` | 否 | **彩蛋（插件包）**：连连看 + 螺螺是方块，挂在「帮助 → 彩蛋」 |
 
 ---
@@ -74,6 +75,29 @@
 - 位置：`zmlx/scen/uv_equilibrium/`
 - 功能：气-水两相系统的固定体积-内能（UV）平衡计算
 
+### demo_center/ — 示例中心（插件包）
+- 位置：`zmlx/scen/demo_center/`
+- 功能：**示例的唯一入口** —— 右侧栏的示例面板（搜索 + 「最近运行 / 全部示例」列表 + 说明 +
+  运行 / 打开界面 / 打开代码 / 打开目录）+ **通用参数界面**。2026-11-10 起默认加载；
+  原来的领域卡片墙 `view.py` 删除，原「示例浏览」插件（`ui/plugins/demo_menu.py`）
+  整体并入本包（面板在 `demo_view.py`）。
+- 打开：菜单「帮助 → 示例」或命令 `gui.show_demo()`；参数界面走面板上的「打开界面」按钮
+  或命令 `gui.show_demo_view(file)`。画结果图用 `gui.demo_plot(file, kernel, ...)`
+  （参数同 `gui.plot`，界面已打开时画在它自己的标签页里；内部用
+  `demo_param_view.get_demo_view` 查找，不注册成 gui 命令）。旧的
+  `gui.show_demo_center()` 已随新包删除，不留别名。
+- **参数界面**：demo 顶部声明了 `# ** has_option = True` 的示例，面板上就多一个「打开界面」
+  按钮（目前是 `flow_1ph/two_cells`、`flow_1ph/convection`、`flow_1ph/cylinder` 与
+  `flow_1ph/diffusion1`）—— 有没有按钮、标题、图标、悬停提示全靠 demo 文件自己的元数据，
+  **不用改插件代码**；通用界面 `DemoParamView` 由 demo 文件驱动：读 `# ** has_option` + 入口函数
+  签名生成参数表，可选 `draw_sketch` / `hint`；命令只有一条 `gui.show_demo_view(file)`
+  （所有界面共用，不再按示例单发 `gui.show_demo_xxx()`）。界面只负责参数 / 示意图 / 脚本；
+  点「开始计算」后，脚本用自己原本的 `plot(...)` 把图开到**中间**的标签页。
+- 文件：`zml_plugin.py`（入口/装配；默认启用）、`demo_view.py`（示例面板 + `show_demo`）、
+  `cases.py`（参数界面登记：读 demo 元数据）、`demo_param_view.py`（通用参数界面）、
+  `demo_opts.py`（自动参数表）、`param_edit.py`（通用参数编辑器）、`ReadMe.md`、`AGENTS.md`
+- 详见 [`demo_center/ReadMe.md`](demo_center/ReadMe.md)
+
 ### easter_eggs/ — 彩蛋游戏（插件包）
 - 位置：`zmlx/scen/easter_eggs/`
 - 功能：两个彩蛋游戏，作为**一个可关闭的插件**（默认**不启用**）挂在「帮助 → 彩蛋」
@@ -81,7 +105,7 @@
 - 命令：`gui.show_lianliankan()` / `gui.show_tetris()`
 - ⚠️ **一个子包、一个入口、两个模块**：两个游戏各自完全自含（约 190 / 215 KB），而一个目录
   只能有一个 `zml_plugin.py` —— 所以「设置 → 插件」里一行（彩蛋），菜单里两项
-- ⚠️ 2026-10-22 由 `ui/plugins/builtin/tetris.py` + `lianliankan.py` 合并而来；旧名单记录自动改写
+- ⚠️ 2026-10-22 由 `ui/plugins/tetris.py` + `lianliankan.py` 合并而来；旧名单记录自动改写
 - 详见 [`easter_eggs/ReadMe.md`](easter_eggs/ReadMe.md)
 
 ---

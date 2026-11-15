@@ -28,7 +28,7 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 Modified by DeepSeek, 2026-10-21: 目标改为 ``zmlx.ui.widgets.editors``；去掉 ``setup_ui``
     （已合并进 ``editors.setup_ui``），转发链多一跳弃用垫片
 Modified by DeepSeek, 2026-10-22: ``setup_ui`` 最终落在插件
-    ``zmlx/ui/plugins/builtin/editors.py``
+    ``zmlx/ui/plugins/editors.py``
 Modified by DeepSeek, 2026-10-22: 目标一度改为 ``zmlx.scen.editors``，同日插件包取消、
     目标改回 ``zmlx.ui.widgets.editors``
 """

@@ -33,7 +33,7 @@ class TabWidget(QtWidgets.QTabWidget):
             menu.addAction(
                 create_action(self, '关闭所有', slot=self.close_all_tabs))
             # ⚠️ 「列出标签」（``gui.show_tab_details``）2026-10-22 起由插件
-            #    ``plugins/builtin/viewers.py`` 提供；插件被禁用时由
+            #    ``plugins/viewers.py`` 提供；插件被禁用时由
             #    ``setups/plugin_placeholders.py`` 的**占位**顶上（只打印提示）。
             #    这里仍按命令存在性决定要不要加这一项 —— 菜单项点了要「开标签页」，
             #    给一条只会打印提示的菜单项没有意义。
@@ -132,7 +132,7 @@ class TabWidget(QtWidgets.QTabWidget):
         ⚠️ **契约是「摘引用」而不是「等待」**：钩子里只清引用，**绝不要 ``wait()``** ——
         同步等 60 秒会把「关标签」这件本该瞬间完成的事变成冻结界面。控件销毁后 Qt 会自动
         断开绑定方法的信号连接，迟到结果被安全丢弃（lambda 连的槽除外，见
-        ``plugins/builtin/user_admin.py`` 的 ``_is_deleted``）。
+        ``plugins/user_admin.py`` 的 ``_is_deleted``）。
 
         ⚠️ 钩子自身出错也不能阻断关闭流程（否则控件会关不掉），只打印出来。
         没定义这个方法的控件行为不变。

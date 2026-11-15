@@ -1,5 +1,668 @@
 # CHANGELOG
 
+## v1.9.44 (2026-11-15)
+新增井截面取热单文件 demo：热-流耦合、井单元按井径收缩，3D 状态图与采热功率。
+
+### demo
+- 新增 `zmlx/demos/flow_thermal/well_heat_extraction.py`：把外部 thermal 的
+  `case_02.py` 整理为单文件；二维 x–z 剖面、中心井单元按井径收缩，井单元
+  体积热容放大 1e6 倍当作恒温储热体；统计井单元能量变化得到采热功率。
+- 结果图：2×2 个 3D 子图（岩石温度、流体温度、密度、z0），每个场贴在 y=0
+  剖面上并叠加井筒/热流箭头；采热功率单独成图；只在求解过程中按 `show_every`
+  刷新，不画初始/最终状态。
+- `main` 的 15 个参数全部有默认值和 `Options`，带 3D `draw_sketch` / `hint`；
+  `desc` 末尾补“储层地质力学，教学，第二讲”。
+
+### 配置
+- 版本号 1.9.43 → 1.9.44。
+
+## v1.9.43 (2026-11-15)
+本批教学 demo：隐式稳定性、pressure2 一注一采、水平井 3D 模型。
+
+### demo
+- 新增 `zmlx/demos/flow_1ph/pressure_blocks.py`：「隐式：稳定 ≠ 准确」教学案例：
+  20 个单元排成一维链（前 10 个 10 MPa、后 10 个 20 MPa），只用隐式格式各推进
+  10 步；左右对比小步长 / 大步长。默认 `dt_small = 3e5 s`、`dt_large = 3e6 s`，
+  小步长保留过渡带、大步长 10 步后几乎均匀。参数界面带 `draw_sketch` 与 `hint`。
+- `zmlx/demos/flow_1ph/pressure2.py`：改为「一注一采」——注水井 3 MPa、生产井
+  1 MPa，初始/边界 2 MPa，初始步长 `dt = 1 s`；绘图改为二维填充等值线
+  （`draw_field`，`contourf(levels=40, cmap='RdYlBu_r')`），不再用
+  `pressure_items` / `add_axes3`；推荐步长改用
+  `calc_recommended_dt(prev_dt, prev_cfl, target_cfl=...)`，`model.iterate` 的
+  `dv_rela=` 改为 `cfl=`，去掉两条 DeprecationWarning。
+- 新增 `zmlx/demos/flow_1ph/horizontal_well.py`（由「井截面」demo 演化）：
+  y=0 平面内水平段默认 `x=-5~5, z=0`，可用 `well_x0` / `well_x1` / `well_z`
+  自定义；水平段穿过的每个单元各用一个 Face 连接到 `(xmid, 10, z)` 的大体积
+  井单元 `v_well`；每个面按 thermal 案例的等效面积法（`s_well = πd·Δx`、
+  `s_grid = Δx·Δz`，经 `equivalent_area` + `get_average_area` 合成）。
+  示意图与结果图都是 3D：示意图画 y=0 平面 / 水平段 / 井单元 / 连接面；
+  结果图在 y=0 平面上用 `contourf(..., zdir='y', offset=0)` 贴 `coolwarm`
+  压力云图，并修正 x/z 参数顺序使压力槽沿水平段展开；两者共用
+  `_draw_well_geometry()`。参数界面新增 `verbose`（打印每步进度）开关，
+  `desc` 末尾补「储层地质力学，教学，第二讲」。
+- `zmlx/demos/flow_1ph/two_cells.py`：`desc` 末尾补「储层地质力学，教学，第二讲」。
+
+### 配置
+- 版本号 1.9.42 → 1.9.43。
+
+## v1.9.42 (2026-11-15)
+示例列表支持手动添加 / 移除（面板顶部按钮 + 右键菜单）；新增 AI 函数署名与修改记录约定。
+
+### demo
+- `zmlx/demos/__init__.py`：`list_demo_files` 在原有的自动扫描之后，追加手动添加的
+  demo —— 存在 `app_data` 环境变量 `demo_extra_files` 里（一行一个绝对路径）；相对路径、
+  非 `.py`、文件不存在的不返回，并按路径去重；自动扫描逻辑与返回结构不变。
+- 新增 `add_demo_file(path)`：把路径转成绝对路径后写入 `app_data`（已存在则不重复写；
+  只写配置，不校验文件是否存在）。
+- 新增 `remove_demo_file(path)`：只从这份手动列表里删（自动扫描到的 demo 不受影响），
+  返回 `True` / `False` 表示是否确实删掉了一行。
+- `demo_view.py` 列表上方新增「添加 / 移除」行，与底部「运行 / 打开…」那组按钮分开；
+  「移除」只在列表里有选中项时可用。「添加」选一个 `.py` 写入列表，成功后刷新并自动
+  选中刚加入的 demo（内部 `__pending_select`）；「移除」只移除手动添加的项，右键菜单
+  末尾也加了「移除」（分隔线隔开）。
+- 移除失败（不是手动添加的示例）时弹框说明原因：只能移除手动加入的示例，随包分发的
+  示例请直接在文件系统里删除。
+- 模块 / 函数 docstring 按约定补 `Modified by` / `Created by` 与修改记录。
+
+### 约定
+- `projects/zml/AGENTS.md` 的 Coding style 新增硬约定：AI 新建的函数在 docstring 末尾写
+  `Created by <AI 名字>, <YYYY-MM-DD>`；AI 修改已有函数必须写明**具体改了哪些逻辑**
+  （`Modified by ...` 或 `修改记录:` 小节），不能只写「优化」「修复」。
+
+### 配置
+- 版本号 1.9.41 → 1.9.42。
+
+## v1.9.41 (2026-11-11)
+重启后恢复「关闭时置顶的标签页」；标签状态文件改为 `{"tabs", "current"}`，旧格式仍可读。
+
+### 标签页
+- `__save_tabs` 额外记录每个容器（顶部 / 右侧）关闭时置顶那一页的 `gui_restore` 原文与
+  标签标题，`__restore_tabs` 在重放完全部标签之后把它切回当前页 —— 修复「3 个标签、
+  关闭时显示第 2 个，重启后跳到第 3 个」（最后重放的那一页总会胜出）。
+- 按**恢复代码原文**匹配，不按序号：某页这次没恢复出来（插件被禁用 / 命令改名）时
+  保持现状（退回旧行为），不会切到别的页；没有 `gui_restore` 的常驻页（右侧「控制台」）
+  按标题兜底。
+- 重放顺序不变、恢复代码不重复执行；`on_top=False` 的页同样能切回（原文重放本身不置顶）。
+- `tab_start_code.json` 由纯数组改为 `{'tabs': [...], 'current': {...}}`；旧数组仍然能读
+  （此时不恢复置顶页），文件缺失 / 损坏 / 结构未知均不抛异常。
+- 同步 `ui` 的 ReadMe。
+
+### 配置
+- 版本号 1.9.40 → 1.9.41。
+
+## v1.9.40 (2026-11-11)
+迭代器页移到右侧栏：曲线改用 `MatplotWidget`，并在可见时每 2 秒自动刷新。
+
+### 迭代器
+- `gui.show_gui_iter` / `GuiIterator._plot_timing` 默认开在**右侧栏**；新增
+  `position='top'` 可回到顶部标签页。
+- 曲线改用 `MatplotWidget`：纵轴 = step、下轴 = 迭代耗时、上轴 = 绘图耗时；
+  纵轴刻度由 matplotlib 自动排版，不再被窄栏裁掉；自动存图关闭。
+- 每 2 秒自动刷新，但**仅在控件可见且窗口未最小化时执行**：
+  `showEvent` 立即刷新并启动定时器，`hideEvent` 停止。
+- 底部参数区改为两行 + 独立状态行，修复窄栏下控件重叠 / 信息显示不全。
+- 同步 `ui` / `utils` 的 ReadMe。
+
+### 配置
+- 版本号 1.9.39 → 1.9.40。
+
+## v1.9.39 (2026-11-11)
+示例中心重构：参数界面与示例面板改名，新增 `demo_plot`；控制台任务收尾补强。
+
+### 示例中心
+- 参数界面类 `DemoView` → **`DemoParamView`**，模块 `demo_view.py` →
+  `demo_param_view.py`；示例浏览面板模块 `panel.py` → **`demo_view.py`**
+  （类仍为 `DemoView`，与文件名一致）。`demo_center` 为新包，旧路径**不留垫片**。
+- 新增 `gui.demo_plot(demo_file, kernel, ...)`：参数与 `gui.plot` 相同，多一个 demo
+  文件路径；参数界面已打开时结果图作为**可关闭**标签页画在界面右侧（与「脚本 /
+  示意图」并列），未打开时退回 `gui.plot`。
+- `DemoParamView._tabs` 由 `QTabWidget` 换成 `TabWidget`；「脚本 / 示意图」用
+  `get_widget(..., closeable=False)` / `get_figure_widget(...)` 创建（与主界面右侧
+  「控制台」页同一套不可关闭方式），`demo_plot` 追加的结果页仍可关闭。
+- `DemoParamView` 运行 demo 期间备份 `gui.plot`，临时换成绑定当前 demo 的
+  `demo_plot`：demo 原有的 `plot(...)` 自动画进参数界面右侧；`post_task` /
+  `on_cleanup` 恢复（被忙拒绝 / 启动失败也兜底，`_restore_plot` 幂等）。
+- 新增内部 `demo_param_view.get_demo_view(file)`：只查找、不创建，仅供 `demo_plot`
+  使用，**不注册成 gui 命令**。
+- 删除 `gui.show_demo_center` 弃用别名（示例中心是新包，不留垫片）。
+- 同步 `demo_center` / `scen` / `demos` / `ui` 下 ReadMe 与 AGENTS 的说明。
+
+### 控制台
+- `Console.start_func` / `MainWindow.start_func` / `gui.start` 新增 `on_cleanup`：
+  任务被拒绝（忙 / 文件不存在 / `code=None`）时立即执行，任务结束时在 `post_task`
+  之后执行；GUI 线程、最多一次、异常只打印。
+- `post_task` 明确为「已接受任务」的完成回调；补强已接受任务的收尾：
+  `ConsoleThread.run` 用 `finally` 发 `sig_done`、连接 `QThread.finished` 兜底、
+  `__kernel_exited` 用 `try/finally`、`thread.start()` 失败也走收尾。
+- 捕获 `SystemExit` 等 `BaseException`，不让 PyQt 的未捕获异常钩子直接退出进程，
+  同时保证控制台状态能复位。
+- `gui_buffer.start` 的无界面路径同样执行 `post_task` / `on_cleanup`。
+
+### 配置
+- 版本号 1.9.38 → 1.9.39。
+
+## v1.9.38 (2026-11-11)
+53 个 demo 适配示例中心：参数提成 main 签名、补 Options / 示意图 / 提示，可开参数界面的 demo 由 8 个增加到 61 个。
+
+### 示例适配（53 个）
+- `flow_1ph`（5）：`diffusion_with_gravity`、`p_evolution1d/2d`、`pressure`、`pressure2`。
+- `flow_2ph`（13）：`capillary`、`disp_cylinder`、`disp_cylinder_3ph`、`gas_mig`、
+  `gas_mig_with_seal`、`gas_prod`、`gravity`、`gravity2`、`oil_prod`、`wat_disp_oil`、
+  `oil_disp_wat`、`oil_disp_wat_cap`、`wat_disp_oil_dfn`。
+- `flow_dy`（3）：`dyn_0d/1d/2d`；`flow_thermal`（1）：`heat_convection`。
+- `aqueous`（3）：`test_1/2/3`；`thermal`（6）：`thermal2`~`thermal7`。
+- `hydrate`（2）：`form`、`prod_v2`；`heavy_oil`（2）：`icp_xz`、`icp_cylinder`。
+- `mech`（12）：`test_01/01b/02/02b/03/03b/04/05/06/06b`、`wave_01/01b`。
+- `spring`（4）：`spring_sys`、`wave_01/02/03`；`others`（2）：`darcy`、`liq_inj`。
+
+### 修复（demo 内）
+- 去掉 `capillary` / `mech/test_03` / `mech/test_03b` 在 `main` 内嵌套 `gui.execute` 的写法。
+- `mech/test_01.py` 由顶层执行改为 `main`（import 安全）；`mech` 里会阻塞的
+  `plot(gui_mode=True)` 改为用 `caption`。
+- `p_evolution2d` / `pressure` / `pressure2` / `oil_disp_wat` / `wat_disp_oil` /
+  `wat_disp_oil_dfn` 的入口统一为 `main`。
+- 默认值与改动前逐项一致，`main()` 无参仍跑原算例。
+
+### 配置
+- 版本号 1.9.37 → 1.9.38。
+
+## v1.9.37 (2026-11-10)
+示例面板：双击 / Enter 默认打开参数界面（没有界面才退回代码）；列表里用行首图标 +「只看有界面」开关标出有界面的 demo。
+
+### 示例中心
+- 双击 / Enter 改为**默认动作**（按用户要求）：demo 声明了 `# ** has_option = True`
+  就打开参数界面，没有才退回打开代码（只读预览）。「打开代码」按钮 / 右键菜单保持不变。
+- 有界面的 demo 在列表里加**行首图标**（`VIEW_ICON = 'matplotlib'`，与右键「打开界面」
+  同一个）；无界面的行用同尺寸**透明占位图标** —— 否则 Qt 按「有没有图标」分别算文字
+  起点，列表会参差不齐（实测两种行的文字起点一致）。
+- 搜索行右侧新增**「只看有界面」**可勾选开关：勾上后只剩声明 `has_option` 的示例
+  （当前 8 个），tooltip 带实时计数；只重排缓存，不重扫目录。
+- 空结果提示按「搜索词 / 过滤开关」的组合给出不同文案；分组行 / 占位行也用透明占位
+  图标，保持行首对齐。
+
+### 文档
+- `panel.py` 模块文档 / `_scan_rows` / `make_data_item` 的说明同步；`demo_center/ReadMe.md`
+  与 `ui/ReadMe.md` 的 `DemoView` 行更新（双击默认动作、图标、过滤开关）。
+
+### 示例适配
+- `flow_1ph/darcy_1d.py`：声明 `has_option`；`main` 参数化（长度 / 网格 / 两端压力 /
+  渗透率 / 粘性 / 边界体积 / 步长）；新增 `draw_sketch` / `hint` 与参数校验。
+- `flow_1ph/diffusion2.py`：双高盐斑块（位置用区域比例）；参数化网格 / 扩散系数 /
+  斑块浓度与位置 / 步长；`draw_sketch` / `hint`；盐度色标固定。
+- `flow_1ph/diffusion3.py`：双溶质 A/B（不同扩散系数）+ 重力；参数化斑块位置 / 浓度 /
+  扩散系数 / 重力；`draw_sketch` / `hint`。
+- `flow_1ph/diffusion4.py`：对流-扩散（对角压差）；参数化压差 / 定压体积 / 扩散系数 /
+  求解控制；`draw_sketch` / `hint`（含 Péclet 数）。求解控制用 `time_max`（总模拟时间，
+  默认 1.7768e9 s ≈ 56.3 年）而不是总步数：推进改为 `while time < time_max`，最后一步
+  截断到 `time_max`，进度条按**时间比例**显示，推荐步长非正时打印并提前结束；盐度云图
+  分层 11 → 30。
+- darcy_1d / diffusion2 / diffusion3 的默认参数与原实现逐帧一致（最终场 `max|diff| = 0`）；
+  diffusion4 默认参数（40 × 40）实测 300 步、2.2 s 推进到 1.7768e9 s（原实现 300 步终
+  1.776826e9 s）；「只看有界面」的示例由 4 个增加到 8 个。
+
+### 配置
+- 版本号 1.9.36 → 1.9.37。
+
+## v1.9.36 (2026-11-10)
+示例中心合并「示例浏览」成为唯一入口；内置插件移出 `ui/plugins/builtin/`、恢复「`_` 前缀即插件」；示例参数界面与右侧栏面板都支持重启恢复。
+
+### 结构（核心重构）
+- `ui/plugins/builtin/*.py`（17 个内置插件）整体上移到 `ui/plugins/`；`builtin/__init__.py`
+  删除、该目录整个移除。判据回到「文件名是否以 `_` 开头」：`_` 开头的是机制
+  （`__init__` / `_alg` / `_registry`），其余 `.py` 一律是插件、启动时执行
+  （2026-10-19 ~ 2026-11-10 之间曾按所在目录区分）。
+- `_alg`：`_package_files()` 改为扫描本包目录并跳过 `_` 开头；`_is_builtin()` 同步为
+  「本包目录 + 不以 `_` 开头」；`_BUILTIN` / `_builtin_path()` 删除。
+- `_registry.migrate_builtin_paths()` 方向反转：把 `plugins/builtin/<名>.py` 的旧记录改写回
+  `plugins/<名>.py`（标记原样保留、重复记录合并）；`_relocated_paths()` 对历史合并名的
+  前缀同时认 `plugins/` 与 `plugins/builtin/` 两个旧目录。
+- `ui/plugins/builtin/demo_menu.py` → `scen/demo_center/panel.py`；`view.py`（领域卡片墙）删除；
+  `zml_plugin.py` 去掉 `# ** enabled = False`，**默认启用**，接管 `gui.show_demo` 与
+  「帮助 → 示例」菜单项（图标 / 工具栏 / `HIDE_DEMO_MENU` 保持原样）。
+- 面板「打开界面」不再走可选命令：有 `# ** has_option` 就显示且可用（同包内直接调
+  `demo_view.show_demo_view`）；没有界面则隐藏。
+
+### 兼容与迁移
+- 模块路径 `zmlx.ui.plugins.builtin.<插件>` → `zmlx.ui.plugins.<插件>`：`widgets/base.py`、
+  `widget/*.py` 转发 shim、`tabs/__init__.py` 与 `widget/__init__.py` 的惰性转发表随之一并改指。
+- 已有 `zml_plugins` 名单在下次启动时自动迁移（17 条内置插件记录实测全部改写成功、0 缺失、
+  重复调用幂等），用户的「默认加载 / 优先级」选择不丢。
+- `gui.show_demo_center` 改为**弃用别名** → `gui.show_demo`（2027-11-10 删除），只为历史
+  标签页的 `gui_restore` 重放；`show_demo_view` / `has_demo_view` 命令名不变。
+- `ui/widgets/base.py` 不再 import `DemoView`（避免 `ui` → `scen` 逆向依赖）；
+  `ui/widget/demo_view.py`、`ui/tabs/__init__.py`、`ui/widget/__init__.py` 改指新位置；
+  内置插件计数 18 → 17。
+- `_registry` 增加 `builtin/demo_menu.py → scen/demo_center/zml_plugin.py` 的迁移规则，
+  保留用户对「示例浏览」的启用 / 禁用选择（新旧记录合并成一条）。
+- **示例中心的两页都支持重启恢复**：
+  - 参数页 `DemoView` 写
+    `widget.gui_restore = "gui.show_demo_view('<相对 zmlx/demos 的路径>')"`
+    （`_restore_code()`：相对路径、`/` 分隔，demos 之外 / 跨盘符退回绝对路径）；
+    `gui.show_demo_view(file)` 顺带读 `# ** icon` / `# ** tip`，恢复出来的图标 / 提示与
+    面板按钮一致。
+  - 右侧栏面板写 `widget.gui_restore = 'gui.show_demo()'`（2026-11-10 按用户要求；此前
+    刻意不设）；`show_demo()` 现在返回打开的控件。⚠️ 副作用：上次隐藏了右栏也会被重新
+    显示（用户确认要这个行为）；右栏宽度仍由 `settings.save_console_width` 记。
+
+### 文档
+- `ui/plugins/AGENTS.md` §1 重写（一层结构、`_` 前缀判据、沉浮史与「放错位置会被执行」的代价），
+  §2 / §4 / §6 / §7 同步；`ui/plugins/__init__.py`、`_alg.py`、`_registry.py` 的模块文档同步。
+- `ui/AGENTS.md`、`ui/ReadMe.md`、`ui/plugins/architecture.py` 及各处路径引用一并更新
+  （插件计数仍为 17）。
+- `demo_center/ReadMe.md` 重写（面板 + 参数界面，不再有卡片墙）；`AGENTS.md` 的「卡片」
+  表述改为「示例面板」；`scen/ReadMe.md`、`demos/AGENTS.md`、`ui/ReadMe.md`、
+  `ui/plugins/AGENTS.md`、`ui/tabs/AGENTS.md`、`two_cells.py` 注释同步新路径与计数。
+- `panel.py` 模块文档由「不设 `gui_restore`」改为「设」并写清副作用；`demo_center/ReadMe.md`、
+  `demo_view.py`、`ui/ReadMe.md` 同步「面板与参数页都会恢复」。
+
+### 配置
+- 版本号 1.9.35 → 1.9.36。
+
+## v1.9.35 (2026-11-10)
+「示例浏览」改为右侧栏窄面板：列表 + 完整说明（支持 HTML 富文本）+ 动作按钮；`gui.open_code` 新增只读预览。
+
+### 示例浏览（`ui/plugins/builtin/demo_menu.py`）
+- 从顶部整页改为**右侧栏标签页**（`position='right'`）：搜索 + 「最近运行 / 全部示例」列表 + 说明 +
+  动作按钮，主区域留给代码与结果图；**不设 `gui_restore`**（右栏可见性由框架自己记，避免两份状态打架）。
+- 列表删掉序号列，只留「名称 / 主题」两列（表头隐藏）；宽度 < 190 px 时隐藏主题列。声明
+  `# ** has_option = True` 的示例**文件名加粗**（扫描时顺带读出，零额外 IO）。
+- 说明区**完整显示** desc（不再限 2 行 / 不省略），按内容在 PlainText / RichText 间切换，支持
+  `<b>` / `<font color>`；标签之外的 `<` / `&` 转义，`r<0.2` 这类比较不会被吞；高度用
+  `heightForWidth` 自适应宽度。
+- 动作按钮：`[运行]`（图标与「操作 → 运行」同为 `begin`）+ `[打开界面]`（有 `has_option` 才显示，
+  示例中心未启用时置灰）+ `[打开代码]`（主界面只读预览）+ `[打开目录]`。
+- 交互：单击选中，双击 / `Enter` 打开代码，`Ctrl+Enter` 运行，`Ctrl+F` 搜索；右键四项
+  （运行 / 打开代码 / 打开目录 / 有界面时「打开界面」）。
+- 右侧栏收不到 `MainWindow.refresh()`，改为 `showEvent` 时按 `RESCAN_INTERVAL` 核对目录；搜索框
+  右侧 ⟳ 强制重扫。
+
+### 代码编辑器
+- `gui.open_code(fname, caption=None, position=None, read_only=False)` 新增 `read_only`：打开
+  `CodeEdit(read_only=True)`，可选中复制，**不写盘**、不写 `gui_restore`；标题自动加「（只读）」，
+  与可编辑页区分。
+- 顺带修复两个旧问题：复用已有标签时只看第 0 个标签（同名文件会重复开页）；创建时没有把
+  `position` 继续传下去（`position='right'` 会开在顶部）。
+
+### bug修复
+- 说明区不再只显示一行 / 被截断：完整显示 desc；富文本里的粗体 / 颜色正常渲染；普通文本里的
+  `<` 不再被当标签吞掉；规避了 QLabel 设过 `setFixedHeight` 后 `heightForWidth` 返回固定值的坑。
+
+### 文档
+- `demo_menu.py` 模块文档重写（窄栏布局、打开界面显隐 / 置灰规则、粗体、富文本、刷新时机）；
+- `ui/ReadMe.md`、`scen/ReadMe.md`、`demo_center/ReadMe.md`、`demo_center/__init__.py`、
+  `demo_center/view.py` 同步「示例浏览」的新形态与「示例中心后续移除」的说明。
+
+### 配置
+- 版本号 1.9.34 → 1.9.35。
+
+## v1.9.34 (2026-11-09)
+新增命令 `gui.has_demo_view(file)`；旧版「示例浏览」页据此多了一个**可选的「参数界面」按钮**。
+
+### 示例中心：新增查询命令
+- `cases.py` 新增 `has_view_of_file(file)` / `get_case_of_file(file)`：接受绝对路径 /
+  相对 `zmlx/demos` / 唯一裸文件名（与 `show_demo_view` 一致），只读 `# **` 注释、
+  **不 import demo**；找不到文件 / 名字不唯一 / 非字符串一律返回 `False`（不抛异常）。
+  公共逻辑抽成 `_case_of_path(path)`，与既有的 `get_case(rel)` 共用。
+- `zml_plugin.py` 注册 `gui.has_demo_view(file)`（与 `show_demo_view` 配对，供「要不要显示
+  入口按钮」这类判断用）。
+- 顺带一道防护：非 `.py` 文件直接返回 `False` —— 原来拿 Markdown 去问，`code_config`
+  会把正文里的 `# **` 当代码 `exec`（失败只打印，刷屏）。
+
+### 示例浏览（`plugins/builtin/demo_menu.py`）
+- 详情区新增 `[参数界面]` 按钮（在「运行」与「在编辑器中打开」之间），点击走
+  `gui.show_demo_view(path)` 打开该 demo 的参数界面。
+- ⚠️ **先查命令存在性再调用**：`has_demo_view` / `show_demo_view` 由「示例中心」插件
+  （默认不加载）注册，直接 `gui.xxx(...)` 在插件未启用时会抛 `RuntimeError`。新增
+  `_get_optional_command(name)`（`gui.exists()` + `gui.get_func(name)` + `callable` 三判），
+  `_has_demo_view` / `_open_demo_view` 都经它取函数。
+- 按钮**不显示**（不是置灰）的三种情况：插件未启用 / 命令不存在 / 该 demo 没有
+  `# ** has_option = True`；未选中任何示例时也隐藏。
+- 详情控件只负责显示与发 `sig_open_view` 信号，落到 `DemoView._open_demo_view` ——
+  与另外三个按钮同一条路径。
+
+### 文档
+- `demo_menu.py` 模块文档：新增「可选的『参数界面』按钮」一节（三个前提 + 为什么必须先
+  `get_func`）、布局图与修改记录更新；`demo_center/ReadMe.md` 补命令与用法说明。
+
+### 配置
+- 版本号 1.9.33 → 1.9.34。
+
+## v1.9.33 (2026-11-09)
+`demo_center` 的参数界面全面转为「demo 文件驱动」：登记表与按示例命令删除，绕流与盐度扩散
+接入通用界面，新增 demo 侧规范 `AGENTS.md`；示例中心标签页支持重启后自动恢复。
+
+### 通用参数界面：登记改读 demo 文件
+- `cases.py` 删除 `CASES`：有没有界面 / 标题 / 图标 / 悬停提示改由 demo 文件自己的
+  `# ** has_option` / `caption` / `icon` / `tip` 决定。新增 `get_case(rel)`，只用
+  `code_config` 读注释、**不 import demo**（卡片墙每张卡片都要问一次，不能付 import 的代价）。
+- 删除 `COMMANDS` 与 `register_commands()`：不再按示例注册 `gui.show_demo_xxx()`。三条命令是
+  当天新增、尚未发布、仓库内无调用，不留兼容垫片；入口统一为卡片按钮与
+  `gui.show_demo_view(file)`，`zml_plugin.setup_ui` 只注册 `show_demo_center` / `show_demo_view`。
+- 修掉一个真实漏洞：`view.py` 原按登记表决定卡片按钮，**声明了 `has_option` 却没登记的示例
+  会没有「参数界面」按钮**（手动 `show_demo_view` 能开，卡片上没有入口）。
+- `two_cells` / `convection` / `cylinder` 的 `icon` / `tip` 挪进文件头的 `# ** icon` / `# ** tip`。
+
+### 示例：二维绕流（`flow_1ph/cylinder.py`，14 参数 / 5 组）
+- 加 `# ** has_option` / `caption`，`main` 从无参改为 14 个参数（网格 2 / 边界条件 3 /
+  物性 4 / 障碍物 3 / 求解控制 2），默认值与改前**逐项一致**；`create` / `fig_data` 同步接收
+  参数，新增 `Raises` 对半径、孔隙度、渗透率、孔隙模量、粘性做前置校验。
+- 边界判定不再靠 `< 0.1` 的坐标容差：改成「单元中心落在 `mesh.get_pos_range(0)` 的两端」，
+  与 `jx` 无关。
+- 新增 `draw_sketch`（矩形区域 + 左右定压边 + 中心障碍圆 + 绕流箭头 + 网格数量）与 `hint`
+  （单元边长、障碍占面积比例、无障碍时的理论达西流量）。
+- 绘图改为 MPa 并**固定色标范围**（`p_left` / `p_right` / `p_init` 的极值，9 层），动画过程中
+  颜色与数值的对应不再随极值漂移。
+
+### 示例：盐度扩散（`flow_1ph/diffusion1.py`，15 参数 / 4 组）
+- 加 `# ** has_option` / `caption` / `icon` / `tip`；`main` 从无参改为 15 个参数
+  （网格 2 / 物性 4 / 初始条件 3 / 求解控制 6），默认值与改前**逐项一致**。
+- 12 条前置校验（网格、渗透率、扩散系数、孔隙刚度、粘性、压力、盐度、半径、步数、初始步长、
+  CFL、步长上限、绘图间隔），一律 `raise ValueError`，不用 assert。
+- `set_cell` / `add_cell` 增加 `dv_ratio` / `vis`（原来分别写死为 `v*0.1` 和默认 1e-3）。
+- 新增 `draw_sketch`（区域 + 中心高盐区 + 扩散方向箭头）与 `hint`（高盐区占比 /
+  特征扩散时间 r²/d / 网格 Fourier 数）。
+- `show()` 增加 `s_range`：用**显式 levels** 固定色标 —— 只给 `vmin/vmax` 不够，实测最后一帧
+  色标仍会停在 0.090（数据极值）而不是 0.100（初始盐度）。
+- 推进循环里的 `print` 改走 `logger`（参数界面调用时传 `None`，不往控制台刷每步数据）。
+
+### 示例中心：重启后自动恢复
+- `show_demo_center()` 的 `oper` 写入 `gui_restore = 'gui.show_demo_center()'`：关闭界面时由
+  `MainWindow.__save_tabs` 存进 `tab_start_code.json`，下次启动由 `__restore_tabs` 按原文重放。
+  原来刻意不设，现按用户要求改为默认恢复。前提：`restore_tabs`（「设置 → 恢复关闭时的标签」）
+  开着 —— 默认开；且本插件仍启用。
+- `refresh()` 自带 30 秒节流、扫描在后台线程，恢复时不会拖慢启动。
+- 参数界面（`demo_view.DemoView`）**仍然不设** `gui_restore` —— 那是「想调参时打开」的页。
+
+### 文档
+- 新增 `scen/demo_center/AGENTS.md`：一个 demo 要有自动参数界面，**需要 demo 文件自己提供
+  什么** —— 顶部元数据全表、`main` 签名→参数表的生成/跳过规则、`Args:` / `Options:` 的格式与
+  全部字段约束（含「默认值必须落在 range 内」「log 必须给两端」「combo 不可用」等实测边界）、
+  `draw_sketch` / `hint` 钩子写法、「开始计算」之后的调用约定、四步验收脚本、常见报错对照。
+- `demos/AGENTS.md`、`demo_center/ReadMe.md` 各加一条指向它的链接；`ui/ReadMe.md`、
+  `scen/ReadMe.md`、`demo_center/__init__.py`、`zml_plugin.py` 同步更新界面与命令的说法。
+
+### 配置
+- 版本号 1.9.32 → 1.9.33。
+
+## v1.9.32 (2026-11-09)
+`demo_center` 的参数界面由「每个示例一个专用控件」改为**通用界面**：一个 demo 文件即可生成
+「参数 / 脚本 / 示意图 / 提示」，参数表从入口函数签名自动生成；`TwoCellsView` 退役，
+绘图交回 demo 自己。同时接入「单相水自然对流」。
+
+### 核心重构：通用参数界面
+- 新增 `demo_view.py`：`DemoView` + `show_demo_view(file)`；右侧是**不可关闭**的标签页
+  （「脚本」+ 有 `draw_sketch` 时的「示意图」），可选 `hint` 提示；运行走 `gui.start`，
+  `logger=None` 约定，关闭标签页有 `cleanup_before_tab_close` 保护。
+- 新增 `demo_opts.py`：`get_demo_opts(filename)` 用 `# ** entry`（默认 `main`）的签名 +
+  docstring 生成 `ParamEdit` 参数表；类型由默认值推断，跳过 `*args` / `**kwargs`、必填、
+  `None` / 可调用 / 非标量。`load_demo` 一次返回 `DemoCase`（options / entry / sketch /
+  hint / caption）。
+- **先筛元数据再 import**：没有 `# ** has_option = True` 时返回 `None` 且**不 import**
+  （脚本型 demo 不会被误执行）；声明了但没有可生成参数时返回 `{}`。
+- 入口函数 docstring 支持可选 `Options:` 段：`label` / `unit` / `group` / `desc` / `range` /
+  `style` / `step` / `decimals` / `readonly` / `must_exist` / `mode` / `type` / `hide`；
+  不许写 `default`（默认值来自签名），`type` 可覆盖推断类型。
+- 钩子按约定发现：缺省函数名 `draw_sketch` / `hint`，可用 `# ** sketch` / `# ** hint` 改名，
+  `None` 关闭；标题可用 `# ** caption`。
+- `cases.py` 退化为登记表（标题 / 命令 / 图标 / 提示），`open_view` 走 `show_demo_view`；
+  注册 `gui.show_demo_view(file)`，`gui.show_demo_two_cells()` 保留为别名。
+- 删除 `two_cells_view.py`（460 行，手写 `SPEC` / `check_params` 一并删除）；
+  `two_cells.py` 新增 `draw_sketch` / `hint` 与 `# ** caption`，参数表由签名自动生成（11 项）。
+
+### 绘图：结果交回 demo
+- `two_cells_view.py`（删除前）去掉「运行结果」页与 `plot_on_figure`；点「开始计算」后本页
+  任务结束，结果由 demo 自己 `plot(...)` / `fig.show(...)` 画到**中间**标签页。
+- 删除 `plot_service.py`，`zml_plugin.py` 不再注册 `gui.plot_on_current`；`two_cells.py` 的
+  `draw_curves` 去掉该分支，无条件走 `plot(kernel, caption=..., clear=True)`。
+
+### 新界面：单相水自然对流
+- `convection.py` 加 `# ** has_option` / `caption` / `Options:` / `draw_sketch`；`main` 加
+  14 个参数（网格 / 时间 / 物性 / 密度异常，默认值维持原行为），`create` / `fig_data` 增加
+  可选参数，示意图随参数变化。
+- `cases.py` 登记 `flow_1ph/convection.py`，命令 `gui.show_demo_convection()`。
+
+### bug修复
+- 参数界面补 `cleanup_before_tab_close()`：关闭标签页后 `gui.start` 的 `post_task` 与失败
+  回调直接返回，避免 `RuntimeError: wrapped C/C++ object ... has been deleted`。
+
+### 文档
+- `demos/AGENTS.md` 第 9 条：`Options:`、`has_option`、`draw_sketch` / `hint` / `caption` 约定。
+- `demo_center/ReadMe.md`、`scen/ReadMe.md`、`ui/ReadMe.md`、`__init__.py` 同步。
+
+### 配置
+- 版本号 1.9.31 → 1.9.32。
+## v1.9.31 (2026-11-09)
+新增**通用参数编辑控件** `ParamEdit`（`zmlx/scen/demo_center/param_edit.py`），并把「两控制体
+渗流」参数界面改成用它搭；参数改为**显式**传给内核，`check_params` 增加默认值一致性核对。
+
+### 新增：通用参数编辑器（`zmlx/scen/demo_center/param_edit.py`）
+- 公开接口：`setup(spec)`（定义参数表并重建表单）、`set_data(dict)`（推值，**不发信号**）、
+  `get_data()`（默认严格校验，`tolerant=True` 取最后合法值）、`reset()` / `clear()`、
+  `sig_changed`（**只有用户改值时才发**）+ `sig_changed_key`（带参数名与新值）。
+- 类型：`bool` / `int` / `float` / `str` / `path` / `dir` / `int_range` / `float_range`。
+- 样式（逐参数 `style=`；不写则按值域自动挑）：`line` / `spin` / `slider` / `log`（对数滑块，
+  用于渗透率、粘性这类跨数量级参数）/ `check` / `toggle` / `combo` / `text` / `button` /
+  `two_spins` / `two_lines`。
+- 定义键：`default`（必需）、`type`、`desc`（含 `description` / `tip` / `tooltip` 别名）、
+  `label`、`unit`、`range`、`ext`（含 `exts` 别名）、`style`、`group`、`choices`、`step`、
+  `decimals`、`readonly`、`must_exist`、`mode`。
+- 校验与语义：定义**先整体校验再建界面**（类型 / 样式写错即报错，未知字段只警告）；
+  `set_data` 先整体校验再落地、任一项非法则一项不改；数值框留空 = 默认值。
+- 排版：`group` 分节、`columns` 多列、`label_position='top'` 标签在上、`hints` 常显描述、
+  `scrollable`；路径字段带浏览按钮并支持拖放；标签列宽跨分组统一。
+- 文档：模块 docstring 是定义格式 / 类型 / 样式表的唯一来源；`demo_center/ReadMe.md` 增加
+  一节，`__init__.py` 目录表补一行。
+
+### 重构：两控制体参数界面改用 `ParamEdit`
+- `two_cells_view.py` 删掉手写的 `QFormLayout`（以及 `_UnitSuffix` / `_format_number` /
+  `_edits` / `_collect` / `_effective`），左侧表单改由 `ParamEdit(spec=SPEC)` 生成，
+  按「时间推进 / 模型参数 / 流体与界面 / 求解格式」分 4 组；参数仍为 11 个、顺序不变。
+- 参数表由 `PARAMS` 元组改为 `SPEC`（`ParamEdit` 的定义格式：`type` / `default` /
+  `label` / `unit` / `desc` / `group`）。
+- 取值语义变化：旧版是「留空 = 不传，用内核默认值」，现在**全部参数显式传给 `main`**；
+  因此 `check_params()` 由「名字 + 类型」升级为**名字 + 类型 + 默认值**三重核对，
+  自测（`python zmlx/scen/demo_center/two_cells_view.py`）会打印不一致项。
+- 示意图 / 临界步长提示改用 `get_data(tolerant=True)`（输入途中退回最后合法值）；
+  「开始计算」仍走严格校验，非法输入先弹「参数错误」。
+- 文档：`demo_center/ReadMe.md` 与 `__init__.py` 同步说明。
+
+## v1.9.30 (2026-11-08)
+新增**「示例中心」插件**（`zmlx/scen/demo_center/`）：按物理领域浏览 `zmlx/demos` 的卡片墙 +
+一键运行，并接入第一个**参数界面**（两控制体渗流，从 `teaching` 项目迁入、内核改调本仓脚本）；
+同批把 `denc` / `dist` 与边界条件的注释统一改准。示例中心**默认不加载**。
+
+### 新增：示例中心（`zmlx/scen/demo_center/`）
+- `zml_plugin.py` 只做装配：注册 `gui.show_demo_center` 与「帮助 → 示例中心」菜单项；
+  实现放在 `view.py`（`DemoCenterView`），另有 `__init__.py` / `ReadMe.md`。
+- **按物理领域组织**：左栏「全部示例 / 最近运行 / 13 个领域（带条数）」，右侧卡片墙
+  （名称 / 领域微标 / 一句话说明 / 相对路径 / 「▶ 运行」）；「全部示例」时按领域插分组标题，
+  单领域视图不重复插；列数随宽度自适应（最窄一列）。
+- 顶部搜索（`Ctrl+F`，匹配名称 / 说明 / 路径 / 领域名）与「刷新」；扫描在后台线程
+  （110 多个示例约 150 ms），切标签页有 30 s 闸门。
+- 交互：单击选中（「操作 → 运行」/ `Ctrl+R` 跑它）、双击打开代码、右键菜单
+  （运行 / 在编辑器中打开 / 打开所在目录 / 复制路径）。运行走 `gui.start`，**先判**
+  `gui.is_running()` 并如实提示，`post_task` 恢复按钮（抛异常也恢复）。
+- 「最近运行」与「帮助 → 示例」（`ui/plugins/builtin/demo_menu.py`）**共用同一份记录**
+  （`app_data.temp('demo_recent_files.json')`），在哪一页跑过的另一页都认。
+- ⚠️ 与「示例浏览」**并存**，没有搬动 `demo_menu.py`：那边是文件视角（读代码），
+  这边是问题视角（挑一个跑起来）。
+
+### 新增：两控制体参数界面（从 `teaching` 项目迁入）
+- `two_cells_view.py`（`TwoCellsView`）：左侧参数表单 + 右侧实时曲线，**调
+  `zmlx.demos.flow_1ph.two_cells.main`** —— 不再依赖外部项目 `teaching`（其内核独有的
+  `pause` 参数本仓 `main` 没有，已不传）。
+- `plot_service.py`：`gui.plot_on_current` 的实现 —— 把图画到「当前控件」上，当前页画不了
+  就自己退回 `gui.plot` 开标签页；跨插件的约定名，由本插件注册。
+- `cases.py`：**参数界面登记表**（示例相对路径 → 控件模块 / 类 / 标题 / `gui` 命令），
+  纯数据、不 import Qt；加界面 = 一行登记 + 一个控件模块。
+- 卡片上多一个「**参数界面**」按钮（**只给登记过的示例显示**），命令
+  `gui.show_demo_two_cells()`；参数界面**不做参数记忆**、不设 `gui_restore`。
+- `demos/flow_1ph/two_cells.py`：`draw_curves` 优先走 `gui.plot_on_current`（界面靠它接收
+  每一帧），没有这条命令 / 无界面时照旧 `plot(...)`（标签页 / 存文件）—— `python two_cells.py`
+  与 `--no-gui` 的行为完全不变，`main` 的签名未改。
+
+### 定位与路线图：为每个 demo 配参数界面（2026-11-08 用户定方向）
+- 方向：插件后续的主要作用，是给 `zmlx/demos/` 的**每一个** demo 配一个界面 —— 界面里调
+  这个 demo 可调的参数、然后运行，方便测试（现状：demo 只能按源码里的默认参数跑，
+  界面只是**监控**）。
+- 实测底数：111 个 demo 里 70 个有 `main`，但**62 个 `main` 不带参数**；只有 8 个有参，
+  且大多是 `folder` / `jx,jy`。⇒ 瓶颈不是界面代码，而是 **demo 的参数入口**。
+- 文档：`scen/demo_center/ReadMe.md` 新增「定位」一节（四阶段路线）；`demos/AGENTS.md` 新增
+  第 8 条约定 —— 可调参数写成 `main` 的命名参数，**默认值只有签名这一个来源**，`main()`
+  仍要能无参调用。
+
+### 示例
+- `demos/flow_1ph/two_cells.py` **补回并改写**（v1.9.28 撤销时被删掉过）：两个弹性控制体的
+  完全显式推进，用 `omega = k*cond*dt/vis` 讲清显式格式的稳定性（单调收敛 / 等幅振荡 /
+  发散），与隐式 `model.iterate()` 对照；开算前打印 `omega` 与临界步长，docstring 给出
+  四个 `dt` 的课堂演示建议。
+
+### 注释更正：`denc` / `dist` 与边界条件
+- `denc` 统一更正为「**体积热容**（密度 × 比热），单位 J/(m³·K)」：`tfc/_main.py` 的
+  `set_model` / `set_cell_ini` / `set_cell` 三处 docstring，以及 24 个 demo 的注释。
+  此前写成「密度」「热容密度」「存储系数」，与它真正的含义不符。
+- 上下边界 `denc = 1e20` 的注释由「模拟封闭 / 绝热边界」改为「使边界温度保持在初值」——
+  它固定的是**温度**，不是流动；相应地把边界条件描述改准（如「底部为定温封闭边界」）。
+- `dist` 的注释由「热扩散率」更正为「**换热距离**」（3 个 demo）：`tfc` 里它表示土体与流体
+  的换热距离（值越大换热越慢），与扩散率无关；只改注释，不动代码。
+
+### 配置：示例中心**默认不加载**
+- `zml_plugin.py` 的 `# ** enabled = True` → **`False`**：示例中心还在成长期，不该默认挂进
+  菜单。要用的人在「设置 → 插件」里勾选「示例中心」并重启（「临时加载」也可以当场试）。
+- ⚠️ 只影响「启动时自不自动加载」：已经勾选 / 取消过的机器仍以本地记录为准。
+
+### 文档
+- `scen/demo_center/ReadMe.md`：「定位」「参数界面」两节 + 入口 / 交互表 / 文件表 / 自测。
+- `scen/ReadMe.md`、`ui/ReadMe.md`：示例中心的入口、默认不加载、参数界面与 `plot_on_current`。
+- `demos/AGENTS.md`：参数化绘图的约定（`plot_on_current` 的写法与回退）+ 第 8 条参数约定。
+- `zmlx/data/CHANGELOG.md`：合并成这一条；版本号两处同步为 1.9.30。
+
+
+## v1.9.29 (2026-11-08)
+「经典分形」演示插件**搬出本仓**（控件回归它的来源项目 `igg-hydrate-works/fractal-crack`）；
+「Admin 功能」插件菜单**扁平化**，`api_doc` 的菜单 slot 改走 `gui.show_api_doc()`。
+
+### 移除：「经典分形」搬出本仓
+- `ui/plugins/builtin/fractal_demo.py`（「演示 → 经典分形」，`FractalEvolutionView` 分形演化
+  查看器，91 KB）**整体移出**，内置插件数 19 → 18。
+  ⚠️ 这个控件 2026-10-19 本是**从 `fractal-crack` 搬进 zmlx 的**，2026-10-21 那边删掉后
+  只剩 zmlx 一份；现按用户要求搬回原处：
+  - 控件 → `fractal/widgets/fractal_evolution_view.py`（该项目的 `widgets/` 包）
+  - 菜单与命令 → 该项目 `fractal/zml_plugin.py` 的 `setup_ui()`
+- `ui/plugins/__init__.py`、`ui/plugins/AGENTS.md`、`ui/ReadMe.md`：插件清单与计数
+  （19 → 18）、「完全自含」代表里的 `fractal_demo` 一并删去。
+  ⚠️ 顺带修正了 `plugins/__init__.py` 里早已过时的「现有的 14 个」措辞。
+
+### 对用户的影响（经典分形）
+- 菜单「演示 → 经典分形」与命令 `gui.show_classic_fractal()` **不再由 zmlx 提供**。
+  要用它，请把 `fractal-crack` 项目装进 zmlx 的插件搜索路径，并在「设置 → 插件」里
+  勾选「裂缝分形扩展」（该项目插件默认不加载）后重启。
+  ⚠️ 搬回去之后，该项目把入口挂在自己的**一级菜单「分形」**下（「分形 → 演示经典分形」
+  与「分形 → 修改记录」），**不再占用 zmlx 自带的「演示」菜单**；标签页标题仍是
+  「经典分形」，命令名 `show_classic_fractal` 未变。
+- 插件名单 `zml_plugins` 里可能残留 `builtin/fractal_demo.py` 那条记录：文件已不存在，
+  启动时按「文件缺失」跳过（不报错），可在「设置 → 插件」里「从列表移除」。
+
+### Admin 功能（`plugins/builtin/admin_menu.py`）
+- 菜单项改用 `menu=['一级', '二级', '文字']` 的写法（2026-10-28 起 `add_action` 支持
+  「多级 `menu` 的最后一级充当 `text`」），于是不再需要把文字重复写成 `text=...`。
+- 顺带统一了各处菜单路径：
+  - 「操作 → 其它 → 播放图片」「操作 → 其它 → 创建桌面快捷方式」
+  - 「文件 → 添加时间标签(在当前路径)」
+  - 「帮助 → 打开 → 已发表文章 / 新建Issue / 中科院地质地球所 / 主页 / 工作路径 /
+    数据目录 / AppData」
+  - 「帮助 → 显示 → 日历 / GUI 接口 / Action列表 / Setup日志 / 系统路径」
+- 多条原来内联注册的 `slot` 改成**先 `gui.add_func` 注册命令、菜单再 `slot=lambda: gui.xxx()`**：
+  `print_funcs` / `print_actions` / `print_gui_setup_logs` / `print_sys_folders` /
+  `open_cwd` / `open_opath`。于是这些动作也能从脚本或控制台直接调用。
+- 去掉逐个 `add_action` 上的 `overwrite=False`（`@execute_once` 已保证只挂一次）。
+- `print_funcs` 改为：`gui` 上有 `show_api_doc` 命令时直接打开「GUI 接口」页，否则退回
+  旧的「命令列表」表格。
+
+### GUI 接口（`plugins/builtin/api_doc.py`）
+- 变量名 `_gui` → `gui`（与其它插件一致），菜单参数顺序调整为 `menu` / `text` / `name`。
+- 菜单 `slot` 由 `_open` 改为 `lambda: gui.show_api_doc()`。
+  ⚠️ 命令表里注册的仍是 `_open`，所以 `gui.command('show_api_doc')` 不会自递归；
+  但**注意**该段注释仍写着「slot 用 `_open` 而不是 `show_api_doc`」，与当前代码**不一致**，
+  下次改动时需一并核对（点菜单会多经一次 `gui.command` 派发，行为正确、只是多一跳）。
+
+
+## v1.9.28 (2026-11-08)
+按用户要求**撤销 v1.9.27 之后的「示例浏览迁入 scen」改动**：`zmlx/scen/demos/` 整体撤回，
+「示例浏览」插件回到 `zmlx/ui/plugins/builtin/demo_menu.py`；`zmlx/demos/flow_1ph/two_cells.py` 一并移除。
+
+### 撤销的内容
+- `zmlx/scen/demos/`（`zml_plugin.py` / `demo_view.py` / `__init__.py` / `ReadMe.md` / `AGENTS.md`）
+  **整体删除**，「示例浏览」回到 `ui/plugins/builtin/demo_menu.py`（默认启用，行为与此前一致）。
+- `zmlx/demos/flow_1ph/two_cells.py`（单相渗流显式格式演示）**移除**。
+- `ui/plugins/_registry.py` 里那条 `builtin/demo_menu.py → scen/demos/zml_plugin.py` 的路径迁移规则**撤销**。
+- 三个 `DemoView` 老路径的垫片（`ui/tabs` / `ui/widget` 的包级转发、`ui/widget/demo_view.py`）
+  一并回到 v1.9.27 的写法：仍指向 `zmlx.ui.plugins.builtin.demo_menu`。
+- 相关文档（`plugins/AGENTS.md`、`ui/ReadMe.md`、`ui/tabs/AGENTS.md`、`zmlx/demos/AGENTS.md`、
+  `scen/ReadMe.md`、`main.py` 注释、`setups/plugin_placeholders.py`）同步回到撤销前的表述。
+
+⚠️ **版本号说明**：v1.9.28 是**新的**版本号（对应这次撤销），与已推送的 `3566e1efe`
+（当时也叫 v1.9.28、内容是那次搬迁）**不是同一份改动** —— 后者已在远端历史里，按约定不改写。
+
+⚠️ **对用户的影响**：插件入口从 `scen/demos/zml_plugin.py` 回到 `builtin/demo_menu.py`。
+插件名单 `zml_plugins` 里若已记下 `scen/demos/zml_plugin.py`，该文件已不存在，启动时按
+「文件缺失」跳过（不报错）；`builtin/demo_menu.py` 会被自动发现并按**插件自报的默认值**恢复启用。
+「帮助 → 示例」菜单与 `gui.show_demo()` 命令未变。
+
+## v1.9.27 (2026-11-07)
+`CodeEdit` 新增**只读模式**（`read_only=True` / `set_read_only()`）：只读时 `save()` 直接返回，不写盘、不留编辑历史；示例浏览页的代码预览改用它，从此有语法高亮与行号。
+
+### 代码编辑器只读模式
+- 纯增量 API：`CodeEdit(parent, read_only=False)`、`set_read_only()`、`is_read_only()`。
+- 只读时 `save()` **直接返回**：`textChanged` 在程序化 `setText()` 时同样触发，不挡就会覆盖原文件、
+  并在 `editing_history/` 下留副本。
+- ⚠️ 只读状态由控件自己的标志决定，**不能只问 Qt**：`QsciScintilla.setText()` 换文本时会临时
+  关掉只读（实测 `SCI_GETREADONLY` 从 1 变 0，换完恢复），而 `textChanged` 正在那个窗口期发出。
+- 只读时右键菜单收掉「运行 / 编辑历史 / 在主线程执行」，只留复制 / 全选（没有 Qsci 时保留安装提示）。
+- `QTextEdit` 回退分支的 Tab 缩进在只读时不再执行 —— 它走程序化 `insertText`，Qt 的只读挡不住。
+
+### 示例浏览
+- 右侧代码预览由裸 `QPlainTextEdit` 换成只读 `CodeEdit`：语法高亮 + 行号 + 不换行，仍然零写盘
+  （只走 `setText()`，从不 `open()`）。
+- 预览**不设字体**，与「正常打开一个标签页」看到的完全一致；此前强行换成 Courier New 9pt，
+  比编辑页的 Verdana 10pt（关键字加粗）又小又细。
+
+## v1.9.26 (2026-11-06)
+「设置 → 插件」与「帮助 → 示例」两个页面**重做**：从「一张占满全宽的表格」改成「顶部说明 + 列表 + 右侧详情」；插件页补筛选与菜单联动，Git 工作流约定独立成 `GIT.md`。
+
+### 插件管理页
+- **四段式**：说明 + 全局动作 + 四列表格 + 右侧详情 + 底栏统计。描述、来源、临时加载按钮
+  移出表格（长文本、只与「移除」有关、每行一个按钮噪音最大）。
+- 全局动作新增**「重新扫描」**：此前重扫目录只能用「恢复默认」，会连带清掉设置。
+- **筛选**：只看未加载 / 只看有问题 / 搜索（名称、描述、路径）。只隐藏行、不重建表。
+- 右栏「启动时自动加载」改为**滑动开关**；表格第一列仍是勾选框（批量扫视对比更强）。
+- **菜单「设置 → 临时加载」**（挂工具栏）：新增 `load_selected_plugin()` 与
+  `is_selected_plugin_loaded()`，只在插件页且选中项未加载时出现。
+- ⚠️ 类名 / 命令名 / action name 未变（`PluginListEdit`、`gui.edit_setup_files`、
+  `name='setup_files'`）；插件机制侧逻辑一行未改。
+
+### 示例页
+- **导读条 + 左半宽列表 + 右侧详情**：列表一屏 20+ 条（原 6~8 条），带搜索框。
+- **四个运行入口统一走同一条路**：详情按钮、右键菜单、`Ctrl+Enter`、「操作 → 运行」。
+- **响应式**：宽度不足时收起右侧详情，列表永远保留（唯一导航手段）。
+- ⚠️ 对外契约未变（`gui.show_demo`、`DemoView.CAPTION` 等）；删掉只服务旧表格的 `HtmlDelegate`。
+
+### Git 工作流约定独立成 `GIT.md`
+- 完整约定原本只在**仓库根** `AGENTS.md`，但工作目录不是仓库根，那份不会被默认加载 ——
+  实际后果是「提交」「合并」后按直觉行事（直接 push、不升版本号、`-m` 写多行描述），
+  全部违规且当时并不知道。不能写进 `projects/zml/AGENTS.md`（随包发布），故单独成文。
+
+### bug修复
+- 被禁用的插件一律显示警告图标（`is_normal` 把「已禁用」当异常），会被误读成「失败」。
+- 整页最小宽度被累加到 653 px，塞进标签页后拖不窄；改用 `setSizePolicy(Ignored)` 降到 22 px。
+- 拖动分隔条后表格列宽不跟随：拖动只改变左栏容器宽度，页面自身尺寸没变。连带修掉事件
+  过滤器方法名写错（Qt 回调固定虚名 `eventFilter`，换个名字就永远不调用）、列索引错位
+  （各列下限按非名称列排列，实际是 0 / 1 / 3）。
+- 临时加载菜单一直不显示：Qt 不会在菜单弹出时重算可见性，`Action.update_view` 只在
+  `add_action` 那一次被调用过。改为在状态变化处主动刷新，且只刷这一个 action。
+- 示例页：分组行 / 占位行显示成「最…」「全…」；首屏选不中；外层标签页被撑到 573 px 拖不窄；
+  导读条白占 191 px。
+
 ## v1.9.25 (2026-11-06)
 地热场景插件包 `zmlx/scen/geothermal/` **移出本仓**，整体迁至 `https://gitee.com/geomech/thermal` 仓库的 `geothermal/` 目录；本仓只保留通用能力。
 

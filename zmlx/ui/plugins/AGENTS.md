@@ -29,7 +29,7 @@
 
 `seepage_menu` / `editors_menu` 这类"只挂几行菜单"的插件之所以**完全合法**，
 正是因为它们对 `main.py` **一个字都没要求**。（⚠️ 这两个文件 2026-10-22 已合并成
-`builtin/editors.py`，成立的理由不变。）
+`editors.py`，成立的理由不变。）
 
 ⚠️ 反过来看也成立：如果某功能**非得**改 `main.py` 才装得上，说明插件体系在这里
 没覆盖到 —— 该修的是 `gui` 的接口，不是"临时给 `main.py` 加个钩子让插件用"。
@@ -42,12 +42,12 @@
 - **独立** —— 自己的代码、自己的资源，不依赖"别的插件先执行过"；
 - **完整** —— 一个文件（以及它自己 import 的模块）就能实现整个功能。
 
-这是**努力方向**，不是准入门槛。现有内置插件（`builtin/` 里 **19 个**，外加住在 `scen/`
-下的**自包含**插件 `zmlx/scen/easter_eggs/`）的实际形态：
+这是**努力方向**，不是准入门槛。现有内置插件（本目录里 **17 个**，外加住在 `scen/`
+下的**自包含**插件 `zmlx/scen/easter_eggs/` 与 `zmlx/scen/demo_center/`）的实际形态：
 
 | 形态 | 数量 | 代表 | 是否合法 |
 |---|---|---|---|
-| **完全自含**：控件 + 算法 + 资源都在插件文件里 | 10 | `runtime_env` / `fractal_demo` / `easter_eggs`（两个游戏各是一个自含模块）/ `demo_menu`（连 `DemoView` 一起）/ `style_sheet_menu`（连 `StyleSheetEdit` 一起）/ `fn2_view`（连 `Fn2Widget` 一起）/ `pg_console`（连 `PgConsole` 一起）/ `viewers`（连 `TimerView` / `CwdView` / `TabDetailView` / `AppPathEdit` 四个小控件一起）/ `doc_view`（2026-10-22 由 `MainWindow.show_changelog` / `show_roadmap` / `_show_md` 搬来；自含，但没自带控件）/ `architecture`（2026-10-31 由 `setups/` 搬来；自含的文档页）—— 后几个都是 2026-10-22 / 10-31 由 `ui/tabs/`、`MainWindow` 或 `setups/` 并入 | ✅ |
+| **完全自含**：控件 + 算法 + 资源都在插件文件里 | 8 | `runtime_env` / `easter_eggs`（两个游戏各是一个自含模块）/ `style_sheet_menu`（连 `StyleSheetEdit` 一起）/ `fn2_view`（连 `Fn2Widget` 一起）/ `pg_console`（连 `PgConsole` 一起）/ `viewers`（连 `TimerView` / `CwdView` / `TabDetailView` / `AppPathEdit` 四个小控件一起）/ `doc_view`（2026-10-22 由 `MainWindow.show_changelog` / `show_roadmap` / `_show_md` 搬来；自含，但没自带控件）/ `architecture`（2026-10-31 由 `setups/` 搬来；自含的文档页）—— 后几个都是 2026-10-22 / 10-31 由 `ui/tabs/`、`MainWindow` 或 `setups/` 并入 | ✅ |
 | **半自含**：算法在文件内，界面借用 `gui` 的通用控件 | 2 | `zip_files` / `pdf_view`（借用 QtWebEngine） | ✅ |
 | **只有入口**：控件在 `main.py` / `ui/widgets/` / `ui/tabs/`，文件里只有装配代码 | 2 | `admin_menu` / `editors`（全是 `gui.reg_file_type` + `gui.add_action`，控件在 `ui/widgets/editors/`） | ✅ |
 | **入口 + 控件**：本来是「只有入口」，后来把「只有它在用」的控件也并了进来 | 3 | `solver_menu`（`SolverSelector`，2026-10-22）/ `image_browser`（`ImageBrowser` 连同 3 个后台线程，2026-10-30 由 `ui/tabs/image_browser.py` 整体并入，原模块删除、不留垫片）/ `user_admin`（`UserAdminView` 连同 `_Jobs` / `_Worker` 后台线程，2026-10-31 由 `setups/user_admin.py` + `ui/tabs/user_admin_view.py` + `ui/tabs/check_count_view.py` 合并，原模块删除、不留垫片；现住 `UserAdminView` 与 `CheckCountView` 两个控件） | ✅ |
@@ -194,47 +194,49 @@ gui.call(lambda: self.label.setText(f'进度 {n}%'))
 ⚠️ 反过来说：如果一个功能**必须**在加载时干重活（例如启动即恢复上次的全部标签页），
 那它多半不该做成插件 —— 它是框架自己的职责。
 
-## 1. 目录结构：机制在上层，插件在 `builtin/`
+## 1. 目录结构：机制与插件同处一层，靠 `_` 前缀区分
 
 ```
 zmlx/ui/plugins/
-├── __init__.py      公共 API（8 个）+ load_all / rescan / get_meta；机制说明也在这里
+├── __init__.py      公共 API（11 个）+ load_all / rescan / get_meta；机制说明也在这里
 ├── _alg.py          发现（扫目录）与执行（exec 源码）
 ├── _registry.py     名单 / 优先级 / 禁用 —— 状态的唯一真相
-└── builtin/         随包分发的插件：这里每个 .py 都是一个插件
-    ├── __init__.py  包标记 + 「目录即语义」的说明（**不是**插件）
-    └── image_browser.py …（19 个）
+├── AGENTS.md        本文件
+├── _*.py            其它内部实现（`_` 开头 ⇒ 不会被执行）
+└── image_browser.py …（17 个）  随包分发的插件（不以 `_` 开头 ⇒ 启动时执行）
 ```
 
-⚠️ 2026-10-22 起「内置插件」有**两个位置**：`builtin/`（本目录），以及 **`zmlx/scen/<包>/`**
+⚠️ 2026-10-22 起「内置插件」有**两个位置**：本目录，以及 **`zmlx/scen/<包>/`**
 （把入口 `zml_plugin.py` 与它 import 的实现模块一起放进去，即「包自己就是一个插件」，
 范例 `zmlx/scen/easter_eggs/`）。后者靠自动发现：`scen` 是搜索
-路径之一，扫它**一层子目录**里的 `zml_plugin.py`。地位与 `builtin/` 插件完全相同
+路径之一，扫它**一层子目录**里的 `zml_plugin.py`。地位与本目录的插件完全相同
 （都受「启用 / 禁用」控制）。选哪个：**能自含就放 `scen/<包>/`**（关掉功能时连装配代码
-一起关掉），只在 `ui/` 里留一个入口的「只有入口」型仍放 `builtin/`。
+一起关掉），只在 `ui/` 里留一个入口的「只有入口」型仍放本目录。
 
 ⚠️ **但「控件」不属于插件**：只有当**装配代码 + 实现**都属于那个可关掉的功能时，才配
 「包自己就是一个插件」。控件若本身是通用的（`ui/widgets/editors/seepage_edit.py` 就是
 纯控件），它该留在控件层，插件只留装配 —— 2026-10-22 数据编辑器正是因此从
-`scen/editors/` 退回 `builtin/editors.py`（「只有入口」型）。
+`scen/editors/` 退回 `editors.py`（「只有入口」型）。
 
 ⚠️ **一个目录只能有一个 `zml_plugin.py`**：几个自含模块想共享一个开关，就放**同一个**
 `scen/<包>/` 下、由那一个入口去调它们（范例 `scen/easter_eggs/`：一个入口、两个游戏）。
 不要再往 `scen/<包>/<子包>/zml_plugin.py` 嵌套 —— 那样「`scen/<包>` 自己算不算插件」
 就没有答案了。
 
-**判据：目录即语义。** `builtin/` 里除 `__init__.py` 外**每个 `.py` 都会在启动时被执行**；
-`plugins/` 根目录下的 `.py` 是**机制代码**，一个都不会被执行。
+**判据：`_` 前缀即语义**（2026-11-10 起）。本目录下**不以 `_` 开头**的 `.py` **每个都会在
+启动时被执行**；`_` 开头的（`__init__` / `_alg` / `_registry`，以及将来新增的内部模块）
+是**机制代码**，一个都不会被执行。
 
-⚠️ `_` 前缀**只表示「内部实现」**（`_alg` / `_registry`），与「会不会执行」**无关** ——
-执行只看文件在哪个目录。2026-10-19 之前两者同目录，靠「不以 `_` 开头即插件」区分，
-于是往 `plugins/` 丢一个临时脚本 / 实验文件 / 单测就会被**静默执行**；下沉一层正是为了
-消掉这条隐式判据。
+⚠️ **沉浮史**：2026-10-19 之前本来就是这一层、靠 `_` 前缀区分；2026-10-19 为了消掉这条
+**隐式判据**，把插件整体下沉到 `builtin/` 子目录（「目录即语义」，往 `plugins/` 丢临时
+脚本不会再被静默执行）；**2026-11-10 按用户要求恢复成一层** —— 少一级目录、查看更清晰，
+代价是判据又变回文件名。所以往本目录放临时脚本 / 实验文件 / 单测时，**必须以 `_` 开头**，
+否则它会在下次启动时被 `exec`。
 
 ## 2. 加一个内置插件：六步
 
-1. **在 `builtin/` 新建文件**（不放 `plugins/` 根；也**不要**叫 `zml_plugin.py` —— 那是
-   外部插件的标准名，语义完全不同）。
+1. **在本目录新建文件**（文件名**不要**以 `_` 开头 —— 那会被当成机制代码、不会被执行；
+   也**不要**叫 `zml_plugin.py` —— 那是外部插件的标准名，语义完全不同）。
 2. **顶部写元数据**（`algs.code_config` 只 `exec` 这些注释行，**不会执行插件体**）：
 
    ```python
@@ -284,14 +286,18 @@ zmlx/ui/plugins/
    各自独立判断更清楚，而且在 PyCharm 里单独调试「直接运行」那一支更容易
    （`elif` 会让它看起来依附于前一个条件）。
 
-5. **自测**：`python zmlx/ui/plugins/builtin/<name>.py`（此时 `__name__` 是 `__main__`）。
-6. **验证**：重启 GUI →「设置 → 插件」→ 点该行的「**临时加载**」—— 当场就能看到它加的
-   菜单（不必勾选、不必重启、不写任何设置）。确认要长期生效，再勾上「**默认加载**」并重启
-   （第一列，2026-10-25 由「启用」改名 —— 见下方 §2 的说明）。
+5. **自测**：`python zmlx/ui/plugins/<name>.py`（此时 `__name__` 是 `__main__`）。
+6. **验证**：重启 GUI →「设置 → 插件」→ 在列表里**选中**你新加的那一行 → 点**右侧详情**里的
+   「**临时加载**」—— 当场就能看到它加的菜单（不必勾选、不必重启、不写任何设置）。
+   确认要长期生效，再勾上「**默认加载**」（表格第一列或右侧详情里的同一个勾选框）并重启
+   （第一列 2026-10-25 由「启用」改名 —— 见下方 §2 的说明）。
    ⚠️ **禁用的插件也点得动**（见 §3 第 4 条）—— 能试的恰好就是这一批。
+   ⚠️ **2026-11-06 起「临时加载」按钮在右侧详情里**，不再每行一个（原七列精简成四列，
+   描述 / 来源 / 临时加载都挪到了右侧）。所以「点该行的按钮」这句老说法已经不成立：
+   现在要先选中那一行。
 
 ⚠️ **把 `MainWindow` 的方法搬进插件**（范例：`get_vtk_view` 2026-10-22 搬进
-`builtin/vtk_view.py`）—— 只适用于「**只服务这个插件、且依赖可选库**」的方法。
+`vtk_view.py`）—— 只适用于「**只服务这个插件、且依赖可选库**」的方法。
 搬的时候有一个必然的坑：
 
 > **`MainWindow` 的公开方法会自动变成 `gui.xxx`**（`__init_gui_api` 逐个
@@ -406,9 +412,11 @@ def setup_ui():
 那一列直接显示「已加载」且点不动）；后者是**持久设置**，决定下次启动跑不跑。两者互不写入对方。
 
 ⚠️ **界面第一列叫「默认加载」**（2026-10-25 由「启用」改名，见
-[`../tabs/plugin_list_edit.py`](../tabs/plugin_list_edit.py)）：改的**只有显示文字** ——
+[`../setups/plugin_list_edit.py`](../setups/plugin_list_edit.py)）：改的**只有显示文字** ——
 函数名 `is_disabled` / `set_disabled`、标记 `disabled`、键 `zml_plugins` 一律照旧，
 本文后面出现的「禁用」指的都是机制侧那个概念（= 仅启动过滤），不是界面上的字。
+（⚠️ 该控件 2026-10-31 已由 `../tabs/` 搬到 `../setups/`，2026-11-06 又重做成四段式
+管理页 —— 路径以 `setups/` 为准。）
 
 ⚠️ `load_now` / `is_loaded` / `get_load_error` 的参数都是「**路径或 `inner_name`**」
 （2026-10-24 起），内部**先解析成路径**再查表 —— `_loaded` / `_load_errors` 的键永远只是
@@ -452,7 +460,7 @@ def setup_ui():
 
 | 放哪 | 收什么 | 用户能关掉吗 |
 |---|---|---|
-| `builtin/`（本目录） | 可关闭的**非核心功能**：工具、演示、彩蛋、文档页、管理 / 查询页 | ✅ 能 |
+| 本目录（`plugins/`） | 可关闭的**非核心功能**：工具、演示、彩蛋、文档页、管理 / 查询页 | ✅ 能 |
 | [`../setups/`](../setups/) | **必加载**的装配：目前只剩「插件命令的占位」（`plugin_placeholders.py`） | ❌ 不能 |
 
 把「必须存在、否则界面上会出现悬空命令」的东西做成插件，是错的 —— 这也正是
@@ -485,7 +493,8 @@ def setup_ui():
    是 `'__zml_plugin__'`；`_alg._warn_legacy_entry` 会发警告（判据很窄：顶格 `__main__`
    分支 + 分支外无任何顶层调用 + 全文没提 `__zml_plugin__`），但**只有**这条警告，
    不会报错。
-2. **往 `builtin/` 放工具模块 → 被当插件执行**。工具放上一层并以 `_` 开头。
+2. **往本目录放工具模块 / 临时脚本 → 被当插件执行**。文件名以 `_` 开头即可（例如
+   `_my_helper.py`），或把它放到本包之外。
 3. **搬动已有插件的文件 / 改名 → 必须补路径迁移**。名单 `zml_plugins` 存的是**绝对
    路径**：文件一挪，旧记录被当「文件缺失」跳过（不报错），而新路径没有任何记录 ⇒
    用户勾开过的彩蛋**静默**退回默认关闭。现有规则在
@@ -497,14 +506,15 @@ def setup_ui():
    里留同名方法，而是把占位放进 [`../setups/plugin_placeholders.py`](../setups/plugin_placeholders.py)，
    由插件的 `add_func` 覆盖它 —— 前提与做法见本节上方「把 `MainWindow` 的方法搬进插件」。
    除此之外，撞名一律算 bug：后注册者会**悄悄**顶掉主窗口方法。
-5. **`builtin/__init__.py` 不要删**：它是包标记，`pyproject.toml` 的 `packages.find`
-   靠它识别这个目录；没有它，插件在打包时可能整个丢掉。
+5. **`plugins/__init__.py` 不要删**：它是包标记，`pyproject.toml` 的 `packages.find`
+   靠它识别这个包；没有它，机制与插件在打包时可能整个丢掉。
+   （`builtin/__init__.py` 2026-11-10 已随目录一起删除，插件回到本层后不再需要它。）
 
 ## 7. 验收清单
 
 ```bash
-# 1. 内置插件计数（应为 19；另有 scen/easter_eggs/ 一个自包含插件在该目录外）
-ls zmlx/ui/plugins/builtin/*.py | grep -v __init__ | wc -l
+# 1. 内置插件计数（应为 17；另有 scen/easter_eggs/ 与 scen/demo_center/ 两个自包含插件在外）
+ls zmlx/ui/plugins/*.py | grep -v '/_' | wc -l
 
 # 2. 名单 / 排序 / 禁用 / 路径往返的离线自检（不需要 Qt，会打印 test_1 passed）
 python -m zmlx.ui.plugins._alg

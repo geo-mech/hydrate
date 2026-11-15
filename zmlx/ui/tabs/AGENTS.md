@@ -45,35 +45,35 @@
 | 控件 | 模块 | 生命周期钩子 |
 |---|---|---|
 | ~~`About`~~ | **已搬走**（2026-10-31）→ `setups/about.py` | 「关于」是软件自身的版本 / 路径 / 登录状态这一页 —— 状态栏版本按钮（`widgets/version_button.py`）与 ReadMe 右键菜单都指向它 ⇒ 属必加载的装配。同批接管了 `MainWindow.show_about`、那条 `add_action`（含它那个 `about()` 包装：先 `print(lic.desc)` 再开页）与 `app_data.get('show_about')` 那层**可替换实现**的间接。原模块与 `widget/about.py` 垫片删除、**不留垫片**。生命周期钩子（`cleanup_before_tab_close` + `refresh` + `showEvent`）一字未改 |
-| ~~`AppPathEdit`~~ | **已搬走**（2026-10-22）→ `plugins/builtin/viewers.py` | 只有「设置 → 路径」入口在用 |
-| ~~`CheckCountView`~~ | **已搬走**（2026-10-31）→ `plugins/builtin/user_admin.py` | 随 `gui.show_check_count_view` 整体并入插件，原模块 `check_count_view.py` 删除、**不留垫片**（包级 `__getattr__` 也**没有**补转发 —— 与 2026-10-22 那批不同，这是用户明确要求的）。生命周期钩子（`cleanup_before_tab_close` + `refresh` + `showEvent`、`_Worker` / `_PrefillWorker` / `_UserListWorker` + 模块级 `_RUNNING_WORKERS`）一字未改 |
+| ~~`AppPathEdit`~~ | **已搬走**（2026-10-22）→ `plugins/viewers.py` | 只有「设置 → 路径」入口在用 |
+| ~~`CheckCountView`~~ | **已搬走**（2026-10-31）→ `plugins/user_admin.py` | 随 `gui.show_check_count_view` 整体并入插件，原模块 `check_count_view.py` 删除、**不留垫片**（包级 `__getattr__` 也**没有**补转发 —— 与 2026-10-22 那批不同，这是用户明确要求的）。生命周期钩子（`cleanup_before_tab_close` + `refresh` + `showEvent`、`_Worker` / `_PrefillWorker` / `_UserListWorker` + 模块级 `_RUNNING_WORKERS`）一字未改 |
 | ~~`CodeHistoryView`~~ | **已搬走**（2026-10-31）→ `setups/code_history_view.py` | 脚本执行历史被**控制台**与**代码编辑器**的右键菜单按命令名 `gui.show_code_history(...)` 调用（两处都在 `widgets/`，是通用控件）⇒ 属必加载的装配。同批接管了 `MainWindow.show_code_history`。原模块与 `widget/code_history_view.py` 垫片删除、**不留垫片** |
-| ~~`CwdView`~~ | **已搬走**（2026-10-22）→ `plugins/builtin/viewers.py` | 只有「文件 → 浏览 → 工作目录」入口在用 |
-| ~~`DemoView`~~ | **已搬走**（2026-10-22）→ `plugins/builtin/demo_menu.py` | 只有「示例浏览」插件在用，随 `show_demo` 并入插件 |
+| ~~`CwdView`~~ | **已搬走**（2026-10-22）→ `plugins/viewers.py` | 只有「文件 → 浏览 → 工作目录」入口在用 |
+| ~~`DemoView`~~ | **已搬走**（2026-10-22）→ 2026-11-11 起在 `scen/demo_center/demo_view.py` | 只有「示例浏览 / 示例中心」插件在用，随 `show_demo` 并入插件 |
 | ~~`EnvEdit`~~ | **已搬走**（2026-10-31）→ `setups/env_edit.py` | 「设置 → 系统」改的是**全局配置**、属产品功能（不该让用户在「设置 → 插件」里关掉），且带菜单项与快捷键 `Ctrl+E` ⇒ 属必加载的装配。同批接管了 `MainWindow.show_env_edit` 与那条 `add_action`。原模块与 `widget/env_edit.py` 垫片删除、**不留垫片** |
 | ~~`FeedbackTool`~~ | **已搬走**（2026-10-31）→ `setups/feedback_tool.py` | 它是**出问题时的唯一出口**（ReadMe 的「新建Issue」链接指向它，别处也用它预填现场信息）⇒ 属必加载的装配。同批接管了 `MainWindow.show_feedback` 与那条 `add_action`（含 `text` 参数与「每段 text 各占一页 / 只在 `init` 里填」的语义；`is_enabled` 改用 `not gui.is_running()`）。原模块与 `widget/feedback_tool.py` 垫片删除、**不留垫片**。生命周期钩子（`cleanup_before_tab_close` + `save_file` + `need_save` + `showEvent`）一字未改 |
-| ~~`FeedbacksView`~~ | **已搬走**（2026-10-31）→ `plugins/builtin/user_admin.py` | 随 `gui.show_feedbacks_view` 整体并入插件，原模块 `feedbacks_view.py` 与离线自测 `_test_feedbacks_view.py` 删除、**不留垫片**（包级 `__getattr__` 也**没有**补转发）。生命周期钩子（`cleanup_before_tab_close` + `refresh` + `showEvent`、`_ListWorker` / `_ReadWorker` / `_PrefillWorker` / `_UserListWorker` + 模块级 `_RUNNING_WORKERS`）一字未改 |
-| ~~`Fn2Widget`~~ | **已搬走**（2026-10-22）→ `plugins/builtin/fn2_view.py` | 只有「二维裂缝查看」插件在用，随 `show_fn2` 并入插件（连同 `GraphicsView` / `Hf2ColorMap` / `Hf2Data` / `Hf2FracView`） |
+| ~~`FeedbacksView`~~ | **已搬走**（2026-10-31）→ `plugins/user_admin.py` | 随 `gui.show_feedbacks_view` 整体并入插件，原模块 `feedbacks_view.py` 与离线自测 `_test_feedbacks_view.py` 删除、**不留垫片**（包级 `__getattr__` 也**没有**补转发）。生命周期钩子（`cleanup_before_tab_close` + `refresh` + `showEvent`、`_ListWorker` / `_ReadWorker` / `_PrefillWorker` / `_UserListWorker` + 模块级 `_RUNNING_WORKERS`）一字未改 |
+| ~~`Fn2Widget`~~ | **已搬走**（2026-10-22）→ `plugins/fn2_view.py` | 只有「二维裂缝查看」插件在用，随 `show_fn2` 并入插件（连同 `GraphicsView` / `Hf2ColorMap` / `Hf2Data` / `Hf2FracView`） |
 | ~~`GuiIteratorEdit`~~ | **已搬走**（2026-10-31）→ `setups/gui_iter_edit.py` | **这一页会被自动创建** —— `GuiIterator._plot_timing()` 在第一次绘图时直接 import 这个控件类并开标签页；做成插件的话那个自动化调用方根本不知道自己被关了 ⇒ 属必加载的装配。同批接管了 `MainWindow.show_gui_iter` 与那条 `add_action`（菜单 slot 由 `lambda: self.show_gui_iter(on_top=True)` 改成 `lambda: show_gui_iter(on_top=True)`，语义不变）。原模块删除、**不留垫片**。生命周期钩子（`refresh`）一字未改 |
 | `ImageView` | `img.py` | ——（⚠️ 2026-10-22 曾随 `gui.open_image` 并入插件，**同日还原**：`open_image` 是底层能力，欢迎页在 `MainWindow` 构造期就要用） |
-| ~~`ImageBrowser`~~ | **已搬走**（2026-10-30）→ `plugins/builtin/image_browser.py` | 控件与入口合进**同一个**自含插件文件（原先入口在插件、控件在本目录），原模块删除、**不留垫片**。只服务那一个可关闭的插件 ⇒ 按 `../plugins/AGENTS.md` §0.2「独立、完整」并入。生命周期钩子（`cleanup_before_tab_close` + `hideEvent`/`showEvent`、3 个后台线程、**故意不实现 `refresh()`**）一字未改 |
+| ~~`ImageBrowser`~~ | **已搬走**（2026-10-30）→ `plugins/image_browser.py` | 控件与入口合进**同一个**自含插件文件（原先入口在插件、控件在本目录），原模块删除、**不留垫片**。只服务那一个可关闭的插件 ⇒ 按 `../plugins/AGENTS.md` §0.2「独立、完整」并入。生命周期钩子（`cleanup_before_tab_close` + `hideEvent`/`showEvent`、3 个后台线程、**故意不实现 `refresh()`**）一字未改 |
 | ~~`LicenseRegister`~~ | **已搬走**（2026-10-31）→ `setups/license_register.py` | 「帮助 → 登录」的实体 —— 登录与授权检查是**软件本身**的一部分（状态栏按钮 `widgets/license_button.py`、`exts/_lic.py` 的失败引导都指向它）⇒ 属必加载的装配。同批接管了 `MainWindow.show_reg_tool` 与那条 `add_action`。⚠️ **`RegTool` 不动**：`show_reg_tool` 打开的是 `LicenseRegister`，`RegTool` 是另一回事。原模块与 `widget/license_register.py` 垫片删除、**不留垫片**。生命周期钩子（`cleanup_before_tab_close` + `showEvent`、`_Worker` 后台线程）一字未改 |
-| ~~`UserAdminView`~~ | **已搬走**（2026-10-31）→ `plugins/builtin/user_admin.py` | 随 `gui.show_user_admin` 整体并入插件（原先装配在 `setups/user_admin.py`、控件在本目录）。只服务那一个可关闭的插件 ⇒ 按 `../plugins/AGENTS.md` §0.2「独立、完整」并入。原模块删除、**不留垫片**。生命周期钩子（`cleanup_before_tab_close` + `showEvent`、`_Jobs` / `_Worker` 后台线程）一字未改 |
+| ~~`UserAdminView`~~ | **已搬走**（2026-10-31）→ `plugins/user_admin.py` | 随 `gui.show_user_admin` 整体并入插件（原先装配在 `setups/user_admin.py`、控件在本目录）。只服务那一个可关闭的插件 ⇒ 按 `../plugins/AGENTS.md` §0.2「独立、完整」并入。原模块删除、**不留垫片**。生命周期钩子（`cleanup_before_tab_close` + `showEvent`、`_Jobs` / `_Worker` 后台线程）一字未改 |
 | ~~`MemView`~~ | **已搬走**（2026-10-31）→ `setups/mem_view.py` | 变量浏览器连带 `app_data_edits` / `default_app_data_edit` 两个**全局**编辑器键，属必加载的装配；同批接管了 `MainWindow.show_memory` 与「显示 → 变量」菜单项。原模块与 `widget/mem_view.py` 垫片删除、**不留垫片** |
 | ~~`MessageEdit`~~ | **已搬走**（2026-10-31）→ `setups/message.py` | 通知消息中心带去的是「落盘 API + 菜单入口」整块装配，属**必加载**（`gui.add_message` 是 main.py / plugins 的通用出口），所以搬去 `setups/` 而不是插件。原模块与 `widget/message.py` 垫片删除、**不留垫片** |
 | ~~`OutputHistoryView`~~ | **已搬走**（2026-10-31）→ `setups/output_history_view.py` | 控制台输出历史被 `widgets/output_widget.py` 的右键菜单按命令名 `gui.show_output_history()` 调用（与「脚本运行历史」并列、同一条链）⇒ 属必加载的装配。同批接管了 `MainWindow.show_output_history`。原模块与 `widget/output_history_view.py` 垫片删除、**不留垫片** |
-| ~~`PgConsole`~~ | **已搬走**（2026-10-22）→ `plugins/builtin/pg_console.py` | 只有「Python 控制台」插件在用，随 `show_pg_console` 并入插件（⚠️ 缺 pyqtgraph 时那里是 `None`） |
+| ~~`PgConsole`~~ | **已搬走**（2026-10-22）→ `plugins/pg_console.py` | 只有「Python 控制台」插件在用，随 `show_pg_console` 并入插件（⚠️ 缺 pyqtgraph 时那里是 `None`） |
 | ~~`ReadMeBrowser`~~ | **已搬走**（2026-10-31）→ `setups/readme_browser.py` | 它是**欢迎页**（`main.py` 的 `__on_show` 启动时按 `show_readme` 设置自动打开），且带菜单项 / `F1` / **工具栏按钮** —— 做成插件会与「启动时显示欢迎页」互相打架 ⇒ 属必加载的装配。同批接管了 `MainWindow.show_readme` 与那条 `add_action`（含 `app_data.get('show_readme')` 那层**可替换实现**的间接）。原模块与 `widget/readme_browser.py` 垫片删除、**不留垫片** |
 | `RegTool` | `reg_tool.py` | ——（已废弃；留作「离线授权码」那条老路。⚠️ **别与 `LicenseRegister` 搞混**：`gui.show_reg_tool` 打开的是后者，`RegTool` 早已不挂界面 —— 2026-10-31 搬走 `LicenseRegister` 时它**原地未动**） |
 | ~~`PluginListEdit`~~ | **已搬走**（2026-10-31）→ `setups/plugin_list_edit.py` | 「设置 → 插件」是**插件机制的开关面板本身** —— 做成插件就成了「关掉『开关』」的循环（用户一取消勾选，就再也找不回「启用 / 禁用插件」这个入口）⇒ 属必加载的装配。同批接管了 `MainWindow.edit_setup_files` 与那条 `add_action`（命令名 `edit_setup_files` 与 action `name='setup_files'` 均为**命名遗留**，一个字未改）。原模块删除、**不留垫片**。`cleanup_before_tab_close`（旧名 `SetupFileEdit` / `setup_file_edit.py`，2026-10-18 改名，**不留转发层**；扫描走后台线程 `_ScanWorker`，`update_items()` 因此是**异步**的；⚠️ **构造时不加载数据**，由打开时的 `oper` 调 `update_items()`；扫描期间再来刷新请求只记一笔、铺完补一轮，避免反复重建表格）。⚠️ 方法名是 **`update_items` 而非 `refresh`**（2026-10-22）：`MainWindow.refresh()` 会在**每次切到这个标签页**时调 `get_current_widget().refresh()`，叫 `refresh` 会让这一页每次切回来都白算一遍（实测即「切标签卡顿」）。本控件的状态全由自己的交互触发（勾选 / 改优先级 / 临时加载 / 打开时的 `oper`），不依赖「切回时自动刷新」 |
-| ~~`SolverSelector`~~ | **已搬走**（2026-10-22）→ `plugins/builtin/solver_menu.py` | 只有「求解器」插件在用（随 `gui.show_solver_selector` 并入插件）。⚠️ 老路径 `from zmlx.ui.tabs import SolverSelector` 仍可用 —— 本包末尾的 PEP 562 `__getattr__` **惰性**转发到插件 |
-| ~~`StringTable`~~ | **已搬走**（2026-10-31）→ `setups/string_table.py` | `gui.show_string_table` 是给**插件 / scen / 脚本**用的通用出口（`plugins/builtin/admin_menu.py` 4 处、`scen/ai_assistant/action.py`），做成插件就会让这些调用方在插件关掉时「找不到命令」⇒ 属必加载的装配。同批接管了 `MainWindow.show_string_table`（**返回值与 `set_parent=True` 原样保留**）。原模块与 `widget/string_table.py` 垫片删除、**不留垫片** |
-| ~~`StyleSheetEdit`~~ | **已搬走**（2026-10-22）→ `plugins/builtin/style_sheet_menu.py` | 只有「样式表」插件在用，随 `show_style_sheet` 并入插件 |
-| ~~`TabDetailView`~~ | **已搬走**（2026-10-22）→ `plugins/builtin/viewers.py` | 只有「显示 → 标签列表」入口在用 |
+| ~~`SolverSelector`~~ | **已搬走**（2026-10-22）→ `plugins/solver_menu.py` | 只有「求解器」插件在用（随 `gui.show_solver_selector` 并入插件）。⚠️ 老路径 `from zmlx.ui.tabs import SolverSelector` 仍可用 —— 本包末尾的 PEP 562 `__getattr__` **惰性**转发到插件 |
+| ~~`StringTable`~~ | **已搬走**（2026-10-31）→ `setups/string_table.py` | `gui.show_string_table` 是给**插件 / scen / 脚本**用的通用出口（`plugins/admin_menu.py` 4 处、`scen/ai_assistant/action.py`），做成插件就会让这些调用方在插件关掉时「找不到命令」⇒ 属必加载的装配。同批接管了 `MainWindow.show_string_table`（**返回值与 `set_parent=True` 原样保留**）。原模块与 `widget/string_table.py` 垫片删除、**不留垫片** |
+| ~~`StyleSheetEdit`~~ | **已搬走**（2026-10-22）→ `plugins/style_sheet_menu.py` | 只有「样式表」插件在用，随 `show_style_sheet` 并入插件 |
+| ~~`TabDetailView`~~ | **已搬走**（2026-10-22）→ `plugins/viewers.py` | 只有「显示 → 标签列表」入口在用 |
 | `TextFileEdit` | `text_file_edit.py` | —— |
-| ~~`TimerView`~~ | **已搬走**（2026-10-22）→ `plugins/builtin/viewers.py` | 只有「显示 → 耗时」入口在用 |
+| ~~`TimerView`~~ | **已搬走**（2026-10-22）→ `plugins/viewers.py` | 只有「显示 → 耗时」入口在用 |
 
-⚠️ 原随 `feedbacks_view` 同行的离线自测 `_test_feedbacks_view.py` 2026-10-31 **也已删除**：它并进了 `plugins/builtin/user_admin.py` 的 `test_4()`。
+⚠️ 原随 `feedbacks_view` 同行的离线自测 `_test_feedbacks_view.py` 2026-10-31 **也已删除**：它并进了 `plugins/user_admin.py` 的 `test_4()`。
 
 ⚠️ **上表划掉的 13 个控件里，有 9 个仍可由本包按名字取用**：它们随插件搬走后，`tabs/__init__.py`
 末尾用 PEP 562 `__getattr__` 做**惰性**转发（与 `SolverSelector` 同一套写法），所以
@@ -85,9 +85,9 @@
 （`check_count_view.py` / `license_count.py` / `feedbacks_view.py` / `license_feedback.py`）
 **一并删除**；`feedbacks_view` 的离线自测 `_test_feedbacks_view.py` 也随控件并进了插件。
 三者全仓与外部工作区都没有别处 import，所以直接删。新代码请写
-`from zmlx.ui.plugins.builtin.user_admin import UserAdminView, CheckCountView, FeedbacksView`。
+`from zmlx.ui.plugins.user_admin import UserAdminView, CheckCountView, FeedbacksView`。
 ⚠️ 只有真正取用时才会 import 插件模块；新代码请直接用
-`from zmlx.ui.plugins.builtin.<插件> import <类>`。
+`from zmlx.ui.plugins.<插件> import <类>`。
 
 ⚠️ **上表与「有没有被 `tabs/__init__.py` 转发」无关**：2026-10-16 起，新增控件**默认不**在
 `__init__.py` 里转发（要按子模块路径导入），`ImageBrowser` 就是没登记的那个（它后来更
@@ -158,7 +158,7 @@ from zmlx.ui.widget.about import About            # ⚠️ 老路径，发 Depre
   这是「内部已清干净」的判据。若哪天冒出警告，说明有新代码用了老路径，应当场改掉。
 
 ⚠️ 改控件类名或模块名时，**旧的 `gui_restore` 字符串要还能解析**：历史标签页把
-`gui.show_xxx()` 存进了标签状态，重启时按原文重放（见 `../plugins/builtin/user_admin.py`
+`gui.show_xxx()` 存进了标签状态，重启时按原文重放（见 `../plugins/user_admin.py`
 末尾那几条旧名别名的写法与理由）。
 
 ## 6. 历史
@@ -182,7 +182,7 @@ from zmlx.ui.widget.about import About            # ⚠️ 老路径，发 Depre
   **不是从 `widget/` 迁来、而是新写**的顶层控件，也是「顶层性」判据的现成范例：它只被装配层
   打开成标签页、不被任何控件复用。单文件自足（只依赖 `zmlx.ui.pyqt`），三个
   后台线程全部压低 OS 优先级。⚠️ **未**进 `__init__.py`，但**已挂到菜单**（见下方「同日：挂上菜单」）。
-  ⚠️ **2026-10-30 已整体搬出本目录**（控件 + 入口合进 `../plugins/builtin/image_browser.py`，
+  ⚠️ **2026-10-30 已整体搬出本目录**（控件 + 入口合进 `../plugins/image_browser.py`，
   原模块删除、不留垫片）—— 它只服务那一个可关闭的插件，按「关掉功能时代码也一起关掉」
   并入才是对的住址。本节保留这段记录，是因为它当初正是「顶层性」判据的第一个实例。
 - 迁移规模：`widget/` 原有 46 个 `.py` / 881 KB，其中绝大多数是顶层页面；迁移后
@@ -190,7 +190,7 @@ from zmlx.ui.widget.about import About            # ⚠️ 老路径，发 Depre
   保留的转发层。
 - **2026-10-16（同日）`ImageBrowser` 挂上菜单**「显示 → 图片浏览」，命令
   `gui.show_image_browser()`。⚠️ **挂载点不在 `main.py`，而在**
-  [`../plugins/builtin/image_browser.py`](../plugins/builtin/image_browser.py) —— 这正是
+  [`../plugins/image_browser.py`](../plugins/image_browser.py) —— 这正是
   §1 那句「只被**装配层**打开成标签页」的实例：装配层包括 `setups/`，所以
   「新增一个入口」不该去动那个 2760 行的主窗口文件。`tabs/__init__.py` 依旧**没有**
   收它（挂载走子模块路径直接 import），这不影响它是顶层控件。

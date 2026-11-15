@@ -433,7 +433,7 @@ GET  /health       → {"ok":true,"app":"IGG-Hydrate","version":"1.9.x"}（不�
 | `utils/gui_api.py` 每调用一个通道 | **与通道无关**：v1.9.9 删池后无并发上限、不丢弃；"只注册一个命令"的理由是收敛攻击面/审计面（§4.1），串行锁的理由是可预测 |
 | `main.py` `get_tab_widget` / `count_tabs` / `get_tab_caption` | `tabs` 方法直接复用，**不改 `main.py`** |
 | `ai_assistant/action.py` | **不 import**（§5.4）。设计上各管一段：它管"聊天窗里模型给的 action"，本包管"外部进程的 RPC" |
-| `plugins/builtin/` | 不放这里。原因：预计 7 个文件、1500+ 行，且带一个测试控件，单文件塞不下（用户判断一致） |
+| `plugins/` | 不放这里。原因：预计 7 个文件、1500+ 行，且带一个测试控件，单文件塞不下（用户判断一致） |
 | `PLAN.md` | 开工前登记一条 `T-YYYYMMDD-NN`，commit 写 `refs:` |
 
 ---
@@ -474,7 +474,7 @@ GET  /health       → {"ok":true,"app":"IGG-Hydrate","version":"1.9.x"}（不�
 - **Q1** `state` 只对实现 `get_data()` 的编辑器有效。**要不要给标签页定一个自述协议**
   （例如 `gui_state()` 返回本页可读字段）？这决定 agent 能"读"到多深。
 - **Q2** 现在 `screenshot` 抓的是窗口位图。如果窗口被最小化 / 被遮挡，`grab()` 是否仍给出
-  正确内容？（`WA_DontShowOnScreen` 的离屏渲染经验在 `plugins/builtin/architecture.py` 用过，
+  正确内容？（`WA_DontShowOnScreen` 的离屏渲染经验在 `plugins/architecture.py` 用过，
   但那是"自己画的图"，不是整窗。）→ 实现时需要实测，可能要改用 `render()`。
 - **Q3** 是否需要**事件流**（订阅式）：外部注册一个回调地址，界面发生变化时主动 POST 过去？
   代价是要管理回调生命周期、处理回调方不在线。**倾向不做**，用轮询代替。

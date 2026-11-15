@@ -115,7 +115,7 @@ def create(
 
     def get_denc(x, y, z):  # 土体密度和比热的乘积（体积热容），单位J/(m^3*K)
         if abs(z - z0) < 0.1 or z >= -1:
-            return 1.0e20  # 边界处设极大值，近似绝热边界
+            return 1.0e20  # 边界处取极大体积热容，使边界温度保持在初值
         else:
             return 3.0e6  # 典型土体体积热容
 

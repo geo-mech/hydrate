@@ -16,10 +16,10 @@
 ``ArrayEdit`` / ``Interp1Edit`` 是同一类东西，只是面向的模型不同。2026-10-21 先搬进
 ``widgets/editors/``（与其它编辑器同处），2026-10-22 曾连同装配代码搬进插件包
 ``zmlx/scen/editors/``，同一天那个插件包又整体取消：**控件回到本子包**（它们本就属于
-编辑器子包），装配代码合成 ``plugins/builtin/editors.py`` 一个插件文件。
+编辑器子包），装配代码合成 ``plugins/editors.py`` 一个插件文件。
 
 ⚠️ **本模块不再提供 ``setup_ui``**：它原来注册的 ``gui.open_seepage`` / ``gui.open_fludef``
-现在由插件 ``zmlx/ui/plugins/builtin/editors.py`` 的 ``setup_file_types()`` 注册。
+现在由插件 ``zmlx/ui/plugins/editors.py`` 的 ``setup_file_types()`` 注册。
 
 为什么留一年
 ------------
@@ -44,7 +44,7 @@ from zmlx.system import warn
 warn(
     '``zmlx.ui.widgets.seepage`` 已弃用（2026-10-21）：控件在 '
     '``zmlx.ui.widgets.editors``（``seepage_edit`` / ``field_edit``）；'
-    '``gui.open_seepage`` 等命令由插件 ``zmlx/ui/plugins/builtin/editors.py`` 注册；'
+    '``gui.open_seepage`` 等命令由插件 ``zmlx/ui/plugins/editors.py`` 注册；'
     '本转发层将于 **2027-10-21** 删除。',
     DeprecationWarning,
     stacklevel=2,

@@ -126,7 +126,7 @@ value = field(x=100, y=200, z=-500)
 - `zmlx.tfc`：大多数工具与 `Seepage` 模型交互，在 TFC 迭代循环中使用
 - `zmlx.ui`：`GuiIterator`、`FrameRateCtrl` 与 GUI 系统协同工作。⚠️ 其中
   `GuiIterator.plot_all()` 会经 `_plot_timing()` 在 GUI 里**自动创建/更新「迭代器」
-  标签页**（`zmlx.ui.widget.gui_iter_edit.GuiIteratorEdit`）；该控件的曲线现在是**原生 Qt
-  绘制**（不再是 matplotlib），所以这一步很轻（构造约 3 ms），不会卡住求解的启动
+  标签页**（`zmlx.ui.setups.gui_iter_edit.GuiIteratorEdit`，默认开在右侧栏）；曲线用
+  `MatplotWidget` 画（step 纵轴、迭代/绘图耗时上下横轴），界面可见时每 2 秒自动刷新
 - `zmlx.exts`：底层数据类型（Seepage, Interp1 等）
 - `zmlx.plt`：`SeepageCellMonitor` 的绘图方法依赖于 `zmlx.plt`

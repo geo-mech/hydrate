@@ -87,10 +87,10 @@ from zmlx.ui.widgets.version_button import VersionButton  # noqa: F401
 #: ⚠️ 只收**当年 ``widget/__init__.py`` 就导出过**的那些名字，**不扩大 API 面**。
 #:
 #: ⚠️ ``CheckCountView`` 2026-10-31 **已移出**：它随插件并入
-#: ``plugins/builtin/user_admin.py``，本包对应的子模块 shim
+#: ``plugins/user_admin.py``，本包对应的子模块 shim
 #: (``widget/check_count_view.py`` 与更早的 ``widget/license_count.py``) 一并删除、
 #: **不留垫片** —— 老路径 ``from zmlx.ui.widget import CheckCountView`` 现在会抛
-#: ``AttributeError``，请改用 ``from zmlx.ui.plugins.builtin.user_admin import CheckCountView``。
+#: ``AttributeError``，请改用 ``from zmlx.ui.plugins.user_admin import CheckCountView``。
 #:
 #: ⚠️ ``FeedbacksView`` 同日**也已移出**：子模块 shim ``widget/feedbacks_view.py`` 与
 #: 更早的 ``widget/license_feedback.py`` 一并删除、**不留垫片**。
@@ -149,23 +149,22 @@ _TABS = {
     'TextFileEdit': 'text_file_edit',
 }
 
-#: 名字 -> 插件模块（**不再是** ``zmlx.ui.tabs``）。
-#:
-#: ⚠️ 2026-10-22 起这些控件随各自的 ``show_xxx`` 并入插件（都只有那个插件在用），
-#: ``tabs`` 里已经没有了。单列一张表是为了让「去哪找」一眼可见，也免得 ``_TABS``
-#: 的说明与实际不符。
+#: 名字 -> 模块（多数是 ``plugins/`` 里的插件；``DemoView`` 在
+#: ``scen/demo_center/demo_view``）。2026-10-22 起这些控件随各自的 ``show_xxx``
+#: 并入插件（都只有那个插件在用），``tabs`` 里已经没有了。单列一张表是为了让
+#: 「去哪找」一眼可见，也免得 ``_TABS`` 的说明与实际不符。
 _PLUGINS = {
-    'DemoView': 'zmlx.ui.plugins.builtin.demo_menu',
-    'StyleSheetEdit': 'zmlx.ui.plugins.builtin.style_sheet_menu',
-    'Fn2Widget': 'zmlx.ui.plugins.builtin.fn2_view',
-    'GraphicsView': 'zmlx.ui.plugins.builtin.fn2_view',
-    'Hf2ColorMap': 'zmlx.ui.plugins.builtin.fn2_view',
-    'Hf2Data': 'zmlx.ui.plugins.builtin.fn2_view',
-    'AppPathEdit': 'zmlx.ui.plugins.builtin.viewers',
-    'CwdView': 'zmlx.ui.plugins.builtin.viewers',
-    'TabDetailView': 'zmlx.ui.plugins.builtin.viewers',
-    'TimerView': 'zmlx.ui.plugins.builtin.viewers',
-    'SolverSelector': 'zmlx.ui.plugins.builtin.solver_menu',
+    'DemoView': 'zmlx.scen.demo_center.demo_view',
+    'StyleSheetEdit': 'zmlx.ui.plugins.style_sheet_menu',
+    'Fn2Widget': 'zmlx.ui.plugins.fn2_view',
+    'GraphicsView': 'zmlx.ui.plugins.fn2_view',
+    'Hf2ColorMap': 'zmlx.ui.plugins.fn2_view',
+    'Hf2Data': 'zmlx.ui.plugins.fn2_view',
+    'AppPathEdit': 'zmlx.ui.plugins.viewers',
+    'CwdView': 'zmlx.ui.plugins.viewers',
+    'TabDetailView': 'zmlx.ui.plugins.viewers',
+    'TimerView': 'zmlx.ui.plugins.viewers',
+    'SolverSelector': 'zmlx.ui.plugins.solver_menu',
 }
 
 

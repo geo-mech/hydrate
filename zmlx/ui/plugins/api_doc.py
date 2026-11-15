@@ -4,7 +4,7 @@
 """「帮助 → GUI 接口」：``gui`` 命令的**图形化说明书**.
 
 问题：界面上到底有哪些 ``gui.xxx()`` 能调？以前只能 ``print(gui.list_all())`` 拿一串光秃秃
-的名字（见 ``plugins/builtin/architecture.py`` 的「不知道有哪些命令？」），名字背后是
+的名字（见 ``plugins/architecture.py`` 的「不知道有哪些命令？」），名字背后是
 什么、要传什么参数、返回什么、能不能从后台线程调 —— 全靠翻源码。本插件把这份说明做成
 一个正经的界面页，思路对齐常见 API 文档工具（Dash / DevDocs 的三栏：导航 · 列表 · 正文；
 Qt Assistant 的目录 · 索引 · 看看；以及「双击一行 → 复制」这种手到擒来的用法）。
@@ -1856,7 +1856,7 @@ def _open(name=None):
 @execute_once(file=__file__)
 def setup_ui():
     """注册命令与菜单项（由 ``plugins.load_all`` 执行本文件时触发）."""
-    from zmlx.ui.gui_buffer import gui as _gui
+    from zmlx.ui.gui_buffer import gui
 
     # ⚠️⚠️ **命令表里必须指向 ``_open``（真正开标签页的那个），不能指向 ``show_api_doc``**：
     #    ``show_api_doc`` 的全部工作就是 ``gui.command('show_api_doc', ...)`` —— 若把**它自己**
@@ -1864,25 +1864,20 @@ def setup_ui():
     #    ``maximum recursion depth exceeded``，菜单点了没反应）。
     #    ``architecture.py`` 的 ``_gui.add_func('show_architecture', _open)`` 是同一个道理。
     # ⚠️ 名字一旦发布不能改：标签页状态里存的就是 ``gui.show_api_doc()`` 这串原文。
-    _gui.add_func('show_api_doc', _open)
+    gui.add_func('show_api_doc', _open)
 
     # 菜单：「帮助 → GUI 接口」。⚠️ 菜单标题必须与 main.py 里逐字一致（'帮助'），
     # 否则 get_menu 会另建一个同名顶层菜单，界面上就会出现两个「帮助」。
     # ⚠️ ``slot`` 用 ``_open`` 而不是 ``show_api_doc``：点菜单时本来就在 GUI 线程，
     #    直接开页即可；再经 ``gui.command`` 派发一次纯属绕路（也是上面那个自递归的入口）。
-    _gui.add_action(
+    gui.add_action(
         menu='帮助',
-        name='api_doc',
         text='GUI 接口',
+        name='api_doc',
         icon='info',
         tooltip='gui 命令的图形化说明：列出所有 gui.xxx()，带签名、参数、返回值、'
                 '说明与用例（支持搜索 / 按用途分组）',
-        slot=_open,
-        # ⚠️ 本页只读文档，**不需要**在仿真运行时禁用 —— 用户跑着算例时照样可以查接口。
-        #    显式给 is_visible：Action.update_view 里 is_visible 缺省时**跟随**
-        #    is_enabled，不写这一行，将来若加上 is_enabled 会变成「消失」而不是「置灰」。
-        is_visible=lambda: True,
-        overwrite=False,
+        slot=lambda: gui.show_api_doc(), overwrite=False,
     )
 
 
@@ -1891,7 +1886,7 @@ def setup_ui():
 # ======================================================================
 
 def test_1():
-    """直接运行本文件时的自测：``python zmlx/ui/plugins/builtin/api_doc.py``.
+    """直接运行本文件时的自测：``python zmlx/ui/plugins/api_doc.py``.
 
     ⚠️ 这里**不调** ``setup_ui()``（那样会把菜单挂进一个没有主窗口的进程里）；要验
     「菜单 / 命令」那一侧，按 ``plugins/AGENTS.md`` 的验收清单走：重启 GUI →

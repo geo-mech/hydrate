@@ -89,8 +89,12 @@ def setup_ui():
     from zmlx.exts import lic, print_tag
     from zmlx.system import app_data
     from zmlx.ui.alg import (
-        open_gitee_geomech_hydrate, open_iggcas, open_new_issue,
-        open_my_publications, play_images)
+        open_gitee_geomech_hydrate,
+        open_iggcas,
+        open_my_publications,
+        open_new_issue,
+        play_images,
+    )
     from zmlx.ui.gui_buffer import add_action, gui
 
     # ⚠️ ``show_calendar`` 原来是 ``MainWindow`` 的公开方法，靠
@@ -103,98 +107,91 @@ def setup_ui():
         return not gui.is_running()
 
     add_action(
-        menu='操作', name='play_images',
-        text='播放图片',
+        menu=['操作', '其它', '播放图片'],
+        name='play_images',
         slot=play_images,
-        overwrite=False
     )
 
     add_action(
-        menu='帮助', name='create_lnk',
-        text='创建快捷方式',
+        menu=['操作', '其它', '创建桌面快捷方式'], name='create_lnk',
         slot=create_ui_lnk_on_desktop,
-        overwrite=False
     )
 
     add_action(
-        menu=['帮助', '打开'], name='papers',
-        text='已发表文章',
+        menu=['帮助', '打开', '已发表文章'], name='papers',
         slot=open_my_publications,
-        overwrite=False
     )
 
     add_action(
-        menu=['帮助', '打开'], name='new_issue',
-        text='新建Issue',
+        menu=['帮助', '新建Issue'], name='new_issue',
         icon='issues',
         slot=open_new_issue,
-        is_enabled=not_running,
-        overwrite=False
+        is_enabled=not_running
     )
 
     add_action(
-        menu=['帮助', '打开'], name='iggcas',
-        text='中科院地质地球所',
+        menu=['帮助', '打开', '中科院地质地球所'], name='iggcas',
         icon='iggcas',
         slot=open_iggcas,
-        is_enabled=not_running,
-        overwrite=False,
+        is_enabled=not_running
     )
 
     add_action(
-        menu=['帮助', '打开'], name='homepage',
-        text='主页',
+        menu=['帮助', '打开', '主页'], name='homepage',
         icon='home',
         slot=open_gitee_geomech_hydrate,
         is_enabled=not_running,
-        overwrite=False,
     )
 
     add_action(
-        menu=['帮助', '显示'],
-        text='日历',
-        slot=show_calendar,
-        overwrite=False,
+        menu=["帮助", "显示", "日历"],
+        slot=lambda: gui.show_calendar(),
     )
 
     add_action(
-        menu='帮助', name='print_tag',
-        text='时间标签',
+        menu=['文件', '添加时间标签(在当前路径)'], name='print_tag',
         slot=print_tag,
-        overwrite=False,
     )
 
     def print_funcs():
-        gui.show_string_table(list(gui.list_all()), '命令列表')
+        if gui.get_func('show_api_doc') is None:
+            gui.show_string_table(list(gui.list_all()), '命令列表')
+        else:
+            gui.show_api_doc()
 
     def print_actions():
         names = gui.list_actions()
         names.sort()
         gui.show_string_table(names, 'Action列表')
 
-    add_action(
-        menu=['帮助', '显示'],
-        text='命令列表',
-        slot=lambda: gui.start_func(print_funcs),
+    gui.add_func('print_funcs', print_funcs)
+    gui.add_func('print_actions', print_actions)
+
+    # 菜单：「帮助 → GUI 接口」。⚠️ 菜单标题必须与 main.py 里逐字一致（'帮助'），
+    # 否则 get_menu 会另建一个同名顶层菜单，界面上就会出现两个「帮助」。
+    # ⚠️ ``slot`` 用 ``_open`` 而不是 ``show_api_doc``：点菜单时本来就在 GUI 线程，
+    #    直接开页即可；再经 ``gui.command`` 派发一次纯属绕路（也是上面那个自递归的入口）。
+    gui.add_action(
+        menu=["帮助", '显示', 'GUI 接口'],
+        icon="info",
+        slot=lambda: gui.print_funcs(),
         overwrite=False,
     )
 
     add_action(
-        menu=['帮助', '显示'],
-        text='Action列表',
-        slot=lambda: gui.start_func(print_actions),
-        overwrite=False,
+        menu=["帮助", '显示', 'Action列表'],
+        slot=lambda: gui.print_actions(),
     )
 
     def print_gui_setup_logs():
         logs = app_data.get('gui_setup_logs')
         gui.show_string_table(logs, 'gui_setup_logs', 1)
 
+    gui.add_func('print_gui_setup_logs', print_gui_setup_logs)
+
     add_action(
-        menu=['帮助', '显示'],
-        text='Setup日志',
-        slot=print_gui_setup_logs,
-        overwrite=False,
+        menu=['帮助', '显示', 'Setup日志'],
+        slot=lambda: gui.print_gui_setup_logs(),
     )
 
     def print_sys_folders():
@@ -202,11 +199,11 @@ def setup_ui():
         paths = listdir(app_data.get_paths())
         gui.show_string_table(paths, '系统路径', 1)
 
+    gui.add_func('print_sys_folders', print_sys_folders)
+
     add_action(
-        menu=['帮助', '显示'],
-        text='系统路径',
-        slot=print_sys_folders,
-        overwrite=False,
+        menu=['帮助', '显示', '系统路径'],
+        slot=lambda: gui.print_sys_folders(),
     )
 
     def open_cwd():
@@ -214,34 +211,31 @@ def setup_ui():
         from zmlx.algs import startfile
         startfile(os.getcwd())
 
+    gui.add_func('open_cwd', open_cwd)
+
     add_action(
-        menu=['帮助', '打开'], name='open_cwd',
-        text='工作路径',
-        slot=open_cwd,
-        overwrite=False,
+        menu=['帮助', '打开', '工作路径'], name='open_cwd',
+        slot=lambda: gui.open_cwd(),
     )
 
     def open_opath():
-        from zmlx.io import opath
         from zmlx.algs import startfile
+        from zmlx.io import opath
         print(f'数据目录：\n{opath()}\n')
         startfile(opath())
 
+    gui.add_func('open_opath', open_opath)
+
     add_action(
-        menu=['帮助', '打开'], name='open_opath',
-        text='数据目录(zmlx.io.opath)',
-        slot=open_opath,
-        overwrite=False,
+        menu=['帮助', '打开', '数据目录(zmlx.io.opath)'], name='open_opath',
+        slot=lambda: gui.open_opath(),
     )
 
     from zmlx.algs import startfile
 
     add_action(
-        menu=['帮助', '打开'], name='open_app_data',
-        text='AppData',
+        menu=['帮助', '打开', 'AppData'], name='open_app_data',
         slot=lambda: startfile(app_data.root()),
-        is_enabled=lambda: lic.is_admin,
-        overwrite=False,
     )
 
 

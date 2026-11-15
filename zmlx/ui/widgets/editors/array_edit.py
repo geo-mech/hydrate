@@ -1,7 +1,7 @@
 """Numpy 矩阵编辑器（只读浏览 + 文本编辑 / 文件导入，含读写工具 ``NumpyAlgs``）.
 
 Modified by Claude, 2026-08-12
-Modified by DeepSeek, 2026-10-22: 注册移到插件 ``zmlx/ui/plugins/builtin/editors.py``
+Modified by DeepSeek, 2026-10-22: 注册移到插件 ``zmlx/ui/plugins/editors.py``
 """
 
 import os
