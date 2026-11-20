@@ -42,4 +42,13 @@ python zmlx/ui/data/zml_icons/icons_src/build.py
 - 这里**只新增文件**，不删除任何东西；确认新图标可用后，旧位图由人手动删。
 - `settings.load_icon(name)` 依次找 `<name>` → `<name>.png` → `<name>.jpg`（见 `settings.find_icon_file`），
   所以**外部图标目录**里的老位图照样能用。
+- 2026-11-16 起，`load_icon` 也接受**图片的 base64 文本**：值以 **`base64:`** 开头
+  （如 `icon='base64:iVBORw0KGgo...'`）即按 base64 解码；`data:image/png;base64,`
+  这种自描述形式同样接受。**没有标记的字符串仍按名字 / 路径处理**（不看长度）。
+  用途是「脚本里内联一次性图标、不落盘」；长期使用的图标**仍应放进本目录** —— base64
+  在源码里不可审查、也改不了。小图优先（建议 ≤32×32），base64 比原图大 ~4/3。
+- **SVG 也支持**（base64 或 `data:image/svg+xml;base64,`）：`load_icon` 会用 `QtSvg`
+  预渲染 **16/24/32/48/64/128/256** 七个尺寸并放进同一个 `QIcon` —— 列表行首（16）、
+  说明区（32）、标签页与高分屏都取原生位图，不会「32 放大到 64」；非正方形保持宽高比。
+  显式 `.svg` 路径也走这条。`load_pixmap` 仍只返回一张按 SVG 固有尺寸栅格化的位图。
 - `app` 曾经与 `iggcas` 是同一个文件（所徽），现在 `app` 换成了独立的应用图标，`iggcas` 保持不变。

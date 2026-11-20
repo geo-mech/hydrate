@@ -2,16 +2,19 @@
 用于程序的配置存储。这里所有函数均不抛出异常.
 
 Modified by Claude, 2026-08-12
+Modified by DeepSeek, 2026-11-16: 图标载入支持图片的 base64 文本（见 ``load_pixmap`` /
+    ``load_icon``）—— 以 ``base64:`` 开头的字符串按 base64 解码，其余仍按名字 / 路径查找.
 """
 
+import base64
 import os
 
 from zmlx.algs.base import clamp
-from zmlx.system import app_data, read_text, write_text
 from zmlx.io.json_ex import read as read_json
+from zmlx.system import app_data, read_text, write_text
 from zmlx.ui.alg import get_current_screen_geometry
 from zmlx.ui.gui_buffer import gui
-from zmlx.ui.pyqt import QtGui, QtCore, QtWidgets, is_pyqt6
+from zmlx.ui.pyqt import QtCore, QtGui, QtWidgets, is_pyqt6
 
 
 def __add_path():
@@ -22,6 +25,156 @@ def __add_path():
 
 
 __add_path()
+
+
+#: 图片 base64 的**显式标记**：``icon='base64:iVBORw0KGgo...'``.
+#:
+#: ⚠️ 2026-11-16（合并前）按用户要求**废除了「长度 > 100 就优先试」的阈值**：长度
+#: 是在猜「这串大概是什么」，而前缀是**作者自己声明**的 —— 不会误判，也能支持长度
+#: 不到 100 的极小图标（例如精简 SVG）。没有这个前缀（也没有 ``data:`` 数据 URI）的
+#: 字符串**一律**按名字 / 路径处理。
+#: ⚠️ ``data:image/png;base64,`` 这种自描述形式仍然接受：从网页 / 编辑器复制来的
+#: 多半长这样，它同样是显式标记，**不是猜测**。
+_B64_MARK = 'base64:'
+
+
+def _b64_payload(text):
+    """取出 ``base64:`` 前缀之后（或 ``data:...;base64,`` 之后）的内容.
+
+    Args:
+        text: 原始字符串（首尾空白会去掉）。
+
+    Returns:
+        str | None: 去掉标记后的内容（可能含换行 / 空白，交给调用方清洗）；
+        没有显式标记时返回 ``None`` —— **不猜**「它看起来像不像 base64」。
+
+    Note:
+        只做字符串处理，**不依赖 Qt**。
+
+    Created by DeepSeek, 2026-11-16.
+    """
+    text = text.strip()
+    lowered = text.lower()
+    if lowered.startswith(_B64_MARK):
+        return text[len(_B64_MARK):]
+    index = lowered.find(';base64,')
+    if lowered.startswith('data:') and index >= 0:
+        return text[index + len(';base64,'):]
+    return None
+
+
+def _decode_icon_data(s):
+    """把**带显式标记**的字符串按图片 base64 解码成字节.
+
+    Args:
+        s: 待判定的对象。必须是字符串，且以 ``base64:`` 开头（或 ``data:...;base64,``）；
+            **没有标记时不会尝试解码**（直接算失败）。
+
+    Returns:
+        解码出的字节；不是合法 base64（含字母表外的字符 / 补位不对）时返回 ``None``.
+        ⚠️ 返回非 ``None`` **不代表它是一张图** —— 能不能当图片用由
+        :func:`load_pixmap` 里的 ``QPixmap.loadFromData`` 决定.
+
+    Note:
+        ``b64decode(validate=True)`` 把换行 / 空格当**非法字符**，所以解码前先删空白；
+        而默认的宽松模式会**静默丢弃**字母表外的字符（``exts/_test_feedback_api.py``
+        有现成的踩坑记录）。本函数**不依赖 Qt**；「base64 不是文件」，所以它**不放进**
+        :func:`find_icon_file`（那个函数只该返回路径）。
+
+    Created by DeepSeek, 2026-11-16.
+    """
+    if not isinstance(s, str):
+        return None
+    payload = _b64_payload(s)
+    if payload is None:
+        return None
+    try:
+        raw = base64.b64decode(''.join(payload.split()), validate=True)
+    except Exception:  # noqa: BLE001 —— 非法字符 / 非 ASCII / 补位错误都只算"不是 base64"
+        return None
+    return raw if raw else None
+
+
+#: ``load_icon`` 为 SVG 预渲染的尺寸（px）.
+#:
+#: 16 = 右侧「示例」列表行首，24 / 32 = 说明区 / 标签页，48～256 给高分屏与窗口图标；
+#: ``QIcon`` 会挑最接近的一张，所以 16 / 32 都是**原生渲染**而不是缩放大图。
+_SVG_ICON_SIZES = (16, 24, 32, 48, 64, 128, 256)
+
+
+def _looks_like_svg(raw):
+    """判断解码后的字节是不是 SVG（只看开头 1KB，够覆盖 ``<?xml ...?><svg``）."""
+    head = raw[:1024].lstrip(b'\xef\xbb\xbf \t\r\n')
+    if head.startswith(b'<svg'):
+        return True
+    return head.startswith(b'<?xml') and b'<svg' in head
+
+
+def _svg_renderer(raw):
+    """构造 ``QSvgRenderer``；QtSvg 缺失 / 内容不是有效 SVG 时返回 ``None``."""
+    try:
+        if is_pyqt6:
+            from PyQt6.QtSvg import QSvgRenderer
+        else:
+            from PyQt5.QtSvg import QSvgRenderer
+    except Exception:  # noqa: BLE001 —— QtSvg 是可选的，缺了就走普通图片路径
+        return None
+    renderer = QSvgRenderer(QtCore.QByteArray(raw))
+    return renderer if renderer.isValid() else None
+
+
+def _svg_icon(raw):
+    """把 SVG 字节渲染成**多尺寸** ``QIcon``（见 :data:`_SVG_ICON_SIZES`）.
+
+    Args:
+        raw: SVG 文件的原始字节（已经 base64 解码过的）。
+
+    Returns:
+        QIcon: 成功时含 16/24/32/48/64/128/256 七张**原生渲染**的位图；
+        QtSvg 不可用 / 渲染失败时返回空 ``QIcon``（调用方会退回普通图片路径）。
+
+    Note:
+        ⚠️ 只预渲染、不保留矢量引擎：好处是 ``QIcon.pixmap(size)`` 在常见尺寸上都直接
+        命中一张原生位图，不会「先 32 再放大到 64」；代价是内存随尺寸增长（每张 SVG
+        图标七张位图，最大一张 256×256 ≈ 256 KB），且仍未做到「任意尺寸现渲染」。
+        后者需要自定义 ``QIconEngine``，等真有人要 512 / 打印时再说。
+        ⚠️ ``QPixmap`` 必须先有 ``QGuiApplication``：没有应用对象时直接返回空图标，
+        由调用方退回普通路径（否则会像 ``QPixmap()`` 一样直接 abort）。
+
+    Created by DeepSeek, 2026-11-16.
+    """
+    if not isinstance(QtGui.QGuiApplication.instance(), QtGui.QGuiApplication):
+        return QtGui.QIcon()
+    renderer = _svg_renderer(raw)
+    if renderer is None:
+        return QtGui.QIcon()
+
+    aspect = getattr(QtCore.Qt, 'AspectRatioMode', QtCore.Qt).KeepAspectRatio
+    color = getattr(QtCore.Qt, 'GlobalColor', QtCore.Qt).transparent
+    hint = getattr(QtGui.QPainter, 'RenderHint', QtGui.QPainter)
+    default = renderer.defaultSize()
+
+    icon = QtGui.QIcon()
+    for size in _SVG_ICON_SIZES:
+        if default.isValid() and default.width() > 0 and default.height() > 0:
+            target = QtCore.QSize(default)
+            target.scale(size, size, aspect)
+        else:  # 没有 width/height，也没有 viewBox：按正方形处理
+            target = QtCore.QSize(size, size)
+        pixmap = QtGui.QPixmap(target)
+        if pixmap.isNull():
+            continue
+        pixmap.fill(color)
+        painter = QtGui.QPainter(pixmap)
+        try:
+            painter.setRenderHint(hint.Antialiasing, True)
+            painter.setRenderHint(hint.SmoothPixmapTransform, True)
+            renderer.render(painter, QtCore.QRectF(
+                0, 0, target.width(), target.height()))
+        finally:
+            painter.end()
+        icon.addPixmap(pixmap)
+    return icon
 
 
 def find_icon_file(name):
@@ -46,8 +199,50 @@ def find_icon_file(name):
 
 
 def load_pixmap(name):
+    """载入图标位图：``QPixmap`` / 名字 / 路径 / 图片的 base64 文本.
+
+    Args:
+        name: 以下四种之一 ——
+            ① ``QPixmap``：原样返回；
+            ② 图标名：在 ``zml_icons/`` 里按名查找（自动补 ``.jpg`` / ``.png``）；
+            ③ 文件路径：``os.path.isfile`` 命中即用；
+            ④ 以 ``base64:`` 开头的字符串（或 ``data:image/png;base64,`` 这种自描述
+            形式）：按图片的 base64 解码，再让 Qt 嗅探图片格式（PNG / JPG / BMP / SVG，
+            取决于 Qt 的图片插件）。
+
+    Returns:
+        位图；都找不到时返回 ``None``（不抛异常）.
+
+    Note:
+        ⚠️ 是否按 base64 解**只看显式标记**（``base64:`` / ``data:...;base64,``），
+        不看长度：**没有标记的字符串一律按名字 / 路径处理** —— 所以一条 300 字符的
+        真实路径不会被误判；标记了但解码失败（或不是 Qt 认得的图片）则**继续**走
+        文件查找，不会因为标记写错就直接判死。
+        ⚠️ SVG 走这里只会得到**一张**按 SVG 固有尺寸栅格化的位图；要「16/32/64 都是
+        原生渲染」请用 :func:`load_icon`（它会把 SVG 预渲染成多尺寸，见 :func:`_svg_icon`）。
+        ⚠️ base64 成功的前提是「去标记 + 删空白 + ``validate=True`` 解码 + 图片嗅探」
+        全过；不满足就返回 ``None``，语义与「名字写错」一致（不打印、不报错）。
+        ⚠️ ``QPixmap`` 必须要有 ``QGuiApplication`` 才能构造，所以没有应用对象时
+        直接跳过 base64 分支（接下来照旧按文件查找），避免在没有 Qt 应用对象的
+        进程里构造 ``QPixmap`` 而直接 abort。
+        ⚠️ base64 比原图大 ~4/3，且源码里不可审查 —— 只建议用于「临时 / 一次性、
+        要自包含」的图标（小图优先，建议 ≤32×32）；长期存放的图标仍应进
+        ``zml_icons/``。
+
+    Modified by DeepSeek, 2026-11-16: 新增 base64 分支 —— 以 ``base64:`` 开头（或
+        ``data:...;base64,``）的字符串先按 base64 解码，``QPixmap.loadFromData``
+        （不给 format，让 Qt 自己嗅探）成功即返回；失败继续原来的文件查找.
+        Modified by DeepSeek, 2026-11-16（合并前）: 触发条件由「长度 > 100」改为
+        **显式 ``base64:`` 前缀** —— 不再靠长度猜含义，没有前缀的字符串完全走原逻辑。
+    """
     if isinstance(name, QtGui.QPixmap):
         return name
+    raw = _decode_icon_data(name)
+    if raw is not None and isinstance(
+            QtGui.QGuiApplication.instance(), QtGui.QGuiApplication):
+        pixmap = QtGui.QPixmap()
+        if pixmap.loadFromData(raw) and not pixmap.isNull():
+            return pixmap
     filepath = find_icon_file(name)
     if filepath is not None:
         return QtGui.QPixmap(filepath)
@@ -55,9 +250,48 @@ def load_pixmap(name):
 
 
 def load_icon(name):
+    """载入图标：名字 / 路径 / 图片的 base64 文本（见 :func:`load_pixmap`）.
+
+    Args:
+        name: ``QIcon`` 原样返回；其余形态（图标名 / 文件路径 / 以 ``base64:`` 开头的
+            base64 文本）交给 :func:`load_pixmap` 解析。显式指向 ``.svg`` 文件时也会
+            走多尺寸预渲染。
+
+    Returns:
+        图标；取不到时返回**空** ``QIcon``（``isNull()`` 为真），不抛异常、不打印.
+
+    Note:
+        ``icon=`` 这个参数（``gui.add_action``、标签页、``# ** icon = ...``）都走这里，
+        所以 base64 能力对所有调用方同时生效。⚠️ 若拿得到内存里的 ``QPixmap`` /
+        ``QIcon``，直接传对象仍是最干净的写法：没有魔术阈值，类型即语义。
+        ⚠️ **SVG 会被预渲染成多尺寸图标**（16/24/32/48/64/128/256，见
+        :func:`_svg_icon`）：标签页 / 说明区 / 高分屏拿到的都是原生尺寸，而不是
+        「32 放大到 64」。QtSvg 不可用或渲染失败时退回普通 ``QPixmap`` 路径。
+
+    Modified by DeepSeek, 2026-11-16: 补充 docstring —— 说明 ``name`` 也接受 base64
+        文本（实现走 :func:`load_pixmap`，本函数逻辑未改）.
+        Modified by DeepSeek, 2026-11-16（合并前）: 新增 SVG 分支 —— base64 解出的字节
+        （以及显式 ``.svg`` 文件）是 SVG 时先用 ``QSvgRenderer`` 预渲染 7 个尺寸再组成
+        ``QIcon``；失败仍走原路径.
+    """
     if isinstance(name, QtGui.QIcon):
         return name
     try:
+        raw = _decode_icon_data(name)
+        if raw is not None and _looks_like_svg(raw):
+            icon = _svg_icon(raw)
+            if not icon.isNull():
+                return icon
+        filepath = find_icon_file(name)
+        if filepath is not None and filepath.lower().endswith('.svg'):
+            try:
+                with open(filepath, 'rb') as file:
+                    svg = file.read()
+            except OSError:
+                svg = b''
+            icon = _svg_icon(svg)
+            if not icon.isNull():
+                return icon
         pixmap = load_pixmap(name)
         if pixmap is not None:
             icon = QtGui.QIcon()

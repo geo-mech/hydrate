@@ -1025,8 +1025,9 @@ class MainWindow(QtWidgets.QMainWindow):
 
         # ---- 第 1 组：关于（历史顺序里排第一）----
         # ⚠️ 2026-10-31 **已搬到** ``setups/about.py``：菜单项（``name='about'``、
-        #    ``Ctrl+Shift+A``）、它那个 ``about()`` 包装（先 ``print(lic.desc)`` 再开页）、
-        #    命令 ``gui.show_about`` 与 ``About`` 控件都在那边。
+        #    ``Ctrl+Shift+A``）、命令 ``gui.show_about`` 与 ``About`` 控件都在那边。
+        #    （2026-11-16 起菜单的 slot 直接是 ``show_about``：原先那层先
+        #    ``print(lic.desc)`` 的包装随 ``License`` / ``lic`` 弃用一起删掉了。）
         #    ⚠️ 因此「关于」现在排在「帮助」其它条目之后（由 ``setups`` 按登记顺序注册）。
 
         # ---- 第 2 组：ReadMe ----
@@ -2354,8 +2355,16 @@ class MainWindow(QtWidgets.QMainWindow):
         Returns:
             Console: 主窗口那**一个**控制台实例（不是副本）。
 
+        ⚠️ **它是全进程唯一的 ``Console``（单例）**：由本窗口构造时创建、寿命等于主窗口，
+        跑的是**非常耗时、长时间**的计算任务（仿真、批量计算）。不要为了「控制台忙时
+        还想再跑一个」而新建 ``Console`` —— 暂停 / 停止 / 运行历史 / 输出面板都只有一份，
+        第二个实例在界面上不可见（评估见 ``zmlx.ui`` 的 ``AGENTS.md`` §6.3 末段）。
+
         ⚠️ 拿到它之后仍然要守线程规则：``Console`` 属于 GUI 线程，后台线程请走
         ``gui.xxx(...)``（例如 ``gui.is_running()`` / ``gui.stop_console()``）。
+
+        Modified by DeepSeek, 2026-11-17: 文档补「全局唯一（单例）」「只跑长任务」两条
+        约定（用户确认），未改逻辑。
         """
         return self.console
 
@@ -2368,9 +2377,15 @@ class MainWindow(QtWidgets.QMainWindow):
         ⚠️ 调 ``gui.start(...)`` 之前**必须先判它**：忙的时候 ``start`` 会被静默丢弃
         （只响一声，不抛异常），用户看到的就是「点了没反应」。
 
+        ⚠️ 这个槽位是**全进程唯一**的（``Console`` 是单例，见 :meth:`get_console`），
+        所以 ``False`` 才意味着「界面此刻没有任何长任务在跑」。它只回答长任务，短/中
+        并发任务不经过这里（见 ``zmlx.ui.utils.thread_runner``）。
+
         Example:
             >>> if not gui.is_running():
             ...     gui.start(my_task)
+
+        Modified by DeepSeek, 2026-11-17: 文档说明该槽位对应全局唯一的 Console，未改逻辑。
         """
         return self.console.is_running()
 
@@ -2542,6 +2557,10 @@ class MainWindow(QtWidgets.QMainWindow):
         ⚠️ **单任务、不排队**：控制台只有一个线程槽位；已有任务时新请求被丢弃，
         不会排队、也不会抛异常。
 
+        ⚠️ **这个槽位属于全进程唯一的 ``Console``（单例，见 :meth:`get_console`）**，
+        所以「忙」是对整个界面而言的，不存在「换个控制台再起一个」。它跑的是**非常耗时、
+        长时间**的计算任务；短/中并发任务请用 ``zmlx.ui.utils.thread_runner``。
+
         ⚠️ **``post_task`` 只对已接受的任务执行**；被拒绝 / 无法收尾时的兜底是
         ``on_cleanup``。详细语义见
         :meth:`zmlx.ui.console.Console.start_func`。
@@ -2557,6 +2576,8 @@ class MainWindow(QtWidgets.QMainWindow):
             ...     gui.start(work, text_beg='Start: work',
             ...               post_task=lambda: gui.status('done'),
             ...               on_cleanup=lambda: gui.status('cleanup'))
+
+        Modified by DeepSeek, 2026-11-17: 文档说明槽位属于全局唯一的 Console，未改逻辑。
         """
         self.console.start_func(*args, **kwargs)
 

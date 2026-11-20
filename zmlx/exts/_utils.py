@@ -1,9 +1,109 @@
-"""
-定义不依赖于DLL的通用的函数或者类
+"""不依赖 DLL 的通用基础设施：句柄基类、属性/指针工具、几何辅助函数.
+
+本模块**不 import ``_dll``、不加载 DLL**（只依赖 ``zmlx.system`` 与标准库，
+numpy 可选），可以被任何子模块安全导入，也是 :class:`Object` /
+:class:`HasHandle` / :class:`HasCells` 三个约定的定义处。
+``from zmlx.exts._utils import *`` 会把这些名字一并带到 ``zmlx.exts`` 和
+``zmlx`` 顶层（包括 ``np``、``app_data`` 等，见文末的 ``_keep``）。
+
+句柄模型（:class:`HasHandle`）
+------------------------------
+C++ 的类对 Python 只暴露 ``void*`` 句柄（``zml/dll/handle.h`` 的
+``handle_ty = void*``）。:class:`HasHandle` 统一封装"谁创建、谁释放"：
+
+- 构造时**不给** ``handle`` → 调用 ``create()`` 新建，并记下 ``release``；
+  Python 对象被回收（``__del__``）时调用 ``release(handle)`` 释放 C++ 对象；
+- 构造时**给了** ``handle`` → 只保存引用，``release=None``，**不负责释放**
+  （借用语义）。这种对象必须在拥有者还活着时使用：拥有者被回收后 C++ 对象
+  已被 delete，句柄失效，再用就是访问已释放内存；
+- ``handle`` 是只读属性（``c_void_p`` / 整数地址）；``handle_str`` 给 8 位
+  十六进制调试串，``__repr__`` 用它；
+- ⚠️ ``__del__`` 依赖 CPython 的引用计数/GC 时机，循环引用或解释器退出阶段
+  的回收顺序都不保证。**不要**依赖"某个对象什么时候被释放"来安排计算顺序。
+
+``Object.set`` 的限制
+---------------------
+:class:`Object` 只提供 ``set(**kwargs)``：按 ``dir(self)`` 检查属性名
+**必须已存在**，新属性会 ``assert`` 失败（"add new attribution ... is
+forbidden"）。普通的 ``obj.xxx = ...`` 仍可新增属性 —— ``set`` 只是"批量改
+已有属性"的便捷入口（返回 ``self`` 便于链式调用），不是沙箱。
+
+C++ 侧的属性槽（``zml/attr.h``，与 ``Object.set`` 无关）
+--------------------------------------------------------
+模型 / Cell / Face / FluData 的"自定义属性"存在 C++ 的
+``std::vector<double> _Myattrs`` 里，用整数 ID 索引：
+
+- 未设置 / 已删除的值是哨兵 ``ZML_ATTR_INF = 1.0e200``；``has_attr`` 的判据
+  是 ``v * 2 < 1e200``（即有效值必须 < 5e199）；每个对象最多
+  ``ZML_ATTR_NMAX = 1000`` 个槽，``set_attr`` 对越界索引**静默忽略**；
+- ``get_attr`` 越界 / 缺失返回 ``1.0e200``；Python 侧 ``Seepage`` / ``Cell``
+  / ``Face`` 的 ``get_attr`` 默认 ``default_val=None``，所以缺失属性读出来
+  是 ``None``（不是 1e200）；
+- 键名有前缀约定：``m_`` 模型、``n_`` Cell、``b_`` Face、``f_`` 流体
+  （FluData），另有 ``fr_`` 裂缝、``ve_`` 顶点；注册见 ``zml/has_keys.h``
+  （``ty + key`` 直接拼接、按前缀各自从 0 编号）。tag 是另一套：
+  ``std::set<std::string>``（``zml/has_tags.h``），字符串开关、无值、自动
+  去重排序。
+
+指针与所有权（:func:`f64_ptr` / :func:`const_f64_ptr`）
+-------------------------------------------------------
+- :func:`const_f64_ptr` 用于"只读输入"：``None`` → ``None``；已是
+  ``POINTER(c_double)`` 或 ``c_void_p`` 直接转换；带 ``.pointer`` 的容器
+  （如 ``Vector``）用它的指针；numpy 数组会
+  ``ascontiguousarray(dtype=float64)``（**必要时复制**）后取数据指针。
+- :func:`f64_ptr` 用于"要写入 / 读写"：numpy 必须是 **C 连续 + float64**，
+  否则 assert 失败（**不复制**）；``Vector`` 等直接给内部缓冲区指针。
+- 两者返回的都是**借来的指针**：不带长度、不负责内存管理。C 调用期间必须
+  保证宿主对象（numpy 数组 / ``Vector``）还活着；``Vector`` 扩容 / 重新赋值
+  （``std::vector`` 重新分配）之后旧指针即失效。
+- :func:`get_pointer64` 只是按 ``readonly`` 在两者之间二选一。
+
+路径语义（``app_data.find``）
+-----------------------------
+``app_data``（``zmlx.system`` 的单例）在这里被**再导出**（因此
+``zmlx.app_data`` 可用）。``app_data.find(*name, first=...)`` 按顺序拼路径、
+返回第一个存在的：``first`` → 当前工作目录 → 当前目录下的 ``.zml`` 工程
+目录 → 应用缓存根目录 → 临时目录 → 自定义路径 → ``sys.path``
+（见 ``app_data.get_paths``）。``_dll.load_cdll`` 就是用它找
+``zml.dll`` / ``zml.so`` 的（``first`` 传本目录）。
+
+- ``app_data.root(*args)``：缓存根目录下的路径；
+- ``app_data.temp(*args)``：缓存根目录下的 ``temp/``；
+- ``app_data.proj(*args)``：当前工作目录下的 ``.zml/``；
+- 三者都会 ``make_parent``，**调用即建父目录**（有副作用）。
+
+平台判断
+--------
+``in_windows()`` / ``in_linux()`` / ``in_macos()`` 来自 ``zmlx.system``
+（内部是 ``sys.platform`` 判断），在本模块被再导出。模块级常量
+``is_windows`` / ``is_linux`` / ``is_macos`` 是**导入时求值**的旧写法
+（源码注释已标"后续弃用"），新代码请用函数。
+
+其它约定
+--------
+- ``IDX_INF = 2147483647``（``int32`` 上界）表示"无效 / 无穷大的序号"；
+  :func:`parse_fid` / :func:`parse_fid3` 用它把 ``None`` 或缺失组分补成哨兵；
+- :func:`get_index` 做 Python 风格的下标修正（支持负索引），越界返回
+  ``None``；:func:`attr_in_range` 用 ``left`` / ``right``（旧参数 ``min`` /
+  ``max`` 已弃用，默认 ``±1e100``）做**闭区间**判断；
+- :class:`HasCells` 是**鸭子类型** mixin：子类只要有可迭代的 ``self.cells``、
+  元素有 ``.pos``，就能用 :func:`get_cells_in_range` /
+  :func:`get_cell_property` / :func:`plot_tricontourf` 等方法（不检查类名，
+  也不需要 ``cell_number``）；
+- :class:`Iterator` 是 ``cells`` 的惰性迭代器：``__getitem__`` 把索引**原样**
+  转给底层 ``get``，越界返回 ``None``；是否支持负索引取决于那个 ``get``
+  （``Seepage.cells`` 用的 ``get_cell`` 支持 ``-1`` = 最后一个）；
+- ``_keep``：把从 ``zmlx.system`` 再导出的名字显式列出的"保留清单"。本模块
+  不定义 ``__all__``，``import *`` 会把这些名字带到上层（``zmlx.app_data``
+  等历史路径）；``_keep`` 只表明它们是**有意**保留的，不参与任何逻辑。
 
 Modified by Claude, 2026-08-12
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
+
+Modified by DeepSeek, 2026-11-20: 补模块级文档 —— 句柄模型与借用/拥有语义、
+Object.set 的限制、C++ 属性槽与 1e200 哨兵、指针所有权、app_data.find 的
+搜索顺序、平台判断与 _keep 的再导出约定。
 """
 
 
@@ -33,12 +133,34 @@ IDX_INF: int = 2147483647
 
 class Object:
     """
-    提供受限属性管理的对象基类。
+    提供受限属性管理的对象基类（``set`` 只能改已有属性）。
+
+    典型子类有两类：
+
+    - **视图对象**：如 ``Seepage.Cell`` / ``Seepage.Face`` / ``Thermal.Cell``
+      —— 只保存 ``model`` 引用 + ``index``，自己**不拥有** C++ 内存；``model``
+      活着它们才有效；
+    - **带句柄的对象**：另见 :class:`HasHandle`（拥有/借用 ``void*`` 句柄）。
+
+    Note:
+        ``set`` 用 ``dir(self)`` 做白名单，所以**属性必须已存在**；直接
+        ``obj.new_attr = 1`` 仍可新增，``set`` 并不是 ``__slots__``。
+
+    Modified by DeepSeek, 2026-11-20: 补两类典型子类（视图对象 / 带句柄对象）
+    与"set 不是沙箱"的说明。
     """
 
     def set(self, **kwargs):
         """
-        更新现有对象属性
+        批量更新**已存在**的属性；给新属性名会 assert 失败。
+
+        Args:
+            **kwargs: 属性名 -> 新值（名字必须在 ``dir(self)`` 里）。
+
+        Returns:
+            Object: self（便于链式调用）
+
+        Modified by DeepSeek, 2026-11-20: 补 Args / Returns 与「禁止新增属性」（原为 8 字）。
         """
         current_keys = dir(self)
         for key, value in kwargs.items():
@@ -140,7 +262,32 @@ def get_index(index: Optional[int], count: Optional[int] = None) -> Optional[int
 
 def attr_in_range(value, *, left=None, right=None, min=None, max=None):
     """
-    判断属性值是否在给定的范围内
+    判断属性值是否落在给定的**闭区间**内（``left <= value <= right``）。
+
+    这是纯 Python 的谓词，不读写 C++ 属性槽；用于在 Python 侧过滤取值
+    （典型场景：把 C++ 的 ``1e200`` 哨兵挡在有效范围之外）。
+
+    Args:
+        value: 待判断的数值。
+        left (float, optional): 下界（含）；``None`` 表示不限制，内部取
+            ``-1.0e100``。
+        right (float, optional): 上界（含）；``None`` 表示不限制，内部取
+            ``1.0e100``。
+        min (float, optional): **已弃用**（2025-4-5 后移除），请用 ``left``；
+            同时给 ``min`` 和 ``left`` 会 assert 失败。
+        max (float, optional): **已弃用**（2025-4-5 后移除），请用 ``right``；
+            同时给 ``max`` 和 ``right`` 会 assert 失败。
+
+    Returns:
+        bool: 在区间内返回 True。
+
+    Note:
+        默认上下界 ``±1e100`` 只是"足够大"，不是 C++ 的 ``ZML_ATTR_INF``
+        （``1e200``）；拿默认调用时 ``1e200`` 会返回 False，这正是"缺失
+        属性不算有效值"的效果。
+
+    Modified by DeepSeek, 2026-11-20: 补闭区间语义、left/right 默认 ±1e100、
+    旧参数 min/max 的弃用与互斥断言，以及它不是 C++ 属性检查函数。
     """
     if min is not None:
         warn(
@@ -225,13 +372,30 @@ def check_ipath(path: str, obj=None):
 
 
 class HasHandle(Object):
-    """管理具有句柄（handle）的对象的基类。
+    """持有 C++ 句柄（``void*``）的对象的基类 —— 统一「创建 / 借用 / 释放」。
 
-    该类提供了创建、释放和访问句柄的方法，用于管理具有句柄的对象。
+    两种构造方式决定**所有权**：
+
+    - 不给 ``handle``：调用 ``create()`` 新建，记住 ``release``；Python 对象
+      被回收时 ``__del__`` 调 ``release(handle)`` —— **拥有**这个 C++ 对象。
+    - 给了 ``handle``：只保存引用，``release=None`` —— **借用**，不释放。
+      必须在拥有者存活期间使用，否则句柄悬空（见模块文档的「句柄模型」）。
+
     Args:
-        handle: 对象的句柄。如果未提供，则会调用 `create` 方法创建一个新的句柄。
-        create: 一个函数，用于创建新的句柄。
-        release: 一个函数，用于释放句柄。
+        handle: 已有的 C++ 句柄（``c_void_p`` / 整数地址）。给了它就忽略
+            ``create`` / ``release``。
+        create: 无参工厂，返回新句柄（仅在 ``handle is None`` 时使用）。
+        release: 接收句柄的释放函数（仅在自建时使用，通常是
+            ``core.del_xxx``）。
+
+    Note:
+        - ``handle`` / ``handle_str`` 是只读属性；
+        - 子类常见写法：``super().__init__(handle, core.new_xxx,
+          core.del_xxx)``，然后按需在 ``handle is None`` 时初始化参数；
+        - ⚠️ 释放时机取决于 GC，不要把"对象何时析构"当成确定性行为。
+
+    Modified by DeepSeek, 2026-11-20: 补"拥有 vs 借用"两种构造的所有权规则、
+    参数含义与释放时机的不确定性。
     """
 
     def __init__(self, handle: Optional[c_void_p] = None, create: Optional[Callable] = None,
@@ -495,19 +659,59 @@ def plot_tricontourf(model: Any, get, caption=None, gui_only=False, title=None,
 
 
 class HasCells(Object):
+    """
+    带 Cell 集合的对象基类：把模块级的几何/绘图函数挂成方法，供模型与几何体复用。
+
+    子类需要提供可迭代的 ``cells``（每个元素有 ``pos``），具体接口见
+    :func:`get_cells_in_range` / :func:`get_cell_property` 等模块函数。
+
+    Modified by DeepSeek, 2026-11-20: 补类文档（此前无）。
+    """
+
     def get_pos_range(self, dim):
+        """
+        返回所有 Cell 在 ``dim``（0/1/2 = x/y/z）方向上的坐标范围。
+
+        Args:
+            dim: 维度序号。
+
+        Returns:
+            (min, max) 二元组
+
+        Modified by DeepSeek, 2026-11-20: 补 docstring（此前无）。
+        """
         return get_pos_range(self, dim)
 
     def get_cells_in_range(self, *args, **kwargs):
+        """
+        返回落在给定坐标范围内的 Cell 索引（参数见 :func:`get_cells_in_range`）。
+
+        Modified by DeepSeek, 2026-11-20: 补 docstring（此前无）。
+        """
         return get_cells_in_range(self, *args, **kwargs)
 
     def get_cell_pos(self, *args, **kwargs):
+        """
+        返回指定 Cell 的坐标（参数见 :func:`get_cell_pos`）。
+
+        Modified by DeepSeek, 2026-11-20: 补 docstring（此前无）。
+        """
         return get_cell_pos(self, *args, **kwargs)
 
     def get_cell_property(self, *args, **kwargs):
+        """
+        逐个 Cell 读取某个属性的值（参数见 :func:`get_cell_property`）。
+
+        Modified by DeepSeek, 2026-11-20: 补 docstring（此前无）。
+        """
         return get_cell_property(self, *args, **kwargs)
 
     def plot_tricontourf(self, *args, **kwargs):
+        """
+        用 Cell 的中心画三角网格填色图（参数见 :func:`plot_tricontourf`）。
+
+        Modified by DeepSeek, 2026-11-20: 补 docstring（此前无）。
+        """
         plot_tricontourf(self, *args, **kwargs)
 
 
@@ -596,6 +800,22 @@ def const_f64_ptr(arr):
 
     Returns:
         POINTER(c_double) or None: 一个只读的指针.
+
+    Note:
+        - 接受：``None`` / ``POINTER(c_double)`` / ``c_void_p`` / 带
+          ``.pointer`` 的容器（如 ``Vector``）/ numpy 数组 / 普通序列。
+        - numpy 数组会先 ``ascontiguousarray(dtype=float64)`` —— 需要时
+          **复制**一份，返回的指针指向这份（可能新建的）数组；所以不要改
+          原数组后再指望指针内容同步。
+        - 没有 numpy 时，普通序列会被拷进一个临时 ctypes 数组，指针通过
+          ``_objects`` 持有它（返回值活着指针就有效）。
+        - ⚠️ 指针是**借来的**：不带长度、不负责内存管理；C 调用期间必须
+          保证宿主对象还活着。``Vector`` 重新分配（扩容 / 重新赋值）后旧
+          指针失效。
+        - "只读"是**约定**：C 签名仍是 ``double*``，内核只是不写它。
+
+    Modified by DeepSeek, 2026-11-20: 补可接受的输入类型、numpy 的转换/复制、
+    无 numpy 时的临时缓冲，以及"借来的指针、不延长寿命"。
     """
     if arr is None:
         return None
@@ -628,6 +848,23 @@ def f64_ptr(arr):
 
     Returns:
         POINTER(c_double) or None: 一个可供读写的内存地址
+
+    Raises:
+        AssertionError: numpy 数组不是 C 连续，或 dtype 不是 ``float64``。
+        ValueError: 没有 numpy 且对象也不是 ``POINTER(c_double)`` /
+            ``c_void_p`` / 带 ``.pointer`` 的容器。
+
+    Note:
+        - 与 :func:`const_f64_ptr` 不同：numpy 分支**不做转换、不复制**，
+          直接要求"C 连续 + float64"（内核会直接写这块内存）。
+        - 返回的是**内部缓冲区指针**：不复制、不带长度、不负责内存管理。
+          ``Vector`` 扩容 / 重新赋值会让 ``std::vector`` 重新分配，旧指针
+          随即失效；C 调用期间必须保证宿主对象活着。
+        - 空容器可能返回 ``None``（例如 ``Vector.pointer`` 对空向量返回
+          ``None``），传给内核前请自行判空。
+
+    Modified by DeepSeek, 2026-11-20: 补 Raises、"不复制/必须 C 连续 +
+    float64"、重新分配即失效，以及空容器返回 None。
     """
     if arr is None:
         return None

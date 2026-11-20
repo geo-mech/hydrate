@@ -64,8 +64,11 @@ def get_center(*points):
 
 
 def test_1():
-    """
-    测试get_angle函数
+    """自测 ``get_angle`` 与 ``Array2.get_angle`` 是否一致。
+
+    随机取 100 个点，逐一打印两者的夹角，便于人工比对。
+
+    Modified by DeepSeek, 2026-11-20: 补自测函数的说明。
     """
     from zmlx.exts import Array2
     import random
@@ -78,8 +81,11 @@ def test_1():
 
 
 def test_2():
-    """
-    测试get_center函数
+    """自测 ``get_center``：对维数不同的两个点求中心。
+
+    以 ``[0, 0]`` 和 ``[1, 1, 1]`` 为例，按最小维数（2）计算中心。
+
+    Modified by DeepSeek, 2026-11-20: 补自测函数的说明。
     """
     a = get_center([0, 0], [1, 1, 1])
     print(a)

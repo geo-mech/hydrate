@@ -8,10 +8,21 @@ import subprocess
 
 
 def startfile(path):
-    """
-    打开文件
+    """用系统默认程序打开文件（替代只在 Windows 可用的 ``os.startfile``）。
+
     Args:
-        path: 文件路径
+        path: 文件路径。
+
+    Returns:
+        None
+
+    Notes:
+        - Windows：``os.startfile``；
+        - Linux：``xdg-open``，macOS：``open``，两者都以 ``check=True`` 调用，命令
+          失败时抛 ``CalledProcessError``（命令不存在则抛 ``FileNotFoundError``）；
+        - 其它平台什么都不做（静默返回）。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns/Notes（原只有「打开文件」一句）。
     """
     from zmlx.exts import in_linux, in_windows, in_macos
     if in_windows():

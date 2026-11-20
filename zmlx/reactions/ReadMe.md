@@ -119,7 +119,7 @@ add_reaction(model, ch4_hydrate.create(gas='ch4', wat='h2o', hyd='ch4_hydrate'))
 温差越大反应越快。`Seepage.Reaction` 的 docstring 给出了完整 10 步流程，摘要如下：
 
 ```
-1. T0 = p2t(压力)                       ← 该压力下的平衡（基准）温度
+1. T0 = p2t(压力)                       ← 该压力下的平衡（基准）温度；p2t 为空时 C++ 取 0
 2. T0 += c2t(抑制剂浓度)                ← 每个 Inhibitor 的平衡温度修正
 3. T0 += idt(单元属性) × wdt            ← 按单元逐个修正（如局部盐度、固体占比）
 4. dT  = T(cell) − T0
@@ -204,9 +204,9 @@ r['inhibitors'].append(create_inh('inh', 'liq', c2t=salinity_c2t))
 | 字段 | 说明 |
 |------|------|
 | `components` | 组分列表 `[{'kind': 名字或ID, 'weight': 权重, 'fa_t': …, 'fa_c': …}, …]`；**左侧权重为负、右侧为正**，同一侧权重之和的绝对值为 1 |
-| `temp` | 参考温度 (K)。`heat` 即在此温度下的值；未给 `p2t` 时也作为所有压力下的平衡温度 |
+| `temp` | 参考温度 (K)。`heat` 即在此温度下的值；**它不参与平衡温度** —— 未给 `p2t` 时内核按 `t_eq = 0` 处理（见下），不是 `temp` |
 | `heat` | ⚠️ **发生 1 kg 反应所"释放"的热量 (J/kg)，负值表示吸热**。`endothermic.create()` 内部对输入取负号：工厂接口传 `heat>0` 表示吸热，手写字典时要写 `heat<0` |
-| `p2t` | `(压力列表, 温度列表)`，压力 → 平衡温度曲线；未给则退化为常数 `temp` |
+| `p2t` | `(压力列表, 温度列表)`，压力 → 平衡温度曲线；**未给时内核按 `t_eq = 0`**（`reaction_ty` 的字段注释：empty ⇒ t_eq is zero）。各 `create` 工厂若需要「与压力无关」的平衡温度，会自动填常数曲线 `([p0, p1], [temp, temp])`；手写 dict 时请自己填 |
 | `t2q` | `(dT列表, 速率列表)`，平衡温度偏移 → 正向速率；至少 3 个点。缺省时是 `[−1e3, 0, 1e3]` 的线性斜率 |
 | `t2qr` | 同上，逆向速率（通常留空）|
 | `inhibitors` | 抑制剂列表，见上节 |
@@ -271,3 +271,8 @@ r['inhibitors'].append(create_inh('inh', 'liq', c2t=salinity_c2t))
 - `zmlx.scen.hydrate` / `zmlx.scen.icp`：已经组装好的完整反应集合（水合物、冰、蒸汽、溶解…）
 - `zmlx.fluids.rkt`：需要活度 / 矿物平衡 / Arrhenius 动力学时使用（与本源反应系统相互独立）
 - 旧包名 `zmlx.react`：兼容垫片，导入即 `DeprecationWarning`，**2027-10-16 删除**
+
+---
+
+*2026-11-20 由 DeepSeek 修订：明确 `p2t` 为空时内核按 `t_eq = 0`（不是 `temp`），
+并区分「工厂自动填常数曲线」与「手写 dict」两种情况；其余内容未动。*

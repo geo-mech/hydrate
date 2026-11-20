@@ -1,6 +1,26 @@
 """ToughReact 多反应系统.
 
+一个**脚本**：从 ``reaction data/aqueous.txt`` 解析出全部反应，挑出物种都在
+``user_reactant_pool`` 里的所有反应（可以是多个），逐个把 8 个温度节点的
+log₁₀K 拟合成 Arrhenius 形式并画图 + 打印表格。
+
+与 ``Single_react.py``（只匹配第一个、要求物种完全相等）的区别：这里用
+**子集**匹配（``species ⊆ pool``），因此一个反应物池可以命中多条反应。
+
+⚠️ 顶层代码在**导入时**就会执行（要读当前工作目录下的 ``reaction data/aqueous.txt``），
+只适合直接运行。
+
+**C++ 对应**：只做解析/拟合/画图，**不调用 ``zmlx.reactions.alg``**，因此不进内核；
+C++ 不认识 ToughReact 数据库与 Arrhenius 拟合，多个反应也只是 Python 侧的多条
+``reaction_ty``。
+
 Modified by Claude, 2026-08-12
+
+Modified by DeepSeek, 2026-11-20: 补脚本说明（子集匹配、与 Single_react 的区别、
+    导入即执行），并补齐 extract_reaction_blocks / match_all_reactions /
+    arrhenius_fit / plot_results 的 Args、Returns 与单位。
+
+Modified by DeepSeek, 2026-11-20: 补「C++ 对应」—— 纯拟合脚本，不进内核。
 """
 import warnings
 from typing import List, Dict
@@ -20,6 +40,18 @@ T_kelvin = T_celsius + 273.15
 
 # ---------- 辅助函数 ----------
 def extract_reaction_blocks(filepath: str):
+    """
+    解析 ``aqueous.txt``，返回其中所有带完整 8 个 log₁₀K 值的反应块。
+
+    Args:
+        filepath (str): ``aqueous.txt`` 路径。
+
+    Returns:
+        list[dict]: 每项为 ``{'title': 反应名, 'species': 物种名列表,
+        'log10_k': 8 个温度点的 log₁₀K}``；log₁₀K 数量不为 8 的块会被丢弃。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 与文件格式（此前无 docstring）。
+    """
     with open(filepath, 'r', encoding='utf-8') as f:
         lines = f.readlines()
 
@@ -73,6 +105,18 @@ def extract_reaction_blocks(filepath: str):
 
 
 def match_all_reactions(pool: List[str], reactions: List[Dict]) -> List[Dict]:
+    """
+    从已解析的反应里挑出「物种全部落在 ``pool`` 内」的那些。
+
+    Args:
+        pool (list[str]): 允许出现的物种名集合（比较时去掉空格）。
+        reactions (list[dict]): :func:`extract_reaction_blocks` 的结果。
+
+    Returns:
+        list[dict]: 满足 ``species ⊆ pool`` 的反应块（保持原顺序）；可能为空列表。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 与子集匹配规则（此前无 docstring）。
+    """
     pool_set = set([s.replace(" ", "") for s in pool])
     matched = []
     for r in reactions:
@@ -83,6 +127,22 @@ def match_all_reactions(pool: List[str], reactions: List[Dict]) -> List[Dict]:
 
 
 def arrhenius_fit(T, log10_k):
+    """
+    用 8 个温度点的 log₁₀K 做 Arrhenius 线性拟合。
+
+    ``k = 10**log₁₀K``（先截断到 ``[-100, 100]`` 防溢出），再对 ``ln k`` ~ ``1/T``
+    做最小二乘，得 ``A = exp(截距)``、``Ea = -斜率 * R``（R = 8.314 J/(mol·K)）。
+
+    Args:
+        T (array-like): 温度节点，单位 **K**，长度与 ``log10_k`` 一致。
+        log10_k (list[float]): 对应的 log₁₀K。
+
+    Returns:
+        tuple: ``(A, Ea, k)`` —— 指前因子、活化能（**J/mol**）、各节点的速率常数
+            ``k``（单位同数据库，通常为 mol⁻¹·L·s⁻¹）。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns、单位与截断处理（此前无 docstring）。
+    """
     log10_k_arr = np.array(log10_k)
     log10_k_arr = np.clip(log10_k_arr, -100, 100)
     with warnings.catch_warnings():
@@ -98,6 +158,21 @@ def arrhenius_fit(T, log10_k):
 
 
 def plot_results(T, k, A, Ea, title):
+    """
+    画图并打印表格（某条反应的正向速率常数随温度的变化）。
+
+    Args:
+        T (array-like): 温度节点，单位 **K**。
+        k (array-like): 各节点的速率常数（通常为 mol⁻¹·L·s⁻¹）。
+        A (float): 指前因子（画拟合曲线用）。
+        Ea (float): 活化能，单位 **J/mol**（图上按 kJ/mol 显示）。
+        title (str): 反应名，用作图标题与表头。
+
+    Returns:
+        None: 直接 ``plt.show()``，并把表格打印到标准输出。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 与纵轴单位（此前无 docstring）。
+    """
     T_fit = np.linspace(min(T), max(T), 300)
     k_fit = A * np.exp(-Ea / (8.314 * T_fit))
 

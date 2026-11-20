@@ -1,9 +1,5 @@
 # ** desc = '二维渗流压力场演化：30×20矩形区域，左上2MPa注入端与右下1MPa采出端之间，50步迭代模拟压力场从初始1.5MPa演化至稳态'
 # ** highlight = '#4575b4'
-# ** has_option = True
-# ** caption = '二维压力场演化'
-# ** icon = 'matplotlib'
-# ** tip = '填参数后计算：对角两端定压，看 30×20 区域内的压力云图逐步演化为稳态'
 #
 # 【物理问题描述】
 # 本模型模拟二维渗流中压力场随时间的演化过程。在30x20的矩形区域中，
@@ -21,11 +17,6 @@
 # 3. 使用tfc.get_x/get_y/get_p获取网格坐标和压力数据
 # 4. 使用云图（contourf）显示压力场的空间分布
 # 5. 使用旧版plot/add_axes2/add_items/item API进行可视化
-#
-# 【可调参数】
-# 全部参数都是 main 的命名参数，默认值只此一份（见下面的 docstring；参数界面由它
-# 自动生成）。常用的是：jx / jy（网格）、p_high / p_low（两个角点的压力）、
-# perm（渗透率）、dt（时间步长）、step_max（迭代步数）。
 
 from zmlx import *
 
@@ -85,84 +76,6 @@ def add_face(model: Seepage, i0, i1, area, dist, perm):
     face.cond = area * perm / dist
 
 
-def draw_sketch(options):
-    """画出**模型设置示意图**：矩形区域 + 两个定压角点 + 网格数量.
-
-    只画模型长什么样，**不做任何计算**。
-
-    Args:
-        options: 参数字典（至少含 ``jx`` / ``jy`` / ``p_high`` / ``p_low``）。
-
-    Returns:
-        callable: ``on_figure(fig)``，可直接交给 ``MatplotWidget.plot_on_figure``。
-    """
-    def on_figure(fig):
-        from matplotlib.patches import Rectangle
-
-        fig.clear()
-        ax = fig.add_subplot(1, 1, 1)
-        ax.set_title('模型示意（点「开始计算」查看压力云图演化）')
-        ax.axis('off')
-
-        lx = float(options['jx'])  # 区域边长 = 网格数（单元边长恒为 1 m）
-        ly = float(options['jy'])
-        ax.add_patch(Rectangle((0, 0), lx, ly, fill=False,
-                               edgecolor='gray', lw=1.5))
-
-        # 两个定压角点：左上高压、右下低压
-        ax.plot([0], [ly], marker='o', markersize=10, color='#e05555')
-        ax.plot([lx], [0], marker='o', markersize=10, color='#4575b4')
-        ax.text(0, ly * 0.93, f'注入端\n{float(options["p_high"]) / 1e6:g} MPa',
-                ha='left', va='top', fontsize=9, color='#e05555')
-        ax.text(lx, ly * 0.07, f'采出端\n{float(options["p_low"]) / 1e6:g} MPa',
-                ha='right', va='bottom', fontsize=9, color='#4575b4')
-        ax.annotate('', xy=(lx * 0.82, ly * 0.18), xytext=(lx * 0.18, ly * 0.82),
-                    arrowprops={'arrowstyle': '->', 'color': '#888888', 'lw': 1.6})
-        ax.text(lx * 0.5, ly * 0.5, f'{int(options["jx"])} × {int(options["jy"])} 网格\n'
-                                    f'（单元边长 1 m）',
-                ha='center', va='center', fontsize=9, color='#333333')
-        ax.text(lx * 0.5, -ly * 0.08, f'初始压力 {float(options["p_init"]) / 1e6:g} MPa',
-                ha='center', va='top', fontsize=9, color='gray')
-        ax.set_xlim(-lx * 0.1, lx * 1.1)
-        ax.set_ylim(-ly * 0.18, ly * 1.1)
-        ax.set_aspect('equal')
-
-    return on_figure
-
-
-def hint(options):
-    """按当前参数估计对角压力扩散的特征时间与当前推进的总时间.
-
-    特征时间按 ``t ≈ L²·μ·c/K`` 估算（L 取两个定压角点的对角距离，
-    ``c = dv_ratio/1e6`` 是单位体积的孔隙压缩系数）。只做量级提示，**不参与计算**。
-
-    Args:
-        options: 参数字典（至少含 ``jx`` / ``jy`` / ``perm`` / ``vis`` /
-            ``dv_ratio`` / ``dt`` / ``step_max``）。
-
-    Returns:
-        str: 一行提示；参数不合法时返回空串。
-    """
-    try:
-        jx = float(options['jx'])
-        jy = float(options['jy'])
-        perm = float(options['perm'])
-        vis = float(options['vis'])
-        dv_ratio = float(options['dv_ratio'])
-        dt = float(options['dt'])
-        step_max = int(options['step_max'])
-    except (KeyError, TypeError, ValueError):
-        return ''
-    if jx <= 1 or jy <= 1 or perm <= 0 or vis <= 0 or dv_ratio <= 0 or dt <= 0:
-        return ''
-    length = np.hypot(jx - 1, jy - 1)
-    t_char = length ** 2 * vis * (dv_ratio / 1e6) / perm
-    t_total = dt * step_max
-    return (f'对角距离 {length:.1f} m，特征扩散时间 L²·μ·c/K ≈ {t_char:.2e} s'
-            f'（{t_char / 86400:.2f} 天）；当前推进 {t_total:.2e} s'
-            f'（约 {t_total / t_char:.2f} 个特征时间）')
-
-
 def main(jx=30, jy=20,
          p_high=2.0e6, p_low=1.0e6, p_init=1.5e6,
          perm=1.0e-15, area=1.0,
@@ -190,23 +103,7 @@ def main(jx=30, jy=20,
         dt: 每步迭代的时间步长，s。
         step_max: 总迭代步数。
         show_every: 每隔多少步画一张压力云图。
-        logger: 打印函数，传 None 则不打印（参数界面就是这么调的）。
-
-    Options:
-        jx: label=x 方向网格数; group=网格; range=3~200
-        jy: label=y 方向网格数; group=网格; range=3~200
-        p_high: label=注入端压力; unit=Pa; group=边界与初始; style=log; range=1e5~1e8
-        p_low: label=采出端压力; unit=Pa; group=边界与初始; style=log; range=1e5~1e8
-        p_init: label=内部初始压力; unit=Pa; group=边界与初始; style=log; range=1e5~1e8
-        perm: label=渗透率; unit=m²; group=物性; style=log; range=1e-18~1e-12
-        area: label=横截面积; unit=m²; group=物性; range=1e-4~1e4
-        dv_ratio: label=孔隙刚度系数; group=物性; range=1e-3~1
-        vis: label=流体粘性; unit=Pa·s; group=物性; style=log; range=1e-5~1e-1
-        v_bound: label=定压单元体积; unit=m³; group=体积; style=log; range=1~1e12
-        v_inner: label=内部单元体积; unit=m³; group=体积; range=1e-6~1e6
-        dt: label=时间步长; unit=s; group=时间推进; style=log; range=1e-2~1e10
-        step_max: label=总步数; group=时间推进; range=1~2000
-        show_every: label=绘图间隔; unit=步; group=时间推进; range=1~100
+        logger: 打印函数，传 None 则不打印。
 
     Raises:
         ValueError: 任一参数越界。

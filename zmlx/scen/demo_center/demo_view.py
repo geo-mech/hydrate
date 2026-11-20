@@ -82,21 +82,32 @@ tooltip。因此本文件里的 ``_DemoDetail`` / ``_ReadOnlyCode`` / 左右分�
 
 ### 有参数界面的示例：**粗体 + 行首图标 + 「只看有界面」开关**
 
-扫描时顺手读 ``# ** has_option``（与 ``desc`` 同一个 ``code_config``，**零额外 IO**）。
-列表里给这类示例加三重标记（后两项是 2026-11-10 加的：用户反馈「只有加粗不够清楚」）：
+扫描时读界面元数据：**有 spec 优先读 spec 的 ``# **`` 注释**（``specs/...``），没有
+spec 的 demo 才读自己的 ``# ** has_option`` / ``# ** icon``。这些只读注释、不 import
+demo。列表里给这类示例加三重标记（后两项是 2026-11-10 加的：用户反馈
+「只有加粗不够清楚」）：
 
 - **文件名加粗**：不占宽度，但选中 / 悬停高亮时字重差别容易被盖住；
-- **行首小图标**：:data:`VIEW_ICON`（与右键菜单「打开界面」同一个 ``matplotlib`` 图标）；
-  没界面的行放**同尺寸透明占位图标** —— 否则 Qt 会按「有没有图标」分别算文字起点，
-  列表看起来参差不齐；
-- **搜索行右侧的「只看有界面」开关**：勾上后列表只剩声明了 ``has_option`` 的示例。
+- **行首小图标**：2026-11-16 起**优先用 demo 自己的 ``# ** icon``**（多数 demo 是
+  ``draw_sketch`` 生成的 64×64 缩略图，见 ``zmlx/demos/_gen_icons.py``），只有在
+  「有参数界面但没有自己图标」时才退回 :data:`VIEW_ICON`（``matplotlib``，即原先那个
+  「有界面」标记）。没界面的行放**同尺寸透明占位图标** —— 否则 Qt 会按「有没有图标」
+  分别算文字起点，列表看起来参差不齐；
+- **搜索行右侧的「只看有界面」开关**：勾上后列表只剩有界面配置（spec 或旧
+  ``has_option``）的示例。
+
+**图标来源**（2026-11-16）：列表行首（16 px）与说明区左侧（32 px）都取选中 demo
+自己的 ``# ** icon``（图标名 / base64 都行）；没有自己图标时，行首退回
+:data:`VIEW_ICON`、说明区直接隐藏（不拿占位图凑数）。图标按**元数据原文**缓存在
+:class:`_DemoList` 里（:meth:`_DemoList.icon_of`）：搜索 / 展开 / 重扫都会重建列表，
+不缓存就会每次把 55 张 base64 PNG 重新解码一遍。
 
 tooltip 里另有一句「有参数界面（选中后可点『打开界面』）」。**没有加「（有界面）」后缀**：
 在 236 px 的窄栏里它要占约 60 px，会把文件名提前截断。
 
 ### 数据与性能
 
-- 列表数据来自 :func:`_scan_rows`（**内部六元组**，最后一项是 ``has_option``；
+- 列表数据来自 :func:`_scan_rows`（**内部七元组**，最后两项是 ``has_option`` / ``icon``；
   公开的 :func:`scan_demo_files` 仍返回**五元组**，口径不变）。遍历 ``zmlx/demos``
   要逐个读 ``# **`` 配置，约 150 ms，在 :class:`DemoScanThread` 里跑，结果经信号
   回 GUI 线程填列表；
@@ -139,6 +150,8 @@ Modified by DeepSeek, 2026-11-10: 有界面的示例再加**行首图标**与「
     （用户反馈只加粗不够清楚）；无界面的行用同尺寸透明占位图标，保证名称对齐。
 Modified by DeepSeek, 2026-11-15: 列表上方加「添加 / 移除」手动管理按钮；右键菜单加
     「移除」；移除失败（不是手动添加的）弹框说明原因。
+Modified by DeepSeek, 2026-11-19: 界面标记 / 图标改为问 ``cases.get_case_of_file``
+    （spec 优先、旧 ``has_option`` 兜底）；列表形状与公开的 ``scan_demo_files`` 口径不变。
 """
 
 import json
@@ -240,6 +253,14 @@ VIEW_ICON = 'matplotlib'
 
 #: 列表行首图标的边长（px）。无界面的行用**同尺寸透明占位图标**，保证名称起始位置一致。
 VIEW_ICON_SIZE = 16
+
+#: 说明区左侧图标（选中 demo 的 ``# ** icon``）的边长（px）。
+#:
+#: ⚠️ 32 = 说明区的显示尺寸；图标源是 64×64（``zmlx/demos/_gen_icons.py``），缩到 32
+#: 正好清晰（高分屏也是 2× 原生）。没有自己图标的 demo 直接隐藏这一格，不拿
+#: ``VIEW_ICON`` 凑数（说明区不承担「有没有界面」的标记，那是列表行首 + 粗体 +
+#: 过滤开关的事）。
+DETAIL_ICON_SIZE = 32
 
 #: 「最近运行」记录的文件名（存在 ``app_data.temp()`` 下，**跨进程保留**）。
 #:
@@ -397,33 +418,46 @@ def mark_run(path):
 
 
 def _scan_rows():
-    """扫描 demo 目录，返回**内部使用**的原始行（六元组，**纯计算，不碰界面**）.
+    """扫描 demo 目录，返回**内部使用**的原始行（七元组，**纯计算，不碰界面**）.
 
     Returns:
-        list: 每行 ``[相对路径, 描述, 作者, 绝对路径, 是否高亮, 是否有参数界面]``。
+        list: 每行 ``[相对路径, 描述, 作者, 绝对路径, 是否高亮, 是否有参数界面,
+        图标元数据]``。
 
     ⚠️ 第 6 项 ``has_option`` 是给列表**标记**用的（存在参数界面的 demo 会加粗 +
-    加行首图标，并受「只看有界面」开关过滤）。它和 ``desc`` / ``author`` 一样来自
+    受「只看有界面」开关过滤）；第 7 项是 ``# ** icon`` 的原文（名字 / 路径 / base64
+    都原样保留，由界面自己 ``load_icon``）。两项与 ``desc`` / ``author`` 一样来自
     同一个 ``code_config`` —— 不额外读文件、也不会 import demo。
 
-    ⚠️ 对外公开的 :func:`scan_demo_files` 仍然只返回前五项（口径不变）；六元组是
+    ⚠️ 第 6/7 项现在问 ``cases.get_case_of_file``：有 spec 的 demo 从 spec 的
+    ``# **`` 注释取（spec 存在即有界面），没有 spec 的才退回 demo 文件旧元数据；
+    仍然不 import demo。
+
+    ⚠️ 对外公开的 :func:`scan_demo_files` 仍然只返回前五项（口径不变）；七元组是
     本文件内部的形状。``_compose`` / ``_data_row`` 里路径仍在 **``x[4]``**
-    （追加的是最后一项，没有挪动下标）。
+    （追加的是最后两项，没有挪动下标）。
+
+    Modified by DeepSeek, 2026-11-19: 第 6/7 项改为 ``cases.get_case_of_file(path)``
+        的返回值（spec 优先，旧 ``has_option`` 兜底）；函数的返回形状与下标不变。
     """
     from zmlx.algs import code_config
     from zmlx.demos import get_path, list_demo_files
+    from zmlx.scen.demo_center import cases
 
     folder = get_path()
     data = []
     for path, desc in list_demo_files():
         cfg = code_config(path=path, encoding='utf-8')
+        # 界面标记 / 图标：spec 优先，没有 spec 时 cases 会退回 demo 旧元数据。
+        case = cases.get_case_of_file(path)
         data.append([
             os.path.relpath(path, folder),
             desc,
             cfg.get('author', ''),
             path,
             cfg.get('highlight', False),
-            bool(cfg.get('has_option', False)),
+            case is not None,
+            case['icon'] if case is not None else '',
         ])
     return data
 
@@ -433,7 +467,8 @@ def scan_demo_files():
 
     Returns:
         list: 每行 ``[相对路径, 描述, 作者, 绝对路径, 是否高亮]``（**五元组**，
-        与旧版口径一致；``has_option`` 是本文件内部用的第 6 项，不对外暴露）。
+        与旧版口径一致；``has_option`` / ``icon`` 是本文件内部用的第 6、7 项，
+        不对外暴露）。
     """
     return [row[:5] for row in _scan_rows()]
 
@@ -445,8 +480,8 @@ class DemoScanThread(QtCore.QThread):
     列表就会永远停在「正在载入 ...」。
 
     Attributes:
-        sig_data: 信号，携带 :func:`_scan_rows` 的返回值（**六元组**，含
-            ``has_option``；公开的 :func:`scan_demo_files` 仍是五元组）。
+        sig_data: 信号，携带 :func:`_scan_rows` 的返回值（**七元组**，含
+            ``has_option`` / ``icon``；公开的 :func:`scan_demo_files` 仍是五元组）。
     """
 
     sig_data = QtCore.pyqtSignal(list)
@@ -514,6 +549,8 @@ class _DemoList(QtWidgets.QTreeWidget):
         icon = _load_icon(VIEW_ICON)
         self.icon_view = icon if not icon.isNull() else _blank_icon(VIEW_ICON_SIZE)
         self.icon_blank = _blank_icon(VIEW_ICON_SIZE)
+        #: 行首图标缓存：``# ** icon`` 的**原文** → ``QIcon``（见 :meth:`icon_of`）.
+        self._icons = {}
 
         hdr = self.header()
         hdr.setSectionResizeMode(
@@ -524,8 +561,32 @@ class _DemoList(QtWidgets.QTreeWidget):
         hdr.setSectionsClickable(False)
         hdr.setSortIndicatorShown(False)
 
+    def icon_of(self, name):
+        """取一个 demo 的行首图标（按元数据**原文**缓存；拿不到返回空 ``QIcon``）.
+
+        Args:
+            name: ``# ** icon`` 的原文（图标名 / 路径 / base64 都行）。
+
+        Returns:
+            QIcon: 解析成功为非空图标；不是字符串 / 解析失败时为空图标（不抛异常）。
+
+        Note:
+            缓存键是**原文**而不是路径：55 张 base64 图标每张都不同，而搜索 / 展开 /
+            重扫都会重建列表 —— 不缓存就要每次重新 base64 解码 + 构造 ``QPixmap``。
+
+        Created by DeepSeek, 2026-11-16.
+        """
+        if not isinstance(name, str) or name.strip() == '':
+            return QtGui.QIcon()
+        key = name.strip()
+        icon = self._icons.get(key)
+        if icon is None:
+            icon = _load_icon(key)
+            self._icons[key] = icon
+        return icon
+
     def make_data_item(self, name, theme, desc, author, path, highlight,
-                       has_view=False):
+                       has_view=False, icon=None):
         """造一个数据项（**路径存在两列的 ``UserRole`` 上**，取用一律走 :meth:`path_of`）.
 
         Args:
@@ -535,17 +596,32 @@ class _DemoList(QtWidgets.QTreeWidget):
             author: ``# ** author``（放 tooltip）。
             path: 绝对路径。
             highlight: 是否高亮（``# ** highlight``）。
-            has_view: 是否声明了 ``# ** has_option = True``。为真时**文件名加粗 + 名称列
-                左侧加 :data:`VIEW_ICON` 图标**（2026-11-10 按用户要求加；另有「只看
-                有界面」过滤开关，见 :meth:`DemoView._build_search_row`）。
+            has_view: 是否声明了 ``# ** has_option = True``。为真时**文件名加粗**，
+                行首图标优先用 ``icon``，取不到才退回 :data:`VIEW_ICON`。
+            icon: ``# ** icon`` 的原文（可选；demo 自己的图标名 / base64 文本）。
+                非空且能解析时**一律用它**（不区分有没有界面）；解析不出时，
+                有界面的行退回 :data:`VIEW_ICON`，没界面的行用透明占位。
 
-        ⚠️ 加粗只作用于**名称列**：「主题」列保持常规字重，否则整行都在喊，反而看不出
-        区别。``has_option`` 由扫描阶段一并读出（与 desc 同一个 ``code_config``），
-        不额外读文件。
+        Note:
+            ⚠️ 加粗只作用于**名称列**：「主题」列保持常规字重，否则整行都在喊，反而看不出
+            区别。``has_option`` / ``icon`` 由扫描阶段一并读出（与 ``desc`` 同一个
+            ``code_config``），不额外读文件。
+
+        Modified by DeepSeek, 2026-11-16: 行首图标由「固定 ``VIEW_ICON`` / 透明占位」
+            改为「``has_view`` 时优先用 demo 自己的 ``icon``（经 :meth:`icon_of` 缓存，
+            base64 也走这条），解析不出才退回 ``VIEW_ICON``」；无界面的行仍是透明占位
+            （保证文字起点一致）。
         """
+        if has_view:
+            row_icon = self.icon_of(icon)
+            if row_icon.isNull():
+                row_icon = self.icon_view
+        else:
+            row_icon = self.icon_of(icon)
+            if row_icon.isNull():
+                row_icon = self.icon_blank
         item = QtWidgets.QTreeWidgetItem([name, theme])
-        item.setIcon(self.COL_NAME,
-                     self.icon_view if has_view else self.icon_blank)
+        item.setIcon(self.COL_NAME, row_icon)
         item.setFlags(item.flags() & ~QtCore.Qt.ItemFlag.ItemIsEditable)
         tips = [path]
         if isinstance(desc, str) and len(desc) > 0:
@@ -651,8 +727,8 @@ class _DemoList(QtWidgets.QTreeWidget):
 class DemoView(QtWidgets.QWidget):
     """右侧栏的示例面板：**列表 + 说明 + 动作按钮**（唯一功能：选一个再操作）.
 
-    数据来源：:func:`scan_demo_files`，每行是
-    ``[相对路径, 描述, 作者, 绝对路径, 是否高亮]``。
+    数据来源：:func:`_scan_rows`（内部七元组：相对路径 / 描述 / 作者 / 绝对路径 /
+    是否高亮 / 是否有界面 / ``icon`` 元数据原文）。
 
     列表最上面是**分组项**：「最近运行 (N)」+ 它下面 N 行，然后是「全部示例 (M)」
     + 剩下那些行。见 :meth:`_compose`。
@@ -681,7 +757,7 @@ class DemoView(QtWidgets.QWidget):
 
     def __init__(self, parent=None):
         super(DemoView, self).__init__(parent)
-        #: 扫描到的**全部**数据，口径同 :func:`scan_demo_files`。
+        #: 扫描到的**全部**数据，口径同 :func:`_scan_rows`（内部七元组）。
         self.__data = []
         #: 上一次成功扫到数据时设置的工作目录（见 :meth:`_poll_running`）。
         self._demo_folder = None
@@ -844,7 +920,20 @@ class DemoView(QtWidgets.QWidget):
 
         ⚠️ 不再限制 2 行、也不做省略：示例描述最长约 95 字，在 236 px 宽下约 5~6 行，
         完全放得下；截断反而让人看不清关键信息（用户反馈「只显示一行、显示不全」）。
+
+        修改记录:
+            Modified by DeepSeek, 2026-11-16: 左侧加一个 32×32 的 demo 图标（选中项有
+            ``# ** icon`` 才显示，没有则隐藏）；图标宽度从说明文字算高度时的可用宽度里
+            扣掉（见 :meth:`_relayout_desc`），否则换行会多算、文字被截断。
         """
+        #: 选中 demo 的图标（32×32；没有自己的 icon 时隐藏，见 :meth:`_set_detail_icon`）。
+        self.detail_icon = QtWidgets.QLabel()
+        self.detail_icon.setFixedSize(DETAIL_ICON_SIZE, DETAIL_ICON_SIZE)
+        self.detail_icon.setAlignment(
+            QtCore.Qt.AlignmentFlag.AlignTop
+            | QtCore.Qt.AlignmentFlag.AlignHCenter)
+        self.detail_icon.setVisible(False)
+
         self.desc_label = QtWidgets.QLabel()
         self.desc_label.setWordWrap(True)
         self.desc_label.setTextInteractionFlags(
@@ -858,7 +947,15 @@ class DemoView(QtWidgets.QWidget):
             QtWidgets.QSizePolicy.Policy.Preferred)
         self.desc_label.setMinimumWidth(0)
         self._set_desc_text(NO_SELECTION_TEXT)
-        return self.desc_label
+
+        box = QtWidgets.QWidget()
+        row = QtWidgets.QHBoxLayout(box)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(6)
+        row.addWidget(self.detail_icon, 0,
+                      QtCore.Qt.AlignmentFlag.AlignTop)
+        row.addWidget(self.desc_label, 1)
+        return box
 
     def _set_desc_text(self, text):
         """设置说明文字（按内容在 PlainText / RichText 间切换），并重算高度.
@@ -878,15 +975,39 @@ class DemoView(QtWidgets.QWidget):
         self.desc_label.setText(_rich_text(text) if rich else text)
         self._relayout_desc()
 
+    def _set_detail_icon(self, icon):
+        """把说明区左侧的图标换成 ``icon``（空图标 / ``None`` ⇒ 隐藏并重排）.
+
+        Args:
+            icon: ``QIcon``；空图标时整格隐藏（不拿占位图标凑数）。
+        """
+        if icon is None or icon.isNull():
+            self.detail_icon.clear()
+            self.detail_icon.setVisible(False)
+        else:
+            self.detail_icon.setPixmap(
+                icon.pixmap(DETAIL_ICON_SIZE, DETAIL_ICON_SIZE))
+            self.detail_icon.setVisible(True)
+        # 图标显隐会改变说明文字可用的宽度：高度必须按新宽度重算。
+        self._relayout_desc()
+
     def _relayout_desc(self):
         """按当前宽度把说明区高度设成**刚好容纳全文**（不截断、不留空行）.
 
         ⚠️ 不能只靠布局：换行 QLabel 的 sizeHint 是按「建议宽度」推行数的，实际宽度
         一变就会多留 / 少留高度（旧版导读条踩过）。这里用 ``heightForWidth(实际宽度)``
         显式量。
+
+        修改记录:
+            Modified by DeepSeek, 2026-11-16: 左侧图标显示时，从可用宽度里扣掉
+            ``DETAIL_ICON_SIZE + 间距``；否则按整栏宽度算会低估行数、文字被截断。
         """
         label = self.desc_label
-        width = max(self.width() - 12, 60)
+        width = self.width() - 12
+        detail = getattr(self, 'detail_icon', None)
+        if detail is not None and not detail.isHidden():
+            width -= DETAIL_ICON_SIZE + 6
+        width = max(width, 60)
         # ⚠️ 量之前必须先**解除上一次的固定高度**：QLabel 一旦设了
         #    ``setFixedHeight``，之后的 ``heightForWidth`` 会直接返回那个固定值
         #    （实测：设完 200 后无论问多宽都答 200），于是宽度一变高度只会往上涨。
@@ -1043,14 +1164,15 @@ class DemoView(QtWidgets.QWidget):
         """把缓存的数据排成「列表的顺序」（**纯计算**，不碰 Qt）.
 
         Returns:
-            list: 每项是一个七元组 ::
+            list: 每项是一个八元组 ::
 
-                ('group', 分组文字 | None, None, None, None, False, False)
-                ('data',  相对路径, 描述, 作者, 绝对路径, 是否高亮, 是否有界面)
+                ('group', 分组文字 | None, None, None, None, False, False, None)
+                ('data',  相对路径, 描述, 作者, 绝对路径, 是否高亮, 是否有界面, 图标)
 
-        ⚠️ ``'data'`` 行是「标记 + 六个字段」，所以绝对路径是 **``x[4]``**
-        （``x[3]`` 是作者）—— 取路径请用 :meth:`_row_path`。``has_option`` 追加在
-        最后（``x[6]``），没有挪动任何旧下标。
+        ⚠️ ``'data'`` 行是「标记 + 七个字段」，所以绝对路径是 **``x[4]``**
+        （``x[3]`` 是作者）—— 取路径请用 :meth:`_row_path`。``has_option`` / ``icon``
+        追加在最后（``x[6]`` / ``x[7]``），没有挪动任何旧下标；``icon`` 只用于行首图标，
+        不参与过滤与 tooltip（base64 可能是几百字符）。
 
         ⚠️ 「最近运行」没有可显示的东西时，整段降级成普通列表（不出现空分组）。
         """
@@ -1093,7 +1215,7 @@ class DemoView(QtWidgets.QWidget):
     @staticmethod
     def _group_row(text, count):
         """拼一个分组项（``text`` 里的 ``{}`` 换成条数；与数据行同宽，便于解包）."""
-        return ('group', text.format(count), None, None, None, False, False)
+        return ('group', text.format(count), None, None, None, False, False, None)
 
     @staticmethod
     def _data_row(x):
@@ -1102,7 +1224,7 @@ class DemoView(QtWidgets.QWidget):
 
     @staticmethod
     def _row_path(row):
-        """取 :meth:`_compose` 里一条 ``'data'`` 行的**绝对路径**（七元组的 ``x[4]``）.
+        """取 :meth:`_compose` 里一条 ``'data'`` 行的**绝对路径**（``x[4]``）.
 
         ⚠️ 存在的唯一理由是「这个下标踩过」：``_data_row`` 在最前面塞了 ``'data'``
         标记，路径往后挪了一位。要取路径一律走这里。
@@ -1155,7 +1277,7 @@ class DemoView(QtWidgets.QWidget):
                 self.list.add_placeholder_item(text)
             else:
                 for row in rows:
-                    kind, name, desc, author, path, highlight, has_view = row
+                    kind, name, desc, author, path, highlight, has_view, icon = row
                     if kind == 'group':
                         self.list.add_group_item(name)
                         continue
@@ -1165,7 +1287,7 @@ class DemoView(QtWidgets.QWidget):
                         name=os.path.basename(rel),
                         theme=folder,
                         desc=desc, author=author, path=path,
-                        highlight=highlight, has_view=has_view)
+                        highlight=highlight, has_view=has_view, icon=icon)
                     self.list.addTopLevelItem(item)
         finally:
             self.list.blockSignals(False)
@@ -1220,7 +1342,8 @@ class DemoView(QtWidgets.QWidget):
             self._set_desc_text(NO_SELECTION_TEXT)
             self.desc_label.setToolTip('')
             return
-        _, desc, author, file_path, _, _ = values
+        _, desc, author, file_path, _, _, icon_name = values
+        self._set_detail_icon(self.list.icon_of(icon_name))
         desc = desc if isinstance(desc, str) else ''
         self._set_desc_text(desc if len(desc.strip()) > 0 else NO_DESC_TEXT)
         # 说明已经完整显示，tooltip 只补作者与路径（不再重复一遍带 HTML 标签的原文）。
@@ -1250,6 +1373,7 @@ class DemoView(QtWidgets.QWidget):
     def _clear_selection_ui(self):
         """「什么都没选中」的样子：说明给提示、按钮全部不可用、打开界面隐藏."""
         self._set_desc_text(NO_SELECTION_TEXT)
+        self._set_detail_icon(None)
         self.desc_label.setToolTip('')
         self._set_actions_enabled(False)
         self.btn_run.setText(self.TEXT_RUN)

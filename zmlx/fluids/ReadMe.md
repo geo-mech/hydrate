@@ -199,6 +199,11 @@ mix = create_mixture('mix', ch4=create_ch4(), co2=create_co2())
 **读取物性**：`flu.den(P, T)` / `flu.vis(P, T)`，等价于 `flu.get_den(P, T)` / `flu.get_vis(P, T)`。
 `flu.den` 本身返回 `Interp2` 对象，可以直接当函数调用。
 
+⚠️ 上面说的都是**定义侧**。初始化到 Cell 里的流体实例（`FluData`）另有自己的
+`temperature` / `specific_heat` 两个自定义属性（`f_` 前缀）：`set_fluid_property`
+会把 `specific_heat` 复制成常数、按 p,T 算出当前 `den` / `vis`；之后改 `FluDef`
+**不会**自动更新已有实例。
+
 **序列化**：`flu.save('x.txt')` 存盘、`FluDef(path='x.txt')` 读回。扩展名决定格式 ——
 `.txt`（跨平台，基本不可读）、`.xml`（可读但体积最大、最慢）、其它（二进制，最快最小，
 但 Windows 与 Linux 生成的文件互不通用）。

@@ -1,12 +1,26 @@
 """
-支撑剂/颗粒的沉降.
-    !!! 后续将移除
+支撑剂/颗粒的沉降（**已弃用；原定移除日期早已过期**）。
+
+状态（2026-11-20 核实）：
+    模块顶层 ``warn`` 写的是「will be removed after 2025-4-13」，但该模块至今
+    仍在包里，只为兼容旧脚本保留，**不要在新代码里使用**。
+    它**不在** :func:`zmlx.tfc.iterate` 的流水线里（tfc 每步不会调用它），
+    需要时只能自己调用 :func:`iterate`；现存唯一调用方是
+    ``zmlx/demos/others/debugging/`` 下的两个调试脚本。
+
+不推荐的用法::
+
+    from zmlx.tfc import _settle
+    _settle.iterate(model, dt=10000, fid0=0, fid1=1, rate=1.0e-6)
 
 2024-4-3
 
 Modified by Claude, 2026-08-12
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
+
+Modified by DeepSeek, 2026-11-20: 补状态说明 —— 移除日期已过但仍在包里、
+    未接入 tfc.iterate 流水线、现存调用方与不推荐用法。
 """
 
 
@@ -22,7 +36,17 @@ warn(f'<{__name__}> will be removed after 2025-4-13',
 
 def get_face_density_diff(model: Seepage, fid0, fid1):
     """
-    获得face位置两种流体的密度差
+    获得 Face 位置两种流体的密度差 [kg/m³]（长度 = face_number）。
+
+    Args:
+        model: Seepage 模型。
+        fid0: 第一种流体。
+        fid1: 第二种流体。
+
+    Returns:
+        numpy 数组
+
+    Modified by DeepSeek, 2026-11-20: 补单位与返回（原为 16 字）。
     """
     assert np is not None
     ca = as_numpy(model).fluids(fid1).den - as_numpy(model).fluids(fid0).den
@@ -34,7 +58,15 @@ def get_face_density_diff(model: Seepage, fid0, fid1):
 
 def get_face_gra(model: Seepage):
     """
-    获取face两侧pos*gravity的差异
+    获取 Face 两侧 ``pos * gravity`` 的差值（重力势差）[m²/s²]。
+
+    Args:
+        model: Seepage 模型。
+
+    Returns:
+        numpy 数组（长度 = face_number）
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns / 单位（原为 22 字）。
     """
     assert np is not None
     ca = as_numpy(model).cells.g_pos
@@ -46,7 +78,17 @@ def get_face_gra(model: Seepage):
 
 def get_face_fv(model: Seepage, fid0, gra):
     """
-    获得face位置两种流体的体积的最小值
+    获得 Face 位置两种流体体积的较小值 [m³]。
+
+    Args:
+        model: Seepage 模型。
+        fid0: 流体。
+        gra: Face 两侧重力势差（``get_face_gra`` 的结果）。
+
+    Returns:
+        numpy 数组
+
+    Modified by DeepSeek, 2026-11-20: 补单位与参数（原为 19 字）。
     """
     assert np is not None
     ca0 = as_numpy(model).fluids(fid0).vol
@@ -79,6 +121,15 @@ def iterate(model: Seepage, dt: float, fid0=None, fid1=None, rate=1.0):
         fid0和fid1为需要交换的两种流体（fid0为颗粒的id，fid1为水的id）;
         vg用以交换的综合的导流能力；
         vp综合的驱动力；
+
+    Args:
+        model: Seepage 模型。
+        dt: 时间步长 [s]。
+        fid0: 颗粒相流体 ID。
+        fid1: 水相流体 ID。
+        rate: 综合导流能力（越大交换越快）。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
     """
     if dt <= 1.0e-30:
         return

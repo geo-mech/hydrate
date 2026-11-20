@@ -21,6 +21,24 @@
 ----
     from zmlx.fluids.rkt.aq._plot import plot_density_ratio
     plot_density_ratio("CH4", h2o_ch4_density, w_max=0.003, fn_solubility=h2o_ch4_solubility)
+
+C++ 对应
+--------
+    **内核无对应实现** —— 内核没有气-液平衡求解，也没有水溶液密度模型；它只按
+    ``FluDef``（``zml/fluid.h`` 的 ``fludef_ty``）的 p-T 表取密度/粘度，并按
+    ``fluid_ty`` 的体积可加规则混合组分。
+
+    这里每个 ``h2o_<gas>_density(w, P, T)`` 里的 ``w`` 是**气体质量分数**（kg 气体 /
+    kg 溶液），返回 kg/m³。要把它用到内核里，得走
+    :func:`zmlx.fluids.rkt.aq.create_gas_aqueous`：它在给定 (P, T) 处算溶解度与
+    密度倍率，反推出 ``create_aqueous`` 需要的溶质参数，最终产出多组分 ``FluDef``。
+
+    依赖第三方库 ``Reaktoro``（+ ``phreeqc.dat``）：未安装时本子包 ``import`` 即抛
+    ``ModuleNotFoundError``。
+
+Modified by DeepSeek, 2026-11-20: 补「C++ 对应」小节（内核无气液平衡/水溶液密度、
+需经 create_gas_aqueous 转成多组分 FluDef、Reaktoro 是外部依赖），原有气体清单与
+绘图示例保留。
 """
 
 try:

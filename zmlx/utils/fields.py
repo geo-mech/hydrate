@@ -67,7 +67,13 @@ class Field:
     """
 
     class Constant:
-        """常数场（所有位置返回相同值）。"""
+        """常数场：对任意位置都返回同一个值。
+
+        用于把标量包装成与 :class:`Field` 一致的 ``(x, y, z) -> 值`` 接口；
+        ``Field(300.0)`` 这类常量场内部就是本类。
+
+        Modified by DeepSeek, 2026-11-20: 补类说明，写清它在 Field 中的用途。
+        """
 
         def __init__(self, value):
             """构造常数场。

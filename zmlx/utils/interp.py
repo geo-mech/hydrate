@@ -240,6 +240,13 @@ def load_field3(filename):
 
 
 def test():
+    """运行 ``Interp3`` 的简单自测。
+
+    以 z 轴上的两点构造插值，然后在 ``[-2, 2]`` 立方体内随机取点，
+    打印每个点的插值结果。
+
+    Modified by DeepSeek, 2026-11-20: 补缺失的 docstring。
+    """
     import random
     x = [0, 0]
     y = [0, 0]

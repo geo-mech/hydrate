@@ -1,9 +1,5 @@
 # ** desc = '对于3m*1m的矩形的区域，划分三角形网格 (在顶部1<x<2的范围内，添加分布力的载荷)'
 # ** highlight = '#fdae61'
-# ** has_option = True
-# ** caption = '有限元：顶部局部分布载荷'
-# ** icon = 'matplotlib'
-# ** tip = '填参数后计算：左右铰支、底部滑动，顶部中间一段受均布压力'
 #
 # 【详细说明】
 # 本案例模拟一个矩形弹性体，采用较密的网格。
@@ -12,10 +8,6 @@
 #   3. 顶部边界在 load_x0 < x < load_x1 范围内施加向下的分布力
 #   4. 分布力通过alg_xy.add_link_force施加在边界连杆（Link）上，
 #      力的大小与连杆长度成正比，实现均匀压力载荷
-#
-# 可调参数：
-# 全部参数都是 main 的命名参数，默认值只此一份。常用的是：尺寸 / 网格 / 载荷
-# 范围与压力值。
 
 from zmlx import *
 from zmlx.fem import alg_xy
@@ -23,29 +15,6 @@ from zmlx.fem.compute_face_stiff2 import compute_face_stiff2
 from zmlx.meshes.triangle import layered_triangles
 from zmlx.plt import add_tricontourf
 from zmlx.plt.on_figure import add_axes2
-
-
-def hint(options):
-    """给出网格尺寸与顶部加载范围（纯提示，不参与计算）.
-
-    Args:
-        options: 参数字典（至少含 ``x_max`` / ``nx`` / ``load_x0`` /
-            ``load_x1`` / ``pressure``）。
-
-    Returns:
-        str: 一行提示；参数不合法时返回空串。
-    """
-    try:
-        x_max = float(options['x_max'])
-        nx = int(options['nx'])
-        x0 = float(options['load_x0'])
-        x1 = float(options['load_x1'])
-    except (KeyError, TypeError, ValueError):
-        return ''
-    if x_max <= 0 or nx <= 0 or x1 <= x0:
-        return ''
-    return (f'单元宽度约 {x_max / nx:.3g} m；顶部加载 x ∈ [{x0:g}, {x1:g}] m '
-            f'（{x1 - x0:g} m），压强 {float(options["pressure"]):g} Pa')
 
 
 def main(x_max=3.0, y_max=1.0, nx=100, ny=30,
@@ -67,21 +36,7 @@ def main(x_max=3.0, y_max=1.0, nx=100, ny=30,
         load_x0 / load_x1: 顶部加载的 x 范围，m。
         pressure: 顶部均布压力，Pa。
         tol: 共轭梯度求解器容差。
-        logger: 打印函数，传 None 则不打印（参数界面就是这么调的）。
-
-    Options:
-        x_max: label=矩形长度; unit=m; group=几何; range=0.1~100
-        y_max: label=矩形高度; unit=m; group=几何; range=0.1~100
-        nx: label=x 网格数; group=网格; range=5~400
-        ny: label=y 网格数; group=网格; range=5~200
-        ym: label=杨氏模量; unit=Pa; group=材料; style=log; range=1e5~1e12
-        mu: label=泊松比; group=材料; range=0~0.49
-        den: label=密度; unit=kg/m³; group=材料; range=100~10000
-        thickness: label=厚度; unit=m; group=材料; range=0.01~10
-        load_x0: label=加载起点 x; unit=m; group=载荷; range=0~100
-        load_x1: label=加载终点 x; unit=m; group=载荷; range=0~100
-        pressure: label=顶部压力; unit=Pa; group=载荷; style=log; range=1~1e9
-        tol: label=求解容差; group=求解; style=log; range=1e-30~1e-6
+        logger: 打印函数，传 None 则不打印。
 
     Raises:
         ValueError: 任一参数越界。

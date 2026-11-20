@@ -1,9 +1,5 @@
 # ** desc = '对于3m*1m的矩形的区域(在中间添加挖空区，计算挖空之后的位移变化)'
 # ** highlight = '#fdae61'
-# ** has_option = True
-# ** caption = '有限元：中心挖空前后位移差'
-# ** icon = 'matplotlib'
-# ** tip = '填参数后计算：中心区域刚度折减前后各算一次，看位移场的变化量'
 #
 # 【详细说明】
 # 本案例模拟一个矩形弹性体，计算中心区域材料弱化（模拟挖空）前后的位移场变化。
@@ -16,41 +12,12 @@
 #   1. 原始状态：所有单元杨氏模量为 ym，计算初始位移场
 #   2. 挖空状态：将中心区域的杨氏模量折减为 ym_weak，重新计算位移场
 #   3. 位移变化量：计算挖空前后位移场的差值，直观显示挖空区域的影响
-#
-# 可调参数：
-# 全部参数都是 main 的命名参数，默认值只此一份。常用的是：尺寸 / 网格 / 材料 /
-# 弱化区范围与刚度 / 载荷。
 
 from zmlx import *
 from zmlx.fem.compute_face_stiff2 import compute_face_stiff2
 from zmlx.meshes.triangle import layered_triangles
 from zmlx.plt import add_tricontourf
 from zmlx.plt.on_figure import add_axes2
-
-
-def hint(options):
-    """给出弱化区尺寸与刚度折减倍数（纯提示，不参与计算）.
-
-    Args:
-        options: 参数字典（至少含 ``weak_x0`` / ``weak_x1`` / ``weak_y0`` /
-            ``weak_y1`` / ``ym`` / ``ym_weak``）。
-
-    Returns:
-        str: 一行提示；参数不合法时返回空串。
-    """
-    try:
-        x0 = float(options['weak_x0'])
-        x1 = float(options['weak_x1'])
-        y0 = float(options['weak_y0'])
-        y1 = float(options['weak_y1'])
-        ym = float(options['ym'])
-        ymw = float(options['ym_weak'])
-    except (KeyError, TypeError, ValueError):
-        return ''
-    if x1 <= x0 or y1 <= y0 or ym <= 0 or ymw <= 0:
-        return ''
-    return (f'弱化区 {x1 - x0:g} × {y1 - y0:g} m；'
-            f'E {ym:g} → {ymw:g} Pa（折减 {ym / ymw:.0f} 倍）')
 
 
 def main(x_max=3.0, y_max=1.0, nx=100, ny=30,
@@ -73,24 +40,7 @@ def main(x_max=3.0, y_max=1.0, nx=100, ny=30,
         weak_x0 / weak_x1 / weak_y0 / weak_y1: 弱化区范围，m。
         load: 每个节点向下的集中力，N。
         tol: 共轭梯度求解器容差。
-        logger: 打印函数，传 None 则不打印（参数界面就是这么调的）。
-
-    Options:
-        x_max: label=矩形长度; unit=m; group=几何; range=0.1~100
-        y_max: label=矩形高度; unit=m; group=几何; range=0.1~100
-        nx: label=x 网格数; group=网格; range=5~400
-        ny: label=y 网格数; group=网格; range=5~200
-        ym: label=原始杨氏模量; unit=Pa; group=材料; style=log; range=1e5~1e12
-        ym_weak: label=弱化区杨氏模量; unit=Pa; group=材料; style=log; range=1e4~1e12
-        mu: label=泊松比; group=材料; range=0~0.49
-        den: label=密度; unit=kg/m³; group=材料; range=100~10000
-        thickness: label=厚度; unit=m; group=材料; range=0.01~10
-        weak_x0: label=弱化区 x 起点; unit=m; group=弱化区; range=0~100
-        weak_x1: label=弱化区 x 终点; unit=m; group=弱化区; range=0~100
-        weak_y0: label=弱化区 y 起点; unit=m; group=弱化区; range=0~100
-        weak_y1: label=弱化区 y 终点; unit=m; group=弱化区; range=0~100
-        load: label=节点向下集中力; unit=N; group=载荷; style=log; range=1e-3~1e9
-        tol: label=求解容差; group=求解; style=log; range=1e-30~1e-6
+        logger: 打印函数，传 None 则不打印。
 
     Raises:
         ValueError: 任一参数越界。

@@ -6,20 +6,65 @@ from zmlx.geometries.point import get_angle, point_distance
 
 
 def get_seg_angle(x0, y0, x1, y1):
+    """返回二维线段的方向角（与 x 轴正方向的夹角）。
+
+    Args:
+        x0: 起点 x 坐标。
+        y0: 起点 y 坐标。
+        x1: 终点 x 坐标。
+        y1: 终点 y 坐标。
+
+    Returns:
+        float: 方向角 [rad]，范围 ``[-π, π]``（等价于 ``atan2(y1-y0, x1-x0)``）。
+
+    Modified by DeepSeek, 2026-11-20: 补缺失的 docstring。
+    """
     return get_angle(x1 - x0, y1 - y0)
 
 
 def get_center(p1, p2):
+    """返回两个点的中点。
+
+    维数取两个点中较小的那个，多余的分量被忽略。
+
+    Args:
+        p1: 第一个点的坐标（序列）。
+        p2: 第二个点的坐标（序列）。
+
+    Returns:
+        list[float]: 中点坐标，长度等于 ``min(len(p1), len(p2))``。
+
+    Modified by DeepSeek, 2026-11-20: 补缺失的 docstring。
+    """
     return [(p1[i] + p2[i]) * 0.5 for i in range(min(len(p1), len(p2)))]
 
 
 def seg_intersection(ax, ay, bx, by, cx, cy, dx, dy):
     """
-    返回线段ab和线段cd的交点；如果没有交点，则返回None
+    返回线段 ab 和线段 cd 的交点；没有交点时返回 None。
 
-    算法来自网络，已忘记具体来源，原本为C语言代码；
+    退化情形（零长度线段、两线段共端点、线段 cd 不跨过 ab 所在直线、
+    交点落在 ab 之外）一律返回 None。
+
+    Args:
+        ax: 线段 ab 起点 x 坐标。
+        ay: 线段 ab 起点 y 坐标。
+        bx: 线段 ab 终点 x 坐标。
+        by: 线段 ab 终点 y 坐标。
+        cx: 线段 cd 起点 x 坐标。
+        cy: 线段 cd 起点 y 坐标。
+        dx: 线段 cd 终点 x 坐标。
+        dy: 线段 cd 终点 y 坐标。
+
+    Returns:
+        tuple[float, float] | None: 交点坐标；无交点时为 None。
+
+    Notes:
+        算法来自网络，已忘记具体来源，原本为 C 语言代码。
 
     by zzb. 2022-11-28
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 文档。
     """
     if ax == bx and ay == by or cx == dx and cy == dy:
         # Fail if either line segment is zero-length.
@@ -81,7 +126,18 @@ def _triangle_area(a, b, c):
 
 def seg_point_distance(seg, point):
     """
-    返回线段<由两个点定义>和一个点之间的距离
+    返回线段（由两个点定义）到一个点的最短距离。
+
+    投影落在端点之外时，取到该端点的距离。
+
+    Args:
+        seg: 线段，格式 ``[p0, p1]``（两个点的坐标序列）。
+        point: 目标点坐标（序列，维数与 ``seg`` 一致）。
+
+    Returns:
+        float: 点到线段的最短距离。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 文档。
     """
     assert len(seg) == 2, 'The segment should be defined by two points'
 
@@ -110,8 +166,11 @@ def seg_point_distance(seg, point):
 
 
 def test():
-    """
-    测试
+    """自测 ``seg_intersection``。
+
+    第一组线段相交（对角线），第二组共端点（应返回 None）。
+
+    Modified by DeepSeek, 2026-11-20: 补自测函数的说明。
     """
     ax, ay, bx, by = 0, 0, 1, 1
     cx, cy, dx, dy = 0, 1, 1, 0

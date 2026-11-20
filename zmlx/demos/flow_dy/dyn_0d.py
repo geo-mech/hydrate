@@ -1,9 +1,5 @@
 # ** desc = '渗流动力学基础测试：两个单元格经一个面连接，压力差+流动惯性驱动流体往复震荡，验证惯性效应与压力波振荡'
 # ** highlight = '#fc8d59'
-# ** has_option = True
-# ** caption = '两单元惯性震荡（0D）'
-# ** icon = 'matplotlib'
-# ** tip = '填参数后计算：两个单元 + 一个连接面，看压力差与惯性驱动的往复震荡'
 #
 # 本案例演示了渗流动力学（流动惯性）的核心概念：
 # 使用两个单元格（Cell）通过一个面（Face）连接，模拟压力差驱动下流体的往复震荡。
@@ -11,10 +7,6 @@
 # 展示了在没有外部持续驱动时，系统由于压力差和惯性效应产生的振荡行为。
 # 这是理解和验证渗流动力学算法的基础测试案例，与传统的稳态渗流不同，
 # 动力学模式能够捕捉到压力波传播和流体惯性的瞬态效应。
-#
-# 可调参数：
-# 全部参数都是 main 的命名参数，默认值只此一份。常用的是：p0 / p1（初始压力）、
-# cond（传导系数）、k / s（弹性 / 惯性系数）、dt（时间步长）、n_step（步数）。
 
 from zmlx import *
 
@@ -32,60 +24,6 @@ def set_cell(c: Seepage.Cell, p, v=1.0, dv=0.5):
     c.set_pore(p=1, v=v, dp=1, dv=dv)
     c.fluid_number = 1                    # 单相流体
     c.get_fluid(0).vol = c.p2v(p)         # 根据初始压力计算流体体积
-
-
-def draw_sketch(options):
-    """画出**模型设置示意图**：两个控制体 + 中间的连接面.
-
-    Args:
-        options: 参数字典（至少含 ``p0`` / ``p1`` / ``cond`` / ``k`` / ``s``）。
-
-    Returns:
-        callable: ``on_figure(fig)``。
-    """
-    def on_figure(fig):
-        from matplotlib.patches import Rectangle
-
-        fig.clear()
-        ax = fig.add_subplot(1, 1, 1)
-        ax.set_title('模型示意（点「开始计算」查看震荡曲线）')
-        ax.axis('off')
-        for x, label, p, color in ((0.12, 'cell 0', options['p0'], '#e05555'),
-                                   (0.62, 'cell 1', options['p1'], '#4575b4')):
-            ax.add_patch(Rectangle((x, 0.3), 0.24, 0.4, facecolor=color,
-                                   edgecolor='none', alpha=0.8))
-            ax.text(x + 0.12, 0.5, f'{label}\np = {float(p):g}',
-                    ha='center', va='center', color='white', fontsize=10)
-        ax.plot([0.5, 0.5], [0.3, 0.7], color='gray', lw=4)
-        ax.text(0.5, 0.78,
-                f'cond = {float(options["cond"]):g}\n'
-                f'k = {float(options["k"]):g}，s = {float(options["s"]):g}',
-                ha='center', va='bottom', fontsize=9)
-        ax.text(0.5, 0.16, f'dt = {float(options["dt"]):g}，'
-                           f'{int(options["n_step"])} 步',
-                ha='center', va='top', fontsize=9, color='gray')
-        ax.set_xlim(0, 1)
-        ax.set_ylim(0, 1)
-
-    return on_figure
-
-
-def hint(options):
-    """给出两单元的初始压差（纯提示，不参与计算）.
-
-    Args:
-        options: 参数字典（至少含 ``p0`` / ``p1``）。
-
-    Returns:
-        str: 一行提示；参数不合法时返回空串。
-    """
-    try:
-        p0 = float(options['p0'])
-        p1 = float(options['p1'])
-    except (KeyError, TypeError, ValueError):
-        return ''
-    return (f'初始压差 |p1 - p0| = {abs(p1 - p0):g}；'
-            f'总模拟时间 {float(options["dt"]) * int(options["n_step"]):g}')
 
 
 def main(p0=1.0, p1=2.0,
@@ -106,19 +44,7 @@ def main(p0=1.0, p1=2.0,
         dt: 时间步长。
         n_step: 迭代步数。
         show_every: 每隔多少步画一张图。
-        logger: 打印函数，传 None 则不打印（参数界面就是这么调的）。
-
-    Options:
-        p0: label=单元0 初始压力; group=初始条件
-        p1: label=单元1 初始压力; group=初始条件
-        v: label=单元参考体积; group=孔隙; range=0.01~1000
-        dv: label=体积变化量; group=孔隙; range=1e-6~10
-        cond: label=传导系数; group=连接面; style=log; range=1e-4~1e4
-        k: label=弹性系数; group=连接面; style=log; range=1e-4~1e4
-        s: label=惯性系数; group=连接面; style=log; range=1e-4~1e4
-        dt: label=时间步长; group=时间推进; style=log; range=1e-4~10
-        n_step: label=迭代步数; group=时间推进; range=1~100000
-        show_every: label=绘图间隔; unit=步; group=时间推进; range=1~1000
+        logger: 打印函数，传 None 则不打印。
 
     Raises:
         ValueError: 任一参数越界。

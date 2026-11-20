@@ -1,9 +1,5 @@
 # ** desc = '井截面取热：二维储层中一口定压生产井，井单元按井径收缩与相邻单元连接；岩石热量经导热与对流补给井，统计采热功率；储层地质力学，教学，第二讲'
 # ** highlight = '#e31a1c'
-# ** has_option = True
-# ** caption = '井截面取热'
-# ** icon = 'matplotlib'
-# ** tip = '填参数后计算：中心井持续取热，看岩石/流体温度下降与采热功率'
 """井截面取热（单文件版）.
 
 由外部 ``thermal`` 案例的 ``geothermal/cases/case_02.py`` 整理而来，把网格、
@@ -367,115 +363,6 @@ def show_power(model, caption='采热功率'):
     plot(on_figure, caption=caption, clear=True)
 
 
-def draw_sketch(options):
-    """画出 3D 模型示意图：y=0 剖面 + 中心井筒 + 热流箭头.
-
-    Args:
-        options: 参数字典（至少含 ``jx`` / ``jz`` / ``half`` / ``well_d`` /
-            ``t_res`` / ``t_well`` / ``perm``）。
-
-    Returns:
-        callable: ``on_figure(fig)``。
-
-    Modified by DeepSeek, 2026-11-15: 从 2D 示意图改为 3D（mplot3d）：
-        画出 y=0 储层剖面、沿 y 的井筒和指向井的热流箭头。
-    """
-    def on_figure(fig):
-        from mpl_toolkits.mplot3d.art3d import Poly3DCollection
-
-        fig.clear()
-        ax = fig.add_subplot(1, 1, 1, projection='3d')
-        fig.suptitle('井截面取热示意（3D）', y=0.985)
-
-        half = float(options['half'])
-        well_d = float(options['well_d'])
-        r_well = max(2.0, 0.04 * half)
-
-        # y=0 储层剖面
-        plane = Poly3DCollection(
-            [[(-half, 0, -half), (half, 0, -half),
-              (half, 0, half), (-half, 0, half)]],
-            facecolor='#fbe9e7', edgecolor='#8c2d2d',
-            linewidths=1.2, alpha=0.65)
-        ax.add_collection3d(plane)
-
-        # 剖面网格（示意）
-        n = 5
-        for i in range(n + 1):
-            t = -half + 2.0 * half * i / n
-            ax.plot([-half, half], [0, 0], [t, t],
-                    color='#d8a7a7', lw=0.6)
-            ax.plot([t, t], [0, 0], [-half, half],
-                    color='#d8a7a7', lw=0.6)
-
-        # 井筒：沿 y 的圆柱（半径放大到可见）
-        theta = np.linspace(0.0, 2.0 * np.pi, 48)
-        yy = np.linspace(-0.5, 0.5, 2)
-        theta2, y2 = np.meshgrid(theta, yy)
-        x_cyl = r_well * np.cos(theta2)
-        z_cyl = r_well * np.sin(theta2)
-        ax.plot_surface(x_cyl, y2, z_cyl, color='#4575b4',
-                        edgecolor='#1f4e79', linewidth=0.3,
-                        alpha=0.9, shade=True)
-
-        # 从四周指向井的热流箭头
-        for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            ax.quiver(dx * 0.58 * half, 0.15, dz * 0.58 * half,
-                      -dx * 0.46 * half, 0.0, -dz * 0.46 * half,
-                      color='#e05555', arrow_length_ratio=0.18, lw=1.5)
-
-        ax.set_xlabel('x / m')
-        ax.set_ylabel('y / m')
-        ax.set_zlabel('z / m')
-        ax.set_xlim(-half, half)
-        ax.set_ylim(-0.8, 0.8)
-        ax.set_zlim(-half, half)
-        ax.set_yticks([])
-        ax.set_box_aspect((1.0, 0.25, 1.0))
-        ax.view_init(elev=22, azim=60)
-        ax.invert_xaxis()
-        ax.grid(False)
-        for axis in (ax.xaxis, ax.yaxis, ax.zaxis):
-            axis.pane.set_alpha(0.05)
-
-        fig.text(
-            0.02, 0.93,
-            '浅红平面：y=0 储层剖面\n'
-            '蓝色圆柱：中心井（示意半径）\n'
-            '红色箭头：热流方向\n'
-            f'储层 {float(options["t_res"]):g} K；'
-            f'井 {float(options["t_well"]):g} K\n'
-            f'井径 {well_d:g} m；{int(options["jx"])} × {int(options["jz"])} 网格；'
-            f'k = {float(options["perm"]):.1e} m^2',
-            ha='left', va='top', fontsize=8, color='#8c2d2d',
-            bbox=dict(boxstyle='round', facecolor='white',
-                      alpha=0.82, edgecolor='#cccccc'))
-        fig.subplots_adjust(left=0.03, right=0.97, bottom=0.08, top=0.88)
-
-    return on_figure
-
-
-def hint(options):
-    """给出温差与模拟时长（纯提示，不参与计算）.
-
-    Args:
-        options: 参数字典（至少含 ``t_res`` / ``t_well`` / ``time_days``）。
-
-    Returns:
-        str: 一行提示；参数不合法时返回空串。
-
-    Created by DeepSeek, 2026-11-15.
-    """
-    try:
-        t_res = float(options['t_res'])
-        t_well = float(options['t_well'])
-        time_days = float(options['time_days'])
-    except (KeyError, TypeError, ValueError):
-        return ''
-    return (f'储层-井温差 {t_res - t_well:g} K；模拟 {time_days:g} 天；'
-            f'井单元体积热容放大 {WELL_HEAT_CAPACITY_BOOST:.0e} 倍')
-
-
 def main(jx=80, jz=80, half=50.0, well_d=0.2,
          t_res=320.0, t_well=280.0, p_init=5.0e6,
          porosity=0.2, perm=1.0e-12,
@@ -484,8 +371,8 @@ def main(jx=80, jz=80, half=50.0, well_d=0.2,
          show_every=20, logger=print):
     """建井截面取热模型并求解.
 
-    **签名就是参数表**：默认 80×80 网格、100 m 见方剖面、井径 0.2 m，
-    储层 320 K / 井 280 K，模拟 10 年；高渗工况 ``perm=1e-12``。
+    默认 80×80 网格、100 m 见方剖面、井径 0.2 m，储层 320 K / 井 280 K，
+    模拟 10 年；高渗工况 ``perm=1e-12``。
 
     Args:
         jx: x 方向网格数。
@@ -503,24 +390,7 @@ def main(jx=80, jz=80, half=50.0, well_d=0.2,
         dt_max_days: 最大时间步长，天。
         cfl: CFL 数。
         show_every: 每隔多少步刷新一次图。
-        logger: 打印函数，传 None 则不打印（参数界面就是这么调的）。
-
-    Options:
-        jx: label=x 网格数; group=网格; range=10~200
-        jz: label=z 网格数; group=网格; range=10~200
-        half: label=区域半宽; unit=m; group=网格; range=5~200
-        well_d: label=井径; unit=m; group=井; range=0.01~2
-        t_res: label=储层温度; unit=K; group=温度; range=272~340
-        t_well: label=井底温度; unit=K; group=温度; range=272~340
-        p_init: label=初始压力; unit=Pa; group=物性; style=log; range=1e5~4e7
-        porosity: label=孔隙度; group=物性; range=0.01~0.6
-        perm: label=渗透率; unit=m²; group=物性; style=log; range=1e-18~1e-10
-        rock_denc: label=岩石体积热容; unit=J/(m³·K); group=物性; style=log; range=1e4~1e8
-        rock_heat_cond: label=岩石热导率; unit=W/(m·K); group=物性; range=0.01~100
-        time_days: label=模拟时长; unit=天; group=时间推进; range=1~20000
-        dt_max_days: label=最大步长; unit=天; group=时间推进; style=log; range=0.01~100
-        cfl: label=CFL 数; group=时间推进; range=0.01~2
-        show_every: label=绘图间隔; unit=步; group=时间推进; range=1~500
+        logger: 打印函数，传 None 则不打印。
 
     Raises:
         ValueError: 任一参数越界。

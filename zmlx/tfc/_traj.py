@@ -1,8 +1,16 @@
 """
+追踪流体质点轨迹：沿折线 / 线段找出经过的 Cell 索引。
+
+:func:`get_cells_along` 走折线（点列表），:func:`get_cells_along_seg` 走单条线段
+（起点 + 终点）。常配合 ``tfc.set_fa(model, 0, 'z0', tfc.get_z(model))`` 把初始坐标
+写成 Face 属性，再看流体跑到了哪里。
+
 处理曲线在Seepage模型中留下的轨迹。
     最后检查：2026-6-27
 
 Modified by Claude, 2026-08-12
+
+Modified by DeepSeek, 2026-11-20: 补模块文档 —— 作用、在 iterate 里的位置/调用时机、关键约定。
 """
 
 from typing import List, Union, Tuple
@@ -15,7 +23,17 @@ def get_cells_along_seg(
         model: Union[Seepage, SeepageMesh]
 ) -> List[int]:
     """
-    返回沿着给定线段(segment)的所有的Cell的索引
+    返回沿着给定线段（segment）经过的所有 Cell 的索引。
+
+    Args:
+        p0: 起点坐标 ``(x, y, z)``；某一维可为 None（该维不参与匹配）。
+        p1: 终点坐标，同上。
+        model: Seepage 模型或 SeepageMesh。
+
+    Returns:
+        list[int]: 依次经过的 Cell 索引；端点找不到 Cell 时返回 ``[]``
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns（原为 28 字）。
     """
     assert len(p0) == 3 and len(p1) == 3, f"p0: {p0}, p1: {p1}. Both must be 3D."
     c0 = model.get_nearest_cell(pos=p0)  # pos的某一个或者多个维度可以是None，表示这个维度不参与计算
@@ -74,6 +92,11 @@ def get_cells_along(
 
 
 def test_1():
+    """
+    自测入口（直接运行本模块时调用），不参与正式流程。
+
+    Modified by DeepSeek, 2026-11-20: 补 docstring（此前无）。
+    """
     import numpy as np
     model = SeepageMesh()
     for x in np.linspace(0, 10, 20):

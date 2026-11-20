@@ -146,7 +146,18 @@ def setup_ui():
 动界面」的操作都必须经过 `gui` 缓冲区。这一章说的是这两件事的边界与用法 —— 写插件、
 写菜单动作、写带后台线程的控件之前先读它。
 
-> **`Console` 仍是长任务唯一槽位**
+> **`Console` 仍是长任务唯一槽位，而且全进程只有一个实例（单例）**
+>
+> - **只跑「非常耗时」的计算任务**：仿真、批量计算这类**要能被暂停/停止**、动辄几分钟
+>   到几小时的工作。短任务 / 工具性后台动作**不归它** —— 并发短/中任务用 §6.8 的
+>   `thread_runner`，一次性 GUI 操作用 `gui.add_task` / `gui.call`（§6.2）。
+> - **全局唯一**：`MainWindow.console` 是整个进程里**唯一**的 `Console`，在
+>   `MainWindow.__init__` 里创建、与主窗口同生命周期。**不是**「每个标签页一个」，
+>   也**不是**「每个任务一个」。所以暂停 / 停止 / `gui.is_running()` / 运行历史 /
+>   输出面板 / `app_data.space` 全都只有一份，而且都属于这一个实例。
+> - ⚠️ **不要 `Console(...)` 新建第二个实例**：构造函数**不做**单例检查（不会报错），
+>   但周边全是按「只有一个」写的 —— 第二个实例暂停不了、停不了、界面上看不见，输出
+>   与运行历史还会串。「控制台忙时还想再跑一个」的正确答案是 §6.8，不是第二个 `Console`。
 >
 > 这里说的「长任务」指仿真、批量计算这类**要能被暂停/停止**、动辄几分钟到几小时的工作。
 > **这句话不因新增工具而改变**：2026-10-20 加入的 `zmlx.ui.utils.thread_runner`（§6.8）
@@ -165,7 +176,7 @@ def setup_ui():
 | 角色 | 位置 | 线程亲和性 |
 |---|---|---|
 | `MainWindow` | `main.py` | GUI 线程（它就是 `sys.stdout`，见 §6.4） |
-| `Console` | `console.py` | GUI 线程（`QObject`，`parent=MainWindow`） |
+| `Console` | `console.py` | GUI 线程（`QObject`，`parent=MainWindow`）；**全进程唯一实例**（`MainWindow.console`，见本章开头） |
 | `ConsoleThread`（`QThread`） | `console.py` | **内核线程**：用户脚本/长任务真正跑的地方 |
 | `GuiApi` | `utils/gui_api.py` | GUI 线程；**命令桥**：非 GUI 线程的调用在这里被搬到 GUI 线程 |
 | `TaskProc` | `utils/task_proc.py` | GUI 线程；**异步队列**（丢下就走，拿不到结果）。⚠️ 全仓**只剩一个实例**：`MainWindow.task_proc`（`gui.add_task` 的落地）。`TabWidget` 曾经也各有一个，2026-10-30 已删（理由见 §6.2 末条） |
@@ -307,6 +318,23 @@ if self.is_running():
    也都按 `is_running()` 开关（见 `main.py` 的 `console_exec` / `console_pause` …）。
 6. **「多个短/中任务并发」不归本节管** —— 单槽位只约束「长任务」。要并行跑几个短任务，
    用 §6.8 的 `thread_runner`；反复调 `gui.start` 是错的，第二个必定被丢。
+
+⚠️⚠️ **为什么不要「再 `Console(self)` new 一个」**（2026-11-17 评估，用户问过）
+
+`Console` 类本身没有类级可变状态，两个实例在 Qt 层面能共存。但「只有一个实例」这条假设
+写在**周边**，直接新建第二个会踩下面这一串（前两条是硬伤，后三条是串台）：
+
+| 位置 | 后果 |
+|---|---|
+| `GuiApi` 在 `MainWindow` 构造时**绑定**这一个实例的 `BreakPoint` / `flag_exit`（`main.py` 的 `GuiApi(widget, console.get_break_point(), console.get_flag_exit())`） | `gui.break_point()` 只认第一个实例 ⇒ 第二个**暂停不了 / 停不了**；反过来，暂停第一个会把第二个的线程一起卡住，停止第一个会让第二个在断点抛 `KeyboardInterrupt` **被误杀** |
+| `is_running()` / 工具栏 enable / 运行状态灯 / `kill_thread` / `closeEvent` 全看 `MainWindow.console` | 第二个实例在界面上**完全隐形**；**关窗时不会问「内核还在跑」** ⇒ 线程随窗口析构，`QThread: Destroyed while thread is still running`（进程直接 abort，不是异常） |
+| `app_data.space` 是**全局唯一**的 dict（`start_func` 还会改写它的 `__file__` / `__name__`） | 两个任务共享命名空间、互相覆盖变量与 `__file__`，行为不可复现（GIL 保证不内存损坏，但语义已乱） |
+| `OutputWidget` 只有一块，`Console.__kernel_exited` 会调 `flush_pending()` | 第二个结束时把第一个**还在写的半行**提前冲掉，破坏行缓冲（图片标记可能变成原文） |
+| 运行历史 `add_exec_history` 是全局的 | 第二个的任务会进第一个的「运行上一次」，`start_last` 在新实例上重放旧实例的代码与 `post_task` 闭包 |
+
+结论：想「多个可独立暂停/停止的长任务」= **接口级改造**（`GuiApi` 按线程反查所属
+console、`is_running` 拆分、输出流与历史分组、关窗检查全部），不是多 `new` 一个对象就行；
+只是想「忙的时候再跑一个短任务」⇒ §6.8 的 `thread_runner`。
 
 ### 6.4 内核线程里动界面：规则
 

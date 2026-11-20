@@ -4,10 +4,10 @@
 能问「还剩几个在跑」；能「立刻」叫停全部。**
 
 ⚠️ **先划清边界**：本模块**不是** ``Console`` 的替代品 ——
-**``Console`` 仍是长任务唯一槽位**（仿真、批量计算这类要能被暂停/停止的工作）。
-本模块只管「多个短/中任务并发」。判据一句话：**需要暂停/继续/停止 ⇒ ``gui.start``；
-只是并行做完再回写界面 ⇒ 本模块**。详见下方「与既有机制的分工」与
-``zmlx/ui/AGENTS.md`` §6.3 / §6.8。
+**``Console`` 仍是长任务唯一槽位，而且全进程只有一个实例（单例，``MainWindow.console``）**，
+它跑的是仿真、批量计算这类**非常耗时**、要能被暂停/停止的工作。本模块只管「多个短/中任务
+并发」。判据一句话：**需要暂停/继续/停止 ⇒ ``gui.start``；只是并行做完再回写界面 ⇒ 本模块**。
+详见下方「与既有机制的分工」与 ``zmlx/ui/AGENTS.md`` §6.3 / §6.8。
 
 为什么需要它
 ------------
@@ -100,7 +100,8 @@ GUI 线程 —— 因为「回写界面」才是这个回调的典型用途。�
 ====================  ==============================================================
 机制                   定位（**别混用**）
 ====================  ==============================================================
-``Console``           **仍是长任务唯一槽位**（仿真、批量计算这类要能被暂停/停止的工作）。
+``Console``           **仍是长任务唯一槽位，且全进程只有一个实例**（``MainWindow.console``，
+                      单例；跑仿真、批量计算这类非常耗时、要能被暂停/停止的工作）。
                       本模块是「多个短/中任务并发」，**不是它的替代品**：不接管工具栏
                       的「暂停/继续/停止」（那些只对 ``gui.break_point()`` 生效）、
                       不参与 ``Console.thread`` 的单槽位记账，**两者互不知情**。
@@ -162,6 +163,12 @@ GUI 线程 —— 因为「回写界面」才是这个回调的典型用途。�
   因此在无头模式（``--no-gui``）下也能导入使用，只是 ``on_done`` 就地执行。
 
 Created by DeepSeek, 2026-10-20
+Modified by DeepSeek, 2026-11-17: 文档补「``Console`` 是全进程唯一实例（单例）」，与
+    「长任务唯一槽位」并列说明（用户确认）；行为未改。
+Modified by DeepSeek, 2026-11-17: 可见性整理 —— 模块级原本就符合「非公开名字一律下划线
+    开头」；另把类里四个未在文档中承诺的辅助成员私有化：``TaskHandle.running`` ->
+    ``_running``、``TaskHandle.thread_name`` -> ``_thread_name``、``ThreadRunner.handles``
+    -> ``_handles``、``ThreadRunner.is_running`` -> ``_is_running``。行为未改。
 """
 
 from __future__ import annotations
@@ -171,21 +178,21 @@ import inspect
 import threading
 import time
 import traceback
-from typing import Any, Callable, Optional, Set, Tuple
+from typing import Any, Callable, Optional, Tuple
 
 __all__ = [
-    'TaskCancelled',
-    'TaskHandle',
-    'ThreadRunner',
-    'current',
-    'run',
-    'count',
-    'cancel_all',
-    'wait_all',
+    "TaskCancelled",
+    "TaskHandle",
+    "ThreadRunner",
+    "cancel_all",
+    "count",
+    "current",
+    "run",
+    "wait_all",
 ]
 
 #: 允许自动注入 :class:`TaskHandle` 的形参名（小写比较）。
-_HANDLE_NAMES = frozenset({'task', 'handle', 'token', 'job'})
+_HANDLE_NAMES = frozenset({"task", "handle", "token", "job"})
 
 #: 当前线程正在执行的任务（由工作线程写入，见 :func:`current`）。
 _local = threading.local()
@@ -220,9 +227,15 @@ class TaskHandle:
     ``result`` / ``error`` **必须先确认 ``done`` 为真**再读（之前读到的可能是半成品）。
     """
 
-    def __init__(self, func: Callable, on_done: Optional[Callable] = None, *,
-                 name: Optional[str] = None, inject: bool = False,
-                 inject_done: bool = False):
+    def __init__(
+        self,
+        func: Callable,
+        on_done: Optional[Callable] = None,
+        *,
+        name: Optional[str] = None,
+        inject: bool = False,
+        inject_done: bool = False,
+    ):
         self._func = func
         self._on_done = on_done
         self._inject = inject
@@ -263,8 +276,12 @@ class TaskHandle:
         return self._done.is_set()
 
     @property
-    def running(self) -> bool:
-        """线程是否还在跑（= ``not done``）。"""
+    def _running(self) -> bool:
+        """线程是否还在跑（= ``not done``）.
+
+        Modified by DeepSeek, 2026-11-17: 由 ``running`` 改名并私有化 —— 它只作内部/
+            诊断用，不属于文档承诺的公开 API；行为未改。
+        """
         return not self._done.is_set()
 
     @property
@@ -289,8 +306,12 @@ class TaskHandle:
         return (t1 if t1 is not None else time.monotonic()) - self._t0
 
     @property
-    def thread_name(self) -> Optional[str]:
-        """底层线程名（未启动时为 ``None``）。"""
+    def _thread_name(self) -> Optional[str]:
+        """底层线程名（未启动时为 ``None``）.
+
+        Modified by DeepSeek, 2026-11-17: 由 ``thread_name`` 改名并私有化 —— 仅诊断用，
+            不属于文档承诺的公开 API；行为未改。
+        """
         return self._thread.name if self._thread is not None else None
 
     # ------------------------------------------------------------------ 协作式取消
@@ -304,7 +325,7 @@ class TaskHandle:
             TaskCancelled: 已被要求取消。
         """
         if self._cancel.is_set():
-            raise TaskCancelled(f'任务已被取消: {self.name or self._func!r}')
+            raise TaskCancelled(f"任务已被取消: {self.name or self._func!r}")
 
     def sleep(self, seconds: float) -> bool:
         """可被取消打断的睡眠（替代 ``time.sleep``）。
@@ -351,12 +372,12 @@ class TaskHandle:
         self._cancel.set()
 
     def __repr__(self):
-        state = 'done' if self.done else ('abandoned' if self.abandoned else 'running')
+        state = "done" if self.done else ("abandoned" if self.abandoned else "running")
         if self.error is not None:
-            state += f', error={self.error!r}'
+            state += f", error={self.error!r}"
         elif self.cancelled:
-            state += ', cancelled'
-        return f'<TaskHandle {self.name or "task"} {state} elapsed={self.elapsed:.3f}s>'
+            state += ", cancelled"
+        return f"<TaskHandle {self.name or 'task'} {state} elapsed={self.elapsed:.3f}s>"
 
 
 class ThreadRunner:
@@ -382,17 +403,24 @@ class ThreadRunner:
         ValueError: ``max_threads`` 不为正（且不为 ``None``），或 ``dispatch`` 取值非法。
     """
 
-    def __init__(self, *, name: str = 'zml-task',
-                 max_threads: Optional[int] = None, dispatch: str = 'auto'):
+    def __init__(
+        self,
+        *,
+        name: str = "zml-task",
+        max_threads: Optional[int] = None,
+        dispatch: str = "auto",
+    ):
         if max_threads is not None and max_threads <= 0:
-            raise ValueError(f'max_threads 必须为正（或 None），收到: {max_threads!r}')
-        if dispatch not in ('auto', 'inline', 'gui'):
-            raise ValueError(f"dispatch 只能是 'auto' / 'inline' / 'gui'，收到: {dispatch!r}")
+            raise ValueError(f"max_threads 必须为正（或 None），收到: {max_threads!r}")
+        if dispatch not in ("auto", "inline", "gui"):
+            raise ValueError(
+                f"dispatch 只能是 'auto' / 'inline' / 'gui'，收到: {dispatch!r}"
+            )
         self.name = name
         self.max_threads = max_threads
         self.dispatch = dispatch
         self._lock = threading.RLock()
-        self._active = set()      # type: Set[TaskHandle]
+        self._active = set()  # type: Set[TaskHandle]
         self._closed = False
         self._seq = 0
 
@@ -403,18 +431,32 @@ class ThreadRunner:
         with self._lock:
             return len(self._active)
 
-    def handles(self) -> Tuple[TaskHandle, ...]:
-        """当前还在跑的句柄快照（按启动顺序）。"""
+    def _handles(self) -> Tuple[TaskHandle, ...]:
+        """当前还在跑的句柄快照（按启动顺序）.
+
+        Modified by DeepSeek, 2026-11-17: 由 ``handles`` 改名并私有化 —— 只有
+            ``wait_all`` 内部使用，不属于文档承诺的公开 API；行为未改。
+        """
         with self._lock:
             return tuple(sorted(self._active, key=lambda h: h._t0))
 
-    def is_running(self) -> bool:
-        """是否有任务在跑（``count > 0``）。"""
+    def _is_running(self) -> bool:
+        """是否有任务在跑（``count > 0``）.
+
+        Modified by DeepSeek, 2026-11-17: 由 ``is_running`` 改名并私有化 —— 仅诊断/
+            便利方法，不属于文档承诺的公开 API；行为未改。
+        """
         return self.count > 0
 
     # ------------------------------------------------------------------ 启动
-    def start(self, func: Callable, on_done: Optional[Callable] = None, *,
-              name: Optional[str] = None, dispatch: Optional[str] = None) -> TaskHandle:
+    def start(
+        self,
+        func: Callable,
+        on_done: Optional[Callable] = None,
+        *,
+        name: Optional[str] = None,
+        dispatch: Optional[str] = None,
+    ) -> TaskHandle:
         """起一条新线程执行 ``func``.
 
         Args:
@@ -438,39 +480,47 @@ class ThreadRunner:
                 ``dispatch='gui'`` 但进程里没有界面（无 ``QCoreApplication``）。
         """
         if not callable(func):
-            raise TypeError(f'func 必须可调用，收到: {func!r}')
+            raise TypeError(f"func 必须可调用，收到: {func!r}")
         if on_done is not None and not callable(on_done):
-            raise TypeError(f'on_done 必须可调用或 None，收到: {on_done!r}')
+            raise TypeError(f"on_done 必须可调用或 None，收到: {on_done!r}")
 
         mode = self.dispatch if dispatch is None else dispatch
-        if mode not in ('auto', 'inline', 'gui'):
-            raise ValueError(f"dispatch 只能是 'auto' / 'inline' / 'gui'，收到: {mode!r}")
+        if mode not in ("auto", "inline", "gui"):
+            raise ValueError(
+                f"dispatch 只能是 'auto' / 'inline' / 'gui'，收到: {mode!r}"
+            )
         pump = None
-        if mode != 'inline':
+        if mode != "inline":
             pump = _gui_pump()
-            if pump is None and mode == 'gui':
+            if pump is None and mode == "gui":
                 raise RuntimeError(
                     "dispatch='gui' 需要已启动的界面（QCoreApplication + 事件循环）；"
                     "无头模式请用 'inline' 或 'auto'。"
                 )
 
-        handle = TaskHandle(func, on_done, name=name,
-                            inject=_accepts_handle(func),
-                            inject_done=_accepts_handle(on_done))
+        handle = TaskHandle(
+            func,
+            on_done,
+            name=name,
+            inject=_accepts_handle(func),
+            inject_done=_accepts_handle(on_done),
+        )
         handle._pump = pump
 
         with self._lock:
             if self._closed:
-                raise RuntimeError(f'{self!r} 已关闭，不能再启动任务')
+                raise RuntimeError(f"{self!r} 已关闭，不能再启动任务")
             if self.max_threads is not None and len(self._active) >= self.max_threads:
                 raise RuntimeError(
-                    f'并发已达上限 {self.max_threads}（当前 {len(self._active)} 个任务在跑）；'
-                    '请先等待或取消，或调大 max_threads。'
+                    f"并发已达上限 {self.max_threads}（当前 {len(self._active)} 个任务在跑）；"
+                    "请先等待或取消，或调大 max_threads。"
                 )
             self._seq += 1
             thread = threading.Thread(
-                target=self._run_handle, args=(handle,),
-                name=f'{self.name}-{self._seq}', daemon=True,
+                target=self._run_handle,
+                args=(handle,),
+                name=f"{self.name}-{self._seq}",
+                daemon=True,
             )
             handle._thread = thread
             self._active.add(handle)
@@ -506,7 +556,7 @@ class ThreadRunner:
         for h in handles:
             if h.done:
                 continue
-            h._abandoned = True     # 超出窗口：放弃，且不再触发 on_done
+            h._abandoned = True  # 超出窗口：放弃，且不再触发 on_done
             alive.append(h)
         return len(alive)
 
@@ -520,7 +570,7 @@ class ThreadRunner:
             bool: True 表示全部已结束。
         """
         deadline = None if timeout is None else time.monotonic() + timeout
-        for h in self.handles():
+        for h in self._handles():
             left = None if deadline is None else max(deadline - time.monotonic(), 0.0)
             h.wait(left)
             if deadline is not None and time.monotonic() >= deadline:
@@ -545,7 +595,7 @@ class ThreadRunner:
         return False
 
     def __repr__(self):
-        return f'<ThreadRunner {self.name} count={self.count} closed={self._closed}>'
+        return f"<ThreadRunner {self.name} count={self.count} closed={self._closed}>"
 
     # ------------------------------------------------------------------ 线程体
     def _run_handle(self, handle: TaskHandle):
@@ -556,7 +606,7 @@ class ThreadRunner:
                 res = _invoke(handle)
             except TaskCancelled:
                 handle._cancelled_by_task = True
-            except BaseException as err:            # noqa: BLE001 —— 兜住一切，否则线索断在这里
+            except BaseException as err:  # noqa: BLE001 —— 兜住一切，否则线索断在这里
                 handle._error = err
                 if handle._on_done is None:
                     traceback.print_exc()
@@ -564,7 +614,7 @@ class ThreadRunner:
                 handle._result = res
         finally:
             handle._t1 = time.monotonic()
-            handle._done.set()                      # 先置位：之后 result/error 才算可读
+            handle._done.set()  # 先置位：之后 result/error 才算可读
             with self._lock:
                 self._active.discard(handle)
             _local.handle = None
@@ -581,8 +631,8 @@ class ThreadRunner:
             call()
             return
         try:
-            pump.sig.emit(call)      # 跨线程 ⇒ Qt 自动排队到 GUI 线程的事件循环
-        except Exception:            # noqa: BLE001
+            pump.sig.emit(call)  # 跨线程 ⇒ Qt 自动排队到 GUI 线程的事件循环
+        except Exception:  # noqa: BLE001
             # Qt 对象已销毁（正在退出）：此时再回投只会碰已死的控件，直接丢弃。
             pass
 
@@ -599,15 +649,15 @@ def _make_pump():
     """
     try:
         from zmlx.ui.pyqt import QtCore
-    except Exception:       # pragma: no cover —— pyqt 模块本身设计成可导入，这里只是双保险
+    except Exception:  # pragma: no cover —— pyqt 模块本身设计成可导入，这里只是双保险
         return None
-    if QtCore is None or not hasattr(QtCore, 'QCoreApplication'):
+    if QtCore is None or not hasattr(QtCore, "QCoreApplication"):
         return None
     app = QtCore.QCoreApplication.instance()
     if app is None:
         return None
     if QtCore.QThread.currentThread() is not app.thread():
-        return None     # 当前线程不是 GUI 线程：它未必有事件循环，回投可能永远不执行
+        return None  # 当前线程不是 GUI 线程：它未必有事件循环，回投可能永远不执行
 
     class Pump(QtCore.QObject):
         sig = QtCore.pyqtSignal(object)
@@ -620,11 +670,11 @@ def _make_pump():
             # 槽里再兜一次：派发路径上抛异常会污染 Qt 的事件循环
             try:
                 fn()
-            except BaseException:       # noqa: BLE001
+            except BaseException:  # noqa: BLE001
                 traceback.print_exc()
 
     pump = Pump()
-    pump._app = app        # 记下它属于哪个 QApplication，供 _pump_alive 校验
+    pump._app = app  # 记下它属于哪个 QApplication，供 _pump_alive 校验
     return pump
 
 
@@ -632,11 +682,11 @@ def _pump_alive(pump) -> bool:
     """信号泵是否仍然可用（它所属的那个 ``QApplication`` 还没被销毁/替换）."""
     try:
         from zmlx.ui.pyqt import QtCore
-    except Exception:       # pragma: no cover
+    except Exception:  # pragma: no cover
         return False
     if QtCore is None:
         return False
-    return QtCore.QCoreApplication.instance() is getattr(pump, '_app', None)
+    return QtCore.QCoreApplication.instance() is getattr(pump, "_app", None)
 
 
 def _gui_pump():
@@ -673,8 +723,8 @@ def _call_quietly(handle: TaskHandle):
             on_done(handle)
         else:
             on_done()
-    except BaseException as err:        # noqa: BLE001
-        handle._on_done_error = err     # 便于测试与诊断
+    except BaseException as err:  # noqa: BLE001
+        handle._on_done_error = err  # 便于测试与诊断
         traceback.print_exc()
 
 
@@ -692,18 +742,26 @@ def _accepts_handle(func: Callable) -> bool:
     except (TypeError, ValueError):
         return False
     for p in params:
-        if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD) and p.default is p.empty:
+        if (
+            p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)
+            and p.default is p.empty
+        ):
             return p.name.lower() in _HANDLE_NAMES
     return False
 
 
 # ---------------------------------------------------------------------- 模块级便捷 API
 #: 默认共享的 runner（模块级单例）。需要独立并发上限/派发策略时自己 ``ThreadRunner()``。
-_shared_runner = ThreadRunner(name='zml-task')
+_shared_runner = ThreadRunner(name="zml-task")
 
 
-def run(func: Callable, on_done: Optional[Callable] = None, *,
-        name: Optional[str] = None, dispatch: Optional[str] = None) -> TaskHandle:
+def run(
+    func: Callable,
+    on_done: Optional[Callable] = None,
+    *,
+    name: Optional[str] = None,
+    dispatch: Optional[str] = None,
+) -> TaskHandle:
     """用共享 runner 起一个任务（参数同 :meth:`ThreadRunner.start`）。"""
     return _shared_runner.start(func, on_done, name=name, dispatch=dispatch)
 
@@ -728,7 +786,7 @@ def current() -> Optional[TaskHandle]:
 
     用途有两个：① 零参任务体拿取消令牌；② 任务体里查看自己的名字/耗时。
     """
-    return getattr(_local, 'handle', None)
+    return getattr(_local, "handle", None)
 
 
 # ---------------------------------------------------------------------- 自测
@@ -747,21 +805,21 @@ def _self_test():
 
     def check(cond, label):
         if not cond:
-            raise AssertionError(f'FAILED: {label}')
+            raise AssertionError(f"FAILED: {label}")
         ok[0] += 1
-        print(f'  ok - {label}')
+        print(f"  ok - {label}")
 
-    print('[1] 基本执行与完成回调')
-    runner = ThreadRunner(name='t1')
+    print("[1] 基本执行与完成回调")
+    runner = ThreadRunner(name="t1")
     box = []
-    h = runner.start(lambda: (box.append('ran'), 'res')[1], lambda: box.append('done'))
-    check(h.wait(5.0), '任务结束')
-    check(wait_until(lambda: box == ['ran', 'done']), '任务体先于完成回调执行')
-    check(h.result == 'res' and h.error is None, '返回值被记录')
-    check(runner.count == 0, '结束后 count 归零')
+    h = runner.start(lambda: (box.append("ran"), "res")[1], lambda: box.append("done"))
+    check(h.wait(5.0), "任务结束")
+    check(wait_until(lambda: box == ["ran", "done"]), "任务体先于完成回调执行")
+    check(h.result == "res" and h.error is None, "返回值被记录")
+    check(runner.count == 0, "结束后 count 归零")
 
-    print('[2] 并发（无上限）')
-    runner = ThreadRunner(name='t2')
+    print("[2] 并发（无上限）")
+    runner = ThreadRunner(name="t2")
     peak = []
     gate = threading.Event()
 
@@ -771,130 +829,147 @@ def _self_test():
 
     hs = [runner.start(blocker) for _ in range(8)]
     time.sleep(0.3)
-    check(runner.count == 8, '8 个任务同时存活')
-    check(max(peak) >= 8, '峰值并发达到 8')
+    check(runner.count == 8, "8 个任务同时存活")
+    check(max(peak) >= 8, "峰值并发达到 8")
     gate.set()
-    check(runner.wait_all(5.0), '全部结束')
+    check(runner.wait_all(5.0), "全部结束")
 
-    print('[3] 并发上限')
-    runner = ThreadRunner(name='t3', max_threads=2)
+    print("[3] 并发上限")
+    runner = ThreadRunner(name="t3", max_threads=2)
     gate = threading.Event()
     runner.start(lambda: gate.wait(5.0))
     runner.start(lambda: gate.wait(5.0))
     try:
         runner.start(lambda: None)
     except RuntimeError as err:
-        check('上限' in str(err), '超限抛 RuntimeError')
+        check("上限" in str(err), "超限抛 RuntimeError")
     else:
-        raise AssertionError('FAILED: 超限没有抛异常')
+        raise AssertionError("FAILED: 超限没有抛异常")
     gate.set()
     runner.wait_all(5.0)
 
-    print('[4] 异常被记录，完成回调仍执行')
-    runner = ThreadRunner(name='t4')
+    print("[4] 异常被记录，完成回调仍执行")
+    runner = ThreadRunner(name="t4")
     done = []
-    def boom():
-        raise ValueError('x')
-    h = runner.start(boom, lambda: done.append(1))
-    check(h.wait(5.0), '异常任务也结束')
-    check(isinstance(h.error, ValueError), 'error 被记录')
-    check(h.result is None, 'error 时 result 为 None')
-    check(wait_until(lambda: done == [1]), '异常时完成回调仍执行一次')
 
-    print('[5] 取消：协作式（立即返回 + 计数）')
-    runner = ThreadRunner(name='t5')
+    def boom():
+        raise ValueError("x")
+
+    h = runner.start(boom, lambda: done.append(1))
+    check(h.wait(5.0), "异常任务也结束")
+    check(isinstance(h.error, ValueError), "error 被记录")
+    check(h.result is None, "error 时 result 为 None")
+    check(wait_until(lambda: done == [1]), "异常时完成回调仍执行一次")
+
+    print("[5] 取消：协作式（立即返回 + 计数）")
+    runner = ThreadRunner(name="t5")
     done = []
+
     def loop(task):
         while True:
             task.check()
             task.sleep(0.005)
+
     hs = [runner.start(loop, lambda: done.append(1)) for _ in range(4)]
     time.sleep(0.1)
-    check(runner.count == 4, '4 个任务在跑')
+    check(runner.count == 4, "4 个任务在跑")
     left = runner.cancel_all(wait=2.0)
-    check(left == 0, '协作式任务全部停下')
-    check(all(h.cancelled and h.done for h in hs), '句柄标记为已取消且已结束')
-    check(all(h.error is None for h in hs), '取消不算错误')
-    check(wait_until(lambda: len(done) == 4), '结束的（被取消的）任务仍触发完成回调以便收拾界面')
+    check(left == 0, "协作式任务全部停下")
+    check(all(h.cancelled and h.done for h in hs), "句柄标记为已取消且已结束")
+    check(all(h.error is None for h in hs), "取消不算错误")
+    check(
+        wait_until(lambda: len(done) == 4),
+        "结束的（被取消的）任务仍触发完成回调以便收拾界面",
+    )
 
-    print('[6] 放弃：不合作的阻塞任务')
-    runner = ThreadRunner(name='t6')
+    print("[6] 放弃：不合作的阻塞任务")
+    runner = ThreadRunner(name="t6")
     fired = []
     h = runner.start(lambda: time.sleep(0.6), lambda: fired.append(1))
     left = runner.cancel_all(wait=0.05)
-    check(left == 1, '阻塞任务无法中断 ⇒ 报告 1 个未停下')
-    check(h.abandoned and not h.done, '句柄被标记为放弃')
+    check(left == 1, "阻塞任务无法中断 ⇒ 报告 1 个未停下")
+    check(h.abandoned and not h.done, "句柄被标记为放弃")
     h.wait(3.0)
-    time.sleep(0.05)        # 给它足够时间去「错误地」触发回调
-    check(h.done and not fired, '放弃的线程收工后不再触发完成回调')
+    time.sleep(0.05)  # 给它足够时间去「错误地」触发回调
+    check(h.done and not fired, "放弃的线程收工后不再触发完成回调")
 
-    print('[7] current() 与注入')
-    runner = ThreadRunner(name='t7')
+    print("[7] current() 与注入")
+    runner = ThreadRunner(name="t7")
     seen = []
+
     def zero_arg():
-        seen.append(('current', current() is not None))
+        seen.append(("current", current() is not None))
         return 1
+
     def with_token(task):
-        seen.append(('injected', isinstance(task, TaskHandle)))
+        seen.append(("injected", isinstance(task, TaskHandle)))
         return 2
-    def with_path(path):          # 必选形参但名字不在白名单 ⇒ 不注入（这里会 TypeError）
+
+    def with_path(path):  # 必选形参但名字不在白名单 ⇒ 不注入（这里会 TypeError）
         return path
+
     runner.start(zero_arg).wait(5.0)
     runner.start(with_token).wait(5.0)
     h = runner.start(with_path)
     h.wait(5.0)
-    check(seen[0][0] == 'current' and seen[0][1], '零参任务里 current() 可用')
-    check(seen[1][0] == 'injected' and seen[1][1], '命名形参被注入句柄')
-    check(isinstance(h.error, TypeError), '非白名单形参不被注入（按零参调用）')
-    check(current() is None, '任务外 current() 为 None')
+    check(seen[0][0] == "current" and seen[0][1], "零参任务里 current() 可用")
+    check(seen[1][0] == "injected" and seen[1][1], "命名形参被注入句柄")
+    check(isinstance(h.error, TypeError), "非白名单形参不被注入（按零参调用）")
+    check(current() is None, "任务外 current() 为 None")
 
     echo = []
-    runner.start(lambda: 7, lambda task: echo.append((task.result, task.error))).wait(5.0)
-    check(wait_until(lambda: echo == [(7, None)]), '完成回调也可用命名形参收到句柄')
+    runner.start(lambda: 7, lambda task: echo.append((task.result, task.error))).wait(
+        5.0
+    )
+    check(wait_until(lambda: echo == [(7, None)]), "完成回调也可用命名形参收到句柄")
 
-    print('[8] 完成回调抛异常不影响其它')
-    runner = ThreadRunner(name='t8')
-    h = runner.start(lambda: 1, lambda: (_ for _ in ()).throw(RuntimeError('cb')))
+    print("[8] 完成回调抛异常不影响其它")
+    runner = ThreadRunner(name="t8")
+    h = runner.start(lambda: 1, lambda: (_ for _ in ()).throw(RuntimeError("cb")))
     h.wait(5.0)
-    check(wait_until(lambda: isinstance(h.on_done_error, RuntimeError)), '回调异常被记录、不外抛')
-    check(h.done, '回调异常后任务状态正常')
-    check(runner.start(lambda: 2).wait(5.0), '后续任务照常执行')
+    check(
+        wait_until(lambda: isinstance(h.on_done_error, RuntimeError)),
+        "回调异常被记录、不外抛",
+    )
+    check(h.done, "回调异常后任务状态正常")
+    check(runner.start(lambda: 2).wait(5.0), "后续任务照常执行")
 
-    print('[9] close 后拒绝启动')
-    runner = ThreadRunner(name='t9')
+    print("[9] close 后拒绝启动")
+    runner = ThreadRunner(name="t9")
     runner.close()
     try:
         runner.start(lambda: None)
     except RuntimeError:
-        check(True, 'close 后 start 抛 RuntimeError')
+        check(True, "close 后 start 抛 RuntimeError")
     else:
-        raise AssertionError('FAILED: close 后仍可启动')
+        raise AssertionError("FAILED: close 后仍可启动")
 
-    print('[10] 无界面时 dispatch=gui 明确报错，auto 则可就地执行')
-    runner = ThreadRunner(name='t10')
+    print("[10] 无界面时 dispatch=gui 明确报错，auto 则可就地执行")
+    runner = ThreadRunner(name="t10")
     if _gui_pump() is None:
         try:
-            runner.start(lambda: None, dispatch='gui')
+            runner.start(lambda: None, dispatch="gui")
         except RuntimeError:
             check(True, "无界面时 dispatch='gui' 抛 RuntimeError")
         else:
             raise AssertionError("FAILED: 无界面时 dispatch='gui' 没有报错")
     else:
-        print('  skip - 当前进程已启动界面')
-    check(runner.start(lambda: 1, dispatch='auto').wait(5.0), "auto 在无界面时就地执行")
+        print("  skip - 当前进程已启动界面")
+    check(runner.start(lambda: 1, dispatch="auto").wait(5.0), "auto 在无界面时就地执行")
 
-    print('[11] 反复启停不泄漏线程')
-    runner = ThreadRunner(name='t11')
+    print("[11] 反复启停不泄漏线程")
+    runner = ThreadRunner(name="t11")
     base = threading.active_count()
     for _ in range(200):
         runner.start(lambda: None).wait(5.0)
-    check(runner.count == 0, '200 次后 count 归零')
-    check(threading.active_count() <= base + 1, '线程数回到基线（无泄漏）')
+    check(runner.count == 0, "200 次后 count 归零")
+    check(threading.active_count() <= base + 1, "线程数回到基线（无泄漏）")
 
-    print(f'\nALL PASSED ({ok[0]} checks)')
+    print(f"\nALL PASSED ({ok[0]} checks)")
     return 0
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     import sys
+
     sys.exit(_self_test())

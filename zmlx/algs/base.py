@@ -1,5 +1,19 @@
-"""
-一些尚未分类的、比较小的工具函数
+"""一些尚未分类的、比较小的工具函数。
+
+内容大致分四类：
+
+- 单位换算与格式化：:func:`year_to_seconds`、:func:`mass2str`、:func:`time2str`、
+  :func:`fsize2str`；
+- 数值小工具：:func:`clamp`、:func:`linspace`、:func:`mean`、:func:`less`、
+  :func:`is_sorted`、:func:`rand_dir3`；
+- 容器小工具：:func:`divide_list`、:func:`make_index`；
+- numpy / Vector 拼装：:func:`join_cols`、:func:`join_rows`。
+
+:func:`code_config` 从 :mod:`zmlx.algs._code_config` 导入后再导出，实现在那个模块里。
+
+Modified by DeepSeek, 2026-11-20: 补模块说明，并修正 :func:`rand_dir3`（返回长度是
+norm 而非 1）与 :func:`linspace`（stop 是包含的）的文档，给 :func:`make_index` 补
+Args/Returns。
 """
 import math
 from random import uniform
@@ -22,14 +36,20 @@ def year_to_seconds(year):
 
 
 def rand_dir3(norm=1.0, max_try=200, default=None):
-    """
-    返回一个三维空间的随机的方向 <返回三维向量的长度等于1>
+    """返回一个随机的三维方向向量。
+
     Args:
-        norm: 向量的长度
-        max_try: 最大尝试次数
-        default: 默认值
+        norm: 目标向量长度。**返回值的长度等于 norm**（默认 1.0，即单位向量）。
+        max_try: 最大尝试次数。每次在 ``[-1, 1]^3`` 内均匀取点，只有半径落在
+            ``(0.001, 1)`` 内才接受。
+        default: 尝试 ``max_try`` 次仍失败时的返回值；为 None 时返回
+            ``[norm, 0, 0]``。
+
     Returns:
-        三维向量
+        list[float]: 长度为 ``norm`` 的三维向量（默认即单位向量）。
+
+    Modified by DeepSeek, 2026-11-20: 修正文档（原写「长度等于 1」，实际等于 norm），
+    并补 Args/Returns。
     """
     for times in range(max_try):
         x = uniform(-1, 1)
@@ -46,8 +66,16 @@ def rand_dir3(norm=1.0, max_try=200, default=None):
 
 
 def make_index(index):
-    """
-    将给定的索引转换为元组/list形式
+    """把索引参数统一成「可迭代的」形式。
+
+    Args:
+        index: 单个索引，或已经是数组/序列的索引。
+
+    Returns:
+        tuple | 原对象: 支持 ``__getitem__`` 与 ``__len__`` 的对象（``is_array``
+        为真）原样返回；否则包成单元素元组 ``(index,)``。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns。
     """
     if is_array(index):
         return index
@@ -78,14 +106,22 @@ def clamp(value, left=None, right=None):
 
 
 def linspace(start, stop, num=50):
-    """
-    Return evenly spaced numbers over a specified interval.
+    """在区间 ``[start, stop]`` 上返回 ``num`` 个等间距数值（**包含两端**）。
+
     Args:
-        start: The starting value of the sequence.
-        stop: The end value of the sequence, not included in the result.
-        num: Number of samples to generate. Default is 50.
+        start: 起点。
+        stop: 终点，**包含在结果中**（不是 numpy.linspace 那种半开区间）。
+        num: 采样点数，默认 50；为 1 时只返回 ``[start]``。
+
     Returns:
-        list: An array of evenly spaced values.
+        list[float]: 等间距数值列表（Python list，不是 numpy 数组）。
+
+    Notes:
+        与 ``numpy.linspace`` 的两点差别：返回 list；``num=1`` 时不报错、直接返回
+        单元素列表。
+
+    Modified by DeepSeek, 2026-11-20: 修正文档（原写 stop 不包含，实际是包含的），
+    并补 Args/Returns/Notes。
     """
     dv = (stop - start) / max(num - 1, 1)
     return [start + dv * i for i in range(num)]

@@ -18,7 +18,7 @@ GUI 的 `DemoView`（`zmlx/scen/demo_center/demo_view.py`，2026-11-10 由
 3. 取出所有 `# **` 注释行，**拼接成一段代码后整体 `exec()` 一次**
    （`code_config` 的 `line_by_line` 默认为 `False`，`list_demo_files` 也没传它）；
 4. 看得到的命名空间里 `desc` 是否是非空字符串；
-5. 返回 `[(绝对路径, 描述), ...]` —— 当前 110 条。
+5. 返回 `[(绝对路径, 描述), ...]` —— 当前 114 条。
 
 **每个可运行的 demo 都必须有 `# ** desc = '...'`。** 没有 `desc` 的文件在 GUI 里**不可见**
 —— 辅助模块（`__init__.py`、`path.py`、`opath.py`）和 `test_all_demos.py` 正是靠这一点不被当成
@@ -36,6 +36,20 @@ python zmlx/demos/flow_1ph/darcy_1d.py            # GUI 模式（默认）
 python zmlx/demos/flow_1ph/darcy_1d.py --no-gui   # 无头模式，图存到文件
 python zmlx/demos/test_all_demos.py [--jobs N] [--timeout N] [--verbose]
 ```
+
+### import 安全回归测试
+
+```bash
+python zmlx/demos/test_import_all_demos.py               # 默认：分批子进程，能发现 import 阻塞（约 2s）
+python zmlx/demos/test_import_all_demos.py --isolate     # 每模块一个子进程（最严格，约 20s）
+python zmlx/demos/test_import_all_demos.py --in-process  # 单进程（<1s，发现不了阻塞）
+python zmlx/demos/test_import_all_demos.py --module flow_2ph/oil_disp_wat.py  # 只测一个
+```
+
+`zmlx/demos/` 下除 `__Trash` / `debugging` 外的模块（含辅助模块）都必须 **import 安全**：
+顶层只做 import / 常量 / 函数定义；import 不阻塞、不建窗口、不写文件、不改
+`cwd` / `sys.path` / 环境变量。新增 demo、改顶层代码后跑一遍。
+（spec 存在 = 作者承诺 import 安全；测试把它变成可回归的。）
 
 入口一律 `gui.execute(main, close_after_done=False)`，且**只在 `if __name__ == '__main__'`**
 里调用（`gui.execute` 内部自己处理 GUI / 无头，不要写进函数里）。
@@ -88,6 +102,12 @@ model.iterate(dt=...)
 
 关键公式：`face.cond = area * perm / dist` —— 两个 cell 之间流动的传导系数。
 
+⚠️ **两种写法不能混**：用 `tfc.create()` / 场景 helper 建的模型，推进**必须**用
+`tfc.iterate()` / `tfc.solve()`；`model.iterate()` 只是 `FlowSol.iterate`（只解流动），
+不会做传热、换热、反应，也不推进 `time` / `step`。另外 `tfc.create()` 的 `p` 必给，
+否则 Cell 不建孔隙也不填流体。完整规则见 [`zmlx/tfc/ReadMe.md`](../tfc/ReadMe.md)
+的「最短正确路径」。
+
 ### 空间函数模式
 
 核心建模范式：把物性写成 `(x, y, z) → 值` 的闭包，再传给 `tfc.create(porosity=..., perm=...,
@@ -121,14 +141,9 @@ tfc.solve(model, extra_plot=lambda: show(model, jx, jz), ...)
 plot(on_figure, caption='Results')     # 自动适配 GUI / 无头
 ```
 
-**配了参数界面的 demo**：从参数界面点「开始计算」时，界面会自动备份 `gui.plot` 并临时换成
-`demo_plot(当前 demo 文件)`，所以原来的 `plot(on_figure, caption='Results')` **不用改**就会
-画在参数界面右侧；运行结束恢复。直接跑脚本时仍画在中间标签页。想显式指定时也可以用
-`gui.demo_plot(__file__, on_figure, caption='Results')`（参数同 `plot`，多一个 demo 路径）。
-
-**若这个 demo 将来要配参数界面**（在顶部声明 `# ** has_option = True` 的那种，
-见 `zmlx/scen/demo_center/`）：绘图**完全不用改** —— 从参数界面运行时，界面会自动把
-`plot(...)` 重定向到本页；直接跑脚本时仍画在**中间**的标签页。
+**若这个 demo 有 spec**（`zmlx/scen/demo_center/specs/` 下有同路径文件）：绘图**完全不用改**
+—— 从参数界面运行时，界面会自动把 `plot(...)` 重定向到本页；直接跑脚本时仍画在**中间**的
+标签页。
 
 ⚠️ **不要**再写「优先画到当前控件」（`gui.plot_on_current` 那套）：参数界面不再接收曲线，
 那条命令也不再生效（`zmlx/scen/demo_center/plot_service.py` 已删除）。
@@ -159,55 +174,13 @@ plot(on_figure, caption='Results')     # 自动适配 GUI / 无头
    `zmlx/scen/demo_center/`）：`def main(jx=50, jz=50, perm=1e-14, ...)`，**不要**只在函数体里
    写死常量、也不要只放在模块级变量里 —— 默认值写在签名里，它是**唯一来源**，界面不复制一份。
    `main()` 仍然要能**无参调用**（`python xxx.py` 照旧跑默认参数）。
-9. **参数显示信息（可选）**：入口函数 docstring 里加一个 `Options:` 段，给参数补中文标签 /
-   单位 / 分组 / 范围，或把展示类参数藏掉；**不写就回退**到「参数名 + `Args:` 描述」。
+9. **界面配置不要写在 demo 里**：标题 / 图标 / `OPTIONS` / `draw_sketch` / `hint` 全部写到
+   `zmlx/scen/demo_center/specs/<相对路径>.py`；demo 只保留 `# ** desc` / `# ** highlight`
+   + `main` + 物理代码。加界面的完整规范见
+   [`zmlx/scen/demo_center/AGENTS.md`](../scen/demo_center/AGENTS.md)。
 
-   ⚠️ 本 demo 要出现参数界面，**顶部必须声明 `# ** has_option = True`**。没有这个标记的
-   demo **不会被 import**（只打开脚本）—— 这样脚本型 demo（没有 `main`、没有
-   `if __name__ == '__main__'` 保护）不会被误执行。声明了就等于承诺「本模块 import 安全」。
-
-   ```python
-   def main(dt=1e4, ..., color0='#e05555'):
-       """...
-       Args:
-           dt: 时间步长，s。
-       Options:
-           dt: label=时间步长 dt; unit=s; group=时间推进
-           color0: hide
-       """
-   ```
-
-   每行 `参数名: key=value; key=value`；key 可用 `label` / `unit` / `group` / `desc` /
-   `range`（`0~1e9`）/ `style` / `step` / `decimals` / `readonly` / `must_exist` /
-   `mode` / `type`；单独写 `hide`（或 `hide=true`）把该参数从表单里去掉。
-   ⚠️ **不要**写 `default`（默认值一律来自签名）；`type` 可写，用来覆盖自动推测的类型
-   （例如 `def main(n=0)` 实际要浮点，就写 `type=float`）。
-
-   **可选钩子**（函数名就是约定，不需要元数据；没有就不显示对应区域）：
-
-   ```python
-   def draw_sketch(options):
-       """返回 on_figure(fig)，只画模型示意、不做计算。"""
-       ...
-
-   def hint(options):
-       """返回一行随参数变化的提示（如临界步长）。"""
-       ...
-   ```
-
-   缺省找 `draw_sketch` / `hint`；要用别的名字写 `# ** sketch = 'xxx'` /
-   `# ** hint = 'xxx'`；写 `None` 显式关闭。
-
-   **示例面板与标签页的外观**（全部是 demo 顶部的 `# **` 元数据，**不用改 `demo_center/cases.py`**，
-   也不用注册新命令 —— 所有界面统一走 `gui.show_demo_view('<相对路径>')`）:
-
-   ```python
-   # ** has_option = True                    # 必有：示例面板上出现「打开界面」按钮
-   # ** caption = '标签页标题'                # 可省：缺省取 desc 首行 / 文件名
-   # ** icon = 'matplotlib'                  # 可省：zmlx/ui/data/zml_icons 里的文件名
-   # ** tip = '悬停提示：一句话说明这个界面能干什么'   # 可省：缺省没有悬停提示
-   ```
-
-   📖 **完整规范看 [`zmlx/scen/demo_center/AGENTS.md`](../scen/demo_center/AGENTS.md)**（元数据
-   全表 / 参数表生成规则 / `Options:` 全部字段与约束 / 两个钩子的写法 / 验收步骤 / 报错对照）。
-   本文件只列要点；要「给某个 demo 适配示例中心」时按那份做，**只改这个 demo 文件**。
+   - **spec 存在 = 有参数界面**；没有 spec 的 demo 只打开脚本（安全网）。
+   - 默认值仍只有 `main` 签名一个来源，spec 不写 `default`。
+   - spec 的 `icon` 可用 `base64:`；改了 sketch 后用
+     `python zmlx/demos/_gen_icons.py --only <demo> --apply` 重生成（写回 spec）。
+   - `main()` 仍然要能**无参调用**（`python xxx.py` 照旧跑默认参数）。

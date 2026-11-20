@@ -28,7 +28,16 @@ from zmlx.tfc._main import iterate_until
 
 def create_group(models: List[Seepage], cell_copy: Optional[CellCopyTask] = None) -> Dict[str, Any]:
     """
-    创建一个分组. 具有models和cell_copy两个键的dict.
+    创建一个「组」：带 ``models`` 与 ``cell_copy`` 两个键的 dict。
+
+    Args:
+        models: 该组里的 Seepage 模型列表（非空）。
+        cell_copy: 可选的 :class:`CellCopyTask`，用于组内模型间同步 Cell 数据。
+
+    Returns:
+        dict: ``{'models': models, 'cell_copy': cell_copy}``
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns（原为 35 字）。
     """
     assert isinstance(models, list), f'models must be a list'
     assert len(models) > 0, "models must be a non-empty list of Seepage objects"
@@ -43,7 +52,16 @@ def create_group(models: List[Seepage], cell_copy: Optional[CellCopyTask] = None
 
 def is_group(obj: Any) -> bool:
     """
-    判断给定的对象能否被视为一个分组 (包含models和cell_copy两个键的dict即被视为一个分组)
+    判断对象能否当作一个「组」：是 dict 且 ``models`` 是非空的 Seepage 列表、
+    ``cell_copy`` 是 None 或 CellCopyTask。
+
+    Args:
+        obj: 待判断对象。
+
+    Returns:
+        bool
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns（原为 53 字）。
     """
     if not isinstance(obj, dict):
         return False

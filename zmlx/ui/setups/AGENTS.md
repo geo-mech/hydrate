@@ -229,8 +229,8 @@ execute()
 | `open_url.py` | 命令 `gui.open_url(url, caption=None, on_top=None, zoom_factor=None, icon=None)`（**无菜单项**） | **必加载**：它是 `zmlx.ui.alg.open_url`（全仓打开网址 / 本地 HTML 的**统一入口**）背后的**标签页实现** —— `alg.open_url` 在需要开标签页时正是调它；关掉它，「开网页」就只剩系统浏览器。⚠️ **与 `alg.open_url` 同名但两回事** |
 | `text_in_tab.py` | 命令 `gui.show_text_in_tab(text, caption=None, on_top=None)`（**无菜单项**） | **必加载**：与 `string_table.py` 同类 —— 把一段内容丢进窗口看的**通用出口**，`scen/ai_assistant/action.py` 按**命令名**调它显示回答正文；做成插件的话，那个调用方在插件关掉时就会「找不到命令」。⚠️ 控件本体（`widgets/TextBrowser`）不在这里 |
 | `gui_iter_edit.py` | 设置 → 迭代器（`gui.show_gui_iter`，action `gui_iter`） | **必加载**：这一页**不是用户点开的** —— `GuiIterator._plot_timing()` 在第一次绘图时直接 import 这个控件类并开标签页；做成插件的话那个自动化调用方根本不知道自己被关了。且带菜单项 |
-| `about.py` | 帮助 → 关于（`gui.show_about`，`Ctrl+Shift+A`） | **必加载**：软件自身的版本 / 路径 / 登录状态页 —— 状态栏版本按钮（`widgets/version_button.py`）与 `readme_browser.py` 的右键菜单都按命令名调它；做成插件的话那两个入口就「找不到命令」。⚠️ 菜单的 slot 比命令多一步 `print(lic.desc)`（原样保留） |
-| `check_license.py` | 命令 `gui.check_license()`（**无菜单项**，**已弃用**） | **必加载**：它是旧授权检查的**已弃用命令**，全仓无调用方，但原先是公开方法、自动注册成 `gui.check_license` —— 外部脚本可能在调；搬走时显式补了 `gui.add_func`，否则外部调用会从「一条弃用警告」变成「找不到命令」。⚠️ **不挂菜单、不加自动触发点**；弃用期到 **2027-10-05**，届时整体删除 |
+| `about.py` | 帮助 → 关于（`gui.show_about`，`Ctrl+Shift+A`） | **必加载**：软件自身的版本 / 路径 / 登录状态页 —— 状态栏版本按钮（`widgets/version_button.py`）与 `readme_browser.py` 的右键菜单都按命令名调它；做成插件的话那两个入口就「找不到命令」。⚠️ 菜单的 slot 直接是 `show_about`（2026-11-16 起；原先那层先 `print(lic.desc)` 的包装随 `License` / `lic` 弃用一起删了） |
+| `check_license.py` | 命令 `gui.check_license()`（**无菜单项**，**已弃用**） | **必加载**：它是旧授权检查的**已弃用命令**，全仓无调用方，但原先是公开方法、自动注册成 `gui.check_license` —— 外部脚本可能在调；搬走时显式补了 `gui.add_func`，否则外部调用会从「一条弃用警告」变成「找不到命令」。⚠️ **不挂菜单、不加自动触发点**；弃用期到 **2027-10-05**，届时整体删除。⚠️ 2026-11-16 起它**只发一条弃用警告**（读本机授权的旧判据已随 `License` 退役，命令不再检查任何东西） |
 | `plugin_placeholders.py` | **15 条插件命令的占位**（`gui.get_vtk_view` / `gui.show_style_sheet` / …） | 必须**先于插件**挂上：插件启用后要用同名 `gui.add_func` 覆盖它。⚠️ 在 `__init__.py` 里**排第一位** |
 | `__init__.py` | 编排：逐个 `try` 调用上面一个 | —— |
 

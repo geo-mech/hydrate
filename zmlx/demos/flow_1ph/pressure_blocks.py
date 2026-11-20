@@ -1,9 +1,5 @@
 # ** desc = '隐式格式的稳定性与精度：20 个单元（左 10 个 10 MPa、右 10 个 20 MPa），分别用小步长和大步长各隐式推进 10 步 —— 两组都稳定，但小步长还能看清前缘，大步长把前缘抹平了；储层地质力学，教学，第二讲'
 # ** highlight = '#4575b4'
-# ** has_option = True
-# ** caption = '隐式：稳定 ≠ 准确'
-# ** icon = 'matplotlib'
-# ** tip = '填参数后计算：同一初始台阶，小步长 / 大步长各隐式推进 10 步，对比「都稳定」与「大步长糊了」'
 """隐式格式的稳定性与精度：同一初始台阶，用小步长 / 大步长各推进 10 步.
 
 模型
@@ -203,8 +199,8 @@ def main(n_cell=20, p_left=10e6, p_right=20e6, n_step=10,
          cmap_name='viridis'):
     """建两个模型（小步长 / 大步长），各隐式推进 ``n_step`` 步并画在一起.
 
-    **签名就是参数表**：参数名与默认值在这里定义。默认是 20 个单元，左 10 个
-    10 MPa、右 10 个 20 MPa；小步长 ``3e5`` s、大步长 ``3e6`` s，各推 10 步。
+    默认是 20 个单元，左 10 个 10 MPa、右 10 个 20 MPa；小步长 ``3e5`` s、
+    大步长 ``3e6`` s，各推 10 步。
 
     Args:
         n_cell: 单元总数（默认 20；前后各一半，奇数时前半多一个）。
@@ -223,23 +219,6 @@ def main(n_cell=20, p_left=10e6, p_right=20e6, n_step=10,
         press_scale: 纵轴换算系数，默认换算为 MPa。
         press_unit: 纵轴单位标签。
         cmap_name: 曲线色表（matplotlib colormap 名）。
-
-    Options:
-        n_cell: label=单元数; group=模型参数; range=2~200
-        p_left: label=前半初始压力; unit=Pa; group=模型参数
-        p_right: label=后半初始压力; unit=Pa; group=模型参数
-        n_step: label=每组迭代步数; group=时间推进; range=1~100
-        dt_small: label=小步长 dt; unit=s; group=时间推进; style=log; range=1e3~1e8
-        dt_large: label=大步长 dt; unit=s; group=时间推进; style=log; range=1e3~1e8
-        v: label=单元体积; unit=m³; group=模型参数
-        dv_ratio: label=孔隙刚度系数; group=模型参数
-        vis: label=流体粘性; unit=Pa·s; group=流体与界面
-        perm: label=渗透率; unit=m²; group=流体与界面; style=log; range=1e-18~1e-12
-        area: label=横截面积; unit=m²; group=流体与界面
-        dist: label=单元间距; unit=m; group=流体与界面
-        press_scale: hide
-        press_unit: hide
-        cmap_name: hide
 
     Raises:
         ValueError: ``n_cell < 2``、``n_step < 1`` 或体积 / 步长 / 粘性等非正。
@@ -276,117 +255,6 @@ def main(n_cell=20, p_left=10e6, p_right=20e6, n_step=10,
 
     draw_curves(small, large, dt_small, dt_large, press_scale=press_scale,
                 press_unit=press_unit, cmap_name=cmap_name)
-
-
-def _rectangle(x, y, width, height, color):
-    """造一个示意图里的方块（表示一个控制体）.
-
-    Args:
-        x: 左下角横坐标（示意图用的是 0~1 的相对坐标）。
-        y: 左下角纵坐标。
-        width: 宽度。
-        height: 高度。
-        color: 填充色。
-
-    Returns:
-        matplotlib.patches.Rectangle: 可直接 ``ax.add_patch``。
-
-    Created by DeepSeek, 2026-11-15.
-    """
-    from matplotlib.patches import Rectangle
-
-    return Rectangle((x, y), width, height, facecolor=color, edgecolor='none')
-
-
-def draw_sketch(options):
-    """画出模型示意图：一条由 ``n_cell`` 个控制体组成的链，前后两段初压不同.
-
-    只画模型长什么样，**不做任何计算** —— 参数界面打开时调一次，参数一改就重画。
-
-    Args:
-        options: 参数字典（至少含 ``n_cell`` / ``p_left`` / ``p_right`` /
-            ``v`` / ``perm`` / ``area`` / ``dist`` / ``dt_small`` /
-            ``dt_large`` / ``n_step``）。
-
-    Returns:
-        callable: ``on_figure(fig)``，可直接交给 ``MatplotWidget.plot_on_figure``。
-
-    Created by DeepSeek, 2026-11-15.
-    """
-    def on_figure(fig):
-        fig.clear()
-        ax = fig.add_subplot(1, 1, 1)
-        ax.set_title('模型示意（点「开始计算」查看两组压力演化）')
-        ax.axis('off')
-
-        n = max(int(options['n_cell']), 1)
-        n_left = n // 2
-        scale = options.get('press_scale', 1e6)
-        unit = options.get('press_unit', 'MPa')
-        x0, x1 = 0.04, 0.96
-        width = (x1 - x0) / n
-        for i in range(n):
-            color = '#4575b4' if i < n_left else '#e05555'
-            ax.add_patch(_rectangle(x0 + i * width + width * 0.1,
-                                    0.35, width * 0.8, 0.3, color))
-
-        # 两段的初压标注（标在各自半段的上方）
-        ax.text(x0 + n_left * width / 2, 0.74,
-                f'前 {n_left} 个\np = {options["p_left"] / scale:g} {unit}',
-                ha='center', va='center', color='#4575b4')
-        ax.text(x0 + (n_left + n) * width / 2, 0.74,
-                f'后 {n - n_left} 个\np = {options["p_right"] / scale:g} {unit}',
-                ha='center', va='center', color='#e05555')
-
-        ax.text(0.5, 0.16,
-                f'共 {n} 个单元；v = {options["v"]:g} m³/单元；'
-                f'K = {options["perm"]:g} m²，A = {options["area"]:g} m²，'
-                f'L = {options["dist"]:g} m\n'
-                f'隐式推进：小步长 dt = {options["dt_small"]:g} s，'
-                f'大步长 dt = {options["dt_large"]:g} s，各 {options["n_step"]} 步',
-                ha='center', va='center', fontsize=9)
-        ax.set_xlim(0, 1)
-        ax.set_ylim(0, 1)
-
-    return on_figure
-
-
-def hint(options):
-    """按当前参数给出最终平均压力与两组的每步特征扩散数（纯提示）.
-
-    Args:
-        options: 参数字典（至少含 ``p_left`` / ``p_right`` / ``n_cell`` /
-            ``v`` / ``dv_ratio`` / ``vis`` / ``perm`` / ``area`` / ``dist`` /
-            ``dt_small`` / ``dt_large``）。
-
-    Returns:
-        str: 一行提示；参数不合法（体积 / 刚度 / 粘性 / 传导系数非正）时返回空串。
-
-    Created by DeepSeek, 2026-11-15.
-    """
-    n = int(options['n_cell'])
-    v = options['v']
-    dv_ratio = options['dv_ratio']
-    vis = options['vis']
-    perm = options['perm']
-    area = options['area']
-    dist = options['dist']
-    dt_small = options['dt_small']
-    dt_large = options['dt_large']
-    if min(v, dv_ratio, vis, perm, area, dist, dt_small, dt_large) <= 0:
-        return ''
-    scale = options.get('press_scale', 1e6)
-    unit = options.get('press_unit', 'MPa')
-    n_left = n // 2
-    p_mean = (options['p_left'] * n_left
-              + options['p_right'] * (n - n_left)) / max(n, 1)
-    k = dv_ratio * v / 1e6
-    cond = area * perm / dist
-    d_small = cond / (k * vis) * dt_small
-    d_large = cond / (k * vis) * dt_large
-    return (f'隐式格式：两个 dt 都稳定；每步特征扩散数 D·dt ≈ '
-            f'{d_small:.3g}（小）/ {d_large:.3g}（大），'
-            f'最终平均压力 = {p_mean / scale:.3g} {unit}')
 
 
 if __name__ == '__main__':

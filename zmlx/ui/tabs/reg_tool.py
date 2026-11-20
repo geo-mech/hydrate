@@ -2,11 +2,15 @@
 
 2026-09-24 起，界面上的登录入口（帮助菜单 / 关于对话框 / ReadMe 右键菜单）一律
 打开 :class:`zmlx.ui.setups.license_register.LicenseRegister`（联网登录：邮箱收
-验证码、再把本机硬件码登记到该邮箱）。本模块保留的原因只有一个：
-``zmlx.exts.reg`` 仍在，需要「离线授权码」那条老路时可以直接 import 使用。
+验证码、再把本机硬件码登记到该邮箱）。
+
+⚠️ 2026-11-16：本控件依赖的 ``zmlx.exts.reg`` 已随离线授权退役，退化为只发警告、
+恒返回 ``None`` 的存根 —— 本控件因此**已无实际功能**，只作为历史代码保留到
+2027-10-16 的转发层删除期（``zmlx.ui.widget.reg_tool`` 垫片同日到期）。
 
 Modified by Claude, 2026-08-12
 Modified by DeepSeek, 2026-09-24
+Modified by DeepSeek, 2026-11-16: 注明后端起 ``reg`` 已退役（恒返回 None），控件只剩历史价值
 """
 
 from zmlx.ui.pyqt import QtWidgets
@@ -25,7 +29,7 @@ class RegTool(QtWidgets.QWidget):
         output = QtWidgets.QTextBrowser(self)
         try:
             from zmlx.exts import reg
-            output.setPlainText(reg())
+            output.setPlainText(str(reg() or ''))
         except Exception as err:
             output.setPlainText(f"Error (RegTool.__init__): {err}")
         layout.addWidget(output)

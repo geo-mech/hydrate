@@ -86,7 +86,7 @@ def show_calendar():
 def setup_ui():
     """把这批菜单条目挂上（插件被执行时调一次）."""
     from zmlx.algs.sys import create_ui_lnk_on_desktop
-    from zmlx.exts import lic, print_tag
+    from zmlx.exts import print_tag
     from zmlx.system import app_data
     from zmlx.ui.alg import (
         open_gitee_geomech_hydrate,

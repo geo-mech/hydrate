@@ -26,6 +26,11 @@
     - prod_v2_electric_heating.py（点加热 demo）
 
 Modified by Claude, 2026-08-12
+
+C++ 对应：``zml/seepage/heating.h``（按 Cell 的功率给**流体**加热）；
+点加热/注热走 ``zml/seepage/injector.h``，不要和本模块混用。
+
+Modified by DeepSeek, 2026-11-20: 补 C++ 对应头文件。
 """
 
 
@@ -38,7 +43,15 @@ text_key = 'fluid_heating'
 
 def get_settings(model: Seepage):
     """
-    读取此模型的流体加热设置（以字典列表形式返回）。
+    读取此模型的流体加热设置。
+
+    Args:
+        model: Seepage 模型。
+
+    Returns:
+        list[dict]: 每项含 ``fluid`` / ``power`` / ``temp_max``
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns（原为 24 字）。
     """
     return get_configs(model, text_key=text_key)
 
@@ -73,9 +86,18 @@ def iterate(*models):
 
     对每个模型，读取流体加热设置，根据功率计算温升：
         dT = (power * dt) / (mass * specific_heat)
-    并在温度超过 temp_max 时进行截断。
+    并在温度超过 temp_max 时进行截断。其中 ``specific_heat`` 是流体实例的
+    ``f_specific_heat`` 属性（初始化时从 ``FluDef`` 复制），``mass`` 是流体的原生
+    质量、``temperature`` 是流体的 ``f_temperature`` 属性（会被写回）。
 
     此函数由 tfc.seepage.iterate() 自动调用，不需要手动执行。
+
+    ⚠️ 它改的是**流体**温度（``FluData`` 的 ``temperature`` 属性，前缀 ``f_``），
+    **不是** Cell 的 ``temperature``；Cell 温度由 ``ThermalSol`` / ``exchange_heat`` /
+    ``Seepage.heating`` 维护。
+
+    Modified by DeepSeek, 2026-11-19: 补说明 —— 加热的是流体温度，读的是
+    ``f_specific_heat`` / 原生 mass，不是 Cell 温度。
     """
     assert np is not None, 'numpy is not imported.'
     for model in models:

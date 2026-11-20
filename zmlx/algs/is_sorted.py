@@ -1,3 +1,9 @@
+"""已弃用的模块，请改用 ``zmlx.algs.base.is_sorted``（2026-4-15 后移除）。
+
+本文件只保留 :class:`TestIsSorted` 这组单元测试。
+
+Modified by DeepSeek, 2026-11-20: 补模块 docstring（原文件没有）。
+"""
 from zmlx.system import warn
 # Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 import unittest

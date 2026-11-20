@@ -87,7 +87,13 @@ def _check(name, mesh, exp_nodes, exp_bodies, exp_vol):
 
 
 def test():
-    """全面测试 filter_mesh。"""
+    """运行 ``filter_mesh`` 的全面自测。
+
+    以 2×2×2 的长方体网格为基准，逐一核对整网格、半空间、角落、空结果、
+    球心、单节点、两点一线和切片过滤后的节点数 / 体数 / 体积。
+
+    Modified by DeepSeek, 2026-11-20: 补自测函数的说明。
+    """
     from zmlx.meshes._cube import create_cube_mesh
 
     mesh = create_cube_mesh(xs=[0, 1, 2], ys=[0, 2, 4], zs=[0, 3, 6])

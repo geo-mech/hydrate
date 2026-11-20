@@ -1,9 +1,5 @@
 # ** desc = '二维多孔介质压降漏斗：40×40区域四周边界2MPa、中心井点1MPa，流体向井汇流，3D曲面图展示漏斗状压力场形成与演化'
 # ** highlight = '#4575b4'
-# ** has_option = True
-# ** caption = '压降漏斗（3D 曲面）'
-# ** icon = 'matplotlib'
-# ** tip = '填参数后计算：四周定压、中心定压抽采，看压力降漏斗如何形成'
 #
 # 【物理问题描述】
 # 本模型模拟二维多孔介质中压力降漏斗的形成和演化过程。在40x40的正方形区域中，
@@ -18,11 +14,6 @@
 # 5. 使用旧版plot/add_axes3/add_items/item API（与新式fig API不同）
 # 6. 使用tfc.set_dt和tfc.set_cfl设置迭代控制参数
 # 7. 使用tfc.iterate_flow进行渗流迭代
-#
-# 【可调参数】
-# 全部参数都是 main 的命名参数，默认值只此一份（见下面的 docstring；参数界面由它
-# 自动生成）。常用的是：jx / jy（网格）、p_bound / p_well（边界与井底压力）、
-# perm（渗透率）、dt（初始时间步长）、step_max（迭代步数）。
 
 from zmlx import *
 
@@ -107,89 +98,6 @@ def pressure_items(model: Seepage, jx, jy):
             ]
 
 
-def draw_sketch(options):
-    """画出**模型设置示意图**：矩形区域 + 四周定压边界 + 中心生产井.
-
-    只画模型长什么样，**不做任何计算**。
-
-    Args:
-        options: 参数字典（至少含 ``jx`` / ``jy`` / ``p_bound`` / ``p_well``）。
-
-    Returns:
-        callable: ``on_figure(fig)``，可直接交给 ``MatplotWidget.plot_on_figure``。
-    """
-    def on_figure(fig):
-        from matplotlib.patches import Circle, Rectangle
-
-        fig.clear()
-        ax = fig.add_subplot(1, 1, 1)
-        ax.set_title('模型示意（点「开始计算」查看压降漏斗）')
-        ax.axis('off')
-
-        lx = float(options['jx'])  # 区域边长 = 网格数（单元边长恒为 1 m）
-        ly = float(options['jy'])
-        # 四周定压带
-        ax.add_patch(Rectangle((0, 0), lx, ly, facecolor='#dbe7f3',
-                               edgecolor='#4575b4', lw=1.5))
-        ax.add_patch(Rectangle((0, 0), lx, ly, fill=False,
-                               edgecolor='#4575b4', lw=3))
-        # 中心井
-        ax.plot([lx / 2], [ly / 2], marker='o', markersize=10, color='#e05555')
-        ax.text(lx / 2, ly / 2, ' 井', ha='left', va='center',
-                fontsize=10, color='#e05555')
-        # 汇流箭头
-        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            ax.annotate('', xy=(lx / 2 - dx * lx * 0.06, ly / 2 - dy * ly * 0.06),
-                        xytext=(lx / 2 - dx * lx * 0.3, ly / 2 - dy * ly * 0.3),
-                        arrowprops={'arrowstyle': '->', 'color': '#888888',
-                                    'lw': 1.4})
-        ax.text(lx / 2, ly * 0.93, f'四周定压 {float(options["p_bound"]) / 1e6:g} MPa',
-                ha='center', va='top', fontsize=9, color='#4575b4')
-        ax.text(lx / 2, ly * 0.07, f'井底 {float(options["p_well"]) / 1e6:g} MPa',
-                ha='center', va='bottom', fontsize=9, color='#e05555')
-        ax.text(lx / 2, -ly * 0.07,
-                f'jx = {options["jx"]}，jy = {options["jy"]}（区域 {lx:g} × {ly:g} m）',
-                ha='center', va='top', fontsize=9, color='gray')
-        ax.set_xlim(-lx * 0.08, lx * 1.08)
-        ax.set_ylim(-ly * 0.16, ly * 1.08)
-        ax.set_aspect('equal')
-
-    return on_figure
-
-
-def hint(options):
-    """按当前参数估计从边界到井的压力扩散特征时间与当前推进的总时间.
-
-    特征时间按 ``t ≈ L²·μ·c/K`` 估算（L 取区域半宽，``c = dv_ratio/1e6``）。
-    只做量级提示，**不参与计算**。
-
-    Args:
-        options: 参数字典（至少含 ``jx`` / ``jy`` / ``perm`` / ``vis`` /
-            ``dv_ratio`` / ``dt`` / ``step_max``）。
-
-    Returns:
-        str: 一行提示；参数不合法时返回空串。
-    """
-    try:
-        jx = float(options['jx'])
-        jy = float(options['jy'])
-        perm = float(options['perm'])
-        vis = float(options['vis'])
-        dv_ratio = float(options['dv_ratio'])
-        dt = float(options['dt'])
-        step_max = int(options['step_max'])
-    except (KeyError, TypeError, ValueError):
-        return ''
-    if jx <= 1 or jy <= 1 or perm <= 0 or vis <= 0 or dv_ratio <= 0 or dt <= 0:
-        return ''
-    length = min(jx, jy) / 2.0
-    t_char = length ** 2 * vis * (dv_ratio / 1e6) / perm
-    t_total = dt * step_max
-    return (f'半宽 {length:g} m，压力扩散特征时间 L²·μ·c/K ≈ {t_char:.2e} s'
-            f'（{t_char / 86400:.2f} 天）；当前推进 {t_total:.2e} s'
-            f'（约 {t_total / t_char:.2f} 个特征时间）')
-
-
 def main(jx=40, jy=40,
          p_bound=2.0e6, p_well=1.0e6,
          perm=1.0e-15, area=1.0,
@@ -216,23 +124,7 @@ def main(jx=40, jy=40,
         cfl: 体积变化相对容差（CFL）。
         step_max: 总迭代步数。
         show_every: 每隔多少步画一张图。
-        logger: 打印函数，传 None 则不打印（参数界面就是这么调的）。
-
-    Options:
-        jx: label=x 方向网格数; group=网格; range=5~200
-        jy: label=y 方向网格数; group=网格; range=5~200
-        p_bound: label=边界压力; unit=Pa; group=边界与初始; style=log; range=1e5~1e8
-        p_well: label=井底压力; unit=Pa; group=边界与初始; style=log; range=1e5~1e8
-        perm: label=渗透率; unit=m²; group=物性; style=log; range=1e-18~1e-12
-        area: label=横截面积; unit=m²; group=物性; range=1e-4~1e4
-        dv_ratio: label=孔隙刚度系数; group=物性; range=1e-3~1
-        vis: label=流体粘性; unit=Pa·s; group=物性; style=log; range=1e-5~1e-1
-        v_bound: label=定压单元体积; unit=m³; group=体积; style=log; range=1~1e12
-        v_inner: label=内部单元体积; unit=m³; group=体积; range=1e-6~1e6
-        dt: label=初始步长; unit=s; group=时间推进; style=log; range=1e-2~1e12
-        cfl: label=体积变化容差; group=时间推进; range=0.01~2
-        step_max: label=总步数; group=时间推进; range=1~2000
-        show_every: label=绘图间隔; unit=步; group=时间推进; range=1~100
+        logger: 打印函数，传 None 则不打印。
 
     Raises:
         ValueError: 任一参数越界。

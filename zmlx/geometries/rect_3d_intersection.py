@@ -409,6 +409,10 @@ def calculate_3d_rectangle_intersect(center1, r1_mid1, r1_mid2, center2,
 
 
 def test():
+    """自测：读取 ``zmlx.data.rect_intersec_3d`` 的示例矩形，计算相交线并绘图。
+
+    Modified by DeepSeek, 2026-11-20: 补缺失的 docstring。
+    """
     from zmlx.data import rect_intersec_3d as rect
     # 输入矩形定义坐标
 

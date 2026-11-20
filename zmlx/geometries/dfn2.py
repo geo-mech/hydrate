@@ -77,7 +77,15 @@ def get_center(fracture):
 
 def get_total_length(fractures):
     """
-    计算所有的裂缝的总的长度
+    计算所有裂缝的总长度。
+
+    Args:
+        fractures: 裂缝列表，每个元素为 ``[x0, y0, x1, y1]``。
+
+    Returns:
+        float: 各裂缝长度之和。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 文档。
     """
     total = 0.0
     for frac in fractures:
@@ -102,6 +110,12 @@ def get_avg_length(fractures):
 
 
 def test():
+    """自测 ``dfn2``：在 10×10 区域内生成两组裂缝。
+
+    打印平均裂缝长度，并用 ``zmlx.plt.show_dfn2`` 显示裂缝网络。
+
+    Modified by DeepSeek, 2026-11-20: 补缺失的 docstring。
+    """
     data = [
         dict(p21=1, angles=[0], lr=[5, 10]),
         dict(p21=1, angles=[1], lr=[5, 10]),

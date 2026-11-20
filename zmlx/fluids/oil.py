@@ -28,6 +28,23 @@ get_density; in particular the old T=300K entry (vis=97.294) was WRONG --
 the correlation gives ~177.87.
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
+
+本模块的密度/粘度都是关联式，在 :func:`create` 的采样域上生成 P×T 插值表
+（p 步长 1 MPa、T 步长 10 K）；比热默认 1800 J/(kg·K)。默认采样域是
+270~1000 K、1~40 MPa，但关联式原文的适用范围只到 200 ℃（约 473 K）与
+10 MPa，再往上属于**外推** —— 这里说的是**关联式本身**超出原文的验证范围，
+不是插值查表的行为（查表在域外是夹到边界值，不外推）。
+
+**C++ 对应**：**内核无对应实现**。``zml/data/`` 只有水与甲烷的关联式
+（``h2o.h`` / ``ch4.h``），没有油的密度/粘度模型；内核只通过 ``FluDef``
+（``zml/fluid.h`` 的 ``fludef_ty``）的 ``den`` / ``vis`` 插值表和
+``specific_heat`` 常数消费本模块生成的表。
+
+Modified by DeepSeek, 2026-11-20: 补模型类型/采样分辨率/默认采样域，并标出关联式
+原文的适用范围（超出即外推）。
+
+Modified by DeepSeek, 2026-11-20: 区分“关联式外推”与“查表域外夹取”，并补
+C++ 无对应实现的说明。
 """
 
 from zmlx.system import warn
@@ -39,6 +56,36 @@ from zmlx.exts import Interp2, FluDef
 
 def create(t_min=270, t_max=1000, p_min=1e6, p_max=40e6, name=None,
            specific_heat=None):
+    """
+    创建重油的流体定义。
+
+    Args:
+        t_min / t_max: 温度采样范围 [K]，默认 270 / 1000。实现里**没有断言**；
+            473 K（200 ℃）以上是关联式原文范围之外（外推）。
+        p_min / p_max: 压力采样范围 [Pa]，默认 1e6 / 40e6（同样没有断言；
+            关联式原文只到 10 MPa，更高为外推）。
+        name: 写入 ``FluDef.name`` 的名字；None（默认）则保持空串 ``''``。
+        specific_heat: 比热 [J/(kg·K)]；None（默认）则取 1800。
+
+    Returns:
+        FluDef: 重油定义。``den`` / ``vis`` 是 P×T 插值表（p 步长 1 MPa、
+        T 步长 10 K），``specific_heat`` 为常数。可直接用于
+        ``tfc.create(fludefs=[...])``。
+
+    Notes:
+        密度关联式（Nourozieh 2015）对 P、T 都线性，插值表与关联式一致；粘度
+        关联式（Mehrotra & Svrcek 1986）随温度近似指数下降，低温段很陡，
+        均匀网格采样出的表与关联式有微小差异（见模块 docstring 的参考值）。
+
+        表域外查询被夹到边界值（``Interp2.get`` 默认 ``no_external=True``），
+        不报错、不外推；有效域实测就是 ``[p_min, p_max] × [t_min, t_max]``
+        （内核采样把两端对齐到整数步，个别参数下上界会多出至多一步）。
+
+    Modified by DeepSeek, 2026-11-20: 新增函数 docstring（原先没有），补 Args/Returns
+    （默认值、单位、采样分辨率、关联式适用范围、表与关联式的差异）。
+
+    Modified by DeepSeek, 2026-11-20: 补表域外夹取行为与有效域范围。
+    """
     def get_density(pressure, temp):
         """
         Nourozieh, H., et al. (2015). "Density and Viscosity of Athabasca Bitumen Samples at Temperatures up to 200° C and Pressures up to 10 MPa." SPE Reservoir Evaluation & Engineering 18(03): 375-386.

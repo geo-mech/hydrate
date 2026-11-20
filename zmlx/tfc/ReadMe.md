@@ -1,158 +1,209 @@
 # zmlx.tfc — Thermal-Flow-Chemical 耦合引擎
 
-## 概述
+`zmlx.tfc` 基于 `Seepage` 提供**渗流（流动）+ 传热 + 化学反应**的联合求解：
+建模型 → 写物理参数 → 调 `iterate()` / `solve()` 推进。
 
-`zmlx.tfc`（Thermal-Flow-Chemical）是基于 `Seepage` 类的多物理场耦合模拟引擎，提供渗流（流动）、传热和化学反应的联合求解。核心设计目标是通过单一的 `tfc.seepage.iterate()` 调用完成所有物理场的状态更新。
+**设计理念**：一步迭代所需的全部参数都应存进 `Seepage` 模型并长期保存；函数参数只做
+「本次调用」的覆盖。这也是 `create()` / `set_solve()` 把配置写进模型的原因。
 
-**设计理念**：iterate 函数中所需的全部参数应定义在 Seepage 模型中并长期保存。所有配置应尽可能写入 Seepage 对象，而非通过函数参数传递。
+> 本文只做**导航 + 约定**：参数细节以 docstring 为准。属性 / tag 的完整表在
+> `zmlx/tfc/_main.py` 的模块文档里，gr 的完整说明在 `zmlx/tfc/_cond.py` 的模块文档里
+> —— 本文不再复制，避免两处漂移。
+
+---
+
+## 给 agent / 新用户的最短正确路径
+
+```python
+from zmlx import *
+
+mesh = create_cube(x=linspace(0, 100, 21), y=(-0.5, 0.5), z=linspace(0, 50, 11))
+model = tfc.create(
+    mesh,
+    fludefs=[create_h2o(name='h2o')],
+    porosity=0.3, perm=1e-14,                     # 建模参数：经 **kwargs 透传给 set_model
+    p=10e6, s={'h2o': 1}, temperature=280,        # p 必给（见下）
+    dt_max=3600 * 24,
+)
+tfc.solve(model, folder='output', time_forward=365 * 24 * 3600)
+```
+
+**三条硬规则**（违反任何一条，代码都会「跑得通但结果不对」）：
+
+1. **推进 TFC 模型用 `tfc.iterate()` / `tfc.solve()`，不要用 `model.iterate()`。**
+   `Seepage.iterate()` 只是 `FlowSol.iterate`，**只解流动** —— 传热、换热、反应、
+   `time/step/dt` 推进都不会发生。
+2. **`p` 必须给。** `create` 自身没有 `p` 参数 —— 它经 `**kwargs` 透传给 `set_model`，
+   而 `set_model` 的默认值是 None，此时
+   `set_cell_ini` 会跳过 `set_pore` 与 `fill`：Cell 没有孔隙压力、也没有流体
+   （`fluid_vol` / `pre` 停在哨兵值 1e-100）。
+3. **参数名写错不会抛异常。** `create(**kwargs)` 里不认识的键会被 `set_model`
+   丢掉并在 stderr 打一行 `Warning: ... arguments ignored ...`；`solve(**opt_sol)` /
+   `iterate(**opts)` 里不认识的键则**完全静默**。跑完先看一眼控制台/结果是否合理。
 
 ---
 
 ## 核心入口
 
-### `seepage.iterate()` — 主迭代循环
-- 位置：`_main.py`
-- 功能：推进一个时间步，自动按顺序调用以下子过程：
-  1. 时间步管理（dt 更新）
-  2. 流体属性更新（密度、粘度）
-  3. 注入器执行
-  4. 固体相备份/恢复
-  5. 导流系数更新
-  6. 流场迭代（达西流动求解）
-  7. 扩散计算
-  8. 毛管力计算
-  9. 传热计算
-  10. 热交换（流体-固体）
-  11. 化学反应
-  12. 步进/时间触发器调用
+| 函数 | 作用 | 要点 |
+|---|---|---|
+| `tfc.create(mesh, **kwargs)` | 建模型 | 开关在签名里；`porosity/perm/p/s/temperature/denc/dist/pore_modulus/heat_cond/...` 经 `**kwargs` → `set_model`，见其 docstring「建模参数」 |
+| `tfc.set_model(...)` / `set_face(...)` / `set_cell(...)` / `add_mesh(...)` | 底层建模 | 写哪些 Face/Cell/流体属性，见 `_main` 模块文档的属性表 |
+| `tfc.iterate(model, **opts)` | 推进一步 | 18 段流水线；可选 `condition / time_max / dt / slots / cond_updaters / diffusions`；返回实际迭代的模型数 |
+| `tfc.iterate_until(model, target_time=...)` | 推到目标时间 | 返回 **`(n_loop, n_iter)` 二元组** |
+| `tfc.solve(model, folder=..., **opt_sol)` | 主循环 + 定时写盘 | `time_max / time_forward / step_max / step_forward / monitor / show_cells / save_dt_min / save_dt_max`；写盘布局见 docstring |
+| `tfc.set_solve(model, **opt)` | 把求解配置存进模型 | `solve` 先读它，本次调用的关键字再覆盖它 |
 
-### `seepage.iterate_until()` — 按条件迭代
-- 功能：持续迭代直到满足指定条件（如达到总时间）。
-
-### `set_cell_ini()` — 模型配置
-- 功能：设置 Cell 初始状态、创建结构化网格。
+选项细节一律看 docstring（`solve` / `iterate` / `create` 都带完整选项表）。
 
 ---
 
-## 子模块详解
+## 模块地图
 
-### `_main.py` — 核心迭代引擎（`iterate()`、`iterate_until()` 等主循环函数）
-- 模型属性关键字：
-  - `dt`：时间步长（秒）
-  - `time`：当前模拟时间（秒）
-  - `step`：当前迭代步数
-  - `dt_min` / `dt_max`：时间步长范围
-- 模型标签：
-  - `disable_update_den`：禁止更新密度
-  - `disable_update_vis`：禁止更新粘度
-  - `disable_flow`：禁止流动计算
-  - `disable_ther`：禁止传热计算
-  - `has_solid`：存在固体相
-  - `check_dt`：启用 CFL 检查
-- `create()`：创建完整 Seepage 模型，支持网格、流体、初始条件一次性配置
+| 文件 | 作用 | 包内别名 | 示例 / 状态 |
+|---|---|---|---|
+| `_main.py` | 核心：`create` / `solve` / `iterate` / 建模函数 | `tfc.seepage` | 全部 demo |
+| `_base.py` | NumPy 适配（`as_numpy` / `SeepageNumpy`）、时间 / CFL / 配置工具 | — | `tfc.get_x` 等批量取值都走它 |
+| `_cond.py` | 按 gr 更新 Face 的 `cond` | `tfc.cond` | 见模块文档；`create(gr=...)` 自动启用 |
+| `_cap.py` | 毛管压力驱动的流体交换 | `tfc.capillary` | 无 demo；`create(caps=...)` |
+| `_diff.py` | 溶质扩散（浓度按质量分数） | `tfc.diffusion` | `demos/flow_1ph/diffusion_with_gravity.py` |
+| `_fluid.py` | 每步更新流体密度 / 粘度 | — | 内部使用；tag 可关 |
+| `_heating.py` | 全储层**流体**的分布式加热 | ⚠️ 无别名 | 无 demo；点加热请用 `Injector` |
+| `_inj.py` | 执行注入器 | — | 内部使用；`create(injectors=...)` |
+| `_keys.py` | 动态属性键（`m_` / `n_` / `b_` / `f_` 前缀） | `tfc.attr_keys` | `tfc.model_keys(m)` / `cell_keys` / `face_keys` / `flu_keys` |
+| `_opts.py` | `merge_opts` 字典合并 | — | 内部使用 |
+| `_plt.py` | `show_cells` 画压力/温度/饱和度 | 直接导出 `tfc.show_cells` | — |
+| `_prod.py` | 按「时间 → 压力」控制生产 Cell | ⚠️ 无别名 | 无 demo；`create(prods=...)` |
+| `_sand.py` | 砂运移（实验性，梯度计算有已知误差） | `tfc.sand` | 无 demo |
+| `_settle.py` | 支撑剂沉降（**已弃用，原定 2025-4-13 移除**） | ⚠️ 无别名 | 未接入 `iterate`，只能手动调 |
+| `_slots.py` | 槽函数（`get_slots` / `get_slot`） | — | `iterate(slots=...)` 的扩展点 |
+| `_solid.py` | 固体相备份 / 恢复 | — | 内部使用；靠 `has_solid` tag |
+| `_step.py` | 按步数触发回调 | `tfc.step_iteration` | `demos/flow_thermal/well_heat_extraction.py` |
+| `_time.py` | 按时间触发回调 | `tfc.timer` | `demos/hydrate/co2_disp.py` |
+| `_traj.py` | 追踪流体质点轨迹 | 直接导出 `tfc.get_cells_along` / `get_cells_along_seg` | — |
+| `_vis.py` | 流动求解时临时改粘度 | `tfc.adjust_vis` | 无 demo |
+| `_check.py` | 模型完整性检查（尚未完成） | — | `from zmlx.tfc._check import check_seepage` |
+| `config.py` | `TherFlowConfig`（**已弃用**，2027-05-25 移除） | `tfc.config` | 新代码用 `create` / `iterate` |
+| `subdomain/` | 子域拆分与并行 | 需 `from zmlx.tfc.subdomain import ...` | 只有设计说明，无 demo |
+| `tests/` | 小测试 | — | — |
 
-### `_base.py` — 基础工具层
-- `SeepageNumpy`：Seepage ↔ NumPy 数据适配器
-- 常用函数：`get_step()`、`get_time()`、`get_dt()`、`set_dt()`、`get_cell_key()`、`get_face_key()`、`as_numpy()`
-- `get_face_sum()` / `get_face_diff()`：Face 属性计算
-- `get_cfl()` / `calc_recommended_dt()`：CFL 条件与推荐时间步长
-- `get_configs()` / `put_configs()` / `add_config()`：配置存取
+⚠️ **别名只在部分模块上存在**：`_heating` / `_prod` / `_settle` / `_fluid` 没有
+`tfc.heating` 这类名字。要用它们请 `from zmlx.tfc._heating import add_setting`，
+或走 `create(injectors=...)` / `create(prods=...)`。
 
-### `_cap.py` — 毛管力模块
-- 功能：管理相邻 Cell 间由毛管压力驱动的流体组分交换
-- 特点：交换不改变各 Cell 流体总体积
-- 关键函数：`get_settings()`、`add_setting()`
-
-### `_cond.py` — 导流系数更新
-- 功能：根据 Cell 孔隙体积变化动态更新 Face 的导流系数（`cond`）
-- 支持自定义 `cond_updaters` 注册在 `model.temps` 中
-
-### `_diff.py` — 扩散模块
-- 功能：计算溶质在浓度梯度驱动下的扩散过程
-- 支持多组分多扩散设置
-- 关键函数：`add_setting(flu0, flu1, fa_g, cfl)`
-
-### `_fluid.py` — 流体属性更新
-- 功能：更新所有流体的密度（`update_den`）和粘度（`update_vis`）
-- 受标签 `disable_update_den` 和 `disable_update_vis` 控制
-
-### `_heating.py` — 流体加热
-- 功能：对全储层所有 Cell 中的指定流体施加分布式热源
-- 关键函数：`add_setting(fluid, power, temp_max)`
-- **注意**：此处为分布式加热，点加热应使用 `Injector`
-
-### `_inj.py` — 注入模块
-- 功能：执行流体注入操作（调用 `model.apply_injectors`）
-
-### `_keys.py` — 动态属性键管理
-- `DynKeys` 类：管理动态属性 ID（Cell、Face、Fluid 属性键）
-- 函数：`model_keys()`、`cell_keys()`、`face_keys()`、`flu_keys()`
-
-### `_plt.py` — 可视化
-- `show_cells()`：使用 matplotlib `tricontourf` 绘制压力、温度、饱和度场
-
-### `_prod.py` — 生产控制
-- 功能：按预设压力-时间曲线控制生产井 Cell 的压力
-- 关键函数：`add_setting()`、压力控制通过调整孔隙体积实现
-
-### `_sand.py` — 砂运移（实验性）
-- 功能：模拟砂的沉降及脱离
-- 注意：存在梯度计算不准确的已知问题
-
-### `_solid.py` — 固体相处理
-- `backup()`：弹出标记 `has_solid` 模型的最后一种流体（固体相）
-- `restore()`：流场计算后恢复固体相
-
-### `_step.py` — 步进触发器
-- 功能：按迭代步数触发回调函数（通过 `name` / `args` / `kwds` 指定回调）
-- 关键函数：`add_setting(model, *, start=0, step=1, stop=..., name=None, args=None, kwds=None)`
-
-### `_time.py` — 时间触发器
-- 功能：按模拟时间触发回调函数
-- 关键函数：`add_setting()`
-
-### `_traj.py` — 轨迹追踪
-- `get_cells_along(seg, model)`：追踪线段穿过所有 Cell 的索引
-- `get_cells_along_seg(p0, p1, model)`：同上，基于起点/终点
-
-### `_vis.py` — 粘度调整
-- 功能：在流动计算中临时调整流体粘度并恢复备份
-
-### `_check.py` — 模型检查
-- `check_seepage()`：验证模型完整性（单元数、面数、重力设置）
-
-### subdomain/ — 子域分解
-- 功能：将大模型拆分为多个子域，支持并行求解和虚拟模型
-- 关键函数：`create()`、`iterate()`、`split()`、`create_virtual_groups()`
+⚠️ `_base.py` 里是 `get_recommended_dt`；`zmlx.exts` 里另有低层的
+`calc_recommended_dt` —— 两者不是同一个函数，不要混用。
 
 ---
 
-## 快速使用
+## 常用配方
+
+**1）单相流动 + 自定义绘图**
 
 ```python
-from zmlx import *
-
-# 创建模型
-mesh = create_cube(x=linspace(0, 100, 21), y=(-0.5, 0.5), z=linspace(0, 50, 11))
-model = tfc.create(mesh, porosity=0.3, p=10e6, temperature=280,
-                   s={'h2o': 1}, perm=1e-14,
-                   fludefs=[create_h2o(name='h2o')],
-                   dt_max=3600*24)
-
-# 迭代求解
-tfc.solve(model, time_forward=365*24*3600, folder='output')
-
-# 或手动控制
-for step in range(100):
-    model.iterate(dt=3600*24)
+model = tfc.create(mesh, fludefs=[create_h2o(name='h2o')],
+                   porosity=0.3, perm=1e-14, p=10e6, s=1.0)
+model.add_tag('disable_ther')          # 只要流动
+tfc.solve(model, folder='output', time_max=30 * 24 * 3600,
+          extra_plot=lambda: plot(show_model, caption='最新状态'))
 ```
+
+**2）流动 + 传热**
+
+```python
+model = tfc.create(mesh, fludefs=[create_h2o(name='h2o')],
+                   porosity=0.2, perm=1e-15, p=20e6, s=1.0,
+                   temperature=350, denc=2.0e6, heat_cond=2.5,
+                   dt_max=3600)
+```
+
+**3）gr（导流折减）** —— 需要 `g0` / `igr` / `fv0` 三件套，`create(gr=...)` 会自动备份：
+
+```python
+from zmlx.krs import create_krf
+
+model = tfc.create(mesh, fludefs=[...], porosity=0.3, perm=1e-14,
+                   p=10e6, s=1.0, gr=create_krf(as_interp=True))
+```
+
+**4）定时器 / 步进器** —— 回调默认**不带参数**（要接模型写 `args=['@model']`）；
+槽函数必须**通过选项**传进去（`iterate` 每步会重设 `model.temps['slots']`，直接赋值会被覆盖）：
+
+```python
+def log_state(model):
+    print('t =', tfc.get_time(model, as_str=True))
+
+tfc.timer.add_setting(model, time=3600.0, name='log', args=['@model'])
+tfc.solve(model, slots={'log': log_state}, time_max=10 * 3600)
+```
+
+**5）重启续算**
+
+```python
+tfc.solve(fname='case.seepage', folder='output')   # 从文件加载并继续
+tfc.solve(model, fname='case.seepage')             # 先存档当前模型，再继续
+```
+
+---
+
+## 底层 API 去哪查
+
+| 你要找的 | 位置 |
+|---|---|
+| `Seepage` / `Cell` / `Face` / `FluData` / `FluDef` / `Reaction` | `zmlx/exts/_seepage.py` 的 docstring |
+| 网格（`SeepageMesh`、`Mesh3`、`create_cube` 的输入） | `zmlx/exts/_mesh.py`、`zmlx/meshes/` |
+| 流体定义（`create_h2o` / `create_ch4` / `create_co2` …） | `zmlx/fluids/*.py` |
+| 相渗 / gr 曲线（`create_kr` / `create_krf`） | `zmlx/krs/base.py` |
+| 字段包装、属性键、保存节奏、绘图壳 | `zmlx/utils/fields.py`、`attr_keys.py`、`save_manager.py`、`gui_iterator.py` |
+| 警告与日志（`warn` / `log` / `app_data`） | `zmlx/system/_warn.py`、`_app_data.py` |
+
+这些包的公开 docstring 在 v1.9.52 一并补全过；写模型时遇到「这个参数什么单位」，
+优先去对应文件看 docstring，而不是猜。
+
+---
+
+## 写完模型的自检清单
+
+1. `create` 时 `p` 给了吗？没给就 `model.get_cell(0).fluid_vol` 看是不是 `1e-100`。
+2. 控制台有没有 `Warning: ... arguments ignored`（参数名拼错）。
+3. 只走一步：`tfc.iterate(model, dt=... 或 time_max=...)`，看 `tfc.get_time` / `get_step` 是否推进。
+4. 想只算流动就 `add_tag('disable_ther')`；想算传热就别加这个 tag，并确认 `denc` / `heat_cond` 给了。
+5. 有 `has_solid` 时确认最后一种流体是固体；有 `gr` 时确认 `fv0` / `g0` / `igr` 都存在。
+6. 时间上限写的是 `time_max` / `time_forward` / `step_max`（`solve` 的 `**opt_sol`），
+   写错不会报错。
 
 ---
 
 ## 与其他模块的关系
 
-- **输入**：依赖 `zmlx.exts`（Seepage 等核心类型）
-- **流体定义**：调用 `zmlx.fluids` 获取 `FluDef` 对象
-- **化学反应**：调用 `zmlx.reactions` 添加 `Reaction` 到模型
-- **可视化**：通过 `zmlx.plt` 或内建 `show_cells()` 绘图
-- **高层场景**：`zmlx.scen.hydrate`、`zmlx.scen.icp` 等基于 tfc 构建
+- **输入**：`zmlx.exts`（`Seepage` / `SeepageMesh` / `FluDef` / `Reaction` 等）
+- **流体**：`zmlx.fluids`（`create_h2o` / `create_ch4` …）
+- **相渗 / gr**：`zmlx.krs`（`create_kr` / `create_krf`）
+- **反应**：`zmlx.reactions`；场景里由 `hydrate.create_reactions()` / `icp.create_reactions()` 等生成
+- **绘图**：`zmlx.fig` / `zmlx.plt`，或 `tfc.show_cells`
+- **高层场景**：`zmlx.scen.hydrate`、`zmlx.scen.icp`、`zmlx.scen.geothermal` 都建在 tfc 之上
+
+---
+
+## 弃用清单（写新代码时避开）
+
+| 对象 | 状态 | 替代 |
+|---|---|---|
+| `tfc.config.TherFlowConfig` | 2027-05-25 后移除 | `tfc.create` / `set_model` / `iterate` |
+| `tfc.parallel_iterate` | 2026-12-9 后移除 | `tfc.iterate` |
+| `tfc.parallel_sync` | 2026-12-9 后移除 | `tfc.iterate_until` |
+| `zmlx.tfc._settle` | 原定 2025-4-13 移除，已过期仍在包里 | 无（未接入流水线） |
+| `dv_relative`（属性 / `create` 参数） | 2027-6-17 后移除 | `cfl` |
+| `tfc.solve(gui_mode=...)` | 2027-07-15 后移除 | `gui.execute(lambda: tfc.solve(...))` |
+
+---
+
+## 已知边界
+
+- `has_solid=True` 时，**最后一种流体**必须是固体（`_solid.backup` 按此约定弹出）。
+- `gr` 要求 `fv0` / `g0` / `igr` **三个键都注册**，否则整个模型都不更新 `cond`
+  （单条 Face/Cell 缺属性时则是逐条静默跳过）——详见 `_cond` 模块文档。
+- `heat_cond` 会写两个同名 `g_heat`：Face 上是**导热通量**、Cell 上是**流固换热系数**，
+  两者含义不同。
+- `create()` 未给 `gr` 时 `bk_fv=False`，**不会**写 `fv0`；`set_model` 直接调用时默认 `True`。
+- 扩散的浓度是**质量分数**（不是 mol/L），`fa_d` 的单位要按此理解。

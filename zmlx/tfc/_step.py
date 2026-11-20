@@ -1,7 +1,15 @@
 """
+按步数触发回调（从 ``start`` 开始、每 ``step`` 步一次、到 ``stop`` 为止）。
+
+:func:`add_setting` 把设置写进模型 text 的 ``'step_iteration'``；每步 :func:`iterate`
+读 ``step`` 属性决定是否触发，回调参数里的 ``'@model'`` / ``'@step'`` 会被替换。
+**回调默认不带参数**，要接模型请写 ``args=['@model']``。
+
 根据step，按照给定的间隔来执行操作
 
 Modified by Claude, 2026-08-12
+
+Modified by DeepSeek, 2026-11-20: 补模块文档 —— 作用、在 iterate 里的位置/调用时机、关键约定。
 """
 
 
@@ -15,7 +23,15 @@ text_key = 'step_iteration'
 
 def get_settings(model: Seepage):
     """
-    读取设置
+    读取模型 text 里 ``'step_iteration'`` 的步进触发设置。
+
+    Args:
+        model: Seepage 模型。
+
+    Returns:
+        list[dict]: 设置列表；没有时返回空 list
+
+    Modified by DeepSeek, 2026-11-20: 补存储键与返回值（原为占位说明）。
     """
     assert isinstance(model, Seepage), f'get_settings expect Seepage, but got {type(model).__name__}'
     return get_configs(model, text_key=text_key)
@@ -25,7 +41,29 @@ def add_setting(
         model: Seepage, *, start=0, step=1, stop=999999999, name=None,
         args=None, kwds=None):
     """
-    添加设置
+    按步数间隔触发槽函数：在 ``start <= current_step < stop`` 且
+    ``(current_step - start) % step == 0`` 时调用一次。
+
+    Args:
+        model: Seepage 模型。
+        start: 起始步数（含），默认 0。
+        step: 间隔步数（必须 > 0），默认 1（每步都触发）。
+        stop: 终止步数（不含），默认 999999999。
+        name: 槽的名字（``model.temps['slots']`` 的键，会与标准槽合并）。
+        args: 位置参数，**原样传给回调**（默认空，回调不接收参数）；其中字符串
+            ``'@model'`` / ``'@step'`` 会替换成模型对象 / 当前步数。要接模型就写
+            ``args=['@model']``。
+        kwds: 关键字参数，替换规则同 ``args``。
+
+    Returns:
+        None（设置存在模型 text 的 ``'step_iteration'`` 里）
+
+    Notes:
+        ``name is None``、``start >= stop`` 或 ``step <= 0`` 时**静默不添加**，
+        不报错。
+
+    Modified by DeepSeek, 2026-11-20: 补完整 docstring —— 触发规则、``@model`` /
+    ``@step`` 替换、静默不添加的边界条件（原为 4 字占位说明）。
     """
     assert isinstance(model, Seepage), f'add_setting expect Seepage, but got {type(model).__name__}'
     if name is None or start >= stop or step <= 0:
@@ -40,8 +78,13 @@ def add_setting(
 @clock
 def iterate(*models):
     """
-    model: Seepage, current_step, slots
-    Returns:
+    触发当前步的槽回调（按 ``step`` 间隔）。
+
+    读模型属性 ``step``（当前步数）；设置项里的 ``start`` / ``step`` / ``stop``
+    决定是否触发，参数里的 ``@model`` / ``@step`` 会被替换成实际值。
+
+    Modified by DeepSeek, 2026-11-19: 重写 docstring —— 读 step 模型属性，并说明
+    start / step / stop 的触发规则。
     """
 
     def equal(a, b):

@@ -1,9 +1,5 @@
 # ** desc = '二维随机网格上的两相驱替：50×50网格约100m×100m区域，注入井恒定速率注入高密度流体驱替原有低密度流体，模拟1年压力场与饱和度场演化'
 # ** highlight = '#999999'
-# ** has_option = True
-# ** caption = '二维两相驱替（随机网格）'
-# ** icon = 'matplotlib'
-# ** tip = '填参数后计算：中心注入高密度流体驱替轻质相，看压力与饱和度场'
 #
 # 本示例模拟二维平面区域内两相流驱替过程，在具有一定随机性的网格上模拟
 # 流体注入驱替。模型区域约为 size_x × size_y 的矩形，采用 n×n 的网格剖分，
@@ -12,11 +8,6 @@
 # 以恒定速率注入高密度流体（流体1），驱替初始存在于孔隙中的
 # 低密度流体（流体0）。模拟忽略密度/粘度更新和热效应，仅关注
 # 两相流动过程。
-#
-# 可调参数：
-# 全部参数都是 main 的命名参数，默认值只此一份。常用的是：n / size_x / size_y
-# （网格与区域）、q_inj（注入速率）、perm（渗透率）、time_days（模拟时长）、
-# seed（随机种子：-1 表示每次随机）。
 
 from zmlx import *
 
@@ -124,71 +115,6 @@ def show_model(model: Seepage):
     plot(on_figure, caption=f'Seepage({model.handle_str})', clear=True)
 
 
-def draw_sketch(options):
-    """画出**模型设置示意图**：矩形区域 + 四周定压 + 中心注入井.
-
-    Args:
-        options: 参数字典（至少含 ``size_x`` / ``size_y`` / ``inj_x`` /
-            ``inj_y`` / ``q_inj``）。
-
-    Returns:
-        callable: ``on_figure(fig)``。
-    """
-    def on_figure(fig):
-        from matplotlib.patches import Rectangle
-
-        fig.clear()
-        ax = fig.add_subplot(1, 1, 1)
-        ax.set_title('模型示意（点「开始计算」查看驱替）')
-        ax.axis('off')
-        sx, sy = float(options['size_x']), float(options['size_y'])
-        ax.add_patch(Rectangle((0, 0), sx, sy, facecolor='#e8f0f8',
-                               edgecolor='#4575b4', lw=2))
-        ax.plot([float(options['inj_x'])], [float(options['inj_y'])],
-                marker='o', markersize=10, color='#e05555')
-        ax.text(float(options['inj_x']), float(options['inj_y']),
-                f' 注入 q = {float(options["q_inj"]):g} m³/s', ha='left',
-                va='center', fontsize=9, color='#e05555')
-        ax.text(sx / 2, sy * 0.94, '四周定压', ha='center', va='top',
-                fontsize=9, color='#4575b4')
-        ax.text(sx / 2, -sy * 0.04,
-                f'{sx:g} m × {sy:g} m；{int(options["n"])} × {int(options["n"])} 网格'
-                f'；种子 {int(options["seed"])}',
-                ha='center', va='top', fontsize=9, color='gray')
-        ax.set_xlim(-sx * 0.05, sx * 1.05)
-        ax.set_ylim(-sy * 0.12, sy * 1.05)
-        ax.set_aspect('equal')
-
-    return on_figure
-
-
-def hint(options):
-    """给出注入孔隙体积倍数与随机参数（纯提示，不参与计算）.
-
-    Args:
-        options: 参数字典（至少含 ``size_x`` / ``size_y`` / ``porosity`` /
-            ``q_inj`` / ``time_days`` / ``seed``）。
-
-    Returns:
-        str: 一行提示；参数不合法时返回空串。
-    """
-    try:
-        sx = float(options['size_x'])
-        sy = float(options['size_y'])
-        porosity = float(options['porosity'])
-        q = float(options['q_inj'])
-        days = float(options['time_days'])
-        seed = int(options['seed'])
-    except (KeyError, TypeError, ValueError):
-        return ''
-    if sx <= 0 or sy <= 0 or porosity <= 0 or days <= 0:
-        return ''
-    v = sx * sy * porosity
-    injected = q * days * 86400
-    return (f'孔隙体积 ≈ {v:.3g} m³；{days:g} 天注入 {injected:.3g} m³ '
-            f'≈ {injected / v:.2f} 倍；随机种子 {"每次随机" if seed < 0 else seed}')
-
-
 def main(n=50, size_x=100.0, size_y=100.0,
          porosity=0.2, pore_modulus=100e6,
          p_init=1e6, temperature=280.0, perm=1.0e-14,
@@ -214,25 +140,7 @@ def main(n=50, size_x=100.0, size_y=100.0,
         time_days: 求解终止时间，天。
         dt_max: 最大时间步长，s。
         folder: 输出文件夹；None 时用示例目录下的默认输出目录。
-        logger: 打印函数，传 None 则不打印（参数界面就是这么调的）。
-
-    Options:
-        n: label=每方向网格数; group=网格; range=10~200
-        size_x: label=x 方向尺寸; unit=m; group=几何; range=1~1000
-        size_y: label=y 方向尺寸; unit=m; group=几何; range=1~1000
-        porosity: label=孔隙度; group=物性; range=0.01~0.6
-        pore_modulus: label=孔隙模量; unit=Pa; group=物性; style=log; range=1e7~1e10
-        p_init: label=初始压力; unit=Pa; group=物性; style=log; range=1e5~1e8
-        temperature: label=温度; unit=K; group=物性; range=250~400
-        perm: label=渗透率; unit=m²; group=物性; style=log; range=1e-18~1e-12
-        q_inj: label=注入速率; unit=m³/s; group=注入; style=log; range=1e-10~1e-1
-        inj_x: label=注入井 x; unit=m; group=注入; range=0~1000
-        inj_y: label=注入井 y; unit=m; group=注入; range=0~1000
-        size_jitter: label=尺寸随机幅度; group=随机; range=0~0.8
-        vis_jitter: label=粘度随机幅度; group=随机; range=0~0.8
-        seed: label=随机种子 (-1=随机); group=随机; range=-1~1000000
-        time_days: label=模拟时长; unit=天; group=时间推进; range=0.1~10000
-        dt_max: label=最大步长; unit=s; group=时间推进; style=log; range=1e3~1e9
+        logger: 打印函数，传 None 则不打印。
 
     Raises:
         ValueError: 任一参数越界。

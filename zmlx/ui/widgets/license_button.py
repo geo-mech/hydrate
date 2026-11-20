@@ -77,7 +77,7 @@ LATEST_TAG = 'LatestVersion:'
 def _get_local_version():
     """取本机软件的版本号（6 位整数，``yymmdd``，例如 ``260928`` = 2026-09-28）。
 
-    就是 ``core.version``（由内核导出，与 ``zmlx.exts.lic`` 同源）。
+    就是 ``core.version``（由内核导出的 6 位 ``yymmdd``）。
 
     ⚠️ 2026-10-29 起改读 :attr:`core.version`：模块级的 ``zmlx.exts.version``
     已弃用（2027-10-29 删除）。⚠️ 它**不是** ``zmlx.__version__`` —— 后者是包

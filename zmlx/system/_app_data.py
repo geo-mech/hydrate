@@ -45,7 +45,22 @@ from zmlx.system._text import write_text, read_text
 
 def get_user_data_dir(roaming: bool = False) -> str:
     """
-    获取用户数据目录(支持roaming)
+    获取用户数据目录（本软件专属，已确保存在）。
+
+    先按平台选基础目录，再拼上 ``zml`` 并创建：
+
+    - Windows：``%LOCALAPPDATA%``（``roaming=True`` 时用 ``%APPDATA%``）；环境变量
+      缺失时退回 ``~/AppData/Local`` 或 ``~/AppData/Roaming``；
+    - macOS：``~/Library/Application Support``；
+    - 其它（Linux/Unix）：``$XDG_DATA_HOME``，未设置时用 ``~/.local/share``。
+
+    Args:
+        roaming: 是否使用「可漫游」的目录（只对 Windows 有意义），默认 False。
+
+    Returns:
+        str: 形如 ``<base>/zml`` 的绝对路径字符串，目录已创建。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 与各平台的实际取法。
     """
     # Windows 系统
     if in_windows():
@@ -115,14 +130,25 @@ class _AppData:
     @property
     def folder(self) -> str:
         """
-        获取应用程序缓存目录路径。
+        获取应用程序缓存目录路径（只读）。
+
+        Returns:
+            str: 构造时由 ``get_user_data_dir(roaming=True)`` 决定的目录；``root`` /
+            ``temp`` 都以它为基准。
+
+        Modified by DeepSeek, 2026-11-20: 补 Returns（原只有一句）。
         """
         return self.__folder
 
     @property
     def space(self) -> dict:
         """
-        获取应用程序缓存键值空间。
+        获取应用程序的**内存**键值空间（``put`` / ``set`` 写入的那一份）。
+
+        Returns:
+            dict: 内存里的字典本身（不是副本）；进程退出即丢，新进程读不到。
+
+        Modified by DeepSeek, 2026-11-20: 补 Returns（原只有一句）。
         """
         return self.__space
 

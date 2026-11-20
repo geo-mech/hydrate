@@ -1,5 +1,9 @@
-"""
-图像相关的工具函数
+"""图像相关的工具函数（视频合成、图片裁剪/格式转换、云图转矩阵或插值场）。
+
+依赖 ``PIL``（Pillow）；:func:`make_video` 额外需要 ``opencv-python``，
+:func:`get_data` 需要 ``scipy``。
+
+Modified by DeepSeek, 2026-11-20: 补模块说明与 convert_png_to_jpg / load_field 的文档。
 """
 import os
 import sys
@@ -49,6 +53,20 @@ def make_video(video_name, image_folder, fps=30, img_ext='.jpg'):
 
 
 def convert_png_to_jpg(folder_path):
+    """把目录下所有 ``.png`` 就地转成 ``.jpg``，并删除原 PNG。
+
+    Args:
+        folder_path: 目录路径。只处理该层，不递归子目录。
+
+    Returns:
+        None
+
+    Notes:
+        转换会丢掉 alpha 通道（``img.convert('RGB')``）；同名 jpg 会被直接覆盖。
+        转换失败会直接抛异常（没有 try/except）。
+
+    Modified by DeepSeek, 2026-11-20: 新增文档（原无 docstring）。
+    """
     # 遍历文件夹中的所有文件
     for filename in os.listdir(folder_path):
         if filename.endswith('.png'):
@@ -182,8 +200,26 @@ def get_data(img, cmap, *, vmin=0.0, vmax=1.0, xmin=None, xmax=None, ymin=None, 
 
 
 def load_field(option, folder=None):
-    """
-    读取图片，并且转化为一个插值场
+    """读取云图并将其转换为一个插值场。
+
+    ``option`` 是配置 dict（或它的 JSON 文件路径），其中 ``img`` / ``cmap`` 指定云图
+    与色标图片，其余键透传给 :func:`get_data`；相对路径会尝试相对 ``folder`` 解析。
+
+    Args:
+        option: 配置 dict，或 JSON 文件的路径。``option`` 是文件、``folder`` 为 None
+            时，会以该文件所在目录作为 ``folder`` 并读取配置。
+        folder: 图片所在目录（可选）。
+
+    Returns:
+        numpy.ndarray | scipy.interpolate.NearestNDInterpolator | None:
+            :func:`get_data` 的结果（矩阵或插值对象）；``option`` 最终不是 dict 时
+            返回 None。
+
+    Notes:
+        会**修改**传入的 ``option``：用 ``dict.pop`` 取走 ``img`` / ``cmap``。
+        ``img`` / ``cmap`` 默认分别取 ``'field.jpg'`` / ``'cmap.jpg'``。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns/Notes（原只有一句）。
     """
     if folder is None:
         if isinstance(option, str):

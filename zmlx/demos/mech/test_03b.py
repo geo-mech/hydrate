@@ -1,46 +1,16 @@
 # ** desc = '3m*1m的矩形区域：左侧固定，右侧受到面力作用(力的方向向左)。和上一个case的差异：设置较小的时间步长，计算动态的应力波传递的过程'
 # ** highlight = '#fdae61'
-# ** has_option = True
-# ** caption = '有限元动态（高级 API）'
-# ** icon = 'matplotlib'
-# ** tip = '填参数后计算：xy.create_dyn 建模型，小步长动态推进看应力波'
 #
 # 【详细说明】
 # 本案例与test_02.py模拟相同的物理问题（矩形弹性体，左侧固定，右侧受到向左的面力），
 # 但采用不同的实现方式：使用zmlx.fem.xy模块的高级API（xy.create_dyn）来创建动力学模型，
 # 避免了手动设置单元属性和计算刚度矩阵的步骤，使代码更加简洁。
-#
-# 可调参数：
-# 全部参数都是 main 的命名参数，默认值只此一份。常用的是：尺寸 / 网格 / 材料 / 载荷。
 
 from zmlx import *
 from zmlx.fem import xy
 from zmlx.meshes.triangle import layered_triangles
 from zmlx.plt import add_tricontourf
 from zmlx.plt.on_figure import add_axes2
-
-
-def hint(options):
-    """给出网格尺寸与载荷（纯提示，不参与计算）.
-
-    Args:
-        options: 参数字典（至少含 ``x_max`` / ``y_max`` / ``nx`` / ``ny`` /
-            ``load`` / ``load_dir``）。
-
-    Returns:
-        str: 一行提示；参数不合法时返回空串。
-    """
-    try:
-        x_max = float(options['x_max'])
-        y_max = float(options['y_max'])
-        nx = int(options['nx'])
-        ny = int(options['ny'])
-    except (KeyError, TypeError, ValueError):
-        return ''
-    if x_max <= 0 or y_max <= 0 or nx <= 0 or ny <= 0:
-        return ''
-    return (f'单元尺寸约 {x_max / nx:.3g} × {y_max / ny:.3g} m；'
-            f'右侧载荷 {float(options["load"]):g} N（{options["load_dir"]}）')
 
 
 def main(x_max=3.0, y_max=1.0, nx=30, ny=10,
@@ -61,22 +31,7 @@ def main(x_max=3.0, y_max=1.0, nx=30, ny=10,
         thickness: 厚度，m。
         load: 右侧边界的总载荷，N。
         load_dir: 载荷方向：'down' / 'up' / 'left' / 'right'。
-        logger: 打印函数，传 None 则不打印（参数界面就是这么调的）。
-
-    Options:
-        x_max: label=矩形长度; unit=m; group=几何; range=0.1~100
-        y_max: label=矩形高度; unit=m; group=几何; range=0.1~100
-        nx: label=x 网格数; group=网格; range=2~300
-        ny: label=y 网格数; group=网格; range=2~300
-        ym: label=杨氏模量; unit=Pa; group=材料; style=log; range=1e5~1e12
-        mu: label=泊松比; group=材料; range=0~0.49
-        den: label=密度; unit=kg/m³; group=材料; range=100~10000
-        thickness: label=厚度; unit=m; group=材料; range=0.01~10
-        load: label=右侧载荷; unit=N; group=载荷; style=log; range=1~1e9
-        load_dir: label=载荷方向; group=载荷
-        dt: label=时间步长; unit=s; group=时间推进; style=log; range=1e-8~1
-        n_step: label=总步数; group=时间推进; range=1~100000
-        show_every: label=绘图间隔; unit=步; group=时间推进; range=1~1000
+        logger: 打印函数，传 None 则不打印。
 
     Raises:
         ValueError: 任一参数越界。

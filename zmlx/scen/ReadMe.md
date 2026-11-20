@@ -86,16 +86,18 @@
   （参数同 `gui.plot`，界面已打开时画在它自己的标签页里；内部用
   `demo_param_view.get_demo_view` 查找，不注册成 gui 命令）。旧的
   `gui.show_demo_center()` 已随新包删除，不留别名。
-- **参数界面**：demo 顶部声明了 `# ** has_option = True` 的示例，面板上就多一个「打开界面」
-  按钮（目前是 `flow_1ph/two_cells`、`flow_1ph/convection`、`flow_1ph/cylinder` 与
-  `flow_1ph/diffusion1`）—— 有没有按钮、标题、图标、悬停提示全靠 demo 文件自己的元数据，
-  **不用改插件代码**；通用界面 `DemoParamView` 由 demo 文件驱动：读 `# ** has_option` + 入口函数
-  签名生成参数表，可选 `draw_sketch` / `hint`；命令只有一条 `gui.show_demo_view(file)`
+- **参数界面**：有 spec（`zmlx/scen/demo_center/specs/` 下与 demo 同路径的文件）的示例，
+  面板上就多一个「打开界面」按钮 —— 有没有按钮、标题、图标、悬停提示全靠 spec，
+  **不用改插件代码**；通用界面 `DemoParamView` 由 spec + demo 入口函数签名驱动：
+  `OPTIONS` 管显示、`draw_sketch` / `hint` 可选；命令只有一条 `gui.show_demo_view(file)`
   （所有界面共用，不再按示例单发 `gui.show_demo_xxx()`）。界面只负责参数 / 示意图 / 脚本；
   点「开始计算」后，脚本用自己原本的 `plot(...)` 把图开到**中间**的标签页。
+  没有 spec 的 demo 仍可用旧写法（demo 顶部 `# ** has_option = True`）兼容。
 - 文件：`zml_plugin.py`（入口/装配；默认启用）、`demo_view.py`（示例面板 + `show_demo`）、
-  `cases.py`（参数界面登记：读 demo 元数据）、`demo_param_view.py`（通用参数界面）、
-  `demo_opts.py`（自动参数表）、`param_edit.py`（通用参数编辑器）、`ReadMe.md`、`AGENTS.md`
+  `cases.py`（参数界面登记：读 spec 元数据）、`spec.py`（spec 路径 / 元数据 / 自检）、
+  `specs/`（每个 demo 的界面配置）、`demo_param_view.py`（通用参数界面）、
+  `demo_opts.py`（自动参数表 + 合并 spec）、`param_edit.py`（通用参数编辑器）、
+  `ReadMe.md`、`AGENTS.md`
 - 详见 [`demo_center/ReadMe.md`](demo_center/ReadMe.md)
 
 ### easter_eggs/ — 彩蛋游戏（插件包）

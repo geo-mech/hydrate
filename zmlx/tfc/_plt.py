@@ -1,6 +1,15 @@
-"""TFC 绘图工具.
+"""
+TFC 的二维可视化：:func:`show_cells`。
+
+用 matplotlib 的 ``tricontourf`` 画压力 / 温度 / 饱和度场；``dim0`` / ``dim1`` 选投影平面，
+``folder`` 不为 None 时存图、否则显示。``tfc.solve(show_cells={...})`` 会在每个绘图周期
+调用它。
+
+TFC 绘图工具.
 
 Modified by Claude, 2026-08-12
+
+Modified by DeepSeek, 2026-11-20: 补模块文档 —— 作用、在 iterate 里的位置/调用时机、关键约定。
 """
 from zmlx.algs import join_paths, make_fname
 from zmlx.exts import Seepage

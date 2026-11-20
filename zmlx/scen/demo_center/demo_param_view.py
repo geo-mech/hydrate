@@ -1,8 +1,9 @@
 """通用示例参数界面（``DemoParamView``）：给一个 demo 文件路径，自动搭出「参数 / 脚本 / 示意图」.
 
-本控件**不针对任何具体算例** —— 它只依赖 demo 文件里的元数据和约定：
+本控件**不针对任何具体算例** —— 它只依赖 demo 的界面配置（spec）和约定：
 
-- ``# ** has_option = True``：必须声明，否则 :func:`load_demo` 返回 ``None``、
+- **有 spec**（``zmlx/scen/demo_center/specs/<相对路径>.py``）或 demo 顶部声明
+  ``# ** has_option = True``：二者至少满足一个，否则 :func:`load_demo` 返回 ``None``、
   :func:`show_demo_view` 回退到「只打开脚本」（且不会 import 该模块）；
 - ``# ** entry = 'main'``：入口函数（可省，默认 ``main``）；
 - ``# ** caption = '...'``：标签页标题（可省，默认 ``desc`` 首行 / 文件名）；
@@ -35,6 +36,8 @@
 Created by DeepSeek, 2026-11-09
 Modified by DeepSeek, 2026-11-10: 加 ``widget.gui_restore`` —— 参数界面重启后自动恢复
     （按用户要求；此前刻意不设）。
+Modified by DeepSeek, 2026-11-19: 模块文档改为「spec 优先、旧 has_option 兼容」；
+    控件本身不感知配置来源（统一由 ``load_demo`` 合并）。
 """
 
 import inspect
@@ -69,13 +72,16 @@ class DemoParamView(QtWidgets.QWidget):
             parent: Qt 父控件（通常由 ``gui.get_widget`` 传入标签容器）。
 
         Raises:
-            ValueError: 文件不存在 / 没有 ``has_option`` / 入口函数不存在。
+            ValueError: 文件不存在 / 没有界面配置（spec 或 ``has_option``）/ 入口函数不存在。
+
+        Modified by DeepSeek, 2026-11-19: 错误消息改为「没有界面配置（spec 或
+            ``# ** has_option = True``）」—— 两者任一存在都能建界面。
         """
         super().__init__(parent)
         self._case = load_demo(file)
         if self._case is None:
             raise ValueError(
-                f'{file!r} 没有声明 ``# ** has_option = True``，不能建参数界面')
+                f'{file!r} 没有界面配置（spec 或 ``# ** has_option = True``），不能建参数界面')
         self.file = self._case.path  # 公开：gui.get_widget 的 is_ok 靠它区分同名页
         self._running_hint = False  # 收尾时是否可把提示改成「计算结束」
         self._closed = False  # 标签页是否已被关闭（关掉后收尾回调要直接返回）
@@ -413,11 +419,11 @@ def show_demo_view(file, icon=None, tooltip=None):
 
     Args:
         file: demo 文件（相对 ``zmlx/demos`` 的路径 / 绝对路径 / 唯一裸文件名）。
-        icon: 标签页图标（可选；demo 文件里的 ``# ** icon``，见 ``cases.get_case``）。
-        tooltip: 标签页悬停提示（可选；demo 文件里的 ``# ** tip``）。
+        icon: 标签页图标（可选；spec 或 demo 里的 ``# ** icon``，见 ``cases.get_case``）。
+        tooltip: 标签页悬停提示（可选；spec 或 demo 里的 ``# ** tip``）。
 
     Returns:
-        DemoParamView | None: 打开的控件；没有 ``has_option`` 时只打开脚本并返回 ``None``。
+        DemoParamView | None: 打开的控件；没有界面配置时只打开脚本并返回 ``None``。
 
     ⚠️ **会写 ``widget.gui_restore``**：标签页关闭 / 程序退出时存进
     ``tab_start_code.json``，下次启动按原文重放（``restore_tabs`` 打开时）。写的是
@@ -425,6 +431,9 @@ def show_demo_view(file, icon=None, tooltip=None):
     ``show_demo_view`` 一旦发布就不能改（见 ``zmlx/ui/AGENTS.md`` §3）。
 
     ⚠️ 必须在 GUI 线程调用（它建控件 / 开标签页）。
+
+    Modified by DeepSeek, 2026-11-19: 文档改为「spec 或 demo 元数据」；逻辑未变
+        （配置来源统一由 ``load_demo`` 合并）。
     """
     from zmlx.ui import gui
 

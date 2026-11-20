@@ -4,6 +4,23 @@
 「什么时候用 ``gui.start`` / ``gui.call`` / ``gui.add_task``」的选型表与排查表。
 本文只讲实现。
 
+⚠️ **只跑「非常耗时」的计算任务；全进程只有一个实例（单例）**（2026-11-17 定）
+--------------------------------------------------------------------------
+- **任务画像**：仿真、批量计算这类**几分钟到几小时**、需要能被暂停/停止的计算。
+  **不是**短任务、也不是工具性的后台动作 —— 「多个短/中任务并发」用
+  :mod:`zmlx.ui.utils.thread_runner`，「稍后在 GUI 线程跑一下」用 ``gui.add_task``。
+- **全局唯一**：``MainWindow.console`` 是**整个进程里唯一**的 ``Console`` 实例，
+  由 ``MainWindow.__init__`` 创建一次、与主窗口同生命周期。**不是**「每个标签页一个」，
+  也**不是**「每个任务一个」。
+- **为什么必须唯一**：与内核有关的状态**全都只有一份** —— ``GuiApi`` 在构造时就绑定了
+  这个实例的 ``BreakPoint`` / ``flag_exit``（``gui.break_point()``、工具栏的暂停 / 停止
+  都走它），``gui.is_running()`` / ``is_paused()``、运行历史（``add_exec_history``）、
+  输出面板（``OutputWidget``）、执行命名空间（``app_data.space``）也都只有一份。
+- ⚠️ **不要在别处 ``Console(...)`` 新建第二个实例**：构造函数**不做**单例检查
+  （不会报错），但周边全是按「只有一个」写的 —— 第二个实例暂停不了、停不了、
+  界面上看不见，输出与运行历史还会串。这与「忙的时候再 ``gui.start`` 会被丢弃」
+  是两回事：那个是单槽位，这个是**单实例**。评估见 ``ui/AGENTS.md`` §6.3 末段。
+
 ⚠️ **`Console` 仍是长任务唯一槽位**（2026-10-20 加注，别误读）
 ------------------------------------------------------------
 「长任务」= 仿真、批量计算这类**要能被暂停/停止**、跑几分钟到几小时的工作。这句话
@@ -55,6 +72,9 @@ GUI 线程会自己等自己，界面冻死。不写 ``break_point()`` 的脚本
 Modified by Claude, 2026-08-12
 Modified by DeepSeek, 2026-10-20: 补机制说明（单任务约束、信号链路、暂停语义）
 Modified by DeepSeek, 2026-10-20: 文档头明确「Console 仍是长任务唯一槽位」，与 thread_runner 划清边界
+Modified by DeepSeek, 2026-11-17: 文档头补两条约定（用户确认）—— 本类只执行「非常耗时、
+    长时间」的计算任务；全进程只有一个实例（单例，``MainWindow.console``），不要新建
+    第二个。行为未改。
 """
 
 import os
@@ -65,8 +85,8 @@ from zmlx.algs.base import time2str
 from zmlx.system import app_data, log
 from zmlx.ui.alg import add_code_history, add_exec_history, get_last_exec_history
 from zmlx.ui.pyqt import QtCore
-from zmlx.ui.settings import play_error, load_priority, priority_value
-from zmlx.ui.utils import CodeFile, SharedValue, BreakPoint
+from zmlx.ui.settings import load_priority, play_error, priority_value
+from zmlx.ui.utils import BreakPoint, CodeFile, SharedValue
 
 
 class ConsoleThread(QtCore.QThread):
@@ -84,7 +104,7 @@ class ConsoleThread(QtCore.QThread):
         Args:
             code: 要执行的可调用对象。
         """
-        super(ConsoleThread, self).__init__()
+        super().__init__()
         self.code = code
         self.result = None
         self.post_task = None
@@ -108,13 +128,13 @@ class ConsoleThread(QtCore.QThread):
                 try:
                     self.result = self.code()
                 except KeyboardInterrupt:
-                    print('KeyboardInterrupt')
-                except Exception as err:
-                    self.sig_err.emit(f'{err}')
+                    print("KeyboardInterrupt")
+                except Exception as err:  # noqa: BLE001
+                    self.sig_err.emit(f"{err}")
                 except SystemExit as err:
-                    self.sig_err.emit(f'SystemExit: {err.code}')
-                except BaseException as err:
-                    self.sig_err.emit(f'{type(err).__name__}: {err}')
+                    self.sig_err.emit(f"SystemExit: {err.code}")
+                except BaseException as err:  # noqa: BLE001
+                    self.sig_err.emit(f"{type(err).__name__}: {err}")
         finally:
             self.sig_done.emit()
 
@@ -124,6 +144,19 @@ class Console(QtCore.QObject):
 
     管理代码执行的完整生命周期：启动 → 暂停/继续 → 停止，
     支持执行脚本文件和 Python 代码字符串。
+
+    ⚠️ **全进程唯一（单例）**：只由 ``MainWindow.__init__`` 创建一次并挂在
+    ``MainWindow.console`` 上，与主窗口同生命周期。**不要**在别处 ``Console(...)``
+    再 new 一个 —— 暂停 / 停止 / ``is_running()`` / 运行历史 / 输出面板 /
+    ``app_data.space`` 都按「只有一个」写（见模块 docstring 与
+    ``ui/AGENTS.md`` §6.3）。
+
+    ⚠️ **只跑非常耗时、长时间的计算任务**（仿真、批量计算，几分钟到几小时，且能被
+    暂停/停止）。短/中并发任务用 :mod:`zmlx.ui.utils.thread_runner`，一次性 GUI 操作
+    用 ``gui.add_task`` / ``gui.call``。
+
+    Modified by DeepSeek, 2026-11-17: 补「全局唯一（单例）」与「只跑非常耗时的长任务」
+    两条约定（用户确认），未改逻辑。
     """
 
     sig_kernel_started = QtCore.pyqtSignal()
@@ -132,7 +165,7 @@ class Console(QtCore.QObject):
     sig_refresh = QtCore.pyqtSignal()
 
     def __init__(self, parent):
-        super(Console, self).__init__(parent)
+        super().__init__(parent)
         self.kernel_err = None
         self.thread = None
         self.result = None
@@ -167,7 +200,7 @@ class Console(QtCore.QObject):
         """切换停止/运行状态（UI 按钮回调）。"""
         # ⚠️ 不用 f'{self}'：它的 repr 带**内存地址**，每次都不同 ->
         #    tag 每次都不同 -> 去重完全失效，还会把无意义地址刷进日志。
-        log('execute <stop_clicked>', tag='execute <stop_clicked>')
+        log("execute <stop_clicked>", tag="execute <stop_clicked>")
         self.set_stop(not self.get_stop())
 
     def exec_file(self, fname=None):
@@ -179,12 +212,19 @@ class Console(QtCore.QObject):
         if not isinstance(fname, str):
             return
         if os.path.isfile(fname):
-            self.start_func(CodeFile(fname), name='__main__')
+            self.start_func(CodeFile(fname), name="__main__")
 
     def start_func(
-            self, code, text_beg=None, text_end=None,
-            post_task=None, file=None, name=None, add_history=True,
-            on_cleanup=None):
+        self,
+        code,
+        text_beg=None,
+        text_end=None,
+        post_task=None,
+        file=None,
+        name=None,
+        add_history=True,
+        on_cleanup=None,
+    ):
         """启动一个控制台任务（**只能在 GUI 线程调用；单任务、不排队**）.
 
         这是界面上唯一允许运行长任务的入口：创建一个 :class:`ConsoleThread`，
@@ -240,6 +280,11 @@ class Console(QtCore.QObject):
         ``play_error()`` 响一声就返回，请求被**静默丢弃**（不排队、不抛异常），
         ``post_task`` 不会执行；``on_cleanup`` 仍会立即执行。
 
+        ⚠️ **这个槽位是全局的**：本类全进程**只有一个**实例（见模块 docstring），
+        所以「控制台忙」= 整个界面**任何**地方都不能再起长任务。调用方必须自己判
+        ``gui.is_running()`` 并把「忙」如实告诉用户；要并行做的是短/中任务时，别排队
+        等这个槽位，改用 :mod:`zmlx.ui.utils.thread_runner`。
+
         ⚠️ ``post_task`` / ``on_cleanup`` 被调用时 ``self.thread`` **已经置为
         ``None``**（``is_running()`` 为 ``False``），``sig_kernel_done`` /
         ``sig_refresh`` 也已发出；此时可以安全地恢复按钮 / 刷新状态栏。
@@ -253,6 +298,9 @@ class Console(QtCore.QObject):
 
         这些「未接受 / 无法收尾」的情形，如果传了 ``on_cleanup``，会在
         ``start_func`` 返回前（被拒绝）或线程结束兜底路径里执行。
+
+        Modified by DeepSeek, 2026-11-17: 文档补充「槽位是全局的（Console 为单例）」，
+            未改逻辑。
         """
         cleanup_done = False
 
@@ -265,7 +313,7 @@ class Console(QtCore.QObject):
             if callable(on_cleanup):
                 try:
                     on_cleanup()
-                except Exception as err:
+                except Exception as err:  # noqa: BLE001
                     print(err, file=sys.stderr)
 
         if code is None:  # 清除最后一次调用的信息
@@ -284,10 +332,18 @@ class Console(QtCore.QObject):
             return
 
         if add_history:
-            add_exec_history(dict(
-                code=code, text_beg=text_beg, text_end=text_end,
-                post_task=post_task, file=file, name=name, add_history=add_history,
-                on_cleanup=on_cleanup))
+            add_exec_history(
+                {
+                    "code": code,
+                    "text_beg": text_beg,
+                    "text_end": text_end,
+                    "post_task": post_task,
+                    "file": file,
+                    "name": name,
+                    "add_history": add_history,
+                    "on_cleanup": on_cleanup,
+                }
+            )
 
         if isinstance(code, CodeFile):  # 此时，执行脚本文件
             if not code.exists():
@@ -300,19 +356,21 @@ class Console(QtCore.QObject):
             file = code.abs_path()
             code = code.get_text()
             text_beg = f"Start: {file}"
-            text_end = 'Done'
+            text_end = "Done"
             add_code_history(file)  # 记录代码历史
-            log(f'execute file: {file}',  # since 230923
-                tag=f'execute file: {file}')
+            log(
+                f"execute file: {file}",  # since 230923
+                tag=f"execute file: {file}",
+            )
 
         self.result = None
         self.kernel_err = None
 
-        app_data.space['__file__'] = file if isinstance(file, str) else ''
-        app_data.space['__name__'] = name if isinstance(name, str) else ''
+        app_data.space["__file__"] = file if isinstance(file, str) else ""
+        app_data.space["__name__"] = name if isinstance(name, str) else ""
 
         if isinstance(code, str):
-            self.thread = ConsoleThread(lambda: exec(code, app_data.space))
+            self.thread = ConsoleThread(lambda: exec(code, app_data.space))  # noqa: S102
         else:
             self.thread = ConsoleThread(code)
 
@@ -328,7 +386,7 @@ class Console(QtCore.QObject):
         if text_beg is not None:
             # 蓝色（ANSI 34）：系统提示用统一的蓝，浅色主题下深蓝 / 暗色主题下浅蓝
             # （取色见 OutputWidget 的 _Ansi；控制台关掉「ANSI 颜色」时会被过滤成纯文本）
-            print(f'\033[34m{text_beg} ({priority})\033[0m')
+            print(f"\033[34m{text_beg} ({priority})\033[0m")
         self.thread.time_beg = timeit.default_timer()
         self.set_stop(False)
         self.set_pause(False)
@@ -378,17 +436,17 @@ class Console(QtCore.QObject):
                 parent = self.parent()
                 if parent is not None:
                     parent.get_output_widget().flush_pending()
-            except Exception as err:
+            except Exception as err:  # noqa: BLE001
                 print(err, file=sys.stderr)
             if thread.text_end is not None:
                 # 与 Start 同一角色（系统提示），用同一个蓝
-                print(f'\033[34m{thread.text_end}\033[0m')
+                print(f"\033[34m{thread.text_end}\033[0m")
 
             time_end = timeit.default_timer()
             if thread.time_beg is not None and time_end is not None:
                 t = time2str(time_end - thread.time_beg)
                 # 蓝色（ANSI 34）：浅色主题下深蓝、暗色主题下浅蓝（见 OutputWidget 的 _Ansi）
-                print(f'\033[34mTime used = {t}\033[0m\n')
+                print(f"\033[34mTime used = {t}\033[0m\n")
 
             self.sig_kernel_done.emit()
             self.sig_refresh.emit()
@@ -396,27 +454,34 @@ class Console(QtCore.QObject):
             try:
                 if callable(post_task):
                     post_task()
-            except Exception as err:
+            except Exception as err:  # noqa: BLE001
                 print(err, file=sys.stderr)
             finally:
                 if callable(on_cleanup):
                     try:
                         on_cleanup()
-                    except Exception as err:
+                    except Exception as err:  # noqa: BLE001
                         print(err, file=sys.stderr)
 
     def __kernel_err(self, err):
         """内核线程异常回调：记录错误信息。"""
         self.kernel_err = err
-        print(f'Error: {err}', file=sys.stderr)
+        print(f"Error: {err}", file=sys.stderr)
         self.sig_kernel_err.emit(err)
         try:
-            log(f'meet exception: {err}', tag=f'meet exception: {err}')
-        except Exception as err:
-            print(err, file=sys.stderr)
+            log(f"meet exception: {err}", tag=f"meet exception: {err}")
+        except Exception as err2:  # noqa: BLE001
+            print(err2, file=sys.stderr)
 
     def is_running(self):
-        """返回内核是否正在运行。"""
+        """返回内核是否正在运行。
+
+        ⚠️ 因为 ``Console`` 是**全进程唯一的单例**（见模块 docstring），它问的就是
+        「整个界面还有没有长任务在跑」—— ``gui.is_running()``、工具栏「运行」的
+        enable 状态、关窗前的提醒都用这一个结果。
+
+        Modified by DeepSeek, 2026-11-17: 文档说明该槽位是全局唯一的，未改逻辑。
+        """
         return self.thread is not None
 
     def get_break_point(self):

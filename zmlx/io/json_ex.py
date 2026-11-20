@@ -12,8 +12,21 @@ from zmlx.exts import make_parent
 
 
 def write(path, obj, encoding=None, indent=2):
-    """
-    将一个对象写入到json文件
+    """把一个对象写成 JSON 文件（自动创建父目录）。
+
+    Args:
+        path: 目标文件路径。
+        obj: 要序列化的对象。
+        encoding: 编码，默认 ``'utf-8'``。
+        indent: 缩进，默认 2。
+
+    Returns:
+        None
+
+    Notes:
+        失败时只发一条警告（``zmlx.system.warn``），不抛异常。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns/Notes。
     """
     try:
         make_parent(path)  # 确保父目录存在
@@ -25,8 +38,17 @@ def write(path, obj, encoding=None, indent=2):
 
 
 def read(path, encoding=None, default=None):
-    """
-    从json文件中读取对象
+    """从 JSON 文件读取对象。
+
+    Args:
+        path: 源文件路径。
+        encoding: 编码，默认 ``'utf-8'``。
+        default: 读取或解析失败时的返回值。
+
+    Returns:
+        Any: 解析结果；失败时返回 ``default``，并先发一条警告。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns。
     """
     try:
         with open(path, 'r',

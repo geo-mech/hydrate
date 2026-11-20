@@ -1,9 +1,5 @@
 # ** desc = '有限元静力分析：3m×1m矩形弹性体（30×10三角形网格）左侧固定、右侧受向下面力1e3N，共轭梯度法求解静态平衡位移场'
 # ** highlight = '#fdae61'
-# ** has_option = True
-# ** caption = '有限元静力：悬臂受弯'
-# ** icon = 'matplotlib'
-# ** tip = '填参数后计算：左侧固定、右侧受向下载荷，看矩形弹性体的位移场'
 #
 # 【详细说明】
 # 本案例模拟一个矩形弹性体，采用三角形网格划分。
@@ -15,80 +11,12 @@
 #   4. 通过放大节点质量实现固定位移边界条件
 #   5. 通过修改节点力（p2f）施加外力荷载
 #   6. 使用ConjugateGradientSolver一次性求解静态平衡
-#
-# 可调参数：
-# 全部参数都是 main 的命名参数，默认值只此一份。常用的是：尺寸 / 网格 / 材料 /
-# 载荷（load、load_dir）以及求解容差。
 
 from zmlx import *
 from zmlx.fem.compute_face_stiff2 import compute_face_stiff2
 from zmlx.meshes.triangle import layered_triangles
 from zmlx.plt import add_tricontourf
 from zmlx.plt.on_figure import add_axes2
-
-
-def draw_sketch(options):
-    """画出**模型设置示意图**：矩形 + 左侧固定 + 右侧载荷.
-
-    Args:
-        options: 参数字典（至少含 ``x_max`` / ``y_max`` / ``load`` / ``load_dir``）。
-
-    Returns:
-        callable: ``on_figure(fig)``。
-    """
-    def on_figure(fig):
-        from matplotlib.patches import Rectangle
-
-        fig.clear()
-        ax = fig.add_subplot(1, 1, 1)
-        ax.set_title('模型示意（点「开始计算」查看位移场）')
-        ax.axis('off')
-        x_max, y_max = float(options['x_max']), float(options['y_max'])
-        ax.add_patch(Rectangle((0, 0), x_max, y_max, facecolor='#f2f2f2',
-                               edgecolor='gray', lw=1.2))
-        ax.plot([0, 0], [0, y_max], color='#4575b4', lw=4)
-        ax.text(0, y_max * 1.04, '左侧固定', ha='left', va='bottom',
-                fontsize=9, color='#4575b4')
-        direction = str(options['load_dir'])
-        dx, dy = {'down': (0, -1), 'up': (0, 1),
-                  'left': (-1, 0), 'right': (1, 0)}.get(direction, (0, -1))
-        ax.annotate('', xy=(x_max + dx * x_max * 0.1, y_max / 2 + dy * y_max * 0.3),
-                    xytext=(x_max, y_max / 2),
-                    arrowprops={'arrowstyle': '->', 'color': '#e05555', 'lw': 2})
-        ax.text(x_max, y_max * 1.04, f'载荷 {float(options["load"]):g} N',
-                ha='right', va='bottom', fontsize=9, color='#e05555')
-        ax.text(x_max / 2, -y_max * 0.12,
-                f'{x_max:g} m × {y_max:g} m；{int(options["nx"])} × {int(options["ny"])} 网格',
-                ha='center', va='top', fontsize=9, color='gray')
-        ax.set_xlim(-x_max * 0.12, x_max * 1.2)
-        ax.set_ylim(-y_max * 0.3, y_max * 1.2)
-        ax.set_aspect('equal')
-
-    return on_figure
-
-
-def hint(options):
-    """给出网格尺寸与载荷方向（纯提示，不参与计算）.
-
-    Args:
-        options: 参数字典（至少含 ``x_max`` / ``y_max`` / ``nx`` / ``ny`` /
-            ``load`` / ``load_dir``）。
-
-    Returns:
-        str: 一行提示；参数不合法时返回空串。
-    """
-    try:
-        x_max = float(options['x_max'])
-        y_max = float(options['y_max'])
-        nx = int(options['nx'])
-        ny = int(options['ny'])
-        load = float(options['load'])
-    except (KeyError, TypeError, ValueError):
-        return ''
-    if x_max <= 0 or y_max <= 0 or nx <= 0 or ny <= 0:
-        return ''
-    return (f'单元尺寸约 {x_max / nx:.3g} × {y_max / ny:.3g} m；'
-            f'右侧总载荷 {load:g} N（方向 {options["load_dir"]}）')
 
 
 def main(x_max=3.0, y_max=1.0, nx=30, ny=10,
@@ -110,20 +38,7 @@ def main(x_max=3.0, y_max=1.0, nx=30, ny=10,
         load: 右侧边界的总载荷（集中力），N。
         load_dir: 载荷方向：'down' / 'up' / 'left' / 'right'。
         tol: 共轭梯度求解器容差。
-        logger: 打印函数，传 None 则不打印（参数界面就是这么调的）。
-
-    Options:
-        x_max: label=矩形长度; unit=m; group=几何; range=0.1~100
-        y_max: label=矩形高度; unit=m; group=几何; range=0.1~100
-        nx: label=x 网格数; group=网格; range=2~300
-        ny: label=y 网格数; group=网格; range=2~300
-        ym: label=杨氏模量; unit=Pa; group=材料; style=log; range=1e5~1e12
-        mu: label=泊松比; group=材料; range=0~0.49
-        den: label=密度; unit=kg/m³; group=材料; range=100~10000
-        thickness: label=厚度; unit=m; group=材料; range=0.01~10
-        load: label=右侧载荷; unit=N; group=载荷; style=log; range=1~1e9
-        load_dir: label=载荷方向; group=载荷
-        tol: label=求解容差; group=求解; style=log; range=1e-30~1e-6
+        logger: 打印函数，传 None 则不打印。
 
     Raises:
         ValueError: 任一参数越界。

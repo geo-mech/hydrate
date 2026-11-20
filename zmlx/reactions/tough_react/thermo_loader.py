@@ -1,6 +1,21 @@
 """ToughReact 热力学数据加载.
 
+一个**脚本**（没有定义任何函数）：以 Latin-1 编码读取工作目录下的
+``thermo_data.tdat``，找到含 ``Ca++`` 且含 ``CO3--`` 或 ``HCO3-`` 的反应条目，
+解析其 8 个温度节点的 log₁₀K，用 ``ln K`` ~ ``1/T`` 拟合 Van't Hoff 曲线
+（温度 0~300 °C），最后打印 ``T(°C) / log10K / K / k_norm`` 四列表格。
+
+⚠️ 顶层代码在**导入时**就会执行，且文件名相对**当前工作目录**；只适合直接运行。
+
+**C++ 对应**：本脚本**不产生任何反应数据**（只打印拟合表），也不调用
+``zmlx.reactions.alg``，所以它不会进入内核；C++ 侧不认识 ``thermo_data.tdat``、
+``log K`` 或 Van't Hoff 拟合。
+
 Modified by Claude, 2026-08-12
+
+Modified by DeepSeek, 2026-11-20: 补脚本说明（输入文件、编码、输出列与导入即执行）。
+
+Modified by DeepSeek, 2026-11-20: 补「C++ 对应」—— 纯数据脚本，不进内核。
 """
 import codecs
 

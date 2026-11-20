@@ -150,8 +150,11 @@ def mesh3_from_triangles(faces, nodes, i_beg=0):
 
 
 def test():
-    """
-    测试函数
+    """运行 ``layered_triangles`` 的简单自测。
+
+    生成 10×6 的分层三角形网格，并交给 ``zmlx.trimesh`` 显示。
+
+    Modified by DeepSeek, 2026-11-20: 补自测函数的说明。
     """
     from zmlx import trimesh
     faces, nodes = layered_triangles(

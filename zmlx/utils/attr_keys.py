@@ -216,6 +216,13 @@ class AttrKeys:
 
 
 def test():
+    """运行 ``AttrKeys`` 的简单自测。
+
+    依次注册 ``x``、``y``，再通过属性访问触发 ``z`` 的自动注册，
+    并打印最终的键值映射。
+
+    Modified by DeepSeek, 2026-11-20: 补缺失的 docstring。
+    """
     key = AttrKeys()
     print(key.reg_key('x'))
     print(key.reg_key('y'))

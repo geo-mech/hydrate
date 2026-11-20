@@ -388,7 +388,21 @@ def analyze_mesh_quality(vertexes: np.ndarray, triangles: np.ndarray) -> dict:
 def plot_mesh_with_quality(vertexes: np.ndarray, triangles: np.ndarray,
                            r: float, center: Tuple[float, float] = (0, 0),
                            stats: Optional[dict] = None):
-    """绘制生成的三角形网格并显示质量信息"""
+    """绘制三角形网格并展示质量信息（左侧网格 + 右侧边长直方图）。
+
+    Args:
+        vertexes: 顶点坐标数组，形状 ``(n_vertices, 2)``。
+        triangles: 三角形索引数组，形状 ``(n_triangles, 3)``。
+        r: 圆的半径。
+        center: 圆心坐标 ``(cx, cy)``，默认 ``(0, 0)``。
+        stats: ``analyze_mesh_quality`` 返回的统计字典；None 时只画网格，
+            不画右侧的边长直方图。
+
+    Returns:
+        None: 直接调用 ``matplotlib.pyplot.show()`` 显示图形。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 文档。
+    """
     fig, axes = plt.subplots(1, 2)
 
     # 左图：绘制网格
@@ -441,7 +455,24 @@ def plot_mesh_with_quality(vertexes: np.ndarray, triangles: np.ndarray,
 
 def generate_mesh_quality_report(vertexes: np.ndarray, triangles: np.ndarray,
                                  target_length: float, min_ratio: float, max_ratio: float):
-    """生成网格质量报告"""
+    """在终端打印网格质量报告，并返回统计数据。
+
+    报告内容包括顶点数、三角形数、边长统计、角度统计，以及针对最小角、
+    长宽比、边长均匀性的质量评估（含警告）。
+
+    Args:
+        vertexes: 顶点坐标数组，形状 ``(n_vertices, 2)``。
+        triangles: 三角形索引数组，形状 ``(n_triangles, 3)``。
+        target_length: 目标网格边长。
+        min_ratio: 允许的最小边长比例（相对于 ``target_length``）。
+        max_ratio: 允许的最大边长比例（相对于 ``target_length``）。
+
+    Returns:
+        dict: ``analyze_mesh_quality`` 返回的统计信息
+        （可直接传给 ``plot_mesh_with_quality``）。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 文档。
+    """
     stats = analyze_mesh_quality(vertexes, triangles)
 
     print("=" * 60)
@@ -493,6 +524,12 @@ def generate_mesh_quality_report(vertexes: np.ndarray, triangles: np.ndarray,
 
 
 def test():
+    """运行圆形网格生成的完整流程自测。
+
+    半径 5、目标边长 0.5，依次执行网格生成、质量报告与绘图。
+
+    Modified by DeepSeek, 2026-11-20: 补缺失的 docstring。
+    """
     # 参数设置
     radius = 5.0
     target_length = 0.5

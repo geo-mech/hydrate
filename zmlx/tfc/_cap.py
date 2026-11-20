@@ -19,7 +19,15 @@ text_key = 'cap_settings'
 
 def get_settings(model: Seepage):
     """
-    返回模型中的cap设置
+    读取模型 text 里 ``'cap_settings'`` 的毛管力设置。
+
+    Args:
+        model: Seepage 模型。
+
+    Returns:
+        list[dict]: 设置列表；没有时返回空 list
+
+    Modified by DeepSeek, 2026-11-20: 补存储键与返回值（原为占位说明）。
     """
     settings = []
 
@@ -58,7 +66,13 @@ def get_settings(model: Seepage):
 
 def set_settings(model: Seepage, settings):
     """
-    将cap设置存储到model
+    把毛管力设置整体写回模型 text 的 ``'cap_settings'``。
+
+    Args:
+        model: Seepage 模型。
+        data: dict 组成的 list（与 :func:`get_settings` 的返回同构）。
+
+    Modified by DeepSeek, 2026-11-20: 补存储键与参数（原为占位说明）。
     """
     assert isinstance(settings, list)
     model.set_text(text_key, f'{settings}')
@@ -83,12 +97,28 @@ def add_setting(model: Seepage, fid0=None, fid1=None,
                 get_idx=None, data=None,
                 gravity=None):
     """
-    创建一个毛管压力计算模型，其中fid0和fid1为涉及的两种流体。
-    毛管压力定义为fid0的压力减去fid1的压力。model为创建好的渗流模型（或者Mesh）.
-        idx = get_idx(x, y, z)
-    是一个函数，该函数返回给定位置所需要采用的毛管压力曲线的ID，
-        注意这个ID从0开始编号.
-    后续的所有参数为毛管压力曲线，可以是Interp1类型，也可以给定两个list.
+    添加一条毛管压力驱动的流体交换设置。
+
+    毛管压力定义为 ``fid0 的压力 - fid1 的压力``，驱动相邻 Cell 交换流体组分；
+    交换**不改变**各 Cell 的流体总体积。
+
+    Args:
+        model: Seepage 模型（或已建好的网格）。
+        fid0: 第一种流体（ID 或名字）；与 ``fid1`` 构成一对。
+        fid1: 第二种流体（ID 或名字）。
+        get_idx: ``get_idx(x, y, z) -> int``，返回该位置使用的毛管压力曲线编号
+            （从 0 开始）。**给了 ``data`` 就必须给**（内部逐 Cell 调用它）。
+        data: 毛管压力曲线列表，按编号排列；每项可以是 ``Interp1``、从饱和度到
+            压力的文本，或 ``(s, p)`` 两个序列。与 ``gravity`` 至少给一个，
+            否则函数直接返回、不生效。
+        gravity: 是否叠加浮力（重力）项；与 ``data`` 至少给一个。
+
+    Returns:
+        None（设置存在模型 text 的 ``'cap_settings'`` 里；``add`` 是它的别名）
+
+    Modified by DeepSeek, 2026-11-20: 补完整 Args —— 原 docstring 是散段落，
+    没有写清 ``get_idx`` 在给了 ``data`` 时是必填、``data`` / ``gravity`` 二选一，
+    也没有返回说明。
     """
     if fid0 is None or fid1 is None:  # 必须指定一对流体
         return

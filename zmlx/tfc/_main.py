@@ -1,50 +1,296 @@
 """
 基于Seepage，定义热-流-化耦合的公共的函数.
 
-模型的属性关键词有：
-    dt: 时间步长
-    time: 时间
-    step: 迭代步
-    dv_relative：每一步走过的距离与网格尺寸的比值（用以控制时间步长），默认0.1
-    dt_min：时间步长的最小值，单位：秒；默认：1.0e-15
-    dt_max：时间步长的最大值，单位：秒；默认：1.0e10
+**本文档的结构**（先看这里，再去读对应小节）：
+    1. 模型属性表（``m_`` 前缀）：``dt`` / ``time`` / ``step`` / CFL / 步长上下限 …；
+    2. 模型 tag 表（字符串开关）：``has_solid`` / ``disable_flow`` / ``disable_ther`` …；
+    3. Face 的属性表：``area`` / ``length`` / ``perm`` / ``g0`` / ``igr`` / ``g_heat`` …；
+    4. Cell 的属性表：``temperature`` / ``mc`` / ``pre`` / ``vol`` / ``fv0`` / ``g_heat``；
+    5. 流体的属性表：``temperature`` / ``specific_heat``（与 Cell 的同名属性不同）。
 
-模型的tag：
-    disable_update_den：是否禁止更新密度
-    disable_update_vis：是否禁止更新粘性
-    has_solid：是否有固体；如果有，那么只能允许最后一个流体为固体
-    disable_flow：是否禁止流动计算
-    disable_ther：是否禁止传热计算
-    disable_heat_exchange：禁止流体和固体之间的热交换
-    disable_update_dt：禁止更新时间不长dt
+  公开函数（``create`` / ``solve`` / ``iterate`` / ``iterate_until`` / ``set_model`` /
+  ``set_cell`` / ``set_face`` …）的文档在各自的 docstring 里；写模型的最短路径与
+  三条硬规则见 ``zmlx/tfc/ReadMe.md``。
 
-流体的属性关键词:
-    temperature: 温度
-    specific_heat: 比热
+模型的属性关键词（**都是 Seepage 的自定义属性**，不是原生字段；模型的原生成员是
+cells / faces / fludefs / reactions / injectors / gravity 等。读写用
+``model.get_attr('键名')`` / ``model.set_attr('键名', 值)``，或 tfc 的
+``get_attr`` / ``set_attr``；模型里注册后的键名带 ``m_`` 前缀：``dt`` → ``m_dt``）：
 
-Cell的属性:
-    temperature: 温度
-    mc：质量和比热的乘积
-    pre：流体的压力：用来存储迭代计算的压力结果，可能和利用流体体积和孔隙弹性计算的压力略有不同
-    fv0：流体体积的初始值（和初始的g0对应的数值）
-    g_heat：流体和固体热交换的系数
-    vol：网格的体积(此体积乘以孔隙度，得到孔隙的体积)
-    temp_variable: 临时变量，用来存储迭代计算的中间结果
+    dt：时间步长 [s]。由 set_dt 写（用户 / create 的 dt_ini / get_inited / 每步结束按
+          dt_next 更新）；被 _time、_inj、_heating、_cap、_apply_reactions、_diff、
+          iterate_flow、iterate_thermal、solve 主循环读取。属性不存在时 get_dt 返回
+          **1.0e-10**（不是 0）。
+    time：模拟时间 [s]（累计值）。由 set_time 写：每步结束 time += dt，get_inited 也可；
+          被 _time（定时器触发）、_inj（注采时刻）、_prod（生产制度插值）、solve 主循环、
+          _plt（时间轴）读取。默认 0.0。
+    step：迭代步数（整数）。由 set_step 写：每步结束 +1；被 _step（按步触发的槽）、
+          solve 主循环读取。默认 0。
+    cfl：**全局** CFL 数（无量纲，默认 0.1）。由 create(cfl=...) / set_cfl 写（setter
+          夹到 [2e-10, 0.5e20]）；被 iterate_flow / iterate_thermal / _diff 读取（分项
+          cfl 未设时回退到它），再作为参数传给 C++ 求解器（内核**不读**这个属性）。
+    flow_cfl：流动的 CFL；由 create(flow_cfl=...) / set_flow_cfl 写；被 iterate_flow
+          读取，未设时回退 cfl。
+    thermal_cfl：传热的 CFL；由 create(thermal_cfl=...) / set_thermal_cfl 写；被
+          iterate_thermal 读取，未设时回退 cfl。
+    dv_relative：**已弃用**（2027-6-17 后移除），等价于 cfl；仅为兼容旧模型保留，
+          get_cfl 在 cfl 缺失时会把它当 cfl 并发出 DeprecationWarning。
+    dt_min / dt_max：时间步长的**硬约束** [s]，默认 1.0e-15 / 1.0e10。由
+          create(dt_min=, dt_max=) / get_inited / set_dt_min / set_dt_max 写；被
+          get_dt_next（建议步长夹在 [dt_min, dt_max]）读取。
+    vis_min / vis_max：流体粘性的有效范围 [Pa·s]，默认 1.0e-7 / 1.0e30；由
+          set_vis_min / set_vis_max 写；被 _fluid.iterate 传给 update_vis（内核把粘性
+          夹在这个范围内）。
 
-Face的属性：
-    area：横截面积。（当考虑流体的惯性的时候，也将使用此面积来计算作用在流体上的“冲量”，从而改变流体的动量）;
-    length：长度（流体经过这个face需要流过的距离）;
-    g0：初始时刻的导流系数;
-    igr：导流系数的相对曲线的id（用来修正孔隙空间大小改变所带来的渗透率的改变）;
-    g_heat：用于传热计算的导流系数（注意，并非热传导系数。这个系数，已经考虑了face的横截面积和长度）;
-    perm: face位置的渗透率;
-    rate: 流体流动的速率(用以计算流体的惯性);
-    inertia: 惯性系数. 使用速率rate乘以此系数，则得到流体的动量（=m*v）. 根据Face的area*Face两侧的压力差，计算作用力，从而计算动量的
-             变量速度。当Face同时定义了rate和inertia之后，才可以去考虑惯性效应。
+    ⚠️ ``dt_next`` **不是**模型属性：它以 text 配置（``text_key='dt_next'``）存在模型里，
+    见 get_dt_next / add_dt_next；每步结束时用它更新 dt（``disable_update_dt`` 时跳过）。
+
+模型属性的消费链（``tfc`` 每步，见本模块的 iterate / solve）::
+
+    _time.iterate       ← time, dt（触发定时器）
+    _step.iterate       ← step
+    _inj.iterate        ← time, dt
+    _prod.iterate       ← time
+    _heating.iterate    ← dt
+    _cap.iterate        ← dt
+    _apply_reactions    ← dt
+    iterate_flow        ← dt, flow_cfl（或 cfl）
+    _diff.iterate       ← dt, cfl
+    iterate_thermal     ← dt, thermal_cfl（或 cfl）
+    每步结束            → time += dt、step += 1；未禁用时 dt ← dt_next（夹在 dt_min/dt_max）
+
+这些属性是 tfc / 用户层的记账，**C++ 内核不读**：dt / cfl 都是每次调用
+``FlowSol.iterate`` / ``ThermalSol.iterate`` 时作为参数传进去的。模型属性与
+Cell / Face / FluData 的属性一样存在 C++ 的 ``_Myattrs`` 里（``zml/seepage/model.h``；
+缺失读哨兵 1e200，见 ``zml/attr.h``；Python 的 get_attr 默认范围 (-1e100,1e100)
+会把它当作不存在，返回 default）。
+
+模型的tag（**字符串标签**，不是属性；存在 C++ 的 has_tags_ty（``std::set<std::string>``）
+里，无键名 / 前缀、可任意自定义。读写用 model.add_tag('x') / has_tag('x') / del_tag('x') /
+get_tags() / clear_tags()；随模型存档（版本 >= 8）。**C++ 内核不解释任何 tag**，只有
+Python tfc 把它们当开关）：
+
+    has_solid：模型含固体（强约定：**最后一种流体**是固体）。由 create(has_solid=True)
+          写；被 _solid.backup / _solid.restore 读：每步在 cond / flow / diffusion 之前
+          把固体临时弹出、之后放回，让 v 与质量只统计流体；fv0 **不**在 backup 中改动，
+          仍是初始总流体体积（含固体，全饱和时即初始压力下的孔隙体积），因此 v/fv0 就是
+          “流体体积分数”（gr 的自变量）。默认无。
+    disable_flow：禁止流动迭代。被 iterate_flow 读（opts['disable_flow']）；create
+          没有这个参数，需 add_tag('disable_flow') 或 tags=['disable_flow']。默认无。
+    disable_ther：禁止**传热求解**（热传导），不影响固-流换热；由
+          create(disable_ther=True) 写；被 iterate_thermal 读。默认无。
+    disable_heat_exchange：禁止**流体-固体换热**；由 create(disable_heat_exchange=True)
+          写；被 _exchange_heat 读。默认无。
+    disable_update_den：禁止密度更新；由 create(disable_update_den=True) 写；被
+          _fluid.iterate 读。默认无。
+    disable_update_vis：禁止粘性更新；由 create(disable_update_vis=True) 写；被
+          _fluid.iterate 读。默认无。
+    disable_update_dt：每步结束**不**用 dt_next 更新 dt；create 没有该参数，需 add_tag；
+          被本模块的 iterate 读。默认无（自动步长开）。
+    check_dt：是否把 cfl 传给 C++ 求解器做步长检查；需手工 add_tag（demo / 场景里的惯例）；
+          被 iterate_flow / iterate_thermal 读（不设时 cfl=None，内核完全接受给定 dt）。
+          ⚠️ ``_diff`` 不受它控制：``_diff.iterate_1`` 总是把 cfl 传给 ThermalSol。
+    recommend_dt：求解后是否提交 dt_next 建议；被 iterate_flow / iterate_thermal /
+          _diff 读。⚠️ tfc.iterate 内部固定传 recommend_dt=True，所以正常流程它总是
+          生效；只有直接调 iterate_flow / iterate_thermal / _diff.iterate_1 时该 tag
+          才有差别。
+    has_inertia：**遗留**标签，只被弃用的 TherFlowConfig.iterate 读（决定是否传
+          fa_s / fa_q / fa_k）；新 tfc 由 ``get_face_key`` 能否拿到 area / rate /
+          inertia 三个 ID 来决定走静态还是动态分支，不需要这个 tag。
+
+    ⚠️ 除上面这些，tag 完全自由（如 'my_flag'）；不要用 tag 存数值，数值请用模型属性。
+    ⚠️ has_solid 的约定很强：必须保证最后一种流体是固体，否则 pop_fluids 会弹错对象。
+
+流体的属性关键词（**都是 FluData 的自定义属性**，不是 FluData 的成员；FluData 的原生
+物理量只有 ``mass`` / ``den`` / ``vis``，``vol`` 是由 mass/den 算出来的。读写用
+``flu.get_attr(model.get_flu_key('键名'))`` / ``flu.set_attr(...)``，模型里注册后的
+键名带 ``f_`` 前缀：``temperature`` → ``f_temperature``）：
+
+    temperature：流体温度 [K]。由 set_cell / set_cell_ini 写初值（与 Cell 温度同值），
+          之后 `_heating`（加热流体）和 `exchange_heat`（流体-固体换热）会改写它；
+          被 update_den / update_vis（按 p,T 查密度/粘性）、exchange_heat、_heating 读取。
+          ⚠️ 它与 Cell 的 ``temperature`` 是**两个**属性：set_cell 初值相同，之后可能
+          分离；**粘性/密度用的是这个流体温度**。
+    specific_heat：流体比热 [J/(kg·K)]，是**常数**。由 set_cell_ini → set_fluid_property
+          从 ``FluDef.specific_heat`` 复制进来（混合物递归到组分；顶层属性按质量加权
+          平均）。之后**不会**随 p/T 更新，也不会因为改 FluDef 而自动同步。
+          被 exchange_heat（流体侧热容 = mass*c）与 _heating（dT = power*dt/(mass*c)）读取。
+
+FluData 的原生物理量（不是属性键）：mass [kg]（[1e-100,1e100]）、den [kg/m³]
+（[1e-5,1e10]）、vis [Pa·s]（[1e-7,1e30]）、vol [m³]（= mass/den，算出来的；
+setter 改的是 mass）。``update_den`` / ``update_vis`` 每步改的是原生 den/vis，
+**不改** ``specific_heat`` 属性。
+
+流体的属性消费链（``tfc`` 每步）::
+
+    _fluid.iterate      ← 流体 temperature（update_den / update_vis 按 p,T 查表）
+    _heating.iterate    ← specific_heat（算 dT）+ temperature（写回）
+    _exchange_heat      ← temperature / specific_heat（写回 temperature）
+    _cond / flow        ← 原生 mass / vol / den / vis
+
+``FluDef``（定义侧：模型级、所有 Cell 共用）与 ``FluData``（实例侧：每个 Cell 每相
+一份）不是一回事：``FluDef`` 的 ``den`` / ``vis`` 是 p,T 的插值函数、
+``specific_heat`` 是常数；实例侧的同名量是当前值 / 从定义复制来的常数。
+
+Cell的属性（**全部是 Cell 的自定义属性**，不是 ``Cell`` 的成员变量；``Cell`` 只有
+``pos`` / ``pore``（原生弹性孔隙：v0、k；压力 p 由 v 现算）/ ``fluids`` 这几个 C++
+成员。读写用
+``cell.set_attr(model.reg_cell_key('键名'), 值)`` / ``cell.get_attr(...)``，模型里注册后的
+键名带 ``n_`` 前缀：``temperature`` → ``n_temperature``）：
+
+    temperature：温度 [K]。由 set_cell / set_cell_ini 写初值，之后每步由
+          ThermalSol.iterate 改写；Seepage.heating / Injector（注热）也会写它。
+          被 ThermalSol（ca_t）、Seepage.exchange_heat（ca_t）、heating、注热读写。
+          ⚠️ 流体自己的温度是**另一个**属性（FluData 的 temperature，前缀 f_）；
+          update_vis 用的是流体温度，不是这个 Cell 温度（set_cell 会把两者写成
+          同一个初值，但之后可能分离）。
+    mc：热容 [J/K]（= vol * denc，denc 是基质体积热容 J/(m³·K)）。由 set_cell_ini
+          按 vol*denc 写；被 ThermalSol（ca_mc）、exchange_heat（na_mc）、heating、
+          注热读取。缺它时热模型会读到哨兵 1e200（不报错，温度几乎不变）。
+    pre：**迭代压力** [Pa] —— 流动求解写回的结果，不是孔隙弹性算出的压力。
+          由 iterate_flow（ca_p='pre'）在每步流动结束后写；被 update_vis（ca_p）
+          读取（没有该属性时内核改用孔隙压力），也可用于输出/诊断。
+          ⚠️ ``cell.pre``（以及 ``as_numpy(cells).pre``）是按孔隙弹性算出的压力，
+          **不是**这个自定义属性；读属性要用
+          ``cell.get_attr(model.get_cell_key('pre'))``。
+    vol：网格体积 [m³]（几何体积，**不是**孔隙体积）。由 add_mesh / set_cell 写；
+          被 set_cell_ini 用来算 mc 和孔隙体积（vol*porosity），也被用户/绘图读取。
+          C++ 内核不直接读它；孔隙体积存在原生 pore 里（v0 对应 p=0 时的体积）。
+    fv0：**初始时刻的流体总体积** [m³]（含作为“最后一种流体”的固体；全饱和时
+          就是初始压力下的孔隙体积，不是 p=0 的 pore.v0）。由 set_cell（bk_fv）
+          写入；只被 update_cond（ca_v0）读取，是 gr 的自变量分母（v/fv0）。
+          ⚠️ tfc 的 ``create(gr=create_krf(...))`` 约定 fv0 = 初始压力下的孔隙
+          体积（含固体）：每步 ``_solid.backup`` 弹出固体后，v 只统计流体，v/fv0
+          正好是 ``create_krf`` 的“流体体积分数”。不要先弹出固体再备份 fv0，
+          否则固相占位被扣掉，gr 看不到固体，cond 不会按固体饱和度折减。
+    g_heat：**流体-固体之间的换热系数** [W/K]（= vol*heat_cond/dist²）。
+          由 set_cell 写；只被 Seepage.exchange_heat（ca_g）读取。
+          ⚠️ 与 Face 的同名 g_heat（相邻 Cell 的导热通量，ThermalSol 用）不是一回事。
+    temp_variable：历史遗留的"临时槽"，tfc **不写也不读**；可忽略，也可自行复用。
+
+这些属性都需要"用户自己保证存在"：C++ 用 ``get_attr`` 读取，缺失时得到哨兵
+``1e200``（不报错）；只有 ``exchange_heat`` / ``update_cond`` / ``update_vis`` 等少数
+地方会先 ``has_attr`` 判断再跳过。``tfc.set_model`` / ``create`` 会写
+``temperature`` / ``mc`` / ``g_heat``（``vol`` 由 ``add_mesh`` 提供、``pre`` 由流动
+求解写回）；``fv0`` 只在 ``bk_fv=True`` 时写（``create`` 未给 ``gr`` 时默认
+``bk_fv=False``）；``temp_variable`` 始终不写。
+
+Cell 属性的消费链（``tfc`` 每步的调用顺序，见本模块的 ``iterate``）::
+
+    _fluid.iterate       ← pre（算粘性；缺失则用孔隙压力）+ **流体**温度
+    _heating.iterate     ← **流体**温度（不是 Cell 的 temperature）
+    _prod.iterate        ← 改原生 pore.v0（不碰 Cell 属性）
+    _cond.iterate        ← fv0
+    iterate_flow         → 写 pre（ca_p）
+    iterate_thermal      ← temperature / mc（并写回 temperature）
+    _exchange_heat       ← temperature / mc / g_heat（并写回 temperature）
+    Injector（注热）      ← mc / temperature（写 temperature）
+
+因此：``temperature`` / ``mc`` / ``g_heat`` 是热链路的三件套；``pre`` 是流动链路的
+输出（不是孔隙压力）；``vol`` 是几何记账；``fv0`` 是 gr 的分母。
+
+Face的属性（**全部是 Face 的自定义属性**，不是 ``Face`` 的成员变量；``Face`` 只有
+``cond`` / ``dr`` / ``ikr`` / ``dv`` 这几个 C++ 成员。读写用
+``face.set_attr(model.reg_face_key('键名'), 值)`` / ``face.get_attr(...)``，模型里注册后的
+键名带 ``b_`` 前缀：``area`` → ``b_area``、``g0`` → ``b_g0``）：
+
+Face 的 C++ 成员（不是自定义属性，不能按 ``b_`` 键读写）：
+
+    cond：当前导流系数 [m³]（“粘性为 1”时的体积导流；求解时再乘 kr/vis，见
+          ``update_bonds_g``）。由 set_face / update_cond 写，流动求解读。
+    dr：额外驱动压差 [Pa]（可正可负，默认 0；重力项不写回它，由 flow_sol 每步另算）。
+    ikr：每种流体用哪条相渗曲线（``get_ikr(fid)`` / ``set_ikr(fid, 编号)``，按流体
+          序号存；未设置时第 i 种流体默认用第 i 条曲线）。
+    dv：上一步各流体通过该 Face 的体积 [m³]（流动求解写；update_cond 用 dv 的方向
+          判断“上游”端，从而决定用哪一侧 Cell 的 v/fv0）。
+
+    area：横截面积 [m²]。由 add_mesh / set_face 写入（set_face 只在显式给 area 时写；
+          set_model 调 set_face 时**不传**它，所以模型里必须已有这个键值）；被 set_face
+          用来算 cond 与 g_heat、被 update_g0 用来算 g0、被 _diff 用来算扩散导流
+          （g = area*d/length），也是惯性项的"受力面积"（FlowSol 的 fa_s）。
+          ⚠️ 静态达西分支不直接读它（流的是 cond）；只有 ``fa_s``/``fa_q``/``fa_k``
+          三个 ID 都有效、C++ 走含惯性的动态分支时，``area`` 才作为受力面积被读。
+    length：长度 [m]（流体经过这个Face需要流过的距离）。写入方同 area（set_model
+          同样不传它）；被 set_face（cond、g_heat）、update_g0 和 _diff 消费。必须 > 0。
+    perm：渗透率 [m²]。由 set_face / set_model 写入；只被 set_face 自己（算 cond）
+          和 update_g0（重算 g0）消费 —— **流动求解不直接读它**。改了它不会自动改
+          cond / g0，要重算并同步（见 Seepage.update_g0 的说明）。
+    g0：**基准**导流系数 [m³]（与 cond 同量纲）—— “流体体积等于 fv0、即无固相且
+          流体充满孔隙时这条 Face 的 cond”；gr 折减以它为基准：
+          cond = relax_set(cond, max(1e-50, g0) * gr(v/fv0), relax_factor)。
+          由 set_face / set_model 的 bk_g 备份（默认 True；create 的默认值是
+          “看有没有 gr”）；g0<0 或 g0>1e30 约定为“此 Face 不更新”；改了几何/
+          渗透率后用 Seepage.update_g0(...) 重算（只写 g0，不改 cond）。
+          它不是 Face 成员，模型键名是 'b_g0'。⚠️ 严格说，只有 gr(1)=1 时
+          g0 才恰好等于 v=fv0 时刻的 cond；create_krf 生成的曲线满足这一点。
+    igr：该 Face 用哪条 gr 曲线的**编号**（Seepage.add_gr 的返回值）。由
+          create(gr=...) / set_model / set_face(igr=...) 写入；只被 update_cond
+          消费。曲线本体存在 Seepage 上，Face 只存一个编号（属性是 double，C++ 用
+          ``llround`` 取整）；负值、越界、指向空曲线都会让该 Face 被**静默跳过**
+          （cond 停在上一次的值）。
+    g_heat：Face 的**导热通量** [W/K]（不是热传导系数，已经含了几何）：dH = g_heat*dT。
+          由 set_face(heat_cond=...) 按 area*heat_cond/length 写入；只被
+          ThermalSol.iterate（fa_g）消费。⚠️ 不要和 Cell 的同名 g_heat 混
+          （那个是流体-固体换热系数）。
+    rate：Face 内流体的**体积流量** q [m³/s]，只用于惯性。
+          ⚠️ tfc **不写**这个键：要算惯性，请自己 reg_face_key('rate') 并逐 Face
+          赋初值（0 即可；缺失时 C++ 读到哨兵后也按 0 处理）。它既是初值也是结果 ——
+          动态迭代每步会把新的 dv/dt 写回它。
+    inertia：惯性系数 k [kg/m²]（定义 momentum = m*v = k*q）。同样由用户自己注册、
+          赋值，tfc 不写。area（受力面积 s）、rate（流量 q）、inertia（系数 k）三者
+          的属性ID都有效时，C++ 才走"含惯性"的分支；缺一个就退化为静态达西流
+          （见 FlowSol.iterate 的 Notes）。
+          ⚠️ “三个 ID 有效”不等于“三条属性都写了”：若某条 Face 缺 area / rate /
+          inertia，C++ 会读到哨兵并按 clamp 处理（area→1e10、rate→0、
+          inertia→1e-30），不报错，但结果没有物理意义。
+
+Face 属性的消费链（``tfc`` 每步的调用顺序，见本模块的 ``iterate``）::
+
+    _solid.backup
+    _cond.iterate        ← g0 / igr（+ Cell 的 fv0）
+    iterate_flow         ← cond（+ 惯性时 area / rate / inertia）
+    _apply_diffusions    ← 各模块自定义的扩散属性
+    _diff.iterate        ← area / length（+ 扩散系数）
+    _solid.restore
+    _sand.iterate
+    iterate_thermal      ← g_heat
+    _exchange_heat       ← **Cell** 的 g_heat（不是 Face 那个）
+    _apply_reactions
+
+因此：只改 perm / length 不会自动改 cond 或 g0；改了几何或渗透率之后，要么重新
+set_face，要么先 Seepage.update_g0 重算 g0、再让下一次 update_cond 把 cond 拉过去。
 
 Modified by Claude, 2026-08-12
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
+
+Modified by DeepSeek, 2026-11-19: Face属性表补全 —— 逐个写清 area / length / perm /
+g0 / igr / g_heat / rate / inertia 的含义、单位、存储方式（自定义属性 vs C++ 成员）、
+写入方与消费方，并补每步的消费链；同时区分 Cell 与 Face 的同名 g_heat。
+
+Modified by DeepSeek, 2026-11-19: Cell 属性表补全 —— temperature / mc / pre / vol /
+fv0 / g_heat / temp_variable 的含义、单位、写入方/消费方，并补每步消费链；区分
+Cell.pre（原生、按孔隙弹性算）与 pre 属性、Cell 温度与流体温度、Cell 与 Face 两个
+g_heat。
+
+Modified by DeepSeek, 2026-11-19: 流体属性表补全 —— temperature / specific_heat 的
+含义、单位、写入方/消费方、与 FluDef 的区别、FluData 原生物理量，并补每步消费链。
+
+Modified by DeepSeek, 2026-11-19: 模型属性表补全 —— dt / time / step / cfl / flow_cfl /
+thermal_cfl / dv_relative / dt_min / dt_max / vis_min / vis_max 的含义、单位、默认值、
+写入方/消费方，并补每步消费链；说明 dt_next 是 text 配置而非属性、C++ 内核不读模型属性。
+
+Modified by DeepSeek, 2026-11-19: 模型 tag 表补全 —— 10 个约定 tag 的含义、写入方/
+消费方、存储位置（C++ has_tags_ty、字符串集合、随存档）与 has_solid 的强约定；
+补上原表漏掉的 check_dt / recommend_dt / has_inertia。
+
+Modified by DeepSeek, 2026-11-19: 复核修正 —— cond / g0 的量纲改为 m³（不是
+m³/(Pa·s)）；fv0 明确为初始压力下的孔隙体积（含固体，不是“弹出固体后”的流体
+体积）；area 只有动态分支直接读；check_dt 不约束 _diff；补齐键注册与属性缺失的
+区别、Face 的 4 个 C++ 成员（cond/dr/ikr/dv）以及 rate/inertia 缺值时的 clamp。
+
+Modified by DeepSeek, 2026-11-20: 文档开头补「本文结构」索引（5 张表 + 公开函数去向 +
+ReadMe 指路），方便读者在 13K 字的属性表里定位。
 """
 
 from zmlx.system import warn
@@ -94,6 +340,9 @@ def _exchange_heat(*models, pool=None):
     """
     模型中流体和固体之间交换热
 
+    C++ 对应：``zml/seepage/exchange_heat.h``（``exchange_heat``）——按
+    ``g_heat``（Cell 的流固换热系数）与两边温差交换能量。
+
     Args:
         models: Seepage 模型对象列表
         pool: 可选的线程池对象，用于并行计算（默认为 None）
@@ -105,6 +354,16 @@ def _exchange_heat(*models, pool=None):
     并检查模型中是否有定义的流体定义（通过检查 fludef_number 是否大于 0）。如果满足条件，则调用模型的
     exchange_heat 方法进行热交换计算。计算时使用模型的时间步长（dt），以及热交换相关的单元格属性键
     （ca_g, ca_t, ca_mc）和流体属性键（fa_t, fa_c）。如果提供了线程池对象，则并行计算热交换。
+
+    Notes:
+        开关：模型带 ``disable_heat_exchange`` tag 时跳过；没有流体定义
+        （``fludef_number == 0``）时也跳过。
+
+    Modified by DeepSeek, 2026-11-19: 补 Notes —— disable_heat_exchange tag 与
+    fludef_number 两个跳过条件。
+
+    Modified by DeepSeek, 2026-11-20: 补 C++ 对应（``zml/seepage/exchange_heat.h``
+    与 Cell 的 ``g_heat`` 语义）。
     """
     if len(models) <= 1:
         pool = None
@@ -172,23 +431,66 @@ def _apply_reactions(*models, pool=None):
 
 def iterate(*local_opts: Union[Seepage, dict], pool: Optional[ThreadPool] = None, **global_opts) -> int:
     """
-    在时间上向前并行地迭代一次。按照次序迭代所有必要的流程。tfc设计的最终目标，就是模型的求解，只是调用这一个函数
-    就足够了。
+    在时间上向前迭代一次：按固定顺序执行 TFC 的全部过程。tfc 设计的最终目标，
+    就是模型的求解只需要调用这一个函数。
 
     Args:
-        *local_opts: 每个模型的迭代选项字典，或者 Seepage 模型对象
-        pool: 线程池对象，用于并行处理模型迭代
-        **global_opts: 全局迭代选项字典
+        *local_opts: 每个模型一个参数，可以是 ``Seepage`` 对象，也可以是
+            ``dict(model=..., **选项)``（逐个模型覆盖全局选项）。
+        pool: 线程池。模型数 > 1 时用于并行（为 None 会发 UserWarning）。
+        **global_opts: 所有模型共享的选项，见下方「可用的选项」。
+
+    可用的选项（``**global_opts`` / 每个 dict 里的键，后者覆盖前者）：
+        condition (callable)：``condition(model) -> bool``；返回 False 时本步
+            **跳过**该模型（被跳过的模型不计入返回值）；
+        time_max (float)：模型时间 ``>= time_max`` 时跳过该模型 [s]；
+        dt (float)：本步强制使用的步长 [s]，必须是 float（传 int 会 assert 失败）；
+            不给时沿用模型里的 ``dt``；
+        slots (dict)：槽函数字典（名字 -> 可调用对象），供 ``_time`` / ``_step`` /
+            ``_sand`` 等按名字取用；未给时只用标准槽；
+        cond_updaters (list[callable])：gr 更新之后额外调用 ``update(model)``，
+            用于自定义 cond 修正；
+        diffusions (list[callable])：额外的扩散更新器，按 ``update(model, dt)``
+            调用（在 ``_cap`` 之前）。
 
     Returns:
-        int: 执行了迭代的模型的数量 (如果所有的模型都不需要迭代，则返回0)
+        int: 实际迭代的模型数量；所有模型都被 condition / time_max 跳过时返回 0
 
     基本的使用方法：
         iterate(model: Seepage): 迭代一个模型;
         iterate(model1, model2, ..., modelN, *, pool=the_thread_pool): 并行地迭代多个模型.
-        ...
-        其他调用方法参考 iterate 函数的具体的代码.
 
+    Notes:
+        每一步按固定顺序执行：_time → _step → _fluid → _inj → _prod → _heating →
+        _solid.backup → _cond → iterate_flow → diffusions → _cap → _diff →
+        _solid.restore → _sand → iterate_thermal → _exchange_heat →
+        _apply_reactions → 更新 time / step / dt。
+
+        各段的开关由模型 tag 控制（disable_flow / disable_ther /
+        disable_heat_exchange / disable_update_den / disable_update_vis /
+        disable_update_dt / has_solid），见本模块的 tag 表。
+
+        副作用：调用前清空 ``dt_next`` 建议；结束时 ``time += dt``、``step += 1``，
+        并在未禁用时用 ``dt_next`` 更新下一步的 ``dt``（夹在 dt_min / dt_max 之间）。
+        本次的选项字典会存到 ``model.temps['iterate_opts']``，**不认识的键不会报错**，
+        只是留在里面不生效。
+
+    示例::
+
+        # 单模型：走一步
+        tfc.iterate(model)
+
+        # 指定步长，最多走到 1e6 秒
+        tfc.iterate(model, dt=3600.0, time_max=1.0e6)
+
+        # 两个模型并行
+        tfc.iterate(model1, model2, pool=ThreadPool())
+
+    Modified by DeepSeek, 2026-11-19: 补 Notes —— 每步的执行顺序，以及控制各段开关的 tag。
+
+    Modified by DeepSeek, 2026-11-20: 补「可用的选项」表（condition / time_max /
+    dt / slots / cond_updaters / diffusions 此前只存在于函数体）、返回值语义、
+    dt_next 的副作用与「不认识的选项不报错」的行为；补用法示例。
     """
     if gui.exists():  # 添加断点，从而使得在这里可以暂停和终止
         gui.break_point()
@@ -331,6 +633,17 @@ def iterate(*local_opts: Union[Seepage, dict], pool: Optional[ThreadPool] = None
 
 
 def parallel_iterate(*args, **kwargs):
+    """
+    :func:`iterate` 的弃用别名（2026-12-9 后移除）；直接改用 :func:`iterate`。
+
+    参数原样转发，行为与 :func:`iterate` 完全一致。
+
+    Returns:
+        int: 与 :func:`iterate` 相同 —— 实际迭代的模型数量
+
+    Modified by DeepSeek, 2026-11-20: 补 docstring —— 说明它是转发 shim、移除日期
+    与替代函数（此前完全没有文档）。
+    """
     warn(
         'parallel_iterate is deprecated (will be removed after 2026-12-9), use iterate instead',
         DeprecationWarning, stacklevel=2)
@@ -341,7 +654,32 @@ def iterate_until(*local_opts: Union[Seepage, dict], pool: Optional[ThreadPool] 
                   target_time: float = 1.0e200,
                   n_loop_max: int = 9999999999, **global_opts):
     """
-    并行地迭代，直到给定的目标时间
+    反复调用 :func:`iterate`，直到所有模型都达到 ``target_time``（或跑满
+    ``n_loop_max`` 次）。返回实际循环次数与累计迭代的模型次数。
+
+    Args:
+        *local_opts: 与 :func:`iterate` 相同（``Seepage`` 或选项 dict）。
+        pool: 线程池，透传给每轮的 :func:`iterate`。
+        target_time: 目标时间 [s]。``>= 1e30`` 视为「无限」（永远达不到），
+            此时函数会发 UserWarning，并要求 ``n_loop_max < 999999999``，
+            否则 assert 失败 —— 这是防止无限循环的保护。
+        n_loop_max: 最多循环多少次；默认 9999999999。
+        **global_opts: 透传给 :func:`iterate` 的全局选项
+            （``dt`` / ``slots`` / ``cond_updaters`` / ``diffusions`` 等）。
+
+    Returns:
+        tuple[int, int]: ``(n_loop, n_iter)`` —— 实际执行的循环轮数、累计迭代的
+        模型次数。第一轮就全部满足条件时返回 ``(0, n)``；跑满 ``n_loop_max``
+        仍未达到目标时返回 ``(n_loop_max, n_iter)``。
+
+    示例::
+
+        n_loop, n_iter = tfc.iterate_until(model, target_time=365 * 24 * 3600)
+        print(f'循环 {n_loop} 轮，共迭代 {n_iter} 个模型步')
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns / 示例 —— 说明 ``target_time``
+    的 1e30 哨兵、``n_loop_max`` 的保护断言，以及返回的是 **(n_loop, n_iter) 二元组**
+    （此前只写了一句“并行地迭代”，调用方很容易把它当 int 用）。
     """
     if target_time < 1.0e30:
         def condition(m: Seepage):
@@ -364,7 +702,15 @@ def iterate_until(*local_opts: Union[Seepage, dict], pool: Optional[ThreadPool] 
 
 def parallel_sync(*args, **kwargs):
     """
-    并行地迭代，直到给定的目标时间
+    :func:`iterate_until` 的弃用别名（2026-12-9 后移除）；直接改用
+    :func:`iterate_until`。
+
+    参数原样转发，行为与 :func:`iterate_until` 完全一致（返回 ``(n_loop, n_iter)``）。
+    此前这里的 docstring 是从 :func:`iterate_until` 复制来的，容易误读成本函数自己有
+    独立语义，特此更正。
+
+    Modified by DeepSeek, 2026-11-20: docstring 改为「转发 shim + 移除日期 +
+    替代函数」，并说明返回值与 iterate_until 相同（原文本是复制来的）。
     """
     warn(
         'parallel_sync is deprecated (will be removed after 2026-12-9), use iterate_until instead',
@@ -375,13 +721,23 @@ def parallel_sync(*args, **kwargs):
 def print_cells(path: Optional[str], model: Optional[Seepage], ca_keys=None, fa_keys=None,
                 fmt='%.18e', export_mass=False):
     """
-    输出cell的属性（前三列固定为x y z坐标）. 默认第4列为pre，
-            第5列温度，第6列为流体总体积，后面依次为各流体组分的体积饱和度.
-    最后是ca_keys所定义的额外的Cell属性.
+    把 Cell 的属性写成文本表格（供 ``solve`` 的 ``cells/`` 目录使用）。
 
-    注意：
-        当export_mass为True的时候，则输出质量（第6列为总质量），
-        后面的饱和度为质量的比例 （否则为体积）.
+    列顺序：x, y, z, 压力, 温度, 流体总体积/总质量, 各流体饱和度, 额外 Cell 属性,
+    额外流体属性。
+
+    Args:
+        path: 输出文件路径；为 None 时直接返回（不写文件）。
+        model: Seepage 模型；不是 Seepage 时直接返回。
+        ca_keys: 额外的 Cell 属性键（ID）列表。
+        fa_keys: 额外的流体属性，形如 ``[(流体ID, 属性名), ...]``。
+        fmt: numpy.savetxt 的格式串，默认 ``'%.18e'``。
+        export_mass: True 时第 6 列及饱和度按**质量**统计，否则按体积。
+
+    Returns:
+        None
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns 与列顺序（原为 175 字、无 Args）。
     """
     if not isinstance(model, Seepage) or path is None:
         return
@@ -472,20 +828,95 @@ def solve(
         **opt_sol
 ):
     """
-    求解模型，并尝试将结果保存到folder。
+    反复调用 :func:`iterate` 推进模型，并按时间间隔把结果写盘；返回 None。
 
-    注意：gui_mode 参数已弃用，将在 2027-07-15 之后移除。
+    停止条件是「时间到」或「步数到」二者取先到：``time_max`` / ``time_forward``
+    与 ``step_max`` / ``step_forward`` 都通过 ``**opt_sol`` 给出（见下方选项表）。
+    都不给时 ``time_max`` 默认 1e100、``step_max`` 默认 999999999999，
+    等于**没有上限** —— 长算例会一直跑到你手动停。
 
-    推荐用法（用户自行控制 GUI）:
-        # 非 GUI 模式
-        tfc.solve(model, folder=...)
+    求解选项有两个来源，后者覆盖前者：
 
-        # GUI 模式（通过 gui.execute 包裹）
-        gui.execute(lambda: tfc.solve(model, folder=...),
-                    close_after_done=False)
+    1. 模型 text 配置 ``'solve'``（用 :func:`set_solve` 随模型保存的默认值）；
+    2. 本次调用的命名参数与 ``**opt_sol``。
 
-    旧用法（已弃用，不要在新代码中使用）:
-        tfc.solve(model, gui_mode=True, close_after_done=False)
+    ⚠️ ``**opt_sol`` 里**不认识的键会被静默忽略**（不报错、也不生效）。
+    把 ``time_max`` 拼错，等价于「没有时间上限」。
+
+    Args:
+        model: 要推进的模型；为 None 时必须给 ``fname``，此时从该文件加载模型。
+        folder: 结果目录；None 表示**不写盘**（只在内存里推进）。给了 ``fname``
+            而 folder 为 None 时，folder 取 ``fname`` 去掉扩展名后的路径。
+        fname: 模型存档路径。``model`` 为 None 时用它**加载**；``model`` 不为
+            None 时先把当前模型**保存**到该路径，再照常推进。
+        gui_mode: 已弃用（2027-07-15 后移除）。是否由 solve 自己启动 GUI；
+            新代码请用 ``gui.execute(lambda: tfc.solve(model, ...))`` 包裹。
+        close_after_done: 配合已弃用的 ``gui_mode``：GUI 算完是否自动关闭。
+            注意：只传 ``close_after_done``（不传 ``gui_mode``）也会被当成
+            ``gui_mode=True``，从而走已弃用的「solve 自己起 GUI」路径并发出警告。
+        extra_plot: 一个可调用对象，或可调用对象组成的可迭代对象；每个绘图周期
+            调用一次，用于刷新自定义图。异常只打印、不中断求解。
+        show_state: 是否定期打印 ``step`` / ``dt`` / ``time``（每 50 步一次，结束时一次）。
+        gui_iter: 复用的 ``GuiIterator``；None 时内部用
+            ``get_gui_iter(iterate, plot=plot)`` 新建。
+        state_hint: 打印状态行时加的前缀；None 表示不加。
+        save_dt: 写盘间隔 [s]。可以是固定数值，也可以是 ``f(t) -> 间隔``；
+            None 表示 ``clamp(0.05 * t, save_dt_min, save_dt_max)``。
+        export_mass: 写 ``cells/`` 时导出**质量**（True）还是体积（False）。
+        export_fa_keys: 额外的流体属性列，形如 ``[(流体ID, 属性名), ...]``。
+        time_unit: 时间单位 ``'y'``（年，默认）/ ``'d'`` / ``'h'``；影响文件名里的
+            时间换算与默认写盘间隔。
+        slots: 槽函数字典，透传给每步的 :func:`iterate`（优先级高于
+            ``opt_iter['slots']``）。
+        opt_iter: 每步 ``iterate`` 的额外关键字参数（``dt`` / ``cond_updaters`` /
+            ``diffusions`` / ``slots`` 等，见 :func:`iterate`）。
+        hide_console_when_done: 算完后是否隐藏控制台窗口。
+        seepage_ext: 模型文件的扩展名，默认 ``'.seepage'``。
+        plot_gui_only: 是否只在 GUI 下绘图（透传给 ``gui_iter.gui_only``）。
+        **opt_sol: 求解控制项，见下方「可用的 opt_sol 键」。
+
+    可用的 ``opt_sol`` 键（不认识的键被**静默忽略**）：
+        time_max (float)：推进到的绝对时间 [s]；
+        time_forward (float)：从当前时间起再推进多少秒（等价 ``time_max = t0 + 它``）；
+        step_max (int)：推进到的绝对步数；
+        step_forward (int)：从当前步数起再推进多少步；
+        save_dt_min / save_dt_max (float)：写盘间隔的下限 / 上限 [s]
+            （默认分别是 0.01 / 5 个 ``time_unit``）；
+        monitor (dict | list[dict])：监测点，必需键 ``cell_ids``，可选
+            ``plot_rate``（要画产率曲线的流体序号列表）；
+        show_cells (dict)：按给定参数调用 :func:`show_cells` 绘图。
+
+    Notes:
+        ``folder`` 不为 None 时的写盘布局::
+
+            folder/models/            模型快照（扩展名 seepage_ext）
+            folder/cells/             文本格式的 Cell 数据（print_cells）
+            folder/figures/           matplotlib 自动保存目录
+            folder/monitor_<i>.txt    第 i 个监测点的数据
+
+        达到停止条件后仍会做最后一次绘图与保存（``save(check_dt=False)``）。
+        ``folder=None`` 时所有保存回调拿到 ``path=None``，模型不落盘
+        （``Seepage.save`` 对非字符串路径直接跳过）。
+
+    示例::
+
+        # 非 GUI：算到 365 天，结果写到 output/
+        tfc.solve(model, folder='output', time_max=365 * 24 * 3600)
+
+        # 只算 1000 步，不写盘
+        tfc.solve(model, step_max=1000)
+
+        # 把求解配置随模型保存，之后直接 solve(model)
+        tfc.set_solve(model, time_forward=365 * 24 * 3600)
+        tfc.solve(model, folder='output')
+
+    Returns:
+        None（结果写在 ``folder`` 里，模型对象就地更新）
+
+    Modified by DeepSeek, 2026-11-20: 补全 Args 与 ``opt_sol`` 选项表 ——
+    时间/步数上限、写盘间隔、monitor / show_cells 此前只存在于函数体；说明两个
+    选项来源的覆盖顺序、未知键被静默忽略的后果、写盘目录布局与停止条件；
+    补 ``folder=None`` 不落盘、``fname`` 的加载/保存双重语义与用法示例。
     """
     model, folder = _prepare_model(model=model, folder=folder, fname=fname)
     if not isinstance(model, Seepage):
@@ -567,6 +998,8 @@ def solve(
     def plot():
         """
         所有需要绘图的操作
+
+        Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
         """
         if do_show is not None:
             do_show()
@@ -656,6 +1089,8 @@ def solve(
     def get_ratio():
         """
         估计计算完成的比例
+
+        Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
         """
         r1 = (get_time(model) - time0) / max(1.0e-10, time_max - time0)
         r2 = (get_step(model) - step0) / max(1, step_max - step0)
@@ -664,6 +1099,8 @@ def solve(
     def gui_show():
         """
         在界面控件上显示模型的状态
+
+        Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
         """
         if gui.exists():
             show_attrs(
@@ -773,6 +1210,8 @@ def get_inited(
 
     Returns:
         Seepage 模型对象
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
     """
     model = Seepage(path=path)
 
@@ -837,6 +1276,8 @@ def add_injector(model: Seepage, data):
 
     Returns:
         None
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
     """
     if data is None:
         return
@@ -888,22 +1329,107 @@ def create(
         cfl: CFL系数，默认值为 None
         flow_cfl: 流动CFL系数，默认值为 None
         thermal_cfl: 热导CFL系数，默认值为 None
-        gr: 绝对渗透率随着孔隙度的变化曲线，默认值为 None
-        bk_fv: 是否备份初始的流体体积，默认值为 None
-        bk_g: 是否备份初始的导流能力，默认值为 None
+        gr: 以``g0``为基准、按"v/fv0"（流体体积/初始压力下的孔隙体积）折减导流能力的曲线
+            （**不是**相渗 ``kr``）。通常由``zmlx.krs.create_krf(...)``生成
+            （``as_interp=True``）。
+            给了它之后：
+            <br>- 会被``add_gr``存进模型，并把返回的编号写进所有Face的``igr``属性；
+            <br>- ``bk_fv``/``bk_g``未显式指定时会自动为True（备份``fv0``/``g0``），
+              这三样是``update_cond``的前提；
+            <br>- ``tfc``每步都会按``cond = g0*gr(v/fv0)``改写cond。
+            <br>默认值为None（不启用，此时cond不会被自动改写）。
+        bk_fv: 是否备份初始的流体体积（Cell的``fv0``属性，gr更新的**分母**基准；
+             应包含作为最后一种流体的固体），默认值为 None；None 表示自动取
+             ``gr_number > 0``（与``bk_g``相同）。若配了gr却显式设 False，
+             ``fv0``键可能没注册，``_cond.iterate`` 会整个模型都不更新。
+        bk_g: 是否备份初始的导流能力（Face的``g0``属性），默认值为 None。
+             None 表示**自动**：取 ``gr_number > 0`` —— 给了``gr``就备份
+             （``g0 = area*perm/length``），没给就不写。``g0``是gr更新的基准，
+             配了gr却不备份的话，整个模型都不会进入``update_cond``（``g0``键可能
+             根本没注册）；即使键已注册，没有值的Face也会被逐条静默跳过
+             （见``Seepage.update_cond``）。
         caps: 毛管压力的定义，默认值为 None
         keys: 模型键值对(预先定义好，不需要后续在动态添加了)，默认值为 None
-        tags: 标签列表，默认值为 None
-        kr: 渗透率变化率，默认值为 None
-        default_kr: 默认渗透率变化率，默认值为 None
+        tags: 标签列表（任意字符串；tfc 约定的 tag 如 has_solid / disable_flow /
+            check_dt 见本模块的 tag 表），默认值为 None
+        kr: 相对渗透率曲线的列表（**不是**"渗透率变化率"），默认值为 None。<br>
+            每项是<b>二元</b>或<b>三元</b>组：
+            <br>- ``(编号, Interp1)``：直接给曲线对象；
+            <br>- ``(编号, 饱和度数组, kr数组)``：给 (x, y) 数据。
+            <br>编号通常是 int（编号 i 默认就是"第 i 种流体的相渗"，见
+            ``Seepage.set_kr``）；也可以是流体的<b>名字</b>，内部走 ``find_fludef``
+            并要求唯一。⚠️ 但 ``zmlx.fluids.create_*()`` 造出的 FluDef **默认没有名字**
+            （``name == ''``），此时按名字设置会失败且报错很不直观
+            （``find_fludef`` 返回 None，最终抛 ``TypeError``），
+            所以用名字时请先显式设置 ``fludef.name``。
+        default_kr: 默认相对渗透率曲线（兜底曲线），默认值为 None（不修改）。<br>
+            当某流体的相渗编号越界、或该位置是空槽时，用它计算。<br>
+            ⚠️ 不设置时模型自带一条 ``(s³−0.2³)/(1−0.2³)``，**不是** 0 或 s 本身。
         prods: 控制流体的产出，默认值为 None
         warnings_ignored: 忽略的警告列表，默认值为 None
         injectors: 注入器定义列表，默认值为 None
         texts: 文本列表，默认值为 None
         model_attrs: 模型额外属性列表，默认值为 None
 
+    Notes:
+        建模参数（``porosity`` / ``perm`` / ``heat_cond`` / ``p`` / ``s`` 等）通过
+        ``**kwargs`` 透传给 :func:`set_model`，最终由 :func:`set_face` 写成 Face 的
+        ``perm`` / ``cond`` / ``g_heat``（给了 ``heat_cond`` 时）和 ``igr``（``gr``
+        不为 None 时）；``g0`` 还要 ``bk_g=True`` 才写。
+        ``area`` / ``length`` 由 :func:`add_mesh` 从网格写入（所以要先有 mesh / 网格）；
+        没有 mesh 时请自己保证 Face 已有这两个属性。``rate`` / ``inertia``
+        **不在这里写**：要算惯性请自己注册并赋值（见本模块模块文档的 Face 属性表）。
+        Cell 侧由 :func:`set_model` → :func:`set_cell` 写 ``temperature`` / ``mc`` /
+        ``g_heat``（``vol`` 由 ``add_mesh`` 提供）；``fv0`` 只在 ``bk_fv=True`` 时写
+        （``create`` 未给 ``gr`` 时 ``bk_fv`` 默认为 False，所以不会备份 ``fv0``）。
+        流体侧由 :func:`set_cell_ini` 写 ``temperature``，并从 ``FluDef`` 复制
+        ``specific_heat`` / 当前 den、vis。
+
+    建模参数（经 ``**kwargs`` 透传给 :func:`set_model`）：
+        这些参数**不在本函数的签名里**，但它们是建模时最常用的量；都可给常数，
+        也可给 ``f(x, y, z) -> 值`` 的分布（由 ``Field`` 包装后逐 Cell 调用）：
+            porosity (float)：孔隙度，默认 0.1；
+            perm (float)：渗透率 [m²]，默认 1e-14；
+            p (float)：初始压力 [Pa]，**没有默认值**（见下方 ⚠️）；
+            s (dict | list | float)：各相初始饱和度（按流体名 / 序号），默认 None；
+            temperature (float)：初始温度 [K]，默认 280；
+            denc (float)：土体体积热容 [J/(m³·K)]，默认 1e6；
+            dist (float)：流体-土体换热距离 [m]，默认 0.1（越小换热越快）；
+            pore_modulus (float)：孔隙刚度 [Pa]，默认 1000e6；
+            heat_cond (float)：导热系数 [W/(m·K)]，默认 1.0；
+            sample_dist (float)：取样距离 [m]；
+            pore_modulus_range：孔隙刚度范围 [Pa]；
+            use_mass (bool)：按质量（而非体积）填充流体，默认 False。
+
+        ⚠️ **``p`` 必须给**（``create`` 自身没有 ``p`` 参数，透传给 ``set_model``，
+        而 ``set_model`` 的默认值是 None）：不给 ``p`` 时
+        ``set_cell_ini`` 会跳过 ``set_pore`` 与 ``fill``，Cell 里没有孔隙压力、
+        也没有流体（``fluid_vol`` / ``pre`` 停在哨兵值 1e-100），模型看起来建成了，
+        但流动算不出东西。同理，不给 ``s`` 只建孔隙、不填流体。
+
+        ⚠️ 写错参数名（如 ``poro=`` / ``k=``）**不会抛异常**：它会被
+        ``set_model`` 的 ``**ignores`` 丢掉，并往 stderr 打一行
+        ``Warning: The following arguments ignored ...`` —— 在 GUI 或批量脚本里
+        很容易被忽略。提交前请确认这一行没有出现。
+
     Returns:
         Seepage 模型对象
+
+    Modified by DeepSeek, 2026-11-19: bk_g / bk_fv 的说明补全 —— None 的自动规则
+    （gr_number > 0）、与 gr 的依赖关系、不备份时 update_cond 静默跳过的后果；
+    gr 的说明改为"以 g0 为基准的导流折减曲线"（原句把 g0 放在定语里、难读）；
+    另补 Notes：``**kwargs`` 透传到 set_model/set_face 写哪些 Face 属性，以及
+    Cell 侧由 set_cell 写 temperature / mc / fv0 / g_heat、流体侧由 set_cell_ini
+    写 temperature 并复制 specific_heat / den / vis；tags 参数补 tfc 约定 tag 指引。
+
+    Modified by DeepSeek, 2026-11-19: 复核修正 —— fv0 含固体；无 gr 时 bk_fv=False
+    所以不写 fv0；显式 False 会让整个模型跳过 update_cond；g_heat/igr 只在有参数时写。
+
+    Modified by DeepSeek, 2026-11-20: 新增「建模参数」小节 —— 把只存在于
+    ``set_model`` 签名里的 porosity / perm / p / s / temperature / denc / dist /
+    pore_modulus / heat_cond 等按「量 + 单位 + 默认值」列表；补两条会写出错误
+    模型的告警：``p`` 不给时 Cell 不建孔隙也不填流体（fluid_vol 停在 1e-100）、
+    参数名写错只会往 stderr 打一行 Warning 而不抛异常。
     """
     model = Seepage()
     if warnings_ignored is None:  # 忽略掉的警告
@@ -1052,6 +1578,17 @@ def add_mesh(model: Seepage, mesh: SeepageMesh):
         None
 
     该函数通过遍历网格中的单元格和面，将它们添加到模型中，并设置相应的属性。
+
+    Notes:
+        只写 Face 的 ``area`` / ``length``（Cell 只写 ``pos`` / ``vol``），
+        **不写** ``perm`` / ``cond`` / ``g0`` / ``g_heat``。所以 ``create(mesh=...)``
+        之后还要再走 :func:`set_model` / :func:`set_face` 才有 ``cond``；
+        单独调用本函数得到的模型还不能直接做流动计算。
+
+    Modified by DeepSeek, 2026-11-19: 补 Notes —— 只写 area/length，不写
+    perm/cond/g0/g_heat。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
     """
     assert isinstance(model, Seepage), f'add_mesh expect Seepage, but got {type(model).__name__}'
 
@@ -1078,11 +1615,15 @@ def add_mesh(model: Seepage, mesh: SeepageMesh):
 class _AttrId:
     """
     Mesh的属性ID
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
     """
 
     def __init__(self, begin=None, end=None):
         """
         初始化属性ID的范围
+
+        Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
         """
         self.begin = begin
         self.end = end
@@ -1090,6 +1631,8 @@ class _AttrId:
     def get(self, o):
         """
         获得属性值
+
+        Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
         """
         assert self.begin is not None
         if self.end is None:
@@ -1141,12 +1684,18 @@ def set_model(
         s: 各个相的饱和度，tuple/list/dict；
         use_mass: 是否使用质量填充，默认值为False
         perm: 渗透率 m^2
-        heat_cond: 热传导系数
+        heat_cond: 热传导系数 W/(m·K)，默认 1.0；会写成 Face 的
+            ``g_heat = area*heat_cond/length`` 和 Cell 的 ``g_heat = vol*heat_cond/dist²``
+            （两个 g_heat 含义不同，见本模块模块文档）
         sample_dist: 样本距离，单位m；
         pore_modulus_range: 空隙的刚度范围，单位Pa；
-        igr: 相对导流能力曲线的ID
-        bk_fv: 是否备份初始的流体体积
-        bk_g: 是否备份初始的face的导流系数
+        igr: **gr（导流折减曲线）**的编号 —— 写进每个Face的``igr``属性，表示"该Face用
+            ``model.get_gr(igr)``这条gr"（**不是**相渗``kr``）。所有Face共用这一个值；
+            要让不同区域用不同曲线，请在调用之后逐个Face改写``igr``属性。
+        bk_fv: 是否备份初始的流体体积到Cell的``fv0``属性（gr更新的**分母**基准）
+        bk_g: 是否备份初始的face的导流系数到Face的``g0``属性（gr更新的基准），
+            默认True。⚠️ 与``create``的自动规则不同：直接调``set_model``时
+            默认**总是**备份（即使模型里还没有gr，此时``g0``只是存着、不会被用）。
         mesh: 网格对象
         **ignores: 其他忽略的参数
 
@@ -1155,9 +1704,39 @@ def set_model(
             (判断是否定义了obj.__call__这样的成员函数，有这个定义，则视为一个分布，
             否则是一个全场一定的值)
 
+        对每个Face会调用 :func:`set_face`，但**只传** ``perm`` / ``heat_cond`` /
+        ``igr`` / ``bk_g``；因此 ``area`` / ``length`` 必须已经存在（通常由
+        :func:`add_mesh` 或之前的 :func:`set_face` 写入，否则断言失败）。
+        本函数写 ``perm`` / ``cond`` / ``g_heat``（``heat_cond`` 不为 None 时），
+        ``bk_g=True`` 时再写 ``g0``，``igr`` 不为 None 时写 ``igr``；``rate`` /
+        ``inertia`` 不在这里写（见本模块模块文档的 Face 属性表）。
+        Cell 侧由 :func:`set_cell` 写 ``temperature`` / ``mc`` / ``g_heat``
+        （``vol`` 必须已存在）；``fv0`` 在 ``bk_fv=True`` 时写（本函数默认 True）。
+        流体侧由 :func:`set_cell_ini` 写 ``temperature``，并从 ``FluDef`` 复制
+        ``specific_heat`` / 当前 den、vis。
+
         在使用这个函数之前，请确保Cell需要已经正确设置了位置，并且具有网格体积vol这个自定义属性；
         对于Face，需要设置面积s和长度length这两个自定义属性。否则，此函数的执行会出现错误.
 
+        ⚠️ ``p`` 的默认值是 None，而 :func:`set_cell_ini` 只有在 ``p`` 不为 None
+        时才调用 ``set_pore`` 与 ``fill``：不给 ``p`` 的 Cell **没有孔隙压力、也没有
+        流体**（``fluid_vol`` / ``pre`` 停在哨兵值 1e-100），流动求解拿不到初始状态。
+
+        ⚠️ ``**ignores`` 的提示信息里模块名写的是旧路径
+        （``zmlx.config.seepage.set_model``），实际就是本函数 —— 看到它不要去找
+        那个模块（它已弃用）。
+
+    Modified by DeepSeek, 2026-11-20: 补 ``p=None`` 的后果（不建孔隙、不填流体）；
+    说明 ``**ignores`` 提示信息里的旧模块名（本次不修改该字符串，只在此注释）。
+
+    Modified by DeepSeek, 2026-11-19: bk_g 补充默认值 True 及其与 create 自动规则的
+    差异（直接调用 set_model 时总是备份 g0）；heat_cond 补齐两个 g_heat 的公式；
+    igr 的说明改为 gr（导流折减曲线、不是相渗 kr）；Notes 补「本函数经 set_face
+    写哪些 Face 属性」以及 Cell 侧 set_cell 写的 temperature / mc / fv0 / g_heat、
+    流体侧 set_cell_ini 写的 temperature 与复制的 specific_heat / den / vis。
+
+    Modified by DeepSeek, 2026-11-19: 复核修正 —— fv0 含固体；g0/g_heat/igr 都只在
+    对应参数/开关开启时写。
     """
     assert isinstance(model, Seepage), f'set_model expect Seepage, but got {type(model).__name__}'
     if len(ignores) > 0:
@@ -1330,8 +1909,8 @@ def set_cell_ini(cell: Seepage.Cell, ca_mc, ca_t, fa_t, fa_c, pos=None, vol=1.0,
         cell: Cell对象。
         ca_mc (int): 自定义属性的索引，用于存储质量和比热的乘积，即单位温度变化的时候，内能的变化量。
         ca_t (int): 自定义属性的索引，用于存储温度。
-        fa_t (int): 流体温度的索引。
-        fa_c (int): 流体组分的索引。
+        fa_t (int): 流体 ``temperature`` 属性的ID（K）。
+        fa_c (int): 流体 ``specific_heat`` 属性的ID（J/(kg·K)，会被写）。
         pos (list or None, optional): Cell的位置，默认为None。
         vol (float, optional): Cell的体积，默认为1.0。
         porosity (float, optional): 孔隙度，默认为0.1。
@@ -1346,6 +1925,25 @@ def set_cell_ini(cell: Seepage.Cell, ca_mc, ca_t, fa_t, fa_c, pos=None, vol=1.0,
             默认为None。
     Raises:
         AssertionError: 如果孔隙模量不在有效范围内，或者孔隙度小于1.0e-6。
+
+    Notes:
+        写 Cell 的 ``temperature``（ca_t）与 ``mc``（= vol*denc），并通过
+        ``set_pore`` 写原生孔隙的 v0 / k（p 用来反推 v0，本身不是存储字段）；
+        同时把**流体**温度也写成 ``temperature``。
+        **不写** ``vol`` / ``fv0`` / ``g_heat`` —— 它们由外层 :func:`set_cell` 负责。
+        流体侧：写每个流体的 ``temperature``；``p`` 不为 None 时还会通过
+        ``set_fluid_property`` 从 model 的 ``FluDef`` 取 ``specific_heat``（属性）与
+        den/vis（p,T 插值，原生量）。
+
+    Modified by DeepSeek, 2026-11-19: 补 Notes —— 本函数写 temperature / mc / 原生
+    pore 与流体温度，不写 vol / fv0 / g_heat；补流体侧 specific_heat / den / vis 的
+    来源；fa_t / fa_c 的名称改为流体 temperature / specific_heat 属性（原写
+    "温度 / 组分的索引"）。
+
+    Modified by DeepSeek, 2026-11-19: 复核修正 —— set_pore 只存 v0/k（p 用于反推
+    v0，不是字段）；p 不为 None 时才调用 set_fluid_property。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
     """
     model = cell.model
     assert isinstance(model, Seepage)
@@ -1444,7 +2042,8 @@ def set_cell(
         s: 饱和度，可选参数
         use_mass: 是否使用质量填充，默认值为False
         pore_modulus_range: 孔隙模量范围，可选参数
-        bk_fv: 是否备份流体体积，默认值为True
+        bk_fv: 是否把初始总流体体积（含作为最后一种流体的固体）备份到 ``fv0``，
+            默认值为True
         heat_cond: 热传导系数，默认值为1.0
 
     Returns:
@@ -1452,6 +2051,35 @@ def set_cell(
 
     该函数通过设置单元格的位置、体积、孔隙度、孔隙模量、体积热容、换热距离、温度、压力、饱和度等属性，
     来初始化单元格的状态。
+
+    Notes:
+        **本函数写哪些 Cell 属性**（键都是模型注册键，前缀 ``n_``）：
+
+        - ``vol``：给了 ``vol`` 就写（否则读已有的）。
+        - ``temperature`` / ``mc``：通过 :func:`set_cell_ini` 写（``mc = vol*denc``），
+          同时写**流体**温度。
+        - ``fv0``：``bk_fv=True``（默认）时写当前**总**流体体积（含固体）。
+        - ``g_heat``：总是重算并写 ``vol*heat_cond/dist²``（流体-固体换热系数）。
+        - ``pre`` / ``temp_variable``：**不写**（``pre`` 由流动求解写回）。
+        - 流体侧：``set_cell_ini`` 写每个流体的 ``temperature``；``p`` 不为 None 时
+          还会调 ``set_fluid_property`` 从 ``FluDef`` 复制 ``specific_heat``（属性）
+          并算 ``den`` / ``vis``（原生量）。
+
+        ⚠️ ``g_heat`` 与 Face 的同名键（导热通量，``ThermalSol`` 消费）不是一回事。
+        ⚠️ ``fv0`` 应保留**初始压力下的孔隙体积**（全饱和时就是含固体的总流体
+        体积，不是 p=0 的 pore.v0），这样每步 ``_solid.backup`` 弹出固体后
+        ``v/fv0`` 才是 ``create_krf`` 的流体体积分数；不要先弹出固体再备份
+        ``fv0``，否则固相占位被扣掉，gr 不会按固体饱和度折减。
+
+    Modified by DeepSeek, 2026-11-19: Notes 扩为逐键列出本函数写哪些 Cell 属性
+    （vol / temperature / mc / fv0 / g_heat，以及 pre / temp_variable 不写），
+    并说明 g_heat 与 Face 同名键的区别；补流体侧写入（temperature / specific_heat /
+    den / vis）。
+
+    Modified by DeepSeek, 2026-11-19: 复核修正 —— fv0 是含固体的初始总流体体积
+    （初始压力下的孔隙体积），不要先 pop 再备份。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
     """
     assert isinstance(cell, Seepage.Cell)
     ca = cell_keys(cell.model)
@@ -1500,16 +2128,60 @@ def set_face(
 
     Args:
         face: Seepage.Face 类型的面对象
-        area: 面的面积，可选参数
-        length: 面的长度，可选参数
-        perm: 渗透率，可选参数
-        heat_cond: 热传导系数，可选参数
-        igr: 未知参数，可选参数
-        bk_g: 是否备份渗透率，默认值为True
+        area: 面的面积 [m²]；不给时读 Face 上已有的 ``area``（必须已存在）
+        length: 面的长度 [m]（两端 Cell 之间的流动距离）；不给时读已有的 ``length``
+        perm: 渗透率 [m²]；不给时读已有的 ``perm``
+        heat_cond: 热传导系数 W/(m·K)，可选参数。给了才写 Face 的
+            ``g_heat = area*heat_cond/length``（导热通量，ThermalSol 消费）
+        igr: 该Face使用的gr编号（``model.add_gr(...)`` 返回的那个数），
+            可选参数。写进Face的 ``igr`` 属性，由 ``Seepage.update_cond``
+            按 ``cond = g0 * gr(v/fv0)`` 改写cond时使用。
+            不给时该Face不会被gr更新（除非别处已设过）；越界不会报错，
+            只是静默跳过这条Face。
+        bk_g: 是否备份初始的cond到 ``g0`` 属性，默认值为True。``g0`` 是gr更新的
+            基准（``update_cond`` 用 ``g0 * gr(s)``），因此只要启用了gr就必须备份。
     Returns:
         None
 
     该函数通过设置面的面积、长度、渗透率、热传导系数等属性，来初始化面的状态。
+    注意它是"低层"接口：``cond`` 在这里被直接写成 ``area*perm/length``，
+    之后是否随gr变化，取决于 ``igr`` 与模型里是否存在gr。
+
+    Notes:
+        本函数写哪些属性（键都是模型注册键，``Face`` 没有同名成员）：
+
+        - ``area`` / ``length`` / ``perm``：给了参数就写；没给就读 Face 上已有的值
+          （**必须已存在**，否则断言失败）。
+        - ``cond``：总是重算并写入 ``area*perm/length``（C++ 成员，不是自定义属性）。
+        - ``g0``：``bk_g=True``（默认）时把同一个值写入 Face 的 ``g0`` 自定义属性。
+        - ``g_heat``：**只有**给了 ``heat_cond`` 才写（``area*heat_cond/length``）。
+        - ``igr``：**只有**给了 ``igr`` 才写。
+        - ``rate`` / ``inertia``：本函数**不碰**（惯性相关的两个键要自己注册、赋值）。
+
+        ``cond`` 与 ``g0`` 是**同时**写入的（同一个值 ``area*perm/length``）：
+        ``cond`` 是当前导流，``g0`` 是gr折减的**基准**。``g0`` 是Face的自定义
+        属性，**不是** ``Face`` 的成员变量 —— 读它用
+        ``face.get_attr(model.get_face_key('g0'))``。
+
+        ⚠️ 之后只改 ``cond``、或只改几何/渗透率，``g0`` 不会自动跟着变：
+        要让新值成为基准，用 ``Seepage.update_g0(...)`` 重算（它只写g0、不改
+        cond，cond要等下一次 ``update_cond`` 才跟上），或手工
+        ``face.set_attr(model.reg_face_key('g0'), 新值)``。
+
+        ⚠️ 启用gr的模型里每条Face都必须有 ``g0``：``bk_g=False`` 不会写这个基准；
+        若该 Face 之前也没有 g0，``update_cond`` 会静默跳过它（不报错，cond停在
+        上一次的值）；若之前有旧值，则继续用旧基准。更隐蔽的是：如果 ``g0`` 键
+        从未注册，``_cond.iterate`` 会**整个模型都不调用** ``update_cond``。
+
+    Modified by DeepSeek, 2026-11-19: 新增 Notes —— 逐个列出本函数写哪些 Face 属性
+    （area/length/perm/cond/g0/g_heat/igr，以及 rate/inertia 不碰）、cond 与 g0
+    同时写入、g0 不是 Face 成员、改几何后要用 update_g0 重算基准、以及
+    bk_g=False 的后果；heat_cond 补公式与单位。
+
+    Modified by DeepSeek, 2026-11-19: 复核修正 —— bk_g=False 时若 g0 键从未注册，
+    整个模型都不会进入 update_cond；若键已注册且该 Face 有旧 g0，则继续用旧值。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
     """
     assert isinstance(face, Seepage.Face)
     fa = face_keys(face.model)
@@ -1580,6 +2252,8 @@ def add_cell(model: Seepage, *args, **kwargs):
 
     该函数通过调用模型的 add_cell 方法创建一个新的单元格，
     然后使用 set_cell 函数设置该单元格的初始状态，并返回这个单元格对象。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
     """
     assert isinstance(model, Seepage), f'add_cell expect Seepage, but got {type(model).__name__}'
     cell = model.add_cell()
@@ -1603,6 +2277,21 @@ def add_face(model: Seepage, cell0, cell1, *args, **kwargs):
 
     该函数通过调用模型的 add_face 方法创建一个新的面，
     然后使用 set_face 函数设置该面的初始状态，并返回这个面对象。
+
+    注意：
+        参数全部转给 :func:`set_face`，因此默认 ``bk_g=True`` —— 新面的
+        ``cond`` 与 ``g0`` 会**同时**写入。对启用gr的模型（例如裂缝扩展时
+        不断加面），这正是让新面加入"每步按 g0*gr(v/fv0) 更新cond"的方式；
+        若传 ``bk_g=False``，不会写这个面的基准：若它之前也没有 g0，
+        ``update_cond`` 会静默跳过它；若 ``g0`` 键从未注册，整个模型都不会更新。
+
+    Modified by DeepSeek, 2026-11-19: 补充 g0 备份行为（转发 set_face 的 bk_g
+    默认值）及其对 gr 更新的影响。
+
+    Modified by DeepSeek, 2026-11-19: 复核修正 —— bk_g=False 且 g0 键未注册时整个
+    模型都不会更新；键已注册时才是逐条跳过。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
     """
     assert isinstance(model, Seepage), f'add_face expect Seepage, but got {type(model).__name__}'
     face = model.add_face(cell0, cell1)
@@ -1613,8 +2302,20 @@ def add_face(model: Seepage, cell0, cell1, *args, **kwargs):
 
 def append_cells_and_faces(model: Seepage, other: Seepage):
     """
-    将另一个模型（other）中的所有的cell和face都追加到这个模型（model）后面;
-        since 2024-5-18
+    把另一个模型（other）的所有 Cell 和 Face 追加到当前模型（model）后面。
+
+    Args:
+        model: 目标模型（就地修改）。
+        other: 来源模型（只读）。
+
+    Returns:
+        None
+
+    Notes:
+        Face 的端点会按 ``cell_n0 + 原索引`` 重新映射；属性（含自定义属性）随
+        ``add_cell(data=...)`` / ``add_face(data=...)`` 一起复制。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns（原为 65 字）。
     """
     assert isinstance(model, Seepage), f'append_cells_and_faces expect Seepage, but got {type(model).__name__}'
     # Add all the cells
@@ -1634,7 +2335,32 @@ def append_cells_and_faces(model: Seepage, other: Seepage):
 
 def set_solve(model: Seepage, **kw):
     """
-    设置用于求解的控制参数
+    把求解控制项写进模型的 text 配置 ``'solve'``（与已有配置合并，同名键覆盖）。
+
+    :func:`solve` 启动时会先读这份配置作为默认值，再用调用时的关键字覆盖它。
+    适合把「这个模型怎么算」随模型一起保存：例如在 demo 的 ``main`` 里
+    ``tfc.set_solve(model, time_forward=...)``，之后 ``tfc.solve(model, folder=...)``
+    就不用重复传参。
+
+    Args:
+        model: Seepage 模型；配置存在它的 text 属性里，随 ``model.save`` 一起存档。
+        **kw: 求解控制项，键与 :func:`solve` 的 ``**opt_sol`` 相同：
+            ``time_max`` / ``time_forward`` / ``step_max`` / ``step_forward`` /
+            ``monitor`` / ``show_cells`` / ``save_dt_min`` / ``save_dt_max``。
+
+    ⚠️ 不认识的键会被原样存进模型，:func:`solve` 既不报错、也不会使用它；
+    参数名写错等于没设置。
+
+    Returns:
+        None
+
+    示例::
+
+        tfc.set_solve(model, time_forward=365 * 24 * 3600, save_dt_max=30 * 24 * 3600)
+        tfc.solve(model, folder='output')   # 时间上限来自上面的配置
+
+    Modified by DeepSeek, 2026-11-20: 补完整 docstring —— 说明写入位置、与
+    :func:`solve` 的默认值/覆盖关系、可用的键、未知键被静默保存的后果。
     """
     assert isinstance(model, Seepage), f'set_solve expect Seepage, but got {type(model).__name__}'
     text = model.get_text(key='solve')

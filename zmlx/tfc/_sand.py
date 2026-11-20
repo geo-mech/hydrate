@@ -1,9 +1,18 @@
 """
+砂运移（**实验性**）。
+
+:func:`add_setting` 登记一对「沉降砂 / 流动砂」；每步 :func:`iterate` 先看 ``slots`` 里
+有没有 ``update_sand`` 自定义实现，没有就退回 :func:`iterate_1`：算 Face 剪切力、归到
+Cell、再用 Cell 上存的曲线求目标浓度，最后由 ``model.update_sand`` 搬运体积。
+⚠️ 内置实现的梯度计算有已知误差。
+
 用于模拟砂的沉降及脱离（测试中）。
 
 存在已知问题，即梯度的计算不准确。造成无法很好地计算砂子的脱离
 
 Modified by Claude, 2026-08-12
+
+Modified by DeepSeek, 2026-11-20: 补模块文档 —— 作用、在 iterate 里的位置/调用时机、关键约定。
 """
 
 
@@ -18,6 +27,15 @@ def get_face_pressure_gradient(model: Seepage, fluid=None):
     """
     计算各个face的位置流体压力的梯度，并作为一个numpy的数组返回。
     如果给定了流体，则会排除掉流体的静水压力，从而获得能够驱动流体流动的压力梯度
+
+    Args:
+        model: Seepage 模型。
+        fluid: 可选；给定流体时会扣掉它的静水压力。
+
+    Returns:
+        numpy 数组（长度 = face_number）
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
     """
     assert isinstance(model, Seepage), f'get_face_pressure_gradient expect Seepage, but got {type(model).__name__}'
     result = model.get_face_gradient(ca=const_f64_ptr(as_numpy(model).cells.pre))
@@ -31,7 +49,15 @@ def get_face_pressure_gradient(model: Seepage, fluid=None):
 
 def get_settings(model: Seepage):
     """
-    读取设置
+    读取模型 text 里 ``'sand_settings'`` 的砂运移设置。
+
+    Args:
+        model: Seepage 模型。
+
+    Returns:
+        list[dict]: 设置列表；没有时返回空 list
+
+    Modified by DeepSeek, 2026-11-20: 补存储键与返回值（原为占位说明）。
     """
     assert isinstance(model, Seepage), f'get_settings expect Seepage, but got {type(model).__name__}'
     return get_configs(model, text_key=text_key)
@@ -39,7 +65,13 @@ def get_settings(model: Seepage):
 
 def set_settings(model: Seepage, data):
     """
-    写入设置
+    把砂运移设置整体写回模型 text 的 ``'sand_settings'``。
+
+    Args:
+        model: Seepage 模型。
+        data: dict 组成的 list（与 :func:`get_settings` 的返回同构）。
+
+    Modified by DeepSeek, 2026-11-20: 补存储键与参数（原为占位说明）。
     """
     assert isinstance(model, Seepage), f'set_settings expect Seepage, but got {type(model).__name__}'
     return put_configs(model, data=data, text_key=text_key)
@@ -49,7 +81,31 @@ def add_setting(
         model: Seepage, *, sol_sand, flu_sand, ca_i0, ca_i1,
         use_average=False):
     """
-    添加设置
+    添加一条砂运移设置（实验性）。
+
+    每步先算 Face 处的剪切力，再用 Cell 上存的曲线（剪切力 → 流动砂浓度）
+    求目标浓度，最后由 ``model.update_sand`` 在「流动的砂」与「沉降的砂」之间
+    搬运体积。
+
+    Args:
+        model: Seepage 模型。
+        sol_sand: 沉降的砂（FluDef 对象或名字）。
+        flu_sand: 流动的砂的流体列表，长度 >= 2（第一个用于算压力梯度）。
+        ca_i0: Cell 属性 ID（或键名），存第一条曲线的编号。
+        ca_i1: Cell 属性 ID（或键名），存第二条曲线的编号。
+        use_average: 由 Face 剪切力归到 Cell 时取平均值（True）还是最大值（False）。
+            默认 False。
+
+    Returns:
+        None（设置存在模型 text 的 ``'sand_settings'`` 里）
+
+    Notes:
+        :func:`iterate` 会先看 ``slots`` 里有没有 ``update_sand``，有就优先用它；
+        否则退回内置的 ``iterate_1``（其梯度计算仍有已知误差）。
+
+    Modified by DeepSeek, 2026-11-20: 补完整 docstring —— 参数含义、``ca_i0`` /
+    ``ca_i1`` 是「曲线编号」的存储键而不是体积分数、slots 优先的调用规则
+    （原为 4 字占位说明）。
     """
     assert isinstance(model, Seepage), f'add_setting expect Seepage, but got {type(model).__name__}'
     return add_config(
@@ -61,7 +117,17 @@ def add_setting(
 
 def get_gradient(model: Seepage, fluid=None, use_average=False):
     """
-    计算Face位置的剪切应力
+    由 Face 的剪切力归到 Cell：``use_average=True`` 取相邻 Face 的平均，否则取最大。
+
+    Args:
+        model: Seepage 模型。
+        fluid: 参与计算的流体（传给压力梯度）。
+        use_average: True 取平均、False 取最大。
+
+    Returns:
+        numpy 数组（长度 = cell_number）
+
+    Modified by DeepSeek, 2026-11-20: 补参数与返回（原为 13 字）。
     """
     assert isinstance(model, Seepage), f'get_gradient expect Seepage, but got {type(model).__name__}'
     assert np is not None
@@ -77,7 +143,15 @@ def get_gradient(model: Seepage, fluid=None, use_average=False):
 
 def iterate_1(model: Seepage):
     """
-    更新砂
+    按设置逐条更新砂（内部调用 ``model.update_sand``），不检查 slots。
+
+
+    Args:
+        model: Seepage 模型。
+
+    Returns:
+        None
+    Modified by DeepSeek, 2026-11-20: 补说明（原为 3 字）。
     """
     assert isinstance(model, Seepage), f'iterate_1 expect Seepage, but got {type(model).__name__}'
     for item in get_settings(model):

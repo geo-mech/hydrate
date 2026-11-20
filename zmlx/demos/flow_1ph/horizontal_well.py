@@ -1,9 +1,5 @@
 # ** desc = '水平井案例：y=0 平面内 x=-5~5, z=0 的水平井段通过多个 Face 连接到 y=10 的大体积井单元；每个面用 thermal 等效面积法（井筒 πd·Δx 与网格面 Δx·Δz 合成），演示扁平压力场/泄油区；储层地质力学，教学，第二讲'
 # ** highlight = '#4575b4'
-# ** has_option = True
-# ** caption = '水平井模型：扁平压力场与泄油区'
-# ** icon = 'matplotlib'
-# ** tip = '填参数后计算：x=-5~5 的水平井段通过多个井面连到 y=10 井单元，看压力场如何沿水平段铺开'
 """水平井模型（**无热耦合**）：二维储层 + 一条平面内的水平井段.
 
 本案例由外部 ``geothermal`` 的「井截面取热」案例改写而来：几何与单相渗流
@@ -54,16 +50,12 @@ y 方向的网格面 ``s_grid = Δx·Δz``，先求线性变截面的等效面�
 
 用法
 ----
-GUI：在「帮助 → 示例」里选 ``flow_1ph/horizontal_well``，点「打开界面」改参数。
-
 命令行::
 
     python zmlx/demos/flow_1ph/horizontal_well.py
     python zmlx/demos/flow_1ph/horizontal_well.py --no-gui
 
-⚠️ 从参数界面运行时，界面会传 ``logger=None``；勾选「打印每步进度」
-（``verbose``）后 step 日志才会 ``print`` 到右侧控制台。脚本直跑默认
-``logger=print``，会正常打印。
+每步进度由 ``verbose`` 控制（默认不打印），结果图照常显示。
 
 Created by DeepSeek, 2026-11-15.
 
@@ -373,133 +365,6 @@ def draw_result(model, jx, jz, well_line,
     plot(kernel, caption='水平井模型', clear=True)
 
 
-def draw_sketch(options):
-    """画出 3D 模型示意图：y=0 平面 + 水平段 + y=10 井单元.
-
-    Args:
-        options: 参数字典（至少含 ``jx`` / ``jz`` / ``half`` / ``well_d`` /
-            ``well_x0`` / ``well_x1`` / ``well_z`` / ``p_res`` / ``p_well``）。
-
-    Returns:
-        callable: ``on_figure(fig)``，可直接交给 ``MatplotWidget.plot_on_figure``。
-
-    Modified by DeepSeek, 2026-11-15: 示意图改为「y=0 平面 + 平面内井线 +
-        独立井单元」，用多条虚线表示井线各单元与井单元之间的多个连接面。
-
-    Modified by DeepSeek, 2026-11-15: 从 2D 示意图改为 3D（mplot3d）：
-        画出 y=0 储层平面、平面内水平段、y=10 井单元及多个连接面。
-    """
-    def on_figure(fig):
-        from mpl_toolkits.mplot3d.art3d import Poly3DCollection
-
-        fig.clear()
-        ax = fig.add_subplot(1, 1, 1, projection='3d')
-        ax.set_title('水平井模型示意（3D）')
-
-        half = float(options['half'])
-        x0 = float(options['well_x0'])
-        x1 = float(options['well_x1'])
-        z0 = float(options['well_z'])
-        y_well = 10.0
-
-        # y=0 平面（真实储层单元）
-        plane = Poly3DCollection(
-            [[(-half, 0, -half), (half, 0, -half),
-              (half, 0, half), (-half, 0, half)]],
-            facecolor='#dbe7f3', edgecolor='#4575b4',
-            linewidths=1.2, alpha=0.75)
-        ax.add_collection3d(plane)
-
-        # 平面网格（示意，5 × 5）
-        n = 5
-        for i in range(n + 1):
-            t = -half + 2.0 * half * i / n
-            ax.plot([-half, half], [0, 0], [t, t],
-                    color='#9bb7d4', lw=0.6)
-            ax.plot([t, t], [0, 0], [-half, half],
-                    color='#9bb7d4', lw=0.6)
-
-        y_hi = _draw_well_geometry(ax, x0, x1, z0)
-
-        # 坐标轴
-        ax.set_xlabel('x / m')
-        ax.set_ylabel('y / m')
-        ax.set_zlabel('z / m')
-        ax.set_xlim(-half, half)
-        ax.set_ylim(-1.5, y_hi + 2.5)
-        ax.set_zlim(-half, half)
-        ax.set_yticks([0, y_well])
-        ax.set_box_aspect((1.0, 0.8, 1.0))
-        ax.view_init(elev=22, azim=60)
-        ax.invert_xaxis()
-        ax.grid(False)
-        for axis in (ax.xaxis, ax.yaxis, ax.zaxis):
-            axis.pane.set_alpha(0.05)
-
-        fig.text(
-            0.02, 0.97,
-            '浅蓝平面：y=0 储层单元\n'
-            '深蓝线：平面内水平段\n'
-            '红色立方体：y=10 井单元\n'
-            '红虚线：多个连接 Face\n'
-            f'四周定压 {options["p_res"] / 1e6:g} MPa；'
-            f'井底 {options["p_well"] / 1e6:g} MPa\n'
-            f'井径 {options["well_d"]:g} m；'
-            f'{options["jx"]} × {options["jz"]} 网格',
-            ha='left', va='top', fontsize=8, color='#1f4e79',
-            bbox=dict(boxstyle='round', facecolor='white',
-                      alpha=0.82, edgecolor='#cccccc'))
-        fig.tight_layout()
-
-    return on_figure
-
-
-def hint(options):
-    """提示井线长度、连接单元数，以及每个连接面的等效面积.
-
-    Args:
-        options: 参数字典（至少含 ``jx`` / ``jz`` / ``half`` / ``well_d`` /
-            ``well_x0`` / ``well_x1``）。
-
-    Returns:
-        str: 一行提示；参数不合法时返回空串。
-
-    Modified by DeepSeek, 2026-11-15: 井改为平面线段后，按 thermal 案例的
-        等效面积法提示单面面积：``s_well = πd·Δx`` 与 ``s_grid = Δx·Δz``
-        先求等效面积，再与半格长度合成。
-    """
-    try:
-        jx = int(options['jx'])
-        jz = int(options['jz'])
-        half = float(options['half'])
-        well_d = float(options['well_d'])
-        well_x0 = float(options['well_x0'])
-        well_x1 = float(options['well_x1'])
-    except (KeyError, TypeError, ValueError):
-        return ''
-    if jx <= 0 or jz <= 0 or half <= 0 or well_d <= 0 or well_x1 <= well_x0:
-        return ''
-
-    dx = 2.0 * half / jx
-    dz = 2.0 * half / jz
-    n_face = 0
-    for i in range(jx):
-        xc = -half + dx * (i + 0.5)
-        if well_x0 - 1.0e-9 <= xc <= well_x1 + 1.0e-9:
-            n_face += 1
-    if n_face == 0:
-        return f'井线 x=[{well_x0:g}, {well_x1:g}] 没有选中任何单元'
-
-    grid_area = dx * dz
-    well_share = math.pi * well_d * dx
-    s1 = equivalent_area(well_share, grid_area)
-    face_area = get_average_area(s1, 0.5, grid_area, 0.5)
-    return (f'井线 L = {well_x1 - well_x0:g} m，连接 {n_face} 个单元；'
-            f'单面等效面积 A ≈ {face_area:.4g} m²'
-            f'（井段 πd·Δx = {well_share:.4g} m²，'
-            f'网格面 Δx·Δz = {grid_area:.4g} m²）')
-
-
 def main(jx=21, jz=21, half=10.0, well_d=0.2,
          well_x0=-5.0, well_x1=5.0, well_z=0.0,
          p_res=20.0e6, p_well=10.0e6,
@@ -510,7 +375,7 @@ def main(jx=21, jz=21, half=10.0, well_d=0.2,
          cmap_name='coolwarm'):
     """建模型、逐步推进，最后画 y=0 平面的压力场.
 
-    **签名就是参数表**：默认 21×21 网格、10 m 半宽、井径 0.2 m；井线默认
+    默认 21×21 网格、10 m 半宽、井径 0.2 m；井线默认
     ``x=-5~5, z=0``，储层/边界 20 MPa，井底 10 MPa；井单元在 y=10，
     体积 1e10 m³，隐式推进 100 步（步长自适应，上限 1 天）。
 
@@ -531,34 +396,11 @@ def main(jx=21, jz=21, half=10.0, well_d=0.2,
         dt_ini: 初始时间步长，s。
         dt_max: 最大时间步长，s。
         show_every: 每隔多少步打印一次进度。
-        verbose: 是否打印每步进度；从参数界面运行时界面会传 ``logger=None``，
-            只有勾选这个开关才会 ``print`` 到控制台。
-        logger: 打印函数，传 None 则不打印（参数界面就是这么调的）。
+        verbose: 是否打印每步进度（默认不打印）。
+        logger: 打印函数，传 None 则不打印。
         press_scale: 压力换算系数，默认 MPa。
         press_unit: 压力单位标签。
         cmap_name: 压力场色表。
-
-    Options:
-        jx: label=x 网格数; group=网格; range=5~200
-        jz: label=z 网格数; group=网格; range=5~200
-        half: label=区域半宽; unit=m; group=网格; range=0.5~100
-        well_d: label=井径; unit=m; group=井; range=0.01~2
-        well_x0: label=井线起点 x; unit=m; group=井; range=-100~100
-        well_x1: label=井线终点 x; unit=m; group=井; range=-100~100
-        well_z: label=井线 z; unit=m; group=井; range=-100~100
-        p_res: label=储层/边界压力; unit=Pa; group=压力; style=log; range=1e5~1e8
-        p_well: label=井底压力; unit=Pa; group=压力; style=log; range=1e5~1e8
-        porosity: label=孔隙度; group=物性; range=0.01~0.6
-        perm: label=渗透率; unit=m²; group=物性; style=log; range=1e-18~1e-12
-        v_well: label=井单元体积; unit=m³; group=井; style=log; range=1e3~1e14
-        n_step: label=迭代步数; group=时间推进; range=1~1000
-        dt_ini: label=初始步长; unit=s; group=时间推进; style=log; range=1e-2~1e6
-        dt_max: label=最大步长; unit=s; group=时间推进; style=log; range=1e2~1e8
-        show_every: label=日志间隔; unit=步; group=时间推进; range=1~100
-        verbose: label=打印每步进度; group=时间推进
-        press_scale: hide
-        press_unit: hide
-        cmap_name: hide
 
     Raises:
         ValueError: 网格 / 区域 / 井径 / 井线 / 压力 / 体积 / 时间步长等参数越界。

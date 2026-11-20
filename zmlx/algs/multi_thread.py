@@ -7,8 +7,17 @@ import threading
 
 
 def create_task(func, args=None, kwds=None):
-    """
-    创建一个任务
+    """创建一个任务字典（供 :func:`apply_threads` 使用）。
+
+    Args:
+        func: 要执行的函数（在线程里调用，可以是闭包或 lambda）。
+        args: 位置参数列表；为 None 时不写该键（执行时按空列表处理）。
+        kwds: 关键字参数字典；为 None 时不写该键（执行时按空字典处理）。
+
+    Returns:
+        dict: 含 ``func``（及可选的 ``args`` / ``kwds``）的任务描述。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns（线程版对闭包没有多进程那种限制）。
     """
     task = {'func': func}
     if args is not None:

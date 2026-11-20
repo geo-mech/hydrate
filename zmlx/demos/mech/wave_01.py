@@ -1,9 +1,5 @@
 # ** desc = '二维有限元应力波传播：圆盘形网格中部带状区域施加相反初始速度(±1)，模拟拉伸/压缩波向两侧传播'
 # ** highlight = '#fdae61'
-# ** has_option = True
-# ** caption = '有限元应力波（圆盘）'
-# ** icon = 'matplotlib'
-# ** tip = '填参数后计算：圆盘中部速度冲击，看位移波向两侧传播'
 #
 # 【详细说明】
 # 本案例演示了二维有限元方法模拟应力波传播的完整过程。
@@ -15,36 +11,12 @@
 #   2. 初始条件为速度冲击，而非力载荷或位移载荷
 #   3. 极小的固定时间步长（dt=1e-6），满足CFL条件
 #   4. 使用共轭梯度隐式求解器，保证数值稳定性
-#
-# 可调参数：
-# 全部参数都是 main 的命名参数，默认值只此一份。常用的是：冲击带范围、v0、
-# 材料参数、dt / n_step。
 
 from zmlx import *
 from zmlx.data import mesh_c10000 as data
 from zmlx.fem.compute_face_stiff2 import compute_face_stiff2
 from zmlx.plt import add_tricontourf
 from zmlx.plt.on_figure import add_axes2
-
-
-def hint(options):
-    """给出冲击带范围与总推进时间（纯提示，不参与计算）.
-
-    Args:
-        options: 参数字典（至少含 ``xx`` / ``half_w`` / ``dt`` / ``n_step``）。
-
-    Returns:
-        str: 一行提示；参数不合法时返回空串。
-    """
-    try:
-        xx = float(options['xx'])
-        hw = float(options['half_w'])
-        dt = float(options['dt'])
-        n = int(options['n_step'])
-    except (KeyError, TypeError, ValueError):
-        return ''
-    return (f'冲击带 x ∈ [{xx - hw:.3g}, {xx + hw:.3g}] m；'
-            f'总推进 {dt * n:.3g}（{n} × {dt:g}）')
 
 
 def main(xx=0.16, half_w=0.05, y_half=0.3, v0=1.0,
@@ -65,20 +37,7 @@ def main(xx=0.16, half_w=0.05, y_half=0.3, v0=1.0,
         dt: 时间步长，s。
         n_step: 迭代步数。
         show_every: 每隔多少步画一张图。
-        logger: 打印函数，传 None 则不打印（参数界面就是这么调的）。
-
-    Options:
-        xx: label=冲击带中心 x; unit=m; group=初始条件; range=-0.4~0.4
-        half_w: label=冲击带半宽; unit=m; group=初始条件; range=0.005~0.2
-        y_half: label=冲击带 y 半宽; unit=m; group=初始条件; range=0.01~0.5
-        v0: label=初速度; group=初始条件; range=0~10
-        ym: label=杨氏模量; unit=Pa; group=材料; style=log; range=1e5~1e12
-        mu: label=泊松比; group=材料; range=0~0.49
-        den: label=密度; unit=kg/m³; group=材料; range=100~10000
-        thickness: label=厚度; unit=m; group=材料; range=0.01~10
-        dt: label=时间步长; unit=s; group=时间推进; style=log; range=1e-9~1e-3
-        n_step: label=迭代步数; group=时间推进; range=1~100000
-        show_every: label=绘图间隔; unit=步; group=时间推进; range=1~1000
+        logger: 打印函数，传 None 则不打印。
 
     Raises:
         ValueError: 任一参数越界。

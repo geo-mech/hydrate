@@ -1,9 +1,5 @@
 # ** desc = '油水两相的产油产水过程模拟。模拟的是垂直于水平井的一个剖面。'
 # ** highlight = '#d73027'
-# ** has_option = True
-# ** caption = '水平井剖面产油产水'
-# ** icon = 'matplotlib'
-# ** tip = '填参数后计算：近井高温区 + 各向异性渗透率下的油水两相产液'
 #
 # 物理问题描述：
 #   本模型模拟垂直于水平井剖面的油-水两相渗流及产油产水过程。
@@ -25,11 +21,6 @@
 #   4. 各向异性渗透率：水平方向大于垂直方向（各向异性比可调）
 #   5. 上下边界取极大体积热容（denc）以使边界温度保持在初值
 #   6. 使用 mask 过滤掉井筒区域（y>5）再显示结果
-#
-# 可调参数：
-#   全部参数都是 main 的命名参数，默认值只此一份（见下面的 docstring；参数界面由它
-#   自动生成）。常用的是：jx / jz（网格）、p_res / p_well（油藏与井底压力）、
-#   t_hot / t_far（温度场）、perm_h / perm_v（各向异性渗透率）、time_days。
 
 from zmlx import *
 
@@ -220,76 +211,6 @@ def show(model, jx, jz):
     plt_show(obj, caption='模型状态')
 
 
-def draw_sketch(options):
-    """画出**模型设置示意图**：垂直剖面 + 左侧水平井 + 近井高温区 + 右侧定压.
-
-    只画模型长什么样，**不做任何计算**。
-
-    Args:
-        options: 参数字典（至少含 ``p_res`` / ``p_well`` / ``t_hot`` /
-            ``t_far`` / ``hot_x`` / ``hot_half_z``）。
-
-    Returns:
-        callable: ``on_figure(fig)``，可直接交给 ``MatplotWidget.plot_on_figure``。
-    """
-    def on_figure(fig):
-        from matplotlib.patches import Rectangle
-
-        fig.clear()
-        ax = fig.add_subplot(1, 1, 1)
-        ax.set_title('模型示意（点「开始计算」查看产液过程）')
-        ax.axis('off')
-
-        # 储层剖面：x 0~20 m，z -5~5 m（按比例画成 2:1）
-        ax.add_patch(Rectangle((0, -5), 20, 10, facecolor='#f2f2f2',
-                               edgecolor='gray', lw=1.2))
-        hx = min(float(options['hot_x']), 20.0)
-        hz = min(float(options['hot_half_z']), 5.0)
-        ax.add_patch(Rectangle((0, -hz), hx, 2 * hz, facecolor='#f6d5d5',
-                               edgecolor='none', alpha=0.9))
-        ax.text(hx / 2, 0, f'近井高温\n{float(options["t_hot"]):g} K',
-                ha='center', va='center', fontsize=9, color='#a03030')
-        ax.text((hx + 20) / 2, 0, f'远井 {float(options["t_far"]):g} K',
-                ha='center', va='center', fontsize=9, color='#555555')
-        # 井筒
-        ax.plot([0], [5.8], marker='s', markersize=9, color='#e05555')
-        ax.text(0, 6.2, f'井底 {float(options["p_well"]) / 1e6:g} MPa',
-                ha='left', va='bottom', fontsize=9, color='#e05555')
-        # 右侧定压边界
-        ax.plot([20, 20], [-5, 5], color='#4575b4', lw=3)
-        ax.text(19.8, 5.4, f'定压 {float(options["p_res"]) / 1e6:g} MPa',
-                ha='right', va='bottom', fontsize=9, color='#4575b4')
-        ax.text(10, -6.5, f'20 m × 10 m；{int(options["jx"])} × {int(options["jz"])} 网格',
-                ha='center', va='top', fontsize=9, color='gray')
-        ax.set_xlim(-1, 21)
-        ax.set_ylim(-8, 8)
-        ax.set_aspect('equal')
-
-    return on_figure
-
-
-def hint(options):
-    """按当前参数给出生产压差与各向异性比.
-
-    Args:
-        options: 参数字典（至少含 ``p_res`` / ``p_well`` / ``perm_h`` / ``perm_v``）。
-
-    Returns:
-        str: 一行提示；参数不合法时返回空串。
-    """
-    try:
-        p_res = float(options['p_res'])
-        p_well = float(options['p_well'])
-        perm_h = float(options['perm_h'])
-        perm_v = float(options['perm_v'])
-    except (KeyError, TypeError, ValueError):
-        return ''
-    if p_res <= 0 or p_well <= 0 or perm_h <= 0 or perm_v <= 0:
-        return ''
-    return (f'生产压差 {abs(p_res - p_well) / 1e6:.2f} MPa；'
-            f'各向异性比 K_h/K_v = {perm_h / perm_v:.1f}')
-
-
 def main(jx=80, jz=40,
          porosity=0.2, pore_modulus=100e6,
          perm_h=2.0e-14, perm_v=2.0e-15,
@@ -326,31 +247,7 @@ def main(jx=80, jz=40,
         dt_max: 最大时间步长，s。
         time_days: 模拟时长，天。
         gravity_z: 重力加速度的 z 分量，m/s²。
-        logger: 打印函数，传 None 则不打印（参数界面就是这么调的）。
-
-    Options:
-        jx: label=水平网格数; group=网格; range=10~300
-        jz: label=垂直网格数; group=网格; range=10~200
-        porosity: label=孔隙度; group=物性; range=0.01~0.6
-        pore_modulus: label=孔隙模量; unit=Pa; group=物性; style=log; range=1e7~1e10
-        perm_h: label=水平渗透率; unit=m²; group=物性; style=log; range=1e-18~1e-12
-        perm_v: label=垂直渗透率; unit=m²; group=物性; style=log; range=1e-18~1e-12
-        p_res: label=储层压力; unit=Pa; group=压力与温度; style=log; range=1e5~1e8
-        p_well: label=井底压力; unit=Pa; group=压力与温度; style=log; range=1e5~1e8
-        t_hot: label=近井温度; unit=K; group=压力与温度; range=280~600
-        t_far: label=远井温度; unit=K; group=压力与温度; range=280~600
-        hot_x: label=高温区 x 范围; unit=m; group=压力与温度; range=0~20
-        hot_half_z: label=高温区半高; unit=m; group=压力与温度; range=0~5
-        s_oil: label=初始油饱和度; group=初始条件; range=0~1
-        s_water: label=初始水饱和度; group=初始条件; range=0~1
-        well_area: label=井筒连接面积; unit=m²; group=井与边界; range=1e-4~100
-        v_well: label=井筒单元体积; unit=m³; group=井与边界; style=log; range=1e3~1e14
-        v_out: label=出口单元体积; unit=m³; group=井与边界; style=log; range=1e3~1e12
-        boundary_denc: label=边界体积热容; unit=J/(m³·K); group=物性; style=log; range=1e4~1e10
-        inner_denc: label=内部体积热容; unit=J/(m³·K); group=物性; style=log; range=1e4~1e8
-        dt_max: label=最大步长; unit=s; group=时间推进; style=log; range=1e3~1e9
-        time_days: label=模拟时长; unit=天; group=时间推进; range=1~10000
-        gravity_z: label=重力加速度 (z); unit=m/s²; group=初始条件; range=-100~100
+        logger: 打印函数，传 None 则不打印。
 
     Raises:
         ValueError: 任一参数越界。

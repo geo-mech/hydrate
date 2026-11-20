@@ -15,9 +15,23 @@ _keep = [v3_area, v3_intersected]
 
 def from_v3(v3, multiple=False):
     """
-    将一个(或者多个)竖直的裂缝（用6个数字表示）修改为用9个数字（矩形中心坐标和两个相邻边的中心坐标）表示的三维矩形的形式.
+    把拟三维（竖直）裂缝从 6 数字表示转换为 9 数字的 rc3 表示。
 
-    last check: 2023-9-21
+    6 数字为矩形的一对相对顶点 ``(x0, y0, z0, x1, y1, z1)``（边平行 z 轴）；
+    9 数字为 ``(中心 x,y,z, 邻边1中点 x,y,z, 邻边2中点 x,y,z)``。
+
+    Args:
+        v3: 6 数字的裂缝数据；若长度已是 9 则原样返回；None 时返回 None。
+        multiple: True 时把 ``v3`` 当作多个裂缝的列表，逐个转换
+            （跳过 None），返回转换后的列表。
+
+    Returns:
+        list[float] | list[list[float]] | None: 9 数字的 rc3，或 rc3 列表。
+
+    Notes:
+        last check: 2023-9-21
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 文档。
     """
     if multiple:  # 此时，要处理的是多个裂缝数据.
         return [from_v3(x, multiple=False) for x in v3 if x is not None]
@@ -38,10 +52,22 @@ def from_v3(v3, multiple=False):
 
 def to_v3(rc3, multiple=False):
     """
-    将一个三维裂缝(9个数字表示: 矩形中心坐标和两个相邻边的中心坐标)修改为利用6个数字表示的拟三维矩形的形式
-        (注意必须确保原始的数据确实是拟三维的，否则会由不可预知的错误)
+    把 9 数字的 rc3 表示还原为 6 数字的拟三维（竖直）裂缝表示。
 
-    last check: 2023-9-21
+    Args:
+        rc3: 9 数字的 rc3 数据；若长度已是 6 则原样返回；None 时返回 None。
+        multiple: True 时把 ``rc3`` 当作多个裂缝的列表，逐个转换
+            （跳过 None），返回转换后的列表。
+
+    Returns:
+        list[float] | list[list[float]] | None: 6 数字的
+        ``(x0, y0, z0, x1, y1, z1)``（一对相对顶点），或它们的列表。
+
+    Notes:
+        ⚠️ 必须确保原始数据确实是拟三维（竖直）的，否则结果不可预知。
+        last check: 2023-9-21
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 文档。
     """
     if multiple:  # 此时，要处理的是多个裂缝数据.
         return [to_v3(x, multiple=False) for x in rc3 if x is not None]
@@ -61,9 +87,22 @@ def to_v3(rc3, multiple=False):
 
 def get_rc3(cell, keys):
     """
-    读取Cell的属性，返回rc3格式的三维矩形. 如果读取失败，则返回None.
+    从 Cell 读出 rc3 格式的三维矩形。
 
-    last check: 2023-9-21
+    Cell 的 ``pos`` 作为矩形中心，另外 6 个属性（``keys.x1`` … ``keys.z2``）
+    保存两条邻边中点的绝对坐标；任一属性缺失或超出 ``±1e10`` 时返回 None。
+
+    Args:
+        cell: 目标 Cell（含 ``pos`` 与自定义属性）。
+        keys: 属性键容器，需提供 ``x1, y1, z1, x2, y2, z2``。
+
+    Returns:
+        list[float] | None: 9 数字的 rc3；读取失败时为 None。
+
+    Notes:
+        last check: 2023-9-21
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 文档。
     """
     rc3 = cell.pos  # 必须确保cell的坐标是矩形的中心点.
     for i in (keys.x1, keys.y1, keys.z1,
@@ -79,7 +118,19 @@ def get_rc3(cell, keys):
 
 def del_rc3(cell, keys):
     """
-    删除rc3属性.  2023-9-21
+    删除 Cell 上的 rc3 属性。
+
+    做法是把 6 个属性写成哨兵值 ``1.0e200``，使后续 :func:`get_rc3` 返回
+    None；**不修改** ``cell.pos``。
+
+    Args:
+        cell: 目标 Cell。
+        keys: 属性键容器，需提供 ``x1, y1, z1, x2, y2, z2``。
+
+    Notes:
+        2023-9-21
+
+    Modified by DeepSeek, 2026-11-20: 补 Args 文档。
     """
     cell.set_attr(keys.x1, 1.0e200)
     cell.set_attr(keys.y1, 1.0e200)
@@ -92,7 +143,18 @@ def del_rc3(cell, keys):
 
 def rc3_ok(rc3):
     """
-    检查，给定的rc3数据是否是正确的. 2023-9-21
+    检查给定的 rc3 数据是否有效。
+
+    Args:
+        rc3: 待检查的数据。
+
+    Returns:
+        bool: 非 None、长度 >= 9 且所有分量的绝对值都小于 ``1e10`` 时为 True。
+
+    Notes:
+        2023-9-21
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 文档。
     """
     if rc3 is None:
         return False
@@ -106,7 +168,17 @@ def rc3_ok(rc3):
 
 def set_rc3(cell, rc3, keys):
     """
-    设置cell的rc3属性.
+    把 rc3 数据写入 Cell。
+
+    数据有效时：``cell.pos`` 设为矩形中心，6 个属性设为两条邻边中点的坐标；
+    数据无效（或 ``cell`` 为 None）时：删除 rc3 属性且**不改** ``cell.pos``。
+
+    Args:
+        cell: 目标 Cell（None 时直接返回）。
+        rc3: 9 数字的 rc3 数据。
+        keys: 属性键容器，需提供 ``x1, y1, z1, x2, y2, z2``。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args 文档，写清无效数据的处理。
     """
     if cell is None:
         return
@@ -130,21 +202,46 @@ def set_rc3(cell, rc3, keys):
 
 def get_v3(cell, keys):
     """
-    返回用6个浮点数表示的竖直三维的裂缝 (内部的存储也是rc3格式)
+    返回用 6 个浮点数表示的竖直裂缝（内部存储仍是 rc3 格式）。
+
+    Args:
+        cell: 目标 Cell。
+        keys: 属性键容器（同 :func:`get_rc3`）。
+
+    Returns:
+        list[float] | None: 6 数字的 ``(x0, y0, z0, x1, y1, z1)``；
+        读取失败时为 None。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 文档。
     """
     return to_v3(get_rc3(cell, keys))
 
 
 def set_v3(cell, v3, keys):
     """
-    设置用6个浮点数表示的竖直三维的裂缝(内部的存储也是rc3格式)
+    设置用 6 个浮点数表示的竖直裂缝（内部转成 rc3 存储）。
+
+    Args:
+        cell: 目标 Cell。
+        v3: 6 数字的 ``(x0, y0, z0, x1, y1, z1)``（一对相对顶点）。
+        keys: 属性键容器（同 :func:`get_rc3`）。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args 文档。
     """
     set_rc3(cell, from_v3(v3), keys)
 
 
 def get_cent(rc3):
     """
-    返回三维矩形的中心点坐标
+    返回三维矩形的中心点坐标。
+
+    Args:
+        rc3: 9 数字的 rc3 数据（None 时返回 None）。
+
+    Returns:
+        list[float] | None: 中心点 ``[x, y, z]``。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 文档。
     """
     if rc3 is not None:
         return rc3[0: 3]
@@ -153,6 +250,16 @@ def get_cent(rc3):
 
 
 def get_p0(rc3):
+    """返回三维矩形第一条邻边的中点坐标。
+
+    Args:
+        rc3: 9 数字的 rc3 数据（None 时返回 None）。
+
+    Returns:
+        list[float] | None: ``rc3[3:6]``，即中点 ``[x, y, z]``。
+
+    Modified by DeepSeek, 2026-11-20: 补缺失的 docstring。
+    """
     if rc3 is not None:
         return rc3[3: 6]
     else:
@@ -160,6 +267,16 @@ def get_p0(rc3):
 
 
 def get_p1(rc3):
+    """返回三维矩形第二条邻边的中点坐标。
+
+    Args:
+        rc3: 9 数字的 rc3 数据（None 时返回 None）。
+
+    Returns:
+        list[float] | None: ``rc3[6:9]``，即中点 ``[x, y, z]``。
+
+    Modified by DeepSeek, 2026-11-20: 补缺失的 docstring。
+    """
     if rc3 is not None:
         return rc3[6: 9]
     else:
@@ -168,7 +285,17 @@ def get_p1(rc3):
 
 def get_area(rc3):
     """
-    返回三维矩形的面积
+    返回三维矩形的面积。
+
+    面积 = ``4 * |中心→邻边1中点| * |中心→邻边2中点|``。
+
+    Args:
+        rc3: 9 数字的 rc3 数据（None 时返回 None）。
+
+    Returns:
+        float | None: 矩形面积 [m²]。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 文档与公式。
     """
     if rc3 is not None:
         assert len(rc3) >= 9
@@ -201,7 +328,17 @@ def __sym(c, x):
 
 def get_vertexes(rc3):
     """
-    按照顺序，返回三维矩形4个顶点的坐标.
+    按顺序返回三维矩形的 4 个顶点坐标。
+
+    4 个顶点依次相邻、首尾相接（沿矩形绕行一圈）。
+
+    Args:
+        rc3: 9 数字的 rc3 数据（None 时返回 None）。
+
+    Returns:
+        tuple[list[float], ...] | None: 4 个顶点坐标 ``(p1, p2, p3, p4)``。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 文档。
     """
     if rc3 is None:
         return None

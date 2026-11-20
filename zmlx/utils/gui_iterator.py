@@ -93,6 +93,16 @@ class GuiIterator:
 
     @iterate.setter
     def iterate(self, value):
+        """设置迭代回调函数（``None`` 表示不迭代），并清零累计耗时。
+
+        Args:
+            value: 可调用对象或 None。
+
+        Raises:
+            TypeError: ``value`` 既不是 None 也不可调用时。
+
+        Modified by DeepSeek, 2026-11-20: 补 setter 的 docstring。
+        """
         if value is not None and not callable(value):
             raise TypeError(f'iterate must be callable or None, got {type(value).__name__}')
         self._iterate = value
@@ -106,6 +116,16 @@ class GuiIterator:
 
     @plot.setter
     def plot(self, value):
+        """设置绘图回调函数（``None`` 表示不绘图），并清零累计耗时。
+
+        Args:
+            value: 无参数的可调用对象或 None。
+
+        Raises:
+            TypeError: ``value`` 既不是 None 也不可调用时。
+
+        Modified by DeepSeek, 2026-11-20: 补 setter 的 docstring。
+        """
         if value is not None and not callable(value):
             raise TypeError(f'plot must be callable or None, got {type(value).__name__}')
         self._plot = value
@@ -119,6 +139,13 @@ class GuiIterator:
 
     @ratio.setter
     def ratio(self, value):
+        """设置绘图耗时占比，并清零累计耗时。
+
+        Args:
+            value: 目标比例，会被钳制到 ``[1e-3, 0.3]``。
+
+        Modified by DeepSeek, 2026-11-20: 补 setter 的 docstring。
+        """
         self._ratio = clamp(value, 1.0e-3, 0.3)
         self._time_iter = 0
         self._time_plot = 0

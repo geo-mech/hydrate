@@ -1,6 +1,14 @@
-"""子域分割工具.
+"""
+给虚拟模型分组，避免并行时读写同一批 Cell。
+
+:func:`split` 输入每个虚拟模型用到的真实 Cell ID 列表，返回「组号 → 模型 ID 列表」；
+同一组内的模型会并行执行，不同组之间顺序执行。
+
+子域分割工具.
 
 Modified by Claude, 2026-08-12
+
+Modified by DeepSeek, 2026-11-20: 补模块文档 —— 作用、在 iterate 里的位置/调用时机、关键约定。
 """
 from typing import List, Set, Any
 

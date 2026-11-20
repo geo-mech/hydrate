@@ -1,5 +1,212 @@
 # CHANGELOG
 
+## v1.9.52 (2026-11-20)
+文档：把 `tfc` 与它直接依赖的底层包补成「agent 只读文档就能写出正确模型」的契约。**本次只改 docstring / 注释 / Markdown，没有改任何代码逻辑**（用 AST 逐文件比对 HEAD 验证：剥掉 docstring 后代码零差异）。
+
+### tfc（最接近用户的一层）
+- `solve` / `iterate` / `iterate_until` / `create` / `set_solve`：补全参数与 `**opt_sol` / `**global_opts` 选项表、返回值、副作用、写盘布局；`iterate_until` 明确返回 `(n_loop, n_iter)`。
+- `ReadMe.md` 重写：最短正确路径、三条硬规则（`model.iterate()` 只解流动、`p` 必给、未知参数的行为）、模块地图、底层 API 索引、自检清单、5 个配方、弃用清单；`subdomain/ReadMe.md` 补接口速查。
+- 修掉 `_diff.add_setting` 断链引用（它让读者参考一个当时没有 docstring 的 `iterate`）；补齐 `_time/_step/_prod/_cap/_sand` 的 `add_setting` 与 `get_settings/set_settings`。
+- `_base`（SeepageNumpy / 时间 / CFL / 配置 / 场量工具）、`_keys.DynKeys`、`config.TherFlowConfig`（弃用边界）、`_settle`（过期状态）全部补齐 Args / Returns / 单位。
+
+### 底层依赖（结合 C++ 内核校对）
+- `exts`：`_seepage.py`（Seepage / Cell / Face / FluData / FluDef / Reaction / Solver 等缺失成员，含 `update_cond` / `update_g0` / 注入器 / 属性键）、`_mesh.py`、`_pool.py`、`_timer.py`、`_sol.py`、`_dll.py`；**每个模块的文档都标注了对应的 C++ 头文件**（`zml/seepage/*`、`zml/mesh/*`、`zml/linear_eqs/*` 等，C++ 不随包发布）。
+- `fluids`：各流体 `create(...)` 的范围 / 单位 / 断言 / 返回值；`h2o` / `ch4` 的公式与 `zml/data/h2o.h` / `ch4.h`（Sanchez et al. 2018）逐式对齐，并说明两边夹取范围的差异；其余流体明确标注「C++ 无对应实现，纯 Python 数据表」。
+- `reactions`：`alg.add_reaction` 补 C++ `reaction_ty` 字段映射（`temp→t0`、`heat→dheat`、`idt/wdt→na_dtemp/dtemp_weight`、`irate→na_rate_times`）与内核算法（权重归一化、质量加权温度、`qf-qr`、抑制剂指数、64 步二分、dm/温度更新、组分必须非混合物）。
+- `algs`、`system`、`io`、`utils`、`meshes`、`geometries`、`krs`：公开 API 的 Args / Returns / 单位 / 边界；顺带修正了若干**错误的**旧文档（如 `linspace` 是否含 stop、`code_config.line_by_line` 默认值、`system._text.write_text` 的异常行为等）。
+
+### 文档入口
+- `projects/zml/AGENTS.md` 与 `zmlx/demos/AGENTS.md` 增加「写模拟代码时的文档入口」：先读 `zmlx/tfc/ReadMe.md`，并明确 `tfc.create()` 建的模型必须用 `tfc.iterate()` / `tfc.solve()` 推进。
+
+### 验证
+- 所有改动的 `.py`：AST 与 HEAD 比对，**docstring 之外零差异**（169 个文件、1771 处 docstring 改动，全部带 2026-11-20 署名）。
+- `python -m compileall zmlx` 通过；tfc 的 create / iterate / iterate_until / solve / gr / 定时器 / 重启续算 smoke test 通过。
+
+## v1.9.51 (2026-11-19)
+示例中心：demo 的界面配置迁到 `specs/`，demo 恢复「`desc` + `main` + 物理代码」；64 个有界面 demo 全部迁移，旧 `has_option` 路径保留兼容。
+
+### 示例中心
+- 新增 `zmlx/scen/demo_center/spec.py`：spec 路径映射（`specs/<相对 zmlx/demos 的路径>.py`）、只读 `# **` 元数据、按模块 import、`check_all()` 自检。
+- 新增 `specs/`：64 个 demo 的 `# ** caption/icon/tip`、`OPTIONS`、`draw_sketch` / `hint`；**spec 存在 = 有参数界面**。
+- `cases.py`：`has_view` / `get_case` 先读 spec；没有 spec 时退回 demo 旧 `# ** has_option`（外部 / 手动添加的 demo 不受影响）。
+- `demo_opts.py`：`load_demo` 合并 spec 的 `OPTIONS`（spec 优先）、钩子与 caption；默认值仍只有 `main` 签名一个来源，spec 写 `default` 直接报错；新增 `_normalize_spec_options` 校验未知字段。
+- `demo_view.py`：列表面板扫描改为 `cases.get_case_of_file`（spec 优先）；内部七元组的形状与下标不变。
+- `_gen_icons.py`：候选扫描改为「spec 优先、demo 旧路径兜底」，图标写回 spec；只扫 `zmlx/demos`，不再扫整个项目根。
+
+### demo 瘦身（64 个）
+- 64 个有界面 demo 移除 `has_option` / `caption` / `icon` / `tip` / `Options:` / `draw_sketch` / `hint` / `# 可调参数` 说明；只留 `# ** desc` / `# ** highlight` + `main` + 物理代码。
+- 总行数 18,403 → 12,445（-5,958，-32%）；新增 64 个 spec 共 6,239 行。
+- 9 个钩子依赖 demo 内部常量 / 辅助函数的案例（`cylinder` / `horizontal_well` / `pressure_blocks` / `two_cells` / `well_heat_extraction` / `spring.wave_03`）把依赖复制到 spec；`two_cells` / `pressure_blocks` 的 `_rectangle` 从 demo 删除。
+- **本次不动 `main` 签名与默认值**；参数表 / caption / tip / hint / sketch 图标逐项与迁移前比对通过（唯一有意差异是 `horizontal_well` 的 `verbose` 说明文字）；全部 64 个 `OPTIONS` 通过 `ParamEdit._Spec.normalize`。
+
+### 文档
+- 重写 `zmlx/scen/demo_center/AGENTS.md`（spec 规范：布局 / 元数据 / `OPTIONS` / 钩子 / 验收 / 禁止项）；`zmlx/demos/AGENTS.md`、`demo_center/ReadMe.md`、`scen/ReadMe.md`、`ui/ReadMe.md` 同步。
+- `specs/` 每个子目录补 `__init__.py`；`spec.py` / `specs/` 的职责写进 `demo_center/__init__.py`。
+
+### 配置
+- 版本号 1.9.50 → 1.9.51。
+
+## v1.9.50 (2026-11-19)
+按同一套标准补全 g0、Face / Cell / 流体自定义属性、模型属性与模型 tag 的文档：逐个写清含义、单位、存储方式、默认值、写入方与消费方，并补每步消费链；结合 C++ 内核（`zml/seepage/update_cond.h`、`bond.h`、`node.h`、`model.h`、`has_tags.h` 等）核对语义，纠正多处与实现不符的旧说法。
+
+### 文档
+- g0 / gr 链路：`zmlx/tfc/_cond.py` 新增「关于 g0」一节；`tfc/_main.py` 的 create / set_model / set_face / add_face、`tfc/_keys.py`、`tfc/_base.py`、`tfc/config.py`；`exts/_seepage.py` 的 FaceData / Seepage / add_gr / update_cond / update_g0；`tfc/__init__.py`、ReadMe 与 architecture 页同步。写清 g0 的 C++ 身份（`_Myattrs` 槽位、非 bond 字段）、`bk_g` 默认值差异、`g0<0` 约定、与 cond 的同步关系，以及与 pnw 同名导出的区别。
+- Face 属性：`tfc/_main.py` 模块 Face 属性表扩为 `area` / `length` / `perm` / `g0` / `igr` / `g_heat` / `rate` / `inertia` 并补「Face 属性消费链」；create / set_model / set_face / add_mesh 的 Notes；`_base.iterate_flow` / `iterate_thermal`、`SeepageNumpy`；`exts/_seepage.py` 的 Face / FlowSol / ThermalSol / update_g0 / iterate / iterate_thermal；`exts/frac.py`、`tfc/_diff.py`、`_keys.py`、config、ReadMe、architecture 页。更正 gr 的自变量（体积比，非饱和度）、`ca_g` 非重力、`fa_t`/`fa_c` 是流体属性、Cell/Face 两个 `g_heat`。
+- Cell 属性：`tfc/_main.py` 模块 Cell 属性表扩为 `temperature` / `mc` / `pre` / `vol` / `fv0` / `g_heat` / `temp_variable` 并补消费链；set_cell / set_cell_ini / create / set_model 的 Notes；`_base.Cells`、`get_recommended_dt`；`exts/_seepage.py` 的 CellData.pre / Cell 类 / FlowSol / ThermalSol / update_vis / update_pore / heating / exchange_heat / Injector.g_heat；`tfc/_fluid.py`、`_heating.py`、ReadMe、architecture 页。区分 `cell.pre` 与 `pre` 属性，纠正 `v0` / `k` 的旧说法（孔隙体积 / 体积压缩系数），标注 `is_solid` 已弃用。
+- 流体属性：`tfc/_main.py` 模块流体属性表扩为 `temperature` / `specific_heat` 并补消费链；set_cell / set_cell_ini / create / set_model 的 Notes（含 `fa_c` 更正）；`tfc/_fluid.py`、`_heating.py`、`_base.Fluids`；`exts/_seepage.py` 的 FluDef / specific_heat / FluData / Fluid / set_fluid_property / update_den / update_vis / get_attr / den；`_keys.py`、config、ReadMe、`fluids/ReadMe.md`、architecture 页。区分 FluDef（定义侧）与 FluData（实例侧），写清 `specific_heat` 只在初始化时复制、改定义不更新实例。
+- 模型属性：`tfc/_main.py` 模块模型属性表扩为 `dt` / `time` / `step` / `cfl` / `flow_cfl` / `thermal_cfl` / `dv_relative` / `dt_min` / `dt_max` / `vis_min` / `vis_max` 并补消费链；`tfc/_base.py` 的 22 个 get/set、add_dt_next / get_dt_next，删除 set_dt_min / set_dt_max 的假 `Raises ValueError`；`exts/_seepage.py` 的 reg_model_key / get_model_key / Seepage.get_attr / set_attr；`_keys.py`、config、`_time.py` / `_step.py` / `_inj.py` / `_prod.py`、ReadMe、architecture 页。说明 `m_` 前缀、`dt_next` 是 text 配置而非属性、C++ 内核不读模型属性（dt/cfl 作为参数传入）。
+- 模型 tag：`tfc/_main.py` 模块 tag 表扩为 10 个约定 tag（`has_solid` / `disable_flow` / `disable_ther` / `disable_heat_exchange` / `disable_update_den` / `disable_update_vis` / `disable_update_dt` / `check_dt` / `recommend_dt` / `has_inertia`），并补 `iterate` 每步执行顺序与各段开关；create 的 `tags` 参数；`exts/_seepage.py` 的 Seepage 类与 has_tag / add_tag / del_tag / clear_tags / get_tags；`_solid.py`、`_base.iterate_flow` / `iterate_thermal`、`_fluid.py`、`tfc/__init__.py`、ReadMe、architecture 页。说明 tag 是 C++ `has_tags_ty` 的字符串集合（随存档、内核不解释）、`create` 只自动设 `has_solid` + 四个 `disable_*`、`has_solid` 的强约定、`recommend_dt` 在 `tfc.iterate` 里被固定为 True。
+- 其它更正：架构页把 `dt` / `time` / `step` 归到 `temps`、CFL 回退链、`v0` / `k` 的旧说法、`is_solid` 弃用；`set_dt_min` / `set_dt_max` 的假校验；`_step` 的占位 docstring；`FaceData.cond` 的「按饱和度」与「相对渗透率曲线（gr）」两处错误说法。
+- 复核更正（v1.9.49 的文档）：`cond` / `g0` 的量纲是 **m³**（不是 `m³/(Pa·s)`）；`fv0` 是初始总流体体积（含固体，初始压力下的孔隙体积），不是“弹出固体后”的流体体积；`check_dt` 不约束 `_diff`；`ThermalSol.iterate(dt=None)` 会抛 `TypeError`；`g0` 的“v=fv0 时 cond”只在 `gr(1)=1` 时成立。另区分“三个键未注册（整个模型跳过 update_cond）”与“单条 Face/Cell 缺属性（逐条跳过）”。
+- 每处改动的函数 / 类 / 模块 docstring 末尾按约定留 `Modified by DeepSeek, 2026-11-19` 记录。
+
+### 配置
+- 版本号 1.9.49 → 1.9.50。
+
+## v1.9.49 (2026-11-18)
+补全 Face 与 Seepage 核心量的文档：`cond`（导流系数）、`dr`（附加驱动压差）、`get_ikr` / `set_ikr`（相渗选型）、`gr`（导流折减曲线）与 `kr`（相对渗透率）结合 C++ 内核写清语义、默认值与回退规则，并补齐 `g0`（基准导流系数）的 C++ 身份与全链路，`FaceData` 与 `SeepageNumpy.Faces` 两处同步；另修正架构文档里 `dr` 的错误单位（`m⁻¹` → `Pa`）。
+
+### 文档
+- `zmlx/exts/_seepage.py`：`FaceData.cond` 的 getter 重写 —— 对应 C++ `zml::seepage::bond_ty::_Mycond`，补四条要点：① 粘性不在 cond 里（量纲 m³/(Pa·s)，默认 0 = 封闭，负值截为 0）；② 求解时再乘 `kr/vis`（kr 取 `set_ikr` 的曲线、用上游饱和度），原来「第 0 种流体」的表述改为对第 i 种流体通用；③ cond 被隐式写进压力方程 `dv = ±cond·kr/vis·dt·(p0−p1+dr)`；④ 配了 gr（及 g0 / igr / fv0）时每步以 g0 为基准改写 cond，读到的不是建模时写入的常数。setter 补充「想让 cond 随 gr 更新要同时写 g0，见 `tfc.set_face` 的 `bk_g`」。
+- `zmlx/exts/_seepage.py`：`FaceData.dr` 的 getter 由一句话扩充为完整说明 —— 对应 C++ `zml::seepage::bond_ty::_Mydr`，写清六条：① 它是加在两端压差上的恒定等效压差（Pa，可负，默认 0），流量 `dv = cond·kr/vis·dt·(p0−p1+dr)`，`dr>0` 表示倾向于从 `get_cell(0)` 流向 `get_cell(1)`；② 进入线性方程时以 `g·dr·dt` 成为常数项，`g = cond·kr/vis`，所以 `cond=0` 时 `dr` 不产生流动；③ `dr` **只叠加不替代**重力 —— 重力驱动是 `flow_sol` 每步算出的 `bonds_dr`，不写回本属性；④ `dr` 对所有流体取同一个值（重力项逐流体各一份）；⑤ `dr` 同时参与多相按驱动压交换（`exchage_by_dr` 里 `vdr[fid] − dr`）；⑥ 只服务流动，导热模型里驱动压差恒为 0，且不会被 `update_cond` 覆盖。setter 同步补说明。
+- `zmlx/exts/_seepage.py`：同一属性注明 `set_dr` 的 `ZML_ASSERT(|dr| < 1e10)` 在 Release 构建下**不生效**（实测 `1e11` / `−3e9` 可原样存入），属约定而非运行时拦截。
+- `zmlx/tfc/_base.py`：`SeepageNumpy.Faces.cond` 的 getter / setter 由一句话扩充为完整说明 —— 对应 `faces_write/faces_read(index=-1)`、返回 `(face_number,)` 数组；并注明批量赋值只写 cond、**不会同步 g0**，因此启用了 gr 更新的模型下一轮仍以旧 g0 为准。
+- `zmlx/tfc/_base.py`：`SeepageNumpy.Faces.dr` 的 getter / setter 由无 docstring 补为完整说明 —— 对应 `faces_write/faces_read(index=-2)`、返回 `(face_number,)` 数组；并注明重力不要写在这里、`dr` 只服务流动、赋值后长期生效。
+- `zmlx/ui/plugins/architecture.py`：⚠️ **修正错误单位** —— Face 属性表里 `dr` 原写作「m⁻¹ 距离相关的系数」，改为「Pa 恒定等效附加压差（可正可负，默认 0）」，`cond` 补上单位 `m³/(Pa·s)` 与「粘性为 1 时」的含义；该节补充 `dr` 与 `cond` 的关系及「重力不需要手工设置」；「多相多组分渗流」一节的离散公式补上 `dr` 项；术语表新增 `dr` 一条并把 `cond` 的含义写全。
+- `zmlx/exts/_seepage.py`：`FaceData.get_ikr` 由一句话扩充为完整说明 —— 对应 C++ `zml::seepage::bond_ty::_Myikr`，写清五点：① **`index` 是流体序号、返回值才是曲线编号**（名字最容易误解的地方）；② 未设置时第 i 种流体自动用第 i 条曲线（`get_ikr(i) == i`）；③ 编号**可以直接越界**，C++ 的 `model.get_kr(id)` 在越界或该位置为空时**安静回退到默认相渗曲线**（实测 `get_kr(2)` 与默认曲线同值）；④ 曲线本体存在 `Seepage` 上、`Face` 只存一个整数，所以换曲线后同一 `ikr` 会指向新曲线；⑤ 真正的用途是「同一条 Face 上每种流体各用不同曲线」与「不同 Face 用不同曲线」。另注明内部是 `std::vector<size_t>`，传负值不会报错而会变成极大的无符号数（实测 `-1` → `18446744073709551615`）。
+- `zmlx/exts/_seepage.py`：`FaceData.set_ikr` 补四点 —— ⚠️ 参数顺序是（流体序号，曲线编号），不是反过来；`value` **不需要事先存在**（C++ 只在取曲线时才检查，越界回退默认曲线，不报错）；只影响当前 Face（与 `Seepage.set_kr` 配合做空间分区），下次流动迭代起生效；`value` 必须非负。
+- `zmlx/exts/_seepage.py`：`Face` 类 docstring 第 2 条补一句 `get_ikr(流体序号)` / `set_ikr(流体序号, 曲线编号)` 的用法与回退规则，避免与上面两处说法脱节。
+- `zmlx/ui/plugins/architecture.py`：「多相多组分渗流」的位置表新增「相渗选型」一行（`Face.get_ikr` / `set_ikr` + 曲线本体在 `Seepage.get_kr`）；「相对渗透率」一节补两条要点 —— 两个参数都是序号且顺序是「流体 → 曲线」、编号越界静默回退默认曲线、曲线本体在 `Seepage` 上而 `Face` 只是选择器。
+- `zmlx/exts/_seepage.py`：`gr_number` 的 getter 由一句话扩为完整说明 —— 对应 C++ `_Myvgr` 的 size，写清 gr 是什么（流体体积分数 → 导流倍数，由 `create_krf` 生成）、它**不直接参与流动求解**而只经 `update_cond` 改写 `cond`，以及「它同时是 cond 自动更新的总开关」（`gr_number == 0` 时 `tfc` 整段跳过；`> 0` 时要求 `g0`/`igr`/`fv0` 齐备）。setter 补四点：只是 `resize`（扩容出空曲线）、缩短即删除、不动 Face 的 `igr`、随模型序列化（存档版本 >= 10）。
+- `zmlx/exts/_seepage.py`：`get_gr` 补三点 —— 返回的是**模型内曲线本体**（不是副本，改它就是改模型，只读请 `get_copy()`）、扩容出来的位置是空曲线且会被 `update_cond` 跳过、越界返回 None 而不报错。`grs` 补「与 `get_gr(i)` 是同一批对象」。`add_gr` 补 `Interp1` 会被 `clone` 成拷贝、`(x, y)` 数据的最低要求、以及「返回编号用于写 Face 的 `igr`」的典型用法。`clear_grs` 补它**只清曲线不清 `igr`** 的两个后果（cond 停止更新；再 `add_gr` 后旧编号可能指向新曲线）。
+- `zmlx/exts/_seepage.py`：`Seepage.update_cond` 补齐完整语义 —— 计算式 `cond ← relax_set(cond, max(1e-50, g0)·gr(s), relax_factor)`；`s` 的取法（上一步有流动取**上游端**、否则取两端平均，夹在 `[0, 100]`；gr 值夹在 `[0, 10000]`）；**四类静默跳过**的 Face（缺 `g0` 或 `g0<0`、缺 `igr` 或越界、曲线为空、两端 Cell 缺 `v0` 或 v0 不在 `(1e-20, 1e10)`）；隐含前提「必须先 `pop_fluids` 弹出固体」（实测未弹出时 v/v0 被固体体积稀释，倍数被钳到 0.5 而不是期望的 0.25）；`relax_factor=1.0` 为直接赋值而 `tfc` 每步用 0.3；传 `pool` 是**异步投递**、需 `pool.sync()`。
+- `zmlx/tfc/_main.py`：`create` 的 `gr` 参数说明由错位的「绝对渗透率随着孔隙度的变化曲线」改为准确描述（`create_krf` 生成、会被 `add_gr` 并把编号写进所有 Face 的 `igr`、`bk_fv`/`bk_g` 自动为 True、每步按 `g0*gr(v/v0)` 改写 cond）；`set_model` 的 `igr` / `bk_fv` / `bk_g`、`set_face` 的 `igr`（原文「未知参数」）与 `bk_g`（原文「是否备份渗透率」）全部改写；模块 docstring 的 Face 属性表里 `igr` 一条重写。
+- `zmlx/tfc/_cond.py`：模块文档补「gr 的唯一自动执行入口」与三条开/关语义；`iterate` 补调用条件与 `relax_factor=0.3`。
+- `zmlx/tfc/config.py`：`face_keys` 里 `g0` / `igr` 的注释补「gr 更新基准 / 编号」；迭代流程里补一句「必须**先 pop_fluids 再 update_cond**」及原因。
+- `zmlx/ui/plugins/architecture.py`：新增「gr —— 导流折减曲线（不是相渗！）」一节 —— `kr` 与 `gr` 的对照表（自变量、作用对象、存储位置、Face 怎么选、越界行为、谁执行更新）、`cond ← g0·gr(v/v0)` 公式、`tfc.create(gr=...)` 的三件事、三个静默失败点；术语表新增 `gr` 一条。
+- `zmlx/exts/_seepage.py`：`kr_number` 的 getter 重写 —— 对应 C++ `_Myvkr.size()`，讲清它**只统计"编号曲线"、不含默认曲线**（默认曲线是独立的 `_Mydefault_kr`，初值为 `relative_permeability_ty(3, 0.2)` 即 `(s³−0.2³)/(1−0.2³)`）；三条反直觉性质：它是**数组长度**而非"填了几条"（`set_kr(index=5)` 从 0 条直接变 6 条，中间是空槽）、`add_kr` 依赖它取编号、`set_kr(index=None)` 不改变它。另补与 `Face.ikr` 的"第 i 种流体默认用第 i 条"关系及"新增曲线编号最好 >= 流体种类数"。setter 补"只能改长度、增加出空槽、减少即截断、置 0 不清默认曲线"。
+- `zmlx/exts/_seepage.py`：`set_kr` 补 C++ 实现细节 —— `idx >= 10000` 走**默认曲线**分支（`index=None` 即传 `IDX_INF`，等价于 `set_default_kr`），否则 `_Myvkr` **resize 到 idx+1**（跳号会撑大数组、留空槽）；`index` 可为 `None` / `int` / `str`（按流体名字查编号，要求唯一，且**要求 FluDef 真的设了 name**）。
+- `zmlx/exts/_seepage.py`：`get_kr` 补三点 —— 返回的是**模型内曲线本体**（C++ 返回 `&model.get_kr(idx)`，改它就是改模型，只读请 `get_copy()`）；越界或空槽时返回的是**默认曲线本身**，与 `get_kr(None)` 是同一对象（实测句柄相同），因此"拿到非空曲线"不代表该编号存在；数值版返回的是**原始插值值**，而求解时 C++ 还会把 `s` 与结果都夹到 `[0,1]`，并在 `s < 1e-3` 时改成线性过渡。
+- `zmlx/exts/_seepage.py`：`set_default_kr` 由一句英文补充为完整说明 —— 与 `set_kr(index=None)` 等价、不在 `kr_number` 里、被"编号越界/空槽"时使用、默认初值不是 0 也不是 `s`；`add_kr` 补"编号 = 调用前的 `kr_number`、追加在末尾不填空槽、追加后 `kr_number` 加 1、与 `Face.ikr` 配对使用"以及与 `add_gr` 的分工。
+- `zmlx/exts/_seepage.py`：`find_fludef` 的返回值文档**与实现不符**（原文"未找到返回空列表"，实际返回 `None`），已按实现更正并注明"可能返回多个编号、调用方需自己断言唯一"；这也是 `set_kr(index='名字')` 找不到流体时抛 `TypeError` 而不是清楚报错的原因。
+- `zmlx/tfc/_main.py`：`create` 的 `kr` / `default_kr` 说明由错误的"渗透率变化率"改为准确描述（`kr` 是相渗曲线列表，二元/三元组；`default_kr` 是兜底曲线及其默认初值）；并注明"按流体名字设置要求 `FluDef.name` 非空（`create_*()` 默认是空串）"。
+- `zmlx/krs/base.py`：模块文档补"本模块只生产数据、装进模型是另一套接口"，并强调 `kr`（按饱和度、每种流体一份）与 `gr`（按体积分数、整条 Face 的 cond）的区别；`create_kr` 补完整公式与"返回三条独立数据、要分别 `set_kr`"、并注明 C++ 另有同名 `data::create_kr(kr, a, sr)` 但**未导出到 Python**；`create_krf` 补参数与"x 是体积分数而非饱和度"；`create_fracture_kr` 补"x 是开度"以及"当 kr 用时被夹到 [0,1]、当 gr 用时整条 0..10 都有意义"。
+- `zmlx/krs/ReadMe.md`："通过 `krs` 参数设置相对渗透率"是**错的**（参数名是 `kr`），已改正；新增「曲线在模型里怎么存、怎么被选中」一节（`set_kr` / `add_kr` / `set_default_kr` / `kr_number` / `get_kr` / `Face.set_ikr` 各自职责、默认曲线初值、空槽陷阱）与 `kr` vs `gr` 的区别。
+- `zmlx/ui/plugins/architecture.py`：「相对渗透率」一节新增"模型里其实是两份相渗数据"对照表（编号曲线 vs 默认曲线、各自接口与陷阱）、`kr_number` 是数组长度、`get_kr` 返回共享句柄、以及"求解时 `s` 与结果都夹到 [0,1]、`s<1e-3` 线性过渡"的再加工说明。
+
+- `zmlx/exts/_seepage.py`：`Seepage.update_g0` 的文档重写 —— 原文档说"计算 cond"，与实现**不符**：C++ `zml::seepage::update_g0` 只算 `g0 = (area/length)·perm` 并写入 **g0 属性**，**不改 cond**、也不写 `igr`/`fv0`（实测把 cond 设为 123 再调用，g0 变了、cond 仍是 123）。补：C++ 是"先除后乘"；后续两条路（等下次 `update_cond`，或自己同步 cond）；前置属性缺失会读到哨兵 `1e200`；与 `dll/exports/update_g0.h` 里 `pnw::update_g0`（Vector 版）不是同一套。
+- `zmlx/tfc/config.py`：`TherFlowConfig.set_g0` / `get_g0` 重写（`get_g0` 原 docstring 复制了 `set_g0` 的、写的是"设置"）—— 补 g0 的 C++ 身份（Face 自定义属性槽、非 bond 专用字段）、哨兵 `ZML_ATTR_INF=1e200`、`has_attr` 判据 `v*2<1e200`、`ZML_ATTR_NMAX=1000`（越界静默丢弃）、`g0<0` 即"不更新"的约定；⚠️ 并纠正一个实测陷阱：`self.face_keys` 是 `AttrKeys` 的**自身固定编号**（`'g0'` 排第 3 位），与模型注册键不是一套，拿它操作 `tfc.create` 建的模型会读写到别的属性槽（实测 `get_g0` 读到 1.0 而非 None），新代码应用 `model.reg_face_key('g0')`。`update_g0` 同样补 C++ 实现、"只写 g0 不改 cond"、以及给 `tfc.create` 模型用时要显式传键。`cond_updaters` 的注释补明"在 gr 更新之后、流动求解之前执行，只该改 cond、不负责 g0"。
+- `zmlx/utils/cond_updater.py`：补上"为什么废弃"的根因 —— 本类把基准存成 Python 侧的 `Vector`（v0/g0/s1/fk），而现在的 `Seepage.update_cond(ca_v0, fa_g0, fa_igr)` 要的是**属性 ID（int）**、基准必须是模型内属性；两者不兼容，`__call__` 里那行即使不 `raise` 也会在 ctypes 层报类型错误。并给出正确替代（`tfc.create(gr=...)` / `reg_face_key` / `cond_updaters`）；`set_g0` 注明它只抄进自己的 Vector、不写模型属性，正确做法是遍历 Face 写属性；`update_g0` 指向正规入口 `Seepage.update_g0`。
+- `zmlx/ui/plugins/architecture.py`：Face 属性表补 `g0` / `igr` 两行；gr 一节新增「`g0` 到底是什么（C++ 视角）」与「全链路」—— `bond_ty` 只有 `_Mycond/_Mydv/_Myikr/_Mydr`、**没有 `_Myg0`**，内核不认识字符串 `"g0"`（它只是 `_Myattrs` 的一个槽位，键名只在 Python 侧）；三个 C++ 常量表（哨兵 1e200 / `has_attr` 判据 / `NMAX=1000`）；两段流程图（**诞生**：`create(gr=)` → `add_gr` → `bk_g` → `set_face` → `set_attr`；**消费**：`_solid.backup` → `_cond.iterate` → `iterate_flow` → `_solid.restore`，含 `relax_factor=0.3`）与**重算**链；新增「别把两套属性编号混用」警告（含实测读到 1.0 的例子）；术语表补 `g0` 一条。
+
+### 清理
+- 删除工作区里遗留的临时 matplotlib 输出（projects/zml/matplotlib/ 下 18 个 png）。
+
+### 配置
+- 版本号 1.9.48 → 1.9.49。
+
+## v1.9.48 (2026-11-17)
+`zmlx/ui/utils/thread_runner.py` 的可见性整理与格式统一：类里四个仅内部使用的成员改为下划线前缀，公开 API 不变。
+
+### 核心重构
+- `zmlx/ui/utils/thread_runner.py`：`TaskHandle.running` / `thread_name`、`ThreadRunner.handles` / `is_running` 四个仅作内部辅助 / 诊断的成员改为 `_running` / `_thread_name` / `_handles` / `_is_running`（`wait_all` 内部调用同步）；模块级非公开名字原本已全部以下划线开头，未变。公开 API（`run` / `count` / `cancel_all` / `wait_all` / `current`，`ThreadRunner.start` / `cancel_all` / `wait_all` / `count` / `close`，`TaskHandle` 的状态与结果属性）保持不变。
+
+### 风格
+- `zmlx/ui/utils/thread_runner.py`：ruff format 风格整理 —— 字符串统一双引号、函数签名一行一参折行、去掉 `typing.Set` 导入（`set()` 的类型注释保留）、`__all__` 排序。逻辑零改动。
+- 模块 docstring 与四个被改成员的 docstring 补 `Modified by DeepSeek, 2026-11-17` 修改记录。
+
+### 配置
+- 版本号 1.9.47 → 1.9.48。
+
+## v1.9.47 (2026-11-17)
+合并本轮未推送提交：`console.py` 的格式与导入整理、`pyqt.py` / `settings.py` 的 lint 标注，以及 `Console`「只跑长任务、全进程唯一（单例）」的文档约定。
+
+### 风格
+- `zmlx/ui/console.py`：ruff format / check --fix —— 字符串统一双引号、`start_func` 签名按一行一参折行、`add_exec_history` 的 `dict(...)` 改为字典字面量、`super()` 无参化；四处 `except` 补 `# noqa: BLE001`、`exec` 补 `# noqa: S102`；`__kernel_err` 内层 `err` 改名 `err2`（不再遮蔽同名参数）；导入按字母序重排。逻辑零改动。
+- `zmlx/ui/pyqt.py`：PyQt6 / PyQt5 探测处的两个 `except Exception: pass` 补 `# noqa: BLE001` / `BLE001, S110`。
+- `zmlx/ui/settings.py`：`zmlx.io.json_ex` 与 `zmlx.system`、`QtCore` 与 `QtGui` 两处导入按字母序重排。
+
+### 文档
+- `zmlx/ui/console.py`：模块 docstring 新增「只跑非常耗时的任务；全进程只有一个实例（单例）」一节 —— 任务画像、为什么必须唯一、不要 `Console(...)` 新建第二个；`Console` 类、`start_func`、`is_running` 各自补说明。
+- `zmlx/ui/main.py`：`get_console` / `is_running` / `start_func` 注明这个槽位属于全进程唯一的 Console。
+- `zmlx/ui/gui_buffer.py`、`zmlx/ui/utils/thread_runner.py`：边界说明把「唯一槽位」与「唯一实例」并列写清。
+- `zmlx/ui/AGENTS.md` §6：开头 blockquote 改述为「唯一槽位 + 全进程唯一实例」；§6.1 角色表标注单例；§6.3 末段新增「为什么不要再 `Console(self)` new 一个」—— 5 条后果（暂停/停止被 `GuiApi` 绑死、界面隐形且关窗不检查、共享 `app_data.space`、`flush_pending` 越界冲刷、运行历史串台）。
+- `zmlx/ui/ReadMe.md`：模块列表与目录树标注「全进程唯一实例」。
+- `PLAN.md`：登记 T-20261117-01「Office 文件只读查看」（IDEA，冷静期至 2026-11-20）。
+
+### 配置
+- 版本号 1.9.46 → 1.9.47（本轮 5 个未推送提交合并为一条）。
+
+## v1.9.46 (2026-11-17)
+许可查询上报内核版本号：`CheckLicense` 新增可选参数，DLL 自动带上编译日期（六位数字），服务端只统计、不参与判定。
+
+### 授权
+- `projects/system/LicenseServer.h/.cpp`：`CheckLicense` 增加 `int kernel_version=0`；仅当它是**六位数字**（100000..999999）时才把 `kernel_version` 附加到查询请求体，其余值一律忽略（服务端 v3.38：只记录、不判定、不回显）。
+- `zml/date_time.h` 新增 `date_when_compile()`（编译日期的六位 yymmdd）；`zml/dll/exports/core.h` 的 `get_version()` 改用它，返回值不变。
+- `projects/zml/zmlx/exts/zml.cpp`：`ZML_CHECK_WEB_LIC` 自动把 `date_when_compile()` 作为第三实参传入 —— `lic_check_web`（Python 查询）与 C++ 内部判定都自动带上，Python 侧无需改动。
+
+### 配置
+- 版本号 1.9.45 → 1.9.46。
+
+## v1.9.45 (2026-11-16)
+图标体系与示例中心：图标参数支持 base64、55 个 demo 用示意图缩略图、示例面板行首/说明区图标；另含关于页与授权退役、demo import 安全回归。
+
+### 界面
+- `zmlx/ui/settings.py`：`load_icon` / `load_pixmap` 的 `name` 新增一种形态 ——
+  **以 `base64:` 开头的图片 base64 文本**（`data:image/png;base64,` 这种自描述形式同样
+  接受）。**只看显式标记、不看长度**：没有标记的字符串一律按名字 / 路径处理；带标记但
+  解码失败（或不是 Qt 认得的图片）则继续走文件查找。``b64decode(validate=True)`` +
+  ``QPixmap.loadFromData``（不给 format，让 Qt 自己嗅探 PNG / JPG / BMP / SVG）都通过才算。
+  base64 比原图大 ~4/3 且不可审查，适合「临时 / 自包含」的图标，长期图标仍建议放
+  `zml_icons/`。
+- 若 base64 内容是 **SVG**，`load_icon` 会用 `QtSvg` 预渲染 **16/24/32/48/64/128/256**
+  七个尺寸并放进同一个 `QIcon`：列表 16、说明区 32、标签页与高分屏都取原生位图，
+  不再是「32 放大到 64」；非正方形保持宽高比。显式 `.svg` 路径同样处理；
+  `load_pixmap` 仍只返回一张按固有尺寸栅格化的位图。
+- `zmlx/scen/demo_center/demo_view.py`：右侧「示例」面板的列表行首（16 px）与说明区
+  左侧（32 px）改用 demo 自己的 `# ** icon`（扫描时从同一个 `code_config` 顺带读出，
+  零额外 IO）；没有自己图标时，行首退回 `matplotlib` 标记（有界面）/ 透明占位（无界面），
+  说明区隐藏。图标按元数据**原文**缓存（`_DemoList.icon_of`），搜索 / 重扫重建列表不
+  重复解码（实测首建约 35 ms，重建约 10 ms）。
+- 「关于」页：「版本号」只显示 `zmlx.__version__`；DLL 的「编译时间; 编译器」挪到下一行、
+  行标题改「DLL版本」；「代码行数」改名「Python代码量」；「帮助 → 关于」去掉只打一行
+  日志的 `about()` 包装。
+
+### demo
+- 55 个**同时**有 `# ** icon` 与 `def draw_sketch(options)` 的 demo：`# ** icon` 换成该
+  demo 示意图的 **64×64 PNG 缩略图**（写成 `base64:<png>`；渲染时**隐藏所有文字**、缩到
+  64×64、16 色量化，每张 base64 约 260～1200 字符、中位 376）。新增
+  `zmlx/demos/_gen_icons.py` 重新生成并写回（`--apply` 才写；**改了某个 demo 的 sketch
+  之后要重跑**）。
+- 新增 `zmlx/demos/test_import_all_demos.py`：分批子进程 import 全部模块（能发现阻塞），
+  `--isolate` 每模块一个子进程，`--in-process` 快速版；检查异常 / 阻塞 / 建窗口 / 写文件 /
+  改 `cwd` / `sys.path` / 环境变量 / 单模块耗时。修复 `others/gui_manual/show_gui.py`
+  （`gui.execute` 移入 `__main__`）与 `flow_2ph/oil_disp_wat.py`（绝对包导入）的 import 副作用。
+- 删除弃用的 `zmlx/demos/list_demo_files.py` 模块（`from zmlx.demos import list_demo_files`
+  仍可用）；`algs/_code_config.py`、`demos/__init__.py` 合并嵌套 `if`。
+
+### 授权
+- `License` 与它的**全部公开成员**标记弃用（**2027-11-16 删除**）：构造与成员访问都发
+  `DeprecationWarning`，并经 `zmlx.system.warn` 记日志（同一标签每天一次）。
+- **离线（USB / 序列号）授权退役**：`exts.reg()` 退化为只发警告、恒返回 `None` 的存根，
+  `exts.about()` 不再检查授权，`gui.check_license` 只剩弃用警告，`RegTool` 失去后端。
+
+### 测试
+- 新增 `zmlx/ui/tests/test_icon_base64.py`：`base64:` / 数据 URI / 折行三种标记形态、
+  裸 base64 不再被识别、损坏数据退化成空图标、长真实路径仍能加载，以及「base64 不被
+  当成路径返回」。
+
+### 清理
+- `ui/plugins/admin_menu.py`、`ui/setups/about.py` 里从未使用的导入。
+
+### 文档
+- `demos/AGENTS.md`（import 安全回归；demo 110 → 114）、`demo_center/AGENTS.md` 与
+  `ReadMe.md`（icon 用在三处）、`exts/ReadMe.md`、`ui/ReadMe.md`、`ui/setups/AGENTS.md`、
+  `ui/tabs/AGENTS.md`、`_private/AUTHORIZATION_NOTES.md` 同步。
+
+### 配置
+- 版本号 1.9.44 → 1.9.45。
+
 ## v1.9.44 (2026-11-15)
 新增井截面取热单文件 demo：热-流耦合、井单元按井径收缩，3D 状态图与采热功率。
 

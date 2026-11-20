@@ -1,9 +1,5 @@
 # ** desc = '三阶段温度场模拟：四点500K高温井加热5年→移除热源自然扩散2年→300K低温井冷却5年，演示热容备份/恢复实现热源开关'
 # ** highlight = '#fc4e2a'
-# ** has_option = True
-# ** caption = '三阶段加热-扩散-冷却'
-# ** icon = 'matplotlib'
-# ** tip = '填参数后计算：四点热源加热 → 撤掉热源扩散 → 低温井冷却'
 #
 # 本案例演示多阶段热传导模拟，包含加热、扩散和冷却三个连续阶段。
 # 物理问题：在 -50m 到 50m 的方形区域内，初始时刻全部为 400K。
@@ -12,10 +8,6 @@
 # 阶段3（冷却）：在相同四个位置设置低温井，模拟冷却过程。
 # 关键技巧：backup_mc() 保存热容数组 -> set_well() 修改热容固定温度 ->
 # restore_mc() 恢复原始热容，实现"钉扎/释放"温度功能。
-#
-# 可调参数：
-# 全部参数都是 main 的命名参数，默认值只此一份。常用的是：jx / jy（网格）、
-# 井温、井位距离、三个阶段的时长。
 
 from zmlx import *
 
@@ -119,63 +111,6 @@ def show(model: Seepage, jx, jy, caption=None, t_ref=300.0):
          caption=caption)
 
 
-def draw_sketch(options):
-    """画出**模型设置示意图**：正方形区域 + 四个井位 + 三阶段时间轴.
-
-    Args:
-        options: 参数字典（至少含 ``well_r`` / ``t_hot`` / ``t_cold`` /
-            ``heat_years`` / ``diffuse_years`` / ``cool_years``）。
-
-    Returns:
-        callable: ``on_figure(fig)``。
-    """
-    def on_figure(fig):
-        from matplotlib.patches import Rectangle
-
-        fig.clear()
-        ax = fig.add_subplot(1, 1, 1)
-        ax.set_title('模型示意（点「开始计算」查看三阶段温度场）')
-        ax.axis('off')
-        ax.add_patch(Rectangle((-50, -50), 100, 100, facecolor='#f2f2f2',
-                               edgecolor='gray', lw=1.2))
-        r = float(options['well_r'])
-        for x, y in ((-r, 0), (r, 0), (0, -r), (0, r)):
-            ax.plot([x], [y], marker='o', markersize=8, color='#e05555')
-        ax.text(0, 0, f'井距中心 {r:g} m', ha='center', va='center',
-                fontsize=9, color='#555555')
-        ax.text(0, -57,
-                f'① 加热 {float(options["heat_years"]):g} 年（{float(options["t_hot"]):g} K）→ '
-                f'② 扩散 {float(options["diffuse_years"]):g} 年 → '
-                f'③ 冷却 {float(options["cool_years"]):g} 年（{float(options["t_cold"]):g} K）',
-                ha='center', va='top', fontsize=8, color='gray')
-        ax.set_xlim(-58, 58)
-        ax.set_ylim(-68, 58)
-        ax.set_aspect('equal')
-
-    return on_figure
-
-
-def hint(options):
-    """给出三阶段总时长（纯提示，不参与计算）.
-
-    Args:
-        options: 参数字典（至少含 ``heat_years`` / ``diffuse_years`` /
-            ``cool_years``）。
-
-    Returns:
-        str: 一行提示；参数不合法时返回空串。
-    """
-    try:
-        h = float(options['heat_years'])
-        d = float(options['diffuse_years'])
-        c = float(options['cool_years'])
-    except (KeyError, TypeError, ValueError):
-        return ''
-    if h <= 0 or d < 0 or c <= 0:
-        return ''
-    return f'三阶段总时长 {h + d + c:g} 年（{h:g} + {d:g} + {c:g}）'
-
-
 def main(jx=50, jy=50,
          t_init=400.0, denc=1.0e6, heat_cond=1.0,
          well_r=20.0, well_mc=1.0e10,
@@ -199,22 +134,7 @@ def main(jx=50, jy=50,
         diffuse_years: 自然扩散阶段时长，年。
         cool_years: 冷却阶段时长，年。
         dt_max: 最大时间步长，s。
-        logger: 打印函数，传 None 则不打印（参数界面就是这么调的）。
-
-    Options:
-        jx: label=x 方向网格数; group=网格; range=5~300
-        jy: label=y 方向网格数; group=网格; range=5~300
-        t_init: label=初始温度; unit=K; group=温度; range=250~800
-        t_hot: label=加热井温; unit=K; group=温度; range=250~1000
-        t_cold: label=冷却井温; unit=K; group=温度; range=250~800
-        well_r: label=井距中心; unit=m; group=井; range=1~45
-        well_mc: label=井点热容; unit=J/(m³·K); group=井; style=log; range=1e6~1e14
-        denc: label=体积热容; unit=J/(m³·K); group=物性; style=log; range=1e5~1e8
-        heat_cond: label=热导率; unit=W/(m·K); group=物性; range=0.1~20
-        heat_years: label=加热时长; unit=年; group=阶段; range=0.01~1000
-        diffuse_years: label=扩散时长; unit=年; group=阶段; range=0~1000
-        cool_years: label=冷却时长; unit=年; group=阶段; range=0.01~1000
-        dt_max: label=最大步长; unit=s; group=时间推进; style=log; range=1e3~1e9
+        logger: 打印函数，传 None 则不打印。
 
     Raises:
         ValueError: 任一参数越界。

@@ -8,7 +8,17 @@ from zmlx.geometries.segment import seg_intersection
 
 def get_area(v3):
     """
-    返回一个裂缝的面积
+    返回一个竖直裂缝（6 数字 v3）的面积。
+
+    面积 = ``|(x0,y0)→(x1,y1)| * |z1 - z0|``（水平投影长度 × 高度）。
+
+    Args:
+        v3: 6 数字的裂缝 ``(x0, y0, z0, x1, y1, z1)``。
+
+    Returns:
+        float: 裂缝面积 [m²]。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 文档与公式。
     """
     assert len(v3) == 6
     x0, y0, z0, x1, y1, z1 = v3
@@ -17,7 +27,19 @@ def get_area(v3):
 
 def intersected(a, b):
     """
-    返回两个给定的竖直裂缝a和b是否相交
+    判断两个竖直裂缝是否相交。
+
+    两个条件同时满足才算相交：z 区间严格重叠（端点相切不算），
+    且 xy 投影线段真正相交（共端点不算）。
+
+    Args:
+        a: 6 数字的裂缝；None 时视为不相交。
+        b: 6 数字的裂缝；None 时视为不相交。
+
+    Returns:
+        bool: 是否相交。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 文档与判定条件。
     """
     if a is None or b is None:
         return False

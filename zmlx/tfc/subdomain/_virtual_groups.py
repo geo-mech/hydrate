@@ -1,6 +1,15 @@
-"""虚拟分组（并行迭代调度）.
+"""
+创建虚拟模型：只保存对真实 Cell 的引用，不复制数据。
+
+:func:`create_virtual_groups` 按 ``configs``（每个 config 描述 ``cells`` / ``faces`` /
+``injectors``）把真实模型的一部分映射成独立的 Seepage 模型，并用 ``CellCopyTask``
+在推进前后同步数据 —— 适合「同一储层拆成多个压力/温度分区」的并行求解。
+
+虚拟分组（并行迭代调度）.
 
 Modified by Claude, 2026-08-12
+
+Modified by DeepSeek, 2026-11-20: 补模块文档 —— 作用、在 iterate 里的位置/调用时机、关键约定。
 """
 from typing import List, Any, Dict, Optional, Tuple
 

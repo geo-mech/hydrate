@@ -1,7 +1,15 @@
 """
+生产压力控制：按「时间 → 压力」的制度控制生产 Cell。
+
+:func:`add_setting` 给某个 Cell 登记一条制度；每步 :func:`iterate` 按当前时间插值出目标
+压力，再**只增大**该 Cell 的原生孔隙体积（``pore.v0``）把压力拉下去 —— 因此只能用于
+生产（排出流体），不能注入。设置存在模型 text 的 ``'prod_settings'`` 里。
+
 控制用来生产的Cell的压力.
 
 Modified by Claude, 2026-08-12
+
+Modified by DeepSeek, 2026-11-20: 补模块文档 —— 作用、在 iterate 里的位置/调用时机、关键约定。
 """
 
 
@@ -24,7 +32,15 @@ def _modify_pore(cell: Seepage.CellData, target_fp):
 
 def get_settings(model: Seepage):
     """
-    读取设置
+    读取模型 text 里 ``'prod_settings'`` 的生产压力控制设置。
+
+    Args:
+        model: Seepage 模型。
+
+    Returns:
+        list[dict]: 设置列表；没有时返回空 list
+
+    Modified by DeepSeek, 2026-11-20: 补存储键与返回值（原为占位说明）。
     """
     assert isinstance(model, Seepage), f'get_settings expect Seepage, but got {type(model).__name__}'
     return get_configs(model, text_key=text_key)
@@ -32,7 +48,13 @@ def get_settings(model: Seepage):
 
 def set_settings(model: Seepage, data):
     """
-    写入设置
+    把生产压力控制设置整体写回模型 text 的 ``'prod_settings'``。
+
+    Args:
+        model: Seepage 模型。
+        data: dict 组成的 list（与 :func:`get_settings` 的返回同构）。
+
+    Modified by DeepSeek, 2026-11-20: 补存储键与参数（原为占位说明）。
     """
     assert isinstance(model, Seepage), f'set_settings expect Seepage, but got {type(model).__name__}'
     put_configs(model, text_key=text_key, data=data)
@@ -41,8 +63,30 @@ def set_settings(model: Seepage, data):
 def add_setting(model: Seepage,
                 index=None, pos=None, t=None, p=None):
     """
-    添加设置. 其中index为cell的序号
-        (当index为None的时候，使用pos最为接近的Cell)
+    为一个 Cell 添加「时间 → 目标压力」的产出控制制度。
+
+    求解时按 ``interp1(x=t, y=p, xq=当前时间)`` 插值出目标压力，再调整该 Cell 的
+    原生孔隙（``pore.v0``）把压力拉过去；**只允许排出流体**（体积只增不减），
+    所以它只能用于生产，不能用于注入。
+
+    Args:
+        model: Seepage 模型。
+        index: Cell 序号；负数按 ``index + cell_number`` 处理。为 None 时用 ``pos``。
+        pos: 位置 ``(x, y, z)``；``index`` 为 None 时取离它最近的 Cell。
+        t: 时间序列 [s]，长度 >= 2，按时间顺序给出。
+        p: 对应的目标压力序列 [Pa]，长度必须与 ``t`` 相同。
+
+    Returns:
+        None
+
+    Notes:
+        ``index`` / ``t`` / ``p`` 任一缺失时**静默不添加**；同一个 Cell 只接受
+        第一条设置（已存在则忽略后来的）。
+        设置存在模型 text 的 ``'prod_settings'`` 里。
+
+    Modified by DeepSeek, 2026-11-20: 补完整 docstring —— 插值方式、只排不注的
+    限制、``index`` 负值/``pos`` 兜底、静默不添加与「每个 Cell 只一次」的规则
+    （原为 12 字占位说明）。
     """
     assert isinstance(model, Seepage), f'add_setting expect Seepage, but got {type(model).__name__}'
     if index is None and pos is not None:
@@ -79,9 +123,15 @@ def add_setting(model: Seepage,
 def iterate(*models):
     """
     根据此刻的时间来更新pore。
+
+    读模型属性 ``time``；按生产制度（时间→压力）插值出目标压力，再改 Cell 的
+    **原生 pore.v0**（不是 ``pre`` 属性，也不直接写 ``cond``）。
     注意：
         后续，这个函数有效率优化的空间。这里，可能会有一个比较长的
         向量以文本的形式存储。这可能会带来一定的计算消耗。
+
+    Modified by DeepSeek, 2026-11-19: 补说明 —— 读 time 模型属性、改的是原生
+    pore.v0，而不是 pre 属性。
     """
     for model in models:
         assert isinstance(model, Seepage), f'The model is not Seepage. model = {model}'

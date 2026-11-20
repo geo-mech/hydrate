@@ -7,11 +7,28 @@ from zmlx.geometries.base import point_distance, seg_point_distance
 
 
 def get_faces_across(model, p0, p1):
-    """
-    获得给定的线段穿越的所有的face.
-    返回list; list中的每一个元素都是face的序号
+    """返回从 ``p0`` 到 ``p1`` 的线段所穿越的 Face 的序号列表。
+
+    做法是从离 ``p0`` 最近的 Cell 出发，每一步走向「到线段距离 + 到终点 Cell 距离」
+    最小的相邻 Cell，并取连接这两个 Cell 的 Face，直到走到离 ``p1`` 最近的 Cell。
+    这些 Face 连起来就是两个 Cell 之间的通道。
+
+    Args:
+        model: 网格/模型对象，需支持 ``get_nearest_cell``、``add_face``、
+            ``face_number`` 等（如 ``Seepage``）。
+        p0: 起点坐标。
+        p1: 终点坐标。
+
+    Returns:
+        list[int]: 沿途 Face 的 index，顺序即行走顺序。
+
+    Notes:
+        要求 ``p0`` / ``p1`` 都在网格内（各自能找到最近的 Cell）；遍历中
+        ``add_face`` 不允许新建 Face，否则断言失败。
 
         since 2024-7-16
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns/Notes（算法与断言前提）。
     """
     cell_beg = model.get_nearest_cell(pos=p0)
     cell_end = model.get_nearest_cell(pos=p1)

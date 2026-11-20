@@ -1,9 +1,5 @@
 # ** desc = '质点-弹簧系统模拟柱面波：圆盘中心节点施加径向向外初始速度，从点源发出对称径向波'
 # ** highlight = '#a6d854'
-# ** has_option = True
-# ** caption = '弹簧系统：柱面波（点源）'
-# ** icon = 'matplotlib'
-# ** tip = '填参数后计算：中心点源径向初速度，看柱面波从中心均匀扩散'
 #
 # 【详细说明】
 # 本案例使用弹簧系统模拟从圆盘中心向外传播的径向波。
@@ -13,10 +9,6 @@
 # 与spring/wave_01.py的区别：
 #   - wave_01.py：速度冲击呈带状分布（x方向），产生平面波
 #   - wave_02.py：速度冲击呈径向分布（从中心向外），产生柱面波
-#
-# 可调参数：
-# 全部参数都是 main 的命名参数，默认值只此一份。常用的是：source_r（点源半径）、
-# v0（初速度）、n_step（步数）。
 
 from zmlx import *
 from zmlx.data import mesh_c10000 as data
@@ -65,60 +57,6 @@ def create_model(triangles, x, y, source_r=0.05, v0=1.0, k=1.0):
     return model
 
 
-def draw_sketch(options):
-    """画出**模型设置示意图**：圆盘 + 中心点源 + 径向波前.
-
-    Args:
-        options: 参数字典（至少含 ``source_r`` / ``v0``）。
-
-    Returns:
-        callable: ``on_figure(fig)``。
-    """
-    def on_figure(fig):
-        from matplotlib.patches import Circle
-
-        fig.clear()
-        ax = fig.add_subplot(1, 1, 1)
-        ax.set_title('模型示意（点「开始计算」查看柱面波）')
-        ax.axis('off')
-        ax.add_patch(Circle((0, 0), 0.5, fill=False, edgecolor='gray', lw=1.5))
-        r = float(options['source_r'])
-        ax.add_patch(Circle((0, 0), r, facecolor='#e05555', edgecolor='none'))
-        for ang in np.linspace(0, 2 * np.pi, 16, endpoint=False):
-            ax.annotate('', xy=(0.45 * np.cos(ang), 0.45 * np.sin(ang)),
-                        xytext=(r * np.cos(ang), r * np.sin(ang)),
-                        arrowprops={'arrowstyle': '->', 'color': '#888888',
-                                    'lw': 0.8})
-        ax.text(0, -0.58, f'点源 r < {r:g} m，初速度 {float(options["v0"]):g}；'
-                          f'{int(options["n_step"])} 步',
-                ha='center', va='top', fontsize=9, color='gray')
-        ax.set_xlim(-0.62, 0.62)
-        ax.set_ylim(-0.7, 0.62)
-        ax.set_aspect('equal')
-
-    return on_figure
-
-
-def hint(options):
-    """给出点源半径与总推进时间（纯提示，不参与计算）.
-
-    Args:
-        options: 参数字典（至少含 ``source_r`` / ``dt`` / ``n_step``）。
-
-    Returns:
-        str: 一行提示；参数不合法时返回空串。
-    """
-    try:
-        r = float(options['source_r'])
-        dt = float(options['dt'])
-        n = int(options['n_step'])
-    except (KeyError, TypeError, ValueError):
-        return ''
-    if r <= 0 or dt <= 0:
-        return ''
-    return f'点源半径 {r:g} m；总推进 {dt * n:g}（{n} × {dt:g}）'
-
-
 def main(source_r=0.05, v0=1.0, k=1.0,
          dt=0.1, n_step=200, show_every=10, logger=print):
     """
@@ -131,15 +69,7 @@ def main(source_r=0.05, v0=1.0, k=1.0,
         dt: 时间步长。
         n_step: 迭代步数。
         show_every: 每隔多少步画一张图。
-        logger: 打印函数，传 None 则不打印（参数界面就是这么调的）。
-
-    Options:
-        source_r: label=点源半径; unit=m; group=初始条件; range=0.005~0.2
-        v0: label=初速度; group=初始条件; range=0~10
-        k: label=弹簧刚度; group=物性; style=log; range=1e-3~1e3
-        dt: label=时间步长; group=时间推进; style=log; range=1e-4~1
-        n_step: label=迭代步数; group=时间推进; range=1~100000
-        show_every: label=绘图间隔; unit=步; group=时间推进; range=1~1000
+        logger: 打印函数，传 None 则不打印。
 
     Raises:
         ValueError: 任一参数越界。

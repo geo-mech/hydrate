@@ -1,9 +1,5 @@
 # ** desc = '质点-弹簧系统模拟应力波传播：圆盘弹性体中心区域(r<0.2)弹簧初始拉伸1%模拟残余应力，外圈(r>0.48)节点固定'
 # ** highlight = '#a6d854'
-# ** has_option = True
-# ** caption = '弹簧系统：残余应力波'
-# ** icon = 'matplotlib'
-# ** tip = '填参数后计算：中心区域弹簧预拉伸，外圈固定，看应力波如何传播'
 #
 # 【详细说明】
 # 本案例使用弹簧系统（SpringSys）模拟应力波在圆盘形弹性体中的传播。
@@ -14,10 +10,6 @@
 #   4. 中心区域的弹簧初始长度拉伸，模拟残余应力
 #   5. 外部区域的节点被固定（质量无穷大）
 #   6. 每步施加一个速度衰减（阻尼）
-#
-# 可调参数：
-# 全部参数都是 main 的命名参数，默认值只此一份。常用的是：fixed_r（固定边界半径）、
-# stress_r / stretch（残余应力区与拉伸量）、damping（阻尼）、n_step（步数）。
 
 from zmlx import *
 from zmlx.data import mesh_c10000 as data
@@ -70,63 +62,6 @@ def create_model(triangles, x, y,
     return model
 
 
-def draw_sketch(options):
-    """画出**模型设置示意图**：圆盘 + 中心残余应力区 + 外圈固定边界.
-
-    Args:
-        options: 参数字典（至少含 ``stress_r`` / ``fixed_r`` / ``stretch``）。
-
-    Returns:
-        callable: ``on_figure(fig)``。
-    """
-    def on_figure(fig):
-        from matplotlib.patches import Circle
-
-        fig.clear()
-        ax = fig.add_subplot(1, 1, 1)
-        ax.set_title('模型示意（点「开始计算」查看位移场）')
-        ax.axis('off')
-        ax.add_patch(Circle((0, 0), 0.5, fill=False, edgecolor='gray', lw=1.5))
-        ax.add_patch(Circle((0, 0), float(options['fixed_r']), fill=False,
-                            edgecolor='#4575b4', lw=2.0, linestyle='--'))
-        ax.add_patch(Circle((0, 0), float(options['stress_r']),
-                            facecolor='#e05555', edgecolor='none', alpha=0.5))
-        ax.text(0, 0, f'预拉伸\n×{float(options["stretch"]):g}', ha='center',
-                va='center', fontsize=9)
-        ax.text(0, 0.53, '固定边界（质量→∞）', ha='center', va='bottom',
-                fontsize=8, color='#4575b4')
-        ax.text(0, -0.58, f'阻尼 {float(options["damping"]):g}，'
-                          f'{int(options["n_step"])} 步',
-                ha='center', va='top', fontsize=9, color='gray')
-        ax.set_xlim(-0.62, 0.62)
-        ax.set_ylim(-0.7, 0.65)
-        ax.set_aspect('equal')
-
-    return on_figure
-
-
-def hint(options):
-    """给出固定边界半径与残余应力区半径（纯提示，不参与计算）.
-
-    Args:
-        options: 参数字典（至少含 ``fixed_r`` / ``stress_r`` / ``dt`` / ``n_step``）。
-
-    Returns:
-        str: 一行提示；参数不合法时返回空串。
-    """
-    try:
-        fr = float(options['fixed_r'])
-        sr = float(options['stress_r'])
-        dt = float(options['dt'])
-        n = int(options['n_step'])
-    except (KeyError, TypeError, ValueError):
-        return ''
-    if fr <= 0 or sr <= 0 or dt <= 0:
-        return ''
-    return (f'固定边界 r > {fr:g} m，残余应力区 r < {sr:g} m；'
-            f'总推进 {dt * n:g}（{n} × {dt:g}）')
-
-
 def main(fixed_r=0.48, stress_r=0.2, stretch=1.01, k=1.0,
          dt=0.1, n_step=500, damping=0.99, show_every=10, logger=print):
     """
@@ -141,17 +76,7 @@ def main(fixed_r=0.48, stress_r=0.2, stretch=1.01, k=1.0,
         n_step: 迭代步数。
         damping: 每步速度衰减因子（1 = 无阻尼）。
         show_every: 每隔多少步画一张图。
-        logger: 打印函数，传 None 则不打印（参数界面就是这么调的）。
-
-    Options:
-        fixed_r: label=固定边界半径; unit=m; group=几何; range=0.1~0.5
-        stress_r: label=残余应力区半径; unit=m; group=几何; range=0.01~0.45
-        stretch: label=初始拉伸倍数; group=物性; range=1~1.2
-        k: label=弹簧刚度; group=物性; style=log; range=1e-3~1e3
-        dt: label=时间步长; group=时间推进; style=log; range=1e-4~1
-        n_step: label=迭代步数; group=时间推进; range=1~100000
-        damping: label=速度衰减因子; group=时间推进; range=0.5~1
-        show_every: label=绘图间隔; unit=步; group=时间推进; range=1~1000
+        logger: 打印函数，传 None 则不打印。
 
     Raises:
         ValueError: 任一参数越界。

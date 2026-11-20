@@ -1,5 +1,10 @@
-"""
-多进程计算相关的函数.
+"""多进程计算相关的函数（基于 ``multiprocessing.Pool``）。
+
+⚠️ 传给子进程的函数必须是**模块级全局函数**（不能是 lambda / 函数内部定义的函数），
+参数也必须可 pickle：``zmlx`` 里依赖 handle 的对象（如 ``Seepage`` 及其子对象）**不能**
+跨进程传递。
+
+Modified by DeepSeek, 2026-11-20: 补模块说明。
 """
 import multiprocessing
 import time
@@ -47,8 +52,17 @@ def apply_async(tasks, processes=None, sleep=None):
 
 
 def create_async(func, args=None, kwds=None):
-    """
-    创建一个任务. 注意函数func需要是全局函数(不能是函数内部定义的函数或者一个lambda)
+    """创建一个任务字典（供 :func:`apply_async` 使用）。
+
+    Args:
+        func: 要执行的**全局**函数。
+        args: 位置参数列表；为 None 时不写该键（执行时按空列表处理）。
+        kwds: 关键字参数字典；为 None 时不写该键（执行时按空字典处理）。
+
+    Returns:
+        dict: 含 ``func``（及可选的 ``args`` / ``kwds``）的任务描述。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns。
     """
     task = {'func': func}
     if args is not None:

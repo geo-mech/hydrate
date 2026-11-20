@@ -1,7 +1,41 @@
 """
-定义甲烷水合物的基本参数
+甲烷（CH₄）水合物反应的定义与基本参数。
+
+本模块提供两类内容：
+
+* **相平衡数据**：温度-压力曲线 ``vt`` / ``vp``（取自 Tough+Hydrate 的手册；
+  ``vt`` 单位 K，``vp`` 单位 Pa），以及 :func:`get_p` / :func:`get_t` 的插值查询、
+  :func:`create_t2p` / :func:`create_p2t` 的加密插值对象；
+* **反应工厂** :func:`create`：返回描述「水合物 ⇌ 甲烷气 + 水」的 dict，可直接交给
+  :func:`zmlx.reactions.alg.add_reaction` 或 ``tfc.create(reactions=[...])``。
+  该反应是**平衡态**的（速率给得很大，局部瞬时达到相平衡），也是
+  ``zmlx.demos.hydrate`` 里甲烷水合物场景的基础。
+
+反应类型与符号：**水合物分解 / 生成**（相变），**可逆**；分解吸热，``create`` 传入的
+``heat`` 是**吸收**的热量（J/kg，正数），经 :func:`zmlx.reactions.endothermic.create`
+取负后成为内核的 ``dheat``（< 0）。
+
+**C++ 对应**：本模块只有"数据"——45 点相平衡曲线 ``vt``（K）/ ``vp``（Pa）、水合数
+折算的 ``mg`` 与离解热。它们经 :func:`zmlx.reactions.hydrate.create` 变成
+``reaction_ty`` 的 ``p2t`` / ``components`` / ``dheat`` / ``t0``（见
+:func:`zmlx.reactions.alg.add_reaction` 的字段表）；**TOUGH+ Hydrate 的相平衡数据、
+``get_p`` / ``get_t`` 的插值 C++ 里没有对应实现**（内核不查水合物相平衡表，只线性
+插值 Python 给出的 ``p2t`` 曲线，且在压力越界时夹到端点、不外推）。
 
 Modified by Claude, 2026-08-12
+
+Modified by DeepSeek, 2026-11-20: 补模块说明（数据单位、create 的用途与调用方式），
+    并补齐 get_p / get_t / create_t2p / create_p2t / create 的 Args、Returns 与单位。
+
+反应 dict 的单位约定：``temp`` **K**；``heat`` **J/kg**（1 kg 反应的热量）；``p2t``
+的 x 是压力 **Pa**、y 是平衡温度 **K**；``t2q`` / ``t2qr`` 的 x 是 dT（实际温度 −
+平衡温度，**K**）、y 是速率 **1/s**；``components`` 的 ``weight`` 是**质量权重**
+（左侧为负、右侧为正，同侧之和归一到 ±1）。本模块的 ``vp`` / ``vt`` 就是 ``p2t``
+的两列。
+
+Modified by DeepSeek, 2026-11-20: 补「C++ 对应」—— 相平衡曲线 (vp, vt) 与 mg/dheat
+    只是 Python 侧数据，内核里仅成为 ``reaction_ty`` 的 p2t/components/dheat/t0；
+    并补模块级参数单位约定。
 """
 
 
@@ -32,45 +66,99 @@ vp = [5262.24, 8054.63, 11965.9, 18591.3, 32551.1, 56148.2, 94000.9, 147142,
 
 def get_p(t):
     """
-    返回给定的温度对应的压力
+    返回给定温度下水合物的相平衡压力。
+
+    Args:
+        t (float): 温度，单位 **K**；有效区间由 ``vt`` 决定（约 148.7~320.2 K）。
+
+    Returns:
+        float: 相平衡压力，单位 **Pa**（由 ``vt``/``vp`` 线性插值）。
+
+    Notes:
+        区间外会抛 ``ValueError``（底层 ``scipy.interpolate.interp1d`` 不允许外推）。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns、单位与区间限制。
     """
     return interp1(vt, vp, t)
 
 
 def get_t(p):
     """
-    返回给定压力对应的温度
+    返回给定压力下水合物的相平衡温度。
+
+    Args:
+        p (float): 压力，单位 **Pa**；有效区间由 ``vp`` 决定（约 5.3 kPa~448 MPa）。
+
+    Returns:
+        float: 相平衡温度，单位 **K**（由 ``vp``/``vt`` 线性插值）。
+
+    Notes:
+        区间外会抛 ``ValueError``（不允许外推）。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns、单位与区间限制。
     """
     return interp1(vp, vt, p)
 
 
 def create_t2p():
+    """
+    返回「温度 → 压力」的插值对象（用于查某温度下的相平衡压力）。
+
+    Returns:
+        Interp1: x 为温度（**K**）、y 为压力（**Pa**）；已用
+            ``to_evenly_spaced(300)`` 加密到 300 个均匀点以便快速查表。
+
+    Modified by DeepSeek, 2026-11-20: 补 Returns 与坐标轴单位（此前无 docstring）。
+    """
     return Interp1(x=vt, y=vp).to_evenly_spaced(300)
 
 
 def create_p2t():
+    """
+    返回「压力 → 温度」的插值对象（即 ``Reaction.p2t`` 需要的方向）。
+
+    Returns:
+        Interp1: x 为压力（**Pa**）、y 为温度（**K**）；可直接赋给
+            ``Seepage.Reaction.p2t``（该属性要求 x=压力、y=基准温度）。
+
+    Modified by DeepSeek, 2026-11-20: 补 Returns 与坐标轴单位（此前无 docstring）。
+    """
     return Interp1(x=vp, y=vt).to_evenly_spaced(300)
 
 
 def get_mg_vs_mh(nh=6.0):
     """
-    返回1kg水合物分解之后产生的甲烷气体的质量(kg);
+    返回 1 kg 水合物分解后产生的甲烷气体的质量。
 
-        When Nh=6, Return 0.129
-        When Nh=5, Return 0.151
+    Args:
+        nh (float, optional): 水合数（每个气体分子对应的水分子数），默认 6.0。
+
+    Returns:
+        float: 质量，单位 **kg/kg**；``nh=6`` 时约 0.129，``nh=5`` 时约 0.151
+            （即 :func:`create` 传给 ``hydrate.create`` 的 ``mg``）。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 与单位。
     """
     return 16.0 / (18.0 * nh + 16.0)
 
 
 def get_dheat(nh=6.0):
     """
-    分解1kg水合物所需要消耗的热量
-    ---
-    2022-10-29
-    分解1mol的水合物，所需要消耗的热量应该为54.2kJ，之前写成了62.8（也不知道是从哪里得到的数据）
-    ---
-        When Nh=6, Return 437096.77
-        When Nh=5, Return 511320.75
+    返回分解 1 kg 甲烷水合物所需要消耗的热量。
+
+    Args:
+        nh (float, optional): 水合数，默认 6.0。
+
+    Returns:
+        float: 热量，单位 **J/kg**；按 1 mol 水合物 54.2 kJ 折算，
+            ``nh=6`` 时约 437097，``nh=5`` 时约 511321（即 :func:`create`
+            传给 ``hydrate.create`` 的 ``heat``）。
+
+    Notes:
+        2022-10-29：分解 1 mol 水合物消耗的热量按 **54.2 kJ** 计
+        （此前的 62.8 kJ 数据来源不明，已弃用）。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns、单位与数据来历。
     """
     return (54.2e3 / 16.0E-3) * get_mg_vs_mh(nh)
 
@@ -78,12 +166,44 @@ def get_dheat(nh=6.0):
 def create(gas, wat, hyd, fa_t=None, fa_c=None, dissociation=True,
            formation=True, nh=6.0):
     """
-    创建一个ch4水合物反应(平衡态的反应，反应的速率给的非常大)
+    创建一个甲烷水合物反应（**平衡态**：速率给得很大，局部瞬时达到相平衡）。
+
     by 张召彬
 
-    注意：
-        返回一个dict，包含了反应的所有的信息。此dict定义的data可以在
-        zmlx.reactions.alg.add_reaction中使用，将反应添加到Seepage中
+    Args:
+        gas: 甲烷气体的流体 ID（也可给流体名，由 ``add_reaction`` 解析）。
+        wat: 液态水的流体 ID。
+        hyd: 甲烷水合物的 ID（作为固体/不流动相参与反应）。
+        fa_t (int|str, optional): 温度属性 ID；默认在添加时按
+            ``'temperature'`` 注册。
+        fa_c (int|str, optional): 比热属性 ID；默认按 ``'specific_heat'`` 注册。
+        dissociation (bool, optional): 是否允许分解（水合物 → 气 + 水），
+            默认 ``True``。
+        formation (bool, optional): 是否允许生成（气 + 水 → 水合物），
+            默认 ``True``。
+        nh (float, optional): 水合数，默认 6.0；决定 ``mg`` 与 ``heat``。
+
+    Returns:
+        dict: 反应定义，可直接用于
+            :func:`zmlx.reactions.alg.add_reaction`，或作为
+            ``tfc.create(reactions=[...])`` 的一项。
+
+    Notes:
+        内部走 :func:`zmlx.reactions.hydrate.create`：
+
+        * 左端 1 kg 水合物，右端 ``mg`` kg 甲烷 + ``1-mg`` kg 水
+          （``mg`` 见 :func:`get_mg_vs_mh`）；
+        * ``p2t`` 用本模块的 ``vp``（Pa）/ ``vt``（K）；
+        * 参考温度固定 273.15 K，反应热见 :func:`get_dheat`（J/kg）；
+        * 未给 ``t2q``，因此用默认速率 ``rate=1.0``：dT=1 K 时速率约 1 s⁻¹，
+          即把偏离平衡的温度迅速拉回平衡；
+        * 内核侧看到的就是一条 ``reaction_ty``：``p2t`` = 本模块的 ``(vp, vt)``、
+          ``components`` 3 项、``dheat = −heat``（吸热为负）、``t0 = 273.15 K``。
+          C++ 不查水合物相平衡表，也不认识"甲烷水合物"这个名字。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns、平衡态含义、速率与单位。
+
+    Modified by DeepSeek, 2026-11-20: 补内核侧的字段映射（C++ 无甲烷水合物专用实现）。
     """
     return hydrate.create(
         vp=vp, vt=vt, temp=273.15, heat=get_dheat(nh=nh),

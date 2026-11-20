@@ -1,9 +1,5 @@
 # ** desc = '非均匀导热系数热传导：随机场划分高热导区(1 W/m·K)与近绝热区(0.0001 W/m·K)，两口500K热源井加热100年+自然扩散20年'
 # ** highlight = '#fc4e2a'
-# ** has_option = True
-# ** caption = '非均匀导热系数（随机场）'
-# ** icon = 'matplotlib'
-# ** tip = '填参数后计算：随机场的导热系数差异下，两口热源井的加热与自然扩散'
 #
 # 二维非均匀导热系数下的热传导模拟。
 #
@@ -20,10 +16,6 @@
 #     - 使用 tfc.create() 创建热传导模型
 #     - 通过备份和恢复 mc（热容）属性来实现热源井的"开关"
 #     - 高分辨率网格以清晰显示非均匀导热的影响
-#
-# 可调参数：
-# 全部参数都是 main 的命名参数，默认值只此一份。常用的是：jx / jy（网格）、
-# cond_hot / cond_cold（高/低导热系数）、well_t / well_y（热源井）、两阶段时长。
 
 from zmlx import *
 
@@ -107,65 +99,6 @@ def show(model: Seepage, jx, jy, caption=None, t_ref=300.0):
          caption=caption, aspect='equal')
 
 
-def draw_sketch(options):
-    """画出**模型设置示意图**：正方形区域 + 两口热源井.
-
-    Args:
-        options: 参数字典（至少含 ``well_y`` / ``well_t`` / ``cond_hot`` /
-            ``cond_cold``）。
-
-    Returns:
-        callable: ``on_figure(fig)``。
-    """
-    def on_figure(fig):
-        from matplotlib.patches import Rectangle
-
-        fig.clear()
-        ax = fig.add_subplot(1, 1, 1)
-        ax.set_title('模型示意（点「开始计算」查看温度场）')
-        ax.axis('off')
-        ax.add_patch(Rectangle((-50, -50), 100, 100, facecolor='#f2f2f2',
-                               edgecolor='gray', lw=1.2))
-        wy = float(options['well_y'])
-        for y in (-wy, wy):
-            ax.plot([0], [y], marker='o', markersize=9, color='#e05555')
-            ax.text(2, y, f'井 {float(options["well_t"]):g} K', ha='left',
-                    va='center', fontsize=9, color='#e05555')
-        ax.text(-45, 45, f'K高 = {float(options["cond_hot"]):g} W/(m·K)\n'
-                         f'K低 = {float(options["cond_cold"]):g} W/(m·K)',
-                ha='left', va='top', fontsize=8, color='#555555')
-        ax.text(0, -57, f'导热系数由随机场划分；{int(options["jx"])} × {int(options["jy"])} 网格',
-                ha='center', va='top', fontsize=9, color='gray')
-        ax.set_xlim(-58, 58)
-        ax.set_ylim(-68, 58)
-        ax.set_aspect('equal')
-
-    return on_figure
-
-
-def hint(options):
-    """给出两阶段总时长与导热系数对比（纯提示，不参与计算）.
-
-    Args:
-        options: 参数字典（至少含 ``heat_years`` / ``diffuse_years`` /
-            ``cond_hot`` / ``cond_cold``）。
-
-    Returns:
-        str: 一行提示；参数不合法时返回空串。
-    """
-    try:
-        h = float(options['heat_years'])
-        d = float(options['diffuse_years'])
-        kh = float(options['cond_hot'])
-        kc = float(options['cond_cold'])
-    except (KeyError, TypeError, ValueError):
-        return ''
-    if h <= 0 or d < 0 or kc <= 0:
-        return ''
-    return (f'高/低导热比 {kh / kc:.0f}；加热 {h:g} 年 + 扩散 {d:g} 年 '
-            f'= {h + d:g} 年')
-
-
 def main(jx=100, jy=100,
          t_init=400.0, denc=1.0e6,
          cond_hot=1.0, cond_cold=1.0e-4, threshold=0.5,
@@ -189,22 +122,7 @@ def main(jx=100, jy=100,
         heat_years: 加热阶段时长，年。
         diffuse_years: 自然扩散阶段时长，年。
         dt_max: 最大时间步长，s。
-        logger: 打印函数，传 None 则不打印（参数界面就是这么调的）。
-
-    Options:
-        jx: label=x 方向网格数; group=网格; range=10~300
-        jy: label=y 方向网格数; group=网格; range=10~300
-        t_init: label=初始温度; unit=K; group=温度; range=250~800
-        well_t: label=热源井温; unit=K; group=温度; range=250~1000
-        well_y: label=井位 ±y; unit=m; group=井; range=1~49
-        well_mc: label=井点热容; unit=J/(m³·K); group=井; style=log; range=1e6~1e14
-        denc: label=体积热容; unit=J/(m³·K); group=物性; style=log; range=1e5~1e8
-        cond_hot: label=高导热系数; unit=W/(m·K); group=物性; style=log; range=1e-3~100
-        cond_cold: label=低导热系数; unit=W/(m·K); group=物性; style=log; range=1e-6~1
-        threshold: label=随机场阈值; group=物性; range=0~1
-        heat_years: label=加热时长; unit=年; group=阶段; range=0.01~1000
-        diffuse_years: label=扩散时长; unit=年; group=阶段; range=0~1000
-        dt_max: label=最大步长; unit=s; group=时间推进; style=log; range=1e3~1e9
+        logger: 打印函数，传 None 则不打印。
 
     Raises:
         ValueError: 任一参数越界。

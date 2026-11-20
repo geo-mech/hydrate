@@ -9,8 +9,21 @@ from zmlx.exts import Mesh3, np
 
 def create_ring(vr, angle_step=math.pi / 20.0, z=0.0):
     """
-    建立一个圆环在极坐标下的规则网格.  这里，仍然采用Mesh3的形式返回，但是，其中的x代表半径，y代表角度，z为给定的数值. 因此，Mesh3关于中心
-    体积、面积等的属性，对于这里返回的mesh均不适用.
+    建立一个圆环在极坐标下的规则网格。
+
+    返回的仍然是 ``Mesh3``，但坐标含义被改写为：**x = 半径，y = 角度 [rad]，
+    z = 给定值**。角度方向按 ``2π/angle_step`` 均分并周期闭合（最后一圈连回
+    第 0 圈）。因此 ``Mesh3`` 的面积、体积等几何属性对本网格**不适用**。
+
+    Args:
+        vr: 半径序列（至少 2 个值）。
+        angle_step: 角度步长 [rad]，默认 ``π/20``（18°）。
+        z: 所有节点的 z 坐标，默认 0.0。
+
+    Returns:
+        Mesh3: 极坐标规则网格（只含 Node、Link、Face，不含 Body）。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 文档。
     """
     ja = max(round(math.pi * 2.0 / angle_step), 1) + 1
 

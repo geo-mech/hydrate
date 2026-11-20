@@ -1,6 +1,15 @@
 """
 base模块定义渗流类Seepage的一些基础的接口。注意，此模块不依赖其它顶层的模块。
 
+**本模块提供四类东西**：
+    1. ``SeepageNumpy`` / ``as_numpy``：Seepage 与 numpy 之间的批量读写适配器；
+    2. 模型属性与时间：``get_dt`` / ``set_dt`` / ``get_time`` / ``get_step`` /
+       ``get_cfl`` / ``get_dt_next`` / ``get_vis_min`` …（以及对应的 setter）；
+    3. 配置列表：``get_configs`` / ``put_configs`` / ``add_config``（各模块的设置
+       都存在模型 text 里），以及 ``dt_next`` 建议步长；
+    4. 场量/网格工具：``get_face_sum`` / ``get_face_diff`` / ``get_cell_average`` /
+       ``get_x`` / ``get_p`` / ``get_den`` 等按属性 ID 批量取值的函数。
+
 对于多场耦合过程，我们采用工作流模式 (Workflow Pattern)-各流程像流水线一样处理数据。因此，关于数据的定义是非常关键的。
 对于流体计算，我们采用Seepage类来定义所有的数据状态。因此，这里定义的接口，是后续进行流体计算的基础。这里，定义最核心
 的数据接口。当然，一切的定义，本质上都是基于Seepage类的成员函数。
@@ -8,6 +17,9 @@ base模块定义渗流类Seepage的一些基础的接口。注意，此模块不
 Modified by Claude, 2026-08-12
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
+
+Modified by DeepSeek, 2026-11-20: 文档开头补四类内容的索引，方便在 `_base.py`
+（2500 行）里定位要用的函数。
 """
 
 from zmlx.system import warn
@@ -26,14 +38,41 @@ from zmlx.tfc._opts import merge_opts
 class SeepageNumpy:
     """
     用以Seepage类和Numpy之间交换数据的适配器。 要使用此适配器，需要确保正确安装了numpy库。
+
+    属性用"属性ID"寻址（不是名字）：批量读写 ``g0`` / ``perm`` / ``rate`` /
+    ``inertia`` 这类自定义属性时，先用 ``model.get_face_key('键名')`` /
+    ``model.reg_face_key('键名')`` 拿到ID，再 ``faces.set(index, values)`` /
+    ``faces.get(index)``。⚠️ 这条通道只读写属性本身，**不会**同步 ``Face.cond``
+    （见 :attr:`Faces.cond` 的说明）；反过来，批量写 ``cond`` 也不会更新 ``g0``。
+
+    Modified by DeepSeek, 2026-11-19: 自定义属性举例补 perm / rate / inertia，
+    说明标准 Face 键都能走这条通道。
     """
 
     class Cells:
         """
-        用以批量读取或者设置Cells的属性
+        用以批量读取或者设置 Cells 的属性。
+
+        正索引是 **Cell 自定义属性**（先用 ``model.get_cell_key('键名')`` 拿 ID），
+        负索引是原生量：``-1``~``-3`` 是 x/y/z、``-4``/``-5`` 是 v0/k（这几项可读可写）；
+        ``-6`` 是 ``g_pos``，``-10``/``-11``/``-12`` 是 fluid_mass/fluid_vol/pre，
+        这几项**只读**（对应 ``cells_read`` 分支直接返回，写入是静默 no-op）。
+        ⚠️ ``cells.pre``（-12）是**按孔隙弹性算出的压力**，不是 ``pre`` 属性
+        （后者是流动迭代写回的结果，可能略有不同）。
+
+        Modified by DeepSeek, 2026-11-19: 补正/负索引的含义、只读项，以及 cells.pre
+        与 pre 属性的区别。
         """
 
         def __init__(self, model):
+            """
+            绑定一个 Seepage 模型；后续 ``get`` / ``set`` 都作用在它的 Cell 上。
+
+            Args:
+                model: Seepage 模型。
+
+            Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
+            """
             assert isinstance(model, Seepage)
             self.model = model
 
@@ -46,6 +85,8 @@ class SeepageNumpy:
 
             Returns:
                 如果buf为None，则返回一个新的numpy数组，否则将数据写入buf并返回buf
+
+            Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
             """
             assert np is not None
             if buf is None:
@@ -64,6 +105,8 @@ class SeepageNumpy:
 
             Returns:
                 None
+
+            Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
             """
             if not is_array(buf):
                 self.model.cells_read(value=buf, index=index)
@@ -72,109 +115,170 @@ class SeepageNumpy:
                 self.model.cells_read(pointer=const_f64_ptr(buf), index=index)
 
         def get_attr(self, *args, **kwargs):
+            """
+            ``get`` 的别名（按属性 ID 批量读取）。
+
+            Modified by DeepSeek, 2026-11-20: 补 docstring（此前无）。
+            """
             return self.get(*args, **kwargs)
 
         def set_attr(self, *args, **kwargs):
+            """
+            ``set`` 的别名（按属性 ID 批量写入）。
+
+            Modified by DeepSeek, 2026-11-20: 补 docstring（此前无）。
+            """
             self.set(*args, **kwargs)
 
         @property
         def x(self):
             """
-            各个Cell的x坐标
+            Cell 的 x 坐标（读 / 写；长度必须等于 cell_number）。
+
+            Modified by DeepSeek, 2026-11-20: 补读写方向与数组长度（原为 10 字）。
             """
             return self.get(-1)
 
         @x.setter
         def x(self, value):
             """
-            各个Cell的x坐标
+            Cell 的 x 坐标（读 / 写；长度必须等于 cell_number）。
+
+            Modified by DeepSeek, 2026-11-20: 补读写方向与数组长度（原为 10 字）。
             """
             self.set(-1, value)
 
         @property
         def y(self):
             """
-            各个Cell的y坐标
+            Cell 的 y 坐标（读 / 写；长度必须等于 cell_number）。
+
+            Modified by DeepSeek, 2026-11-20: 补读写方向与数组长度（原为 10 字）。
             """
             return self.get(-2)
 
         @y.setter
         def y(self, value):
             """
-            各个Cell的y坐标
+            Cell 的 y 坐标（读 / 写；长度必须等于 cell_number）。
+
+            Modified by DeepSeek, 2026-11-20: 补读写方向与数组长度（原为 10 字）。
             """
             self.set(-2, value)
 
         @property
         def z(self):
             """
-            各个Cell的z坐标
+            Cell 的 z 坐标（读 / 写；长度必须等于 cell_number）。
+
+            Modified by DeepSeek, 2026-11-20: 补读写方向与数组长度（原为 10 字）。
             """
             return self.get(-3)
 
         @z.setter
         def z(self, value):
             """
-            各个Cell的z坐标
+            Cell 的 z 坐标（读 / 写；长度必须等于 cell_number）。
+
+            Modified by DeepSeek, 2026-11-20: 补读写方向与数组长度（原为 10 字）。
             """
             self.set(-3, value)
 
         @property
         def v0(self):
             """
-            各个Cell的v0属性(孔隙的v0，参考Cell定义)
+            各个 Cell 的 v0（原生孔隙体积 [m³]，初始压力下的孔隙体积；可读写）。
+
+            Modified by DeepSeek, 2026-11-20: 补单位与含义（原为 27 字）。
             """
             return self.get(-4)
 
         @v0.setter
         def v0(self, value):
+            """
+            写入 Cell 的 v0（原生孔隙体积 [m³]）。
+
+            Modified by DeepSeek, 2026-11-20: 补 docstring（此前无）。
+            """
             self.set(-4, value)
 
         @property
         def k(self):
             """
-            各个Cell的k属性(孔隙的k，参考Cell定义)
+            各个 Cell 的 k（孔隙刚度 [Pa]；可读写）。
+
+            Modified by DeepSeek, 2026-11-20: 补单位与含义（原为 25 字）。
             """
             return self.get(-5)
 
         @k.setter
         def k(self, value):
+            """
+            写入 Cell 的 k（孔隙刚度 [Pa]）。
+
+            Modified by DeepSeek, 2026-11-20: 补 docstring（此前无）。
+            """
             self.set(-5, value)
 
         @property
         def g_pos(self):
             """
-            inner_prod(gravity, pos)
+            各个 Cell 的 ``inner_prod(gravity, pos)``（重力势 [m²/s²]；只读）。
+
+            Modified by DeepSeek, 2026-11-20: 补单位与只读说明（原为 24 字）。
             """
             return self.get(-6)
 
         @property
         def fluid_mass(self):
             """
-            所有流体的总的质量<只读>
+            所有流体的总质量 [kg]（只读；写入会被静默忽略）。
+
+            Modified by DeepSeek, 2026-11-20: 补单位与只读说明（原为 13 字）。
             """
             return self.get(-10)
 
         @property
         def fluid_vol(self):
             """
-            所有流体的总的体积<只读>
+            所有流体的总体积 [m³]（只读；写入会被静默忽略）。
+
+            Modified by DeepSeek, 2026-11-20: 补单位与只读说明（原为 13 字）。
             """
             return self.get(-11)
 
         @property
         def pre(self):
             """
-            流体的压力(根据总的体积和孔隙弹性来计算)
+            各个 Cell 的压力 [Pa]（按孔隙弹性从流体体积反算；只读）。
+
+            ⚠️ 这是**按孔隙弹性算出的压力**，不是流动迭代写回的 ``pre`` 属性。
+
+            Modified by DeepSeek, 2026-11-20: 补单位与与 pre 属性的区别（原为 21 字）。
             """
             return self.get(-12)
 
     class Faces:
         """
-        用以批量读取或者设置Faces的属性
+        用以批量读取 / 设置 Face 的属性。
+
+        正索引是 **Face 自定义属性 ID**（``model.get_face_key('键名')``）；负索引是原生量：
+        ``-1`` = cond、``-2`` = dr、``-3`` = dist、``-4`` = gravity；``get_dv`` 读上一次迭代
+        每个 Face 流过的体积。批量写这些量**不会**自动同步派生量（例如写 ``cond`` 不会改
+        ``g0``，vice versa）。
+
+        Modified by DeepSeek, 2026-11-20: 补负索引与派生量的同步规则（原为 18 字）。
         """
 
         def __init__(self, model):
+            """
+            绑定一个 Seepage 模型；需要 numpy 可用（Cell 侧对应的是 :class:`Cells`）。
+
+            Args:
+                model: Seepage 模型。
+
+            Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
+            """
             assert isinstance(model, Seepage)
             assert np is not None
             self.model = model
@@ -188,6 +292,8 @@ class SeepageNumpy:
 
             Returns:
                 如果buf为None，则返回一个新的numpy数组，否则将数据写入buf并返回buf
+
+            Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
             """
             assert np is not None
             if buf is None:
@@ -206,6 +312,8 @@ class SeepageNumpy:
 
             Returns:
                 None
+
+            Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
             """
             if not is_array(buf):
                 self.model.faces_read(value=buf, index=index)
@@ -214,37 +322,112 @@ class SeepageNumpy:
                 self.model.faces_read(pointer=const_f64_ptr(buf), index=index)
 
         def get_attr(self, *args, **kwargs):
+            """
+            ``get`` 的别名（按属性 ID 批量读取）。
+
+            Modified by DeepSeek, 2026-11-20: 补 docstring（此前无）。
+            """
             return self.get(*args, **kwargs)
 
         def set_attr(self, *args, **kwargs):
+            """
+            ``set`` 的别名（按属性 ID 批量写入）。
+
+            Modified by DeepSeek, 2026-11-20: 补 docstring（此前无）。
+            """
             self.set(*args, **kwargs)
 
         @property
         def cond(self):
             """
-            各个Face位置的导流系数
+            各个Face位置的导流系数（批量版本，等价于对每个Face读取 ``Face.cond``）。
+            对应 ``faces_write(index=-1)``，返回形状为 (face_number,) 的 numpy 数组。
+
+            cond的含义（C++ 中为 ``zml::seepage::bond_ty::_Mycond``）：
+                dv = cond * dp * dt / vis，即"粘性为1的时候"的体积导流能力，
+                常用算法为 cond = area * perm / dist，量纲 **m³**（不是
+                m³/(Pa·s)；乘除粘性之后才是 m³/(Pa·s)）。
+                它**不含粘性和相对渗透率**，求解时会再乘上 kr/vis（dp中还含dr）。
+                默认值0表示这条Face不导流；负值会被截为0（C++ 断言还要求
+                >= -1e-10，Debug 下更小的负值会报错）。
+
+            注意：
+                1. 当模型配置了gr（以及Face的g0/igr、Cell的fv0属性）时，
+                   ``tfc`` 每一步都会以g0为基准按"v/fv0"（流体体积/初始压力下的孔隙体积）
+                   改写cond，因此批量读出的值反映的是"当前步"的导流，而不是最初
+                   建模时写入的常数。
+                2. 用本属性批量赋值的字面量会直接写入Face的cond，但不会更新g0，
+                   所以如果同时启用了gr更新，下一轮更新依然以旧的g0为准。
+
+            Modified by DeepSeek, 2026-11-19: 更正 —— gr 的自变量是"v/fv0"，
+            不是饱和度；cond 的量纲是 m³（不是 m³/(Pa·s)）。
+
+            Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
             """
             return self.get(-1)
 
         @cond.setter
         def cond(self, value):
             """
-            各个Face位置的导流系数
+            各个Face位置的导流系数（批量赋值，等价于 ``faces_read(index=-1)``）。
+            value可以是长度为 face_number 的数组，也可以是单个标量（写入所有Face）。
+
+            cond的完整含义见 getter 的说明：它是"粘性为1时"的导流能力，
+            求解时会再乘上 kr/vis；如果要让它随"v/fv0"按gr更新，
+            还需要已经存在g0/igr/fv0属性（参见 ``tfc.set_face`` 的 bk_g 参数）。
+
+            Modified by DeepSeek, 2026-11-19: 更正 —— gr 的自变量是"v/fv0"，
+            不是饱和度；cond 的量纲是 m³（不是 m³/(Pa·s)）。
+
+            Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
             """
             self.set(-1, value)
 
         @property
         def dr(self):
+            """
+            各个Face的额外驱动力（批量版本，等价于对每个Face读取 ``Face.dr``）。
+            对应 ``faces_write(index=-2)``，返回形状为 (face_number,) 的 numpy 数组。
+
+            dr的含义（C++ 中为 ``zml::seepage::bond_ty::_Mydr``）：
+                一条面上**加在两端压力差上的恒定等效压差**（Pa，可负，默认 0）。
+                求解时它随 cond 一起进入流量：dv = cond*kr/vis*dt*(p0 - p1 + dr)。
+                dr>0 表示流体倾向于从 get_cell(0) 流向 get_cell(1)。
+
+            注意：
+                1. 重力/浮力**不需要**在这里设置：那是 model.gravity 每步算出的
+                   bonds_dr，与 dr 相加（且不写回本属性）。dr 只用于外加的、
+                   不随时间步重算的恒定驱动。
+                2. dr 只服务流动；导热（thermal_sol）的驱动压差恒为 0，不受它影响。
+                3. 它不会像 cond 那样被 gr/g0 的 update_cond 覆盖，赋值即长期生效。
+
+            Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
+            """
             return self.get(-2)
 
         @dr.setter
         def dr(self, value):
+            """
+            各个Face的额外驱动力（批量赋值，等价于 ``faces_read(index=-2)``）。
+            value可以是长度为 face_number 的数组，也可以是单个标量（写入所有Face），
+            单位为 Pa，允许为负值（重力/浮力请不要写在这里，见 getter 的说明）。
+
+            Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
+            """
             self.set(-2, value)
 
         def get_dv(self, index=None, buf=None):
             """
-            上一次迭代经过Face流体的体积.
-                index=0时为所有流体的体积, index=1时为流体1的体积, ..., index=8时为流体8的体积.
+            上一次迭代经过 Face 的流体体积 [m³]。
+
+            Args:
+                index: 0 = 所有流体；1..8 = 第 index 种流体；None = 所有流体。
+                buf: 输出缓冲区，None 时新建数组。
+
+            Returns:
+                numpy 数组（长度 = face_number）
+
+            Modified by DeepSeek, 2026-11-20: 补单位与 Returns（原为 47 字）。
             """
             if index is None:
                 return self.get(-19, buf=buf)
@@ -255,23 +438,47 @@ class SeepageNumpy:
         @property
         def dist(self):
             """
-            face两侧的cell的距离
+            Face 两侧 Cell 之间的距离 [m]（读 / 写；长度 = face_number）。
+
+            Modified by DeepSeek, 2026-11-20: 补单位与数组长度（原为 14 字）。
             """
             return self.get(-3)
 
         @property
         def gravity(self):
             """
-            重力的分量与face两侧Cell距离的乘积. inner_prod(gravity, cell1.pos - cell0.pos)
+            重力在 Face 方向上的势差：``inner_prod(gravity, cell1.pos - cell0.pos)`` [m²/s²]。
+
+            Returns:
+                numpy 数组（长度 = face_number）
+
+            Modified by DeepSeek, 2026-11-20: 补单位与 Returns（原为 24 字）。
             """
             return self.get(-4)
 
     class Fluids:
         """
-        用以批量读取或者设置某一种流体的属性
+        用以批量读取或者设置某一种流体的属性。
+
+        正索引是 **FluData 自定义属性**（先用 ``model.get_flu_key('键名')`` 拿 ID），
+        负索引是原生量：``mass``（-1）、``den``（-2）、``vol``（-3）、``vis``（-4）。
+        ⚠️ ``vol`` 是 mass/den 算出来的；没有 ``fluids.temperature`` 这种属性名，
+        要读流体温度请用 ``fluids.get(model.get_flu_key('temperature'))``。
+
+        Modified by DeepSeek, 2026-11-19: 补正/负索引含义，以及流体温度只能按
+        属性 ID 读取。
         """
 
         def __init__(self, model, fluid_id):
+            """
+            绑定模型与流体；之后 ``get`` / ``set`` 都按这一种流体读写。
+
+            Args:
+                model: Seepage 模型。
+                fluid_id: 流体 ID、名字，或 ``(fid, component)`` 形式的组分路径。
+
+            Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
+            """
             assert isinstance(model, Seepage)
             assert np is not None
             self.model = model
@@ -290,6 +497,8 @@ class SeepageNumpy:
 
             Returns:
                 如果buf为None，则返回一个新的numpy数组，否则将数据写入buf并返回buf
+
+            Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
             """
             assert np is not None
             if buf is None:
@@ -310,6 +519,8 @@ class SeepageNumpy:
 
             Returns:
                 None
+
+            Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
             """
             if not is_array(buf):
                 self.model.fluids_read(
@@ -322,75 +533,133 @@ class SeepageNumpy:
                     pointer=const_f64_ptr(buf))
 
         def get_attr(self, *args, **kwargs):
+            """
+            ``get`` 的别名（按属性 ID 批量读取）。
+
+            Modified by DeepSeek, 2026-11-20: 补 docstring（此前无）。
+            """
             return self.get(*args, **kwargs)
 
         def set_attr(self, *args, **kwargs):
+            """
+            ``set`` 的别名（按属性 ID 批量写入）。
+
+            Modified by DeepSeek, 2026-11-20: 补 docstring（此前无）。
+            """
             self.set(*args, **kwargs)
 
         @property
         def mass(self):
             """
-            流体质量
+            流体质量 [kg]（读 / 写；长度 = cell_number）。
+
+            Modified by DeepSeek, 2026-11-20: 补单位、读写与数组长度（原为 4 字）。
             """
             return self.get(-1)
 
         @mass.setter
         def mass(self, value):
+            """
+            写入流体质量 [kg]（长度 = cell_number）。
+
+            Modified by DeepSeek, 2026-11-20: 补 docstring（此前无）。
+            """
             self.set(-1, value)
 
         @property
         def den(self):
             """
-            流体密度
+            流体密度 [kg/m³]（读 / 写；长度 = cell_number）。
+
+            Modified by DeepSeek, 2026-11-20: 补单位、读写与数组长度（原为 4 字）。
             """
             return self.get(-2)
 
         @den.setter
         def den(self, value):
+            """
+            写入流体密度 [kg/m³]（长度 = cell_number）。
+
+            Modified by DeepSeek, 2026-11-20: 补 docstring（此前无）。
+            """
             self.set(-2, value)
 
         @property
         def vol(self):
             """
-            流体体积
+            流体体积 [m³]（= mass / den；写它等价于改质量，长度 = cell_number）。
+
+            Modified by DeepSeek, 2026-11-20: 补单位、与 mass 的关系（原为 4 字）。
             """
             return self.get(-3)
 
         @vol.setter
         def vol(self, value):
+            """
+            写入流体体积 [m³]（内部按质量处理；长度 = cell_number）。
+
+            Modified by DeepSeek, 2026-11-20: 补 docstring（此前无）。
+            """
             self.set(-3, value)
 
         @property
         def vis(self):
             """
-            流体粘性系数
+            流体粘性系数 [Pa·s]（读 / 写；长度 = cell_number）。
+
+            Modified by DeepSeek, 2026-11-20: 补单位、读写与数组长度（原为 6 字）。
             """
             return self.get(-4)
 
         @vis.setter
         def vis(self, value):
+            """
+            写入流体粘性系数 [Pa·s]（长度 = cell_number）。
+
+            Modified by DeepSeek, 2026-11-20: 补 docstring（此前无）。
+            """
             self.set(-4, value)
 
     def __init__(self, model):
+        """
+        包装一个模型；一般用 :func:`as_numpy` 而不是直接构造。
+
+        Args:
+            model: Seepage 模型。
+
+        Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
+        """
         self.model = model
 
     @property
     def cells(self):
         """
-        返回Cell属性适配器
+        返回 Cell 属性的批量适配器（``get`` / ``set``，以及 x/y/z/v0/k/...）。
+
+        Modified by DeepSeek, 2026-11-20: 补说明（原为 11 字）。
         """
         return SeepageNumpy.Cells(model=self.model)
 
     @property
     def faces(self):
         """
-        返回Face属性适配器
+        返回 Face 属性的批量适配器（``get`` / ``set``，以及 cond/dr/dist/...）。
+
+        Modified by DeepSeek, 2026-11-20: 补说明（原为 11 字）。
         """
         return SeepageNumpy.Faces(model=self.model)
 
     def fluids(self, *fluid_id):
         """
-        返回给定流体或者组分的属性适配器
+        返回第 ``fluid_id`` 种流体（或组分）的适配器。
+
+        Args:
+            *fluid_id: 流体索引，``(fid,)``；也可 ``(fid, component)`` 取组分。
+
+        Returns:
+            SeepageNumpy.Fluids: 可读写 mass / den / vol / vis 的适配器
+
+        Modified by DeepSeek, 2026-11-20: 补参数与返回（原为 16 字）。
         """
         if len(fluid_id) == 1:
             if isinstance(fluid_id[0], str):
@@ -402,7 +671,22 @@ class SeepageNumpy:
 
 def as_numpy(model: Seepage):
     """
-    返回利用numpy来读写属性的接口
+    返回 ``Seepage`` 与 NumPy 之间的批量读写适配器（``SeepageNumpy``）。
+
+    位置参数是模型；返回对象有 ``cells`` / ``faces`` / ``fluids(fid)`` 三个
+    适配器，各自用 ``get(index)`` / ``set(index, values)`` 读写一整列属性
+    （长度为 cell_number / face_number 的 float 数组）。用法::
+
+        cells = as_numpy(model).cells
+        x = cells.x                       # 读 x 坐标（长度 = cell_number）
+        cells.temperature = t             # 写 Cell 的 temperature 属性（数组）
+        mass = as_numpy(model).fluids(0).mass   # 第 0 种流体的质量
+
+    Returns:
+        SeepageNumpy: 适配器（不复制模型数据，写入立即生效）
+
+    Modified by DeepSeek, 2026-11-20: 补签名、返回值与用法示例（原 17 字，没说
+    返回什么、怎么用）。
     """
     assert isinstance(model, Seepage), f'as_numpy expect Seepage, but got {type(model).__name__}'
     return SeepageNumpy(model)
@@ -410,7 +694,16 @@ def as_numpy(model: Seepage):
 
 def get_configs(model: Seepage, *, text_key: str) -> list:
     """
-    读取设置.
+    读取存在模型 text 里的配置列表（dict 组成的 list）；没有配置时返回空 list。
+
+    Args:
+        model: Seepage 模型。
+        text_key: 配置名（各模块自己的约定，如 ``'timers'`` / ``'cap_settings'``）。
+
+    Returns:
+        list[dict]: 配置列表；模型里没有该字串时返回 ``[]``
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns（原为 5 字占位说明）。
     """
     assert isinstance(text_key, str) and len(text_key) >= 1
     text = model.get_text(text_key)
@@ -424,7 +717,18 @@ def get_configs(model: Seepage, *, text_key: str) -> list:
 
 def put_configs(model: Seepage, *, data: Optional[list] = None, text_key: str):
     """
-    写入设置
+    把配置列表整体写回模型 text；``data=None`` 表示清空。
+
+    Args:
+        model: Seepage 模型。
+        data: 要写入的 dict 列表；None 时把该 text 清空。
+        text_key: 配置名（与 :func:`get_configs` 的 key 对应）。
+
+    Returns:
+        None
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns 与 ``data=None`` 的语义
+    （原为 4 字占位说明）。
     """
     assert isinstance(text_key, str) and len(text_key) >= 1
     if isinstance(data, list):
@@ -436,7 +740,18 @@ def put_configs(model: Seepage, *, data: Optional[list] = None, text_key: str):
 
 def add_config(model: Seepage, *, text_key: str, **kwargs):
     """
-    添加设置
+    往配置列表末尾追加一条（内容就是 ``**kwargs``）。
+
+    Args:
+        model: Seepage 模型。
+        text_key: 配置名（与 :func:`get_configs` / :func:`put_configs` 对应）。
+        **kwargs: 这一条配置的键值；为空时**什么也不做**。
+
+    Returns:
+        None
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns 与「kwargs 为空不追加」
+    的边界（原为 4 字占位说明）。
     """
     if len(kwargs) > 0:
         data = get_configs(model, text_key=text_key)
@@ -447,21 +762,51 @@ def add_config(model: Seepage, *, text_key: str, **kwargs):
 
 def list_dt_next(model: Seepage) -> list:
     """
-    列出目前记录的所有的配置. 返回一个list，每个元素是一个dict，包含dt和desc两个键.
+    列出当前记录的所有**建议步长**（存在 text 配置 ``'dt_next'``）。
+
+    Args:
+        model: Seepage 模型。
+
+    Returns:
+        list[dict]: 每项含 ``dt``（建议步长 [s]）与 ``desc``（来源说明）
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns（原为 48 字）。
     """
     return get_configs(model, text_key='dt_next')
 
 
 def clear_dt_next(model: Seepage):
     """
-    清除目前的所有的配置(在每一步迭代之前，需要调用此函数清除)
+    清空当前记录的所有建议步长（``tfc.iterate`` 每步开头会调用）。
+
+    Args:
+        model: Seepage 模型。
+
+    Returns:
+        None
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns（原为 30 字）。
     """
     put_configs(model, text_key='dt_next', data=None)
 
 
 def add_dt_next(model: Seepage, dt: float, desc: Optional[str] = None):
     """
-    添加一个时间步长配置. 在每一个子过程中添加.
+    提交一个**建议步长**（存进模型的 text 配置 ``text_key='dt_next'``，
+    **不是**模型属性）。
+
+    Args:
+        model: Seepage 模型。
+        dt: 建议步长 [s]；``<= 0`` 会被忽略。
+        desc: 说明文字（可选，便于 ``list_dt_next`` 里辨认来源）。
+
+    各子过程（流动 / 传热 / 扩散）在每步结束时各提交一个建议；``dt <= 0`` 会被忽略。
+    建议列表在每步开始时由 ``clear_dt_next`` 清空，结束时由 ``get_dt_next`` 取最小值。
+
+    Modified by DeepSeek, 2026-11-19: 补说明 —— 存的是 text 配置而非模型属性、
+    非正值忽略、与 clear/get 的配合。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
     """
     if dt > 0:
         if not isinstance(desc, str):
@@ -471,7 +816,25 @@ def add_dt_next(model: Seepage, dt: float, desc: Optional[str] = None):
 
 def get_dt_next(model: Seepage, clear: bool = True) -> float:
     """
-    返回在所有的配置中的dt的最小值. 如果没有配置，返回None.
+    取所有**建议步长**的最小值（建议存在 text 配置 ``text_key='dt_next'``）。
+
+    流程：没有建议 → 沿用当前 ``dt``；有建议 → 取最小值；最后夹到
+    ``[dt_min, dt_max]``（模型属性）。``clear=True`` 时读完立即清空建议列表
+    （``tfc.iterate`` 的下一步开头也会再清一次）。注意 ``clamp`` 在
+    ``dt_min > dt_max`` 时会按交换后的区间处理，不会报错。
+
+    Args:
+        model: Seepage 模型。
+        clear: 读完是否立即清空建议列表（默认 True）。
+
+    Returns:
+        float: 建议步长 [s]（已夹到 ``[dt_min, dt_max]``）
+
+    Modified by DeepSeek, 2026-11-19: 补说明 —— 建议存在 text 配置、无建议回退
+    当前 dt、夹到 dt_min/dt_max，以及 clear 的语义；并补两界颠倒时 clamp 的交换
+    语义。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
     """
     items = list_dt_next(model)
     if clear:
@@ -593,7 +956,10 @@ def set_attr(model: Seepage, key=None, value=None, **key_values):
 
 def set_dt(model: Seepage, dt: float):
     """
-    设置模型的时间步长。
+    设置模型的时间步长（模型属性 ``dt``，注册键 ``m_dt``）。
+
+    属性直接存在模型里；每步结束 ``tfc.iterate`` 会用 ``dt_next`` 覆盖它
+    （除非 ``model.has_tag('disable_update_dt')``）。
 
     Args:
         model (Seepage): 要设置时间步长的渗流模型对象
@@ -601,6 +967,9 @@ def set_dt(model: Seepage, dt: float):
 
     Returns:
         None: 没有返回值
+
+    Modified by DeepSeek, 2026-11-19: 补键名、存储方式，以及每步结束会被 dt_next
+    覆盖（disable_update_dt 时跳过）。
     """
     assert isinstance(model, Seepage), f'set_dt expect Seepage, but got {type(model).__name__}'
     set_attr(model, 'dt', dt)
@@ -608,7 +977,9 @@ def set_dt(model: Seepage, dt: float):
 
 def get_dt(model: Seepage, as_str=False):
     """
-    获取模型的时间步长。
+    获取模型的时间步长（模型属性 ``dt``，注册键 ``m_dt``）。
+
+    属性不存在时返回 **1.0e-10**（不是 0）。
 
     Args:
         model (Seepage): 要获取时间步长的渗流模型对象
@@ -616,6 +987,8 @@ def get_dt(model: Seepage, as_str=False):
 
     Returns:
         float|str: 当as_str为True时返回格式化的时间字符串，否则返回浮点数
+
+    Modified by DeepSeek, 2026-11-19: 补键名与默认值 1.0e-10。
     """
     assert isinstance(model, Seepage), f'get_dt expect Seepage, but got {type(model).__name__}'
     result = get_attr(model, key='dt', default_val=1.0e-10)
@@ -637,7 +1010,10 @@ def get_dt_str(model: Seepage):
 
 
 def get_time(model: Seepage, as_str=False):
-    """获取模型当前的计算时间。
+    """获取模型当前的计算时间（模型属性 ``time``，注册键 ``m_time``）。
+
+    该属性由 ``tfc.iterate`` 每步末尾执行 ``time += dt``（见 ``_main.iterate``），
+    默认值为 0.0 秒；定时器 / 注入器 / 生产制度 / solve 主循环都读它。
 
     Args:
         model (Seepage): 渗流模型对象
@@ -649,6 +1025,8 @@ def get_time(model: Seepage, as_str=False):
 
     Notes:
         底层通过get_attr获取'time'属性，默认值为0.0秒
+
+    Modified by DeepSeek, 2026-11-19: 补键名、写入时机（每步 time += dt）与消费方。
     """
     assert isinstance(model, Seepage), f'get_time expect Seepage, but got {type(model).__name__}'
     result = get_attr(model, key='time', default_val=0.0)
@@ -670,14 +1048,18 @@ def get_time_str(model: Seepage):
 
 
 def set_time(model: Seepage, value):
-    """设置模型的计算时间
+    """设置模型的计算时间（模型属性 ``time``，注册键 ``m_time``）。
 
     Args:
         model (Seepage): 渗流模型对象
         value (float): 要设置的时间值（单位：秒）
 
-    Raises:
-        ValueError: 当输入值小于0时会触发警告（通过底层set_attr实现）
+    Notes:
+        本函数不做数值校验（负值也会被原样写入）；``value=None`` 时底层
+        ``set_attr`` 只发警告、不写入。
+
+    Modified by DeepSeek, 2026-11-19: 补键名与单位；删除与实现不符的 Raises
+    ValueError（本函数不做负值校验，value=None 只是不写入）。
     """
     assert isinstance(model, Seepage), f'set_time expect Seepage, but got {type(model).__name__}'
     set_attr(model, 'time', value)
@@ -706,7 +1088,10 @@ def update_time(model: Seepage, dt=None):
 
 
 def get_step(model: Seepage):
-    """获取模型已完成的计算步数
+    """获取模型已完成的计算步数（模型属性 ``step``，注册键 ``m_step``）。
+
+    该属性由 ``tfc.iterate`` 每步末尾 +1，默认 0；按步触发的槽（``tfc._step``）与
+    solve 主循环都读它。
 
     Args:
         model (Seepage): 渗流模型对象
@@ -716,13 +1101,15 @@ def get_step(model: Seepage):
 
     Notes:
         通过round函数对获取值进行四舍五入处理
+
+    Modified by DeepSeek, 2026-11-19: 补键名、写入时机（每步 +1）与消费方。
     """
     assert isinstance(model, Seepage), f'get_step expect Seepage, but got {type(model).__name__}'
     return get_attr(model, 'step', default_val=0, cast=round)
 
 
 def set_step(model: Seepage, step):
-    """设置模型的计算步数
+    """设置模型的计算步数（模型属性 ``step``，注册键 ``m_step``）。
 
     Args:
         model (Seepage): 渗流模型对象
@@ -730,6 +1117,8 @@ def set_step(model: Seepage, step):
 
     Raises:
         TypeError: 当输入值无法转换为整数时会触发异常（通过底层set_attr实现）
+
+    Modified by DeepSeek, 2026-11-19: 补键名。
     """
     assert isinstance(model, Seepage), f'set_step expect Seepage, but got {type(model).__name__}'
     set_attr(model, 'step', step)
@@ -737,12 +1126,20 @@ def set_step(model: Seepage, step):
 
 def get_cfl(model: Seepage) -> float:
     """
-    获取模型当前的 CFL 数值。
+    获取模型的**全局** CFL 数值（模型属性 ``cfl``，注册键 ``m_cfl``）。
+
+    缺省时回退到已弃用的 ``dv_relative``（并发出 DeprecationWarning），再缺省
+    返回 **0.1**。``cfl`` 只是 tfc 的默认值：``flow_cfl`` / ``thermal_cfl`` 未设时
+    也会回退到它，最终作为参数传给 C++ 求解器（内核不读这个属性）。
+
     Args:
         model: 渗流模型对象
 
     Returns:
         float: 当前的 CFL 数值，默认值为0.1
+
+    Modified by DeepSeek, 2026-11-19: 补键名、回退链（dv_relative → 0.1）、以及
+    flow_cfl / thermal_cfl 也会回退到它。
     """
     assert isinstance(model, Seepage), f'get_cfl expect Seepage, but got {type(model).__name__}'
     value = get_attr(model, key='cfl', default_val=None, left=1.0e-10, right=1.0e20, show_warning=False)
@@ -758,7 +1155,9 @@ def get_cfl(model: Seepage) -> float:
 
 def set_cfl(model: Seepage, value):
     """
-    设置模型的 CFL 数值。
+    设置模型的**全局** CFL 数值（模型属性 ``cfl``，注册键 ``m_cfl``）。
+
+    写入前会被夹到 ``[2e-10, 0.5e20]``（保证 ``get_cfl`` 的有效范围）。
 
     Args:
         model: 渗流模型对象
@@ -766,6 +1165,8 @@ def set_cfl(model: Seepage, value):
 
     Returns:
         None
+
+    Modified by DeepSeek, 2026-11-19: 补键名与写入前的夹取范围。
     """
     assert isinstance(model, Seepage), f'set_cfl expect Seepage, but got {type(model).__name__}'
     value = max(2.0e-10, min(0.5e20, value))  # 确保数值对于get_cfl有效
@@ -773,12 +1174,45 @@ def set_cfl(model: Seepage, value):
 
 
 def get_dv_relative(model: Seepage):
+    """
+    读取已弃用的 ``dv_relative`` 模型属性（**2027-6-17 后移除**）。
+
+    它现在等价于 ``get_cfl(model)``（读的是 ``cfl``，不再单独存 ``dv_relative``）；
+    仅为兼容旧代码保留，新代码请直接用 ``get_cfl``。
+
+
+    Args:
+        model: Seepage 模型。
+
+    Returns:
+        float: 等价于 ``get_cfl(model)`` 的全局 CFL
+    Modified by DeepSeek, 2026-11-19: 新增 docstring —— 标明弃用日期与等价关系。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
+    """
     warn("dv_relative is deprecated (remove after 2027-6-17), please use cfl instead",
                   DeprecationWarning, stacklevel=2)
     return get_cfl(model)
 
 
 def set_dv_relative(model: Seepage, value):
+    """
+    设置已弃用的 ``dv_relative``（**2027-6-17 后移除**）。
+
+    它现在等价于 ``set_cfl(model, value)``（写的是 ``cfl``）；新代码请直接用
+    ``set_cfl``。
+
+
+    Args:
+        model: Seepage 模型。
+        value: 目标 CFL（等价写给 ``cfl``）。
+
+    Returns:
+        None
+    Modified by DeepSeek, 2026-11-19: 新增 docstring —— 标明弃用日期与等价关系。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
+    """
     warn("dv_relative is deprecated (remove after 2027-6-17), please use cfl instead",
                   DeprecationWarning, stacklevel=2)
     set_cfl(model, value)
@@ -786,11 +1220,17 @@ def set_dv_relative(model: Seepage, value):
 
 def get_flow_cfl(model: Seepage) -> float:
     """
-    返回流动计算的CFL
+    返回**流动**使用的 CFL（模型属性 ``flow_cfl``，注册键 ``m_flow_cfl``）。
+
+    未设置时回退到全局 ``get_cfl(model)``；被 ``iterate_flow`` 读取，最终作为
+    ``iterate(..., cfl=...)`` 的参数传给 C++ 流动求解器（内核不读这个属性）。
+
     Args:
         model: 渗流模型对象
     Returns:
         float: 流动计算的CFL
+
+    Modified by DeepSeek, 2026-11-19: 补键名、回退关系（→ get_cfl）与消费方。
     """
     assert isinstance(model, Seepage), f'get_flow_cfl expect Seepage, but got {type(model).__name__}'
     value = get_attr(model, key='flow_cfl', default_val=None, left=1.0e-10, right=1.0e20, show_warning=False)
@@ -802,12 +1242,17 @@ def get_flow_cfl(model: Seepage) -> float:
 
 def set_flow_cfl(model: Seepage, value):
     """
-    设置流动计算的CFL
+    设置**流动**的 CFL（模型属性 ``flow_cfl``，注册键 ``m_flow_cfl``）。
+
+    写入前夹到 ``[2e-10, 0.5e20]``。
+
     Args:
         model: 渗流模型对象
         value: 流动计算的CFL
     Returns:
         None
+
+    Modified by DeepSeek, 2026-11-19: 补键名与写入前的夹取范围。
     """
     assert isinstance(model, Seepage), f'set_flow_cfl expect Seepage, but got {type(model).__name__}'
     value = max(2.0e-10, min(0.5e20, value))  # 确保数值对于get_flow_cfl有效
@@ -816,11 +1261,17 @@ def set_flow_cfl(model: Seepage, value):
 
 def get_thermal_cfl(model: Seepage) -> float:
     """
-    返回热计算的CFL
+    返回**传热**使用的 CFL（模型属性 ``thermal_cfl``，注册键 ``m_thermal_cfl``）。
+
+    未设置时回退到全局 ``get_cfl(model)``；被 ``iterate_thermal`` 读取，最终作为
+    ``ThermalSol.iterate(..., cfl=...)`` 的参数传给 C++ 传热求解器。
+
     Args:
         model: 渗流模型对象
     Returns:
         float: 热计算的CFL
+
+    Modified by DeepSeek, 2026-11-19: 补键名、回退关系（→ get_cfl）与消费方。
     """
     assert isinstance(model, Seepage), f'get_thermal_cfl expect Seepage, but got {type(model).__name__}'
     value = get_attr(model, key='thermal_cfl', default_val=None, left=1.0e-10, right=1.0e20, show_warning=False)
@@ -832,12 +1283,17 @@ def get_thermal_cfl(model: Seepage) -> float:
 
 def set_thermal_cfl(model: Seepage, value):
     """
-    设置热计算的CFL
+    设置**传热**的 CFL（模型属性 ``thermal_cfl``，注册键 ``m_thermal_cfl``）。
+
+    写入前夹到 ``[2e-10, 0.5e20]``。
+
     Args:
         model: 渗流模型对象
         value: 热计算的CFL
     Returns:
         None
+
+    Modified by DeepSeek, 2026-11-19: 补键名与写入前的夹取范围。
     """
     assert isinstance(model, Seepage), f'set_thermal_cfl expect Seepage, but got {type(model).__name__}'
     value = max(2.0e-10, min(0.5e20, value))  # 确保数值对于get_thermal_cfl有效
@@ -845,10 +1301,9 @@ def set_thermal_cfl(model: Seepage, value):
 
 
 def get_dt_min(model: Seepage):
-    """获取允许的最小时间步长（硬约束）。
+    """获取允许的最小时间步长（硬约束，模型属性 ``dt_min``，注册键 ``m_dt_min``）。
 
-    若自适应时间步长（通过 dv_relative 计算）小于此值，
-    将被强制限制为 dt_min。
+    建议步长（``get_dt_next`` 取各子过程建议的最小值）小于此值时会被夹到 `dt_min`。
 
     Args:
         model (Seepage): 要查询的渗流模型实例。
@@ -858,33 +1313,39 @@ def get_dt_min(model: Seepage):
 
     Note:
         实际通过 `get_attr(model, 'dt_min', default_val=1.0e-15)` 获取该值。
+
+    Modified by DeepSeek, 2026-11-19: 补键名，并把"通过 dv_relative 计算"改为
+    get_dt_next 的夹取语义。
     """
     assert isinstance(model, Seepage), f'get_dt_min expect Seepage, but got {type(model).__name__}'
     return get_attr(model, key='dt_min', default_val=1.0e-15)
 
 
 def set_dt_min(model: Seepage, value):
-    """设置允许的最小时间步长（硬约束）。
+    """设置允许的最小时间步长（模型属性 ``dt_min``，注册键 ``m_dt_min``）。
+
+    ⚠️ 本函数**不做数值校验**（不会与 dt_max 比较）；需要自洽请自己保证
+    ``dt_min <= dt_max``。若两界颠倒，``get_dt_next`` 用的 ``clamp`` 会把它们
+    当成交换后的区间 [dt_max, dt_min] 处理，不会报错，也不会一定取 dt_min。
 
     Args:
         model (Seepage): 要修改的渗流模型实例。
-        value (float): 新的最小时间步长（必须为正数且 ≤ dt_max）。
-
-    Raises:
-        ValueError: 如果 value 为负数或超过 dt_max。
+        value (float): 新的最小时间步长。
 
     Note:
         实际通过 `set_attr(model, 'dt_min', value)` 存储该值。
+
+    Modified by DeepSeek, 2026-11-19: 补键名；删除与实现不符的 Raises ValueError
+    （本函数不校验、也不与 dt_max 比较），并说明两界颠倒时 clamp 的交换语义。
     """
     assert isinstance(model, Seepage), f'set_dt_min expect Seepage, but got {type(model).__name__}'
     set_attr(model, 'dt_min', value)
 
 
 def get_dt_max(model: Seepage):
-    """获取允许的最大时间步长（硬约束）。
+    """获取允许的最大时间步长（硬约束，模型属性 ``dt_max``，注册键 ``m_dt_max``）。
 
-    若自适应时间步长（通过 dv_relative 计算）大于此值，
-    将被强制限制为 dt_max。
+    建议步长（``get_dt_next`` 取各子过程建议的最小值）大于此值时会被夹到 `dt_max`。
 
     Args:
         model (Seepage): 要查询的渗流模型实例。
@@ -894,44 +1355,92 @@ def get_dt_max(model: Seepage):
 
     Note:
         实际通过 `get_attr(model, 'dt_max', default_val=1.0e10)` 获取该值。
+
+    Modified by DeepSeek, 2026-11-19: 补键名，并把"通过 dv_relative 计算"改为
+    get_dt_next 的夹取语义。
     """
     assert isinstance(model, Seepage), f'get_dt_max expect Seepage, but got {type(model).__name__}'
     return get_attr(model, key='dt_max', default_val=1.0e10)
 
 
 def set_dt_max(model: Seepage, value):
-    """设置允许的最大时间步长（硬约束）。
+    """设置允许的最大时间步长（模型属性 ``dt_max``，注册键 ``m_dt_max``）。
+
+    ⚠️ 本函数**不做数值校验**（不会与 dt_min 比较）；需要自洽请自己保证
+    ``dt_min <= dt_max``。
 
     Args:
         model (Seepage): 要修改的渗流模型实例。
-        value (float): 新的最大时间步长（必须为正数且 ≥ dt_min）。
-
-    Raises:
-        ValueError: 如果 value 为负数或小于 dt_min。
+        value (float): 新的最大时间步长。
 
     Note:
         实际通过 `set_attr(model, 'dt_max', value)` 存储该值。
+
+    Modified by DeepSeek, 2026-11-19: 补键名；删除与实现不符的 Raises ValueError
+    （本函数不校验、也不与 dt_min 比较）。
     """
     assert isinstance(model, Seepage), f'set_dt_max expect Seepage, but got {type(model).__name__}'
     set_attr(model, 'dt_max', value)
 
 
 def get_vis_min(model: Seepage):
+    """获取流体粘性的**下限**（模型属性 ``vis_min``，注册键 ``m_vis_min``）。
+
+    默认 1.0e-7 Pa·s；被 ``_fluid.iterate`` 传给 ``update_vis``，C++ 会把粘性
+    夹在 [vis_min, vis_max] 内。
+
+
+    Args:
+        model: Seepage 模型。
+
+    Returns:
+        float: 粘性下限 [Pa·s]
+    Modified by DeepSeek, 2026-11-19: 新增 docstring —— 键名、默认值与消费方。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
+    """
     assert isinstance(model, Seepage), f'get_vis_min expect Seepage, but got {type(model).__name__}'
     return get_attr(model, 'vis_min', default_val=1.0e-7)
 
 
 def set_vis_min(model: Seepage, value):
+    """设置流体粘性的**下限**（模型属性 ``vis_min``，注册键 ``m_vis_min``）。
+
+    被 ``_fluid.iterate`` 用于 ``update_vis`` 的 ``min`` 参数。
+
+    Modified by DeepSeek, 2026-11-19: 新增 docstring —— 键名与消费方。
+    """
     assert isinstance(model, Seepage), f'set_vis_min expect Seepage, but got {type(model).__name__}'
     set_attr(model, 'vis_min', value)
 
 
 def get_vis_max(model: Seepage):
+    """获取流体粘性的**上限**（模型属性 ``vis_max``，注册键 ``m_vis_max``）。
+
+    默认 1.0e30 Pa·s（固体相通常用这个量级）；被 ``_fluid.iterate`` 传给
+    ``update_vis`` 的 ``max`` 参数。
+
+
+    Args:
+        model: Seepage 模型。
+
+    Returns:
+        float: 粘性上限 [Pa·s]
+    Modified by DeepSeek, 2026-11-19: 新增 docstring —— 键名、默认值与消费方。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
+    """
     assert isinstance(model, Seepage), f'get_vis_max expect Seepage, but got {type(model).__name__}'
     return get_attr(model, 'vis_max', default_val=1.0e30)
 
 
 def set_vis_max(model: Seepage, value):
+    """设置流体粘性的**上限**（模型属性 ``vis_max``，注册键 ``m_vis_max``）。
+
+    被 ``_fluid.iterate`` 用于 ``update_vis`` 的 ``max`` 参数。
+
+    Modified by DeepSeek, 2026-11-19: 新增 docstring —— 键名与消费方。
+    """
     assert isinstance(model, Seepage), f'set_vis_max expect Seepage, but got {type(model).__name__}'
     set_attr(model, 'vis_max', value)
 
@@ -991,6 +1500,59 @@ def add_func_opts(model: Seepage, key: str, **opts):
 def iterate_flow(*local_opts, pool=None, **global_opts):
     """
     保持当前所有的流体性质不变，迭代模型的流动状态。如果给定pool，则尝试并行执行。
+
+    C++ 对应：``zml/seepage/flow_sol.h`` 的 ``flow_sol_ty::iterate``
+    （Python 的 ``FlowSol.iterate``）。本函数只负责按 tag/选项组装参数、把结果写回
+    Cell 的 ``pre`` 属性并提交 ``dt_next`` 建议。
+
+    Args:
+        *local_opts: 每个模型一个参数：``Seepage`` 或 ``dict(model=..., **选项)``。
+        pool: 线程池；多个模型时并行。
+        **global_opts: 额外选项（``cfl`` / ``dt`` / ``disable_flow`` / ``check_dt`` /
+            ``recommend_dt`` / ``fa_s`` / ``fa_q`` / ``fa_k`` / ``ca_p`` 等），
+            优先级低于每个模型自己的设置。
+
+    Returns:
+        None
+
+    Notes:
+        默认的 Face 属性ID（可在 ``model.temps['flow_opt']`` 里覆盖）：
+
+        - ``fa_s = model.get_face_key('area')`` —— 横截面积，惯性项的"受力面积"；
+        - ``fa_q = model.get_face_key('rate')`` —— 面内体积流量 q；
+        - ``fa_k = model.get_face_key('inertia')`` —— 惯性系数 k。
+
+        注意 ``get_face_key`` **不注册**：键没注册时返回 None，``FlowSol.iterate``
+        会把它换成 1e9（>= ``ZML_ATTR_NMAX``），于是走静态分支。
+        C++ 的 ``iterate_auto`` 只有在**三个ID都有效**（< ``ZML_ATTR_NMAX``）时才走
+        "动态（含惯性）"分支，否则退化为静态达西分支。因此：
+
+        - 模型里没有 ``rate`` / ``inertia`` 键 ⇒ 不启用惯性（``tfc.create`` 默认如此）；
+        - 三者齐备 ⇒ 每步用 ``area`` 算受力、``inertia`` 算动量，并把新的
+          ``dv/dt`` 写回 ``rate``（它既是初值也是结果）。
+        - ⚠️ “ID 有效”只表示走动态分支，不保证每条 Face 都有这三个属性；缺值时
+          C++ 读到哨兵后按 clamp 处理（area→1e10、rate→0、inertia→1e-30），
+          不报错但结果无意义。
+
+        另外 ``ca_p`` 默认走 ``model.reg_cell_key('pre')``：流动结束后把压力写回
+        Cell 的 ``pre`` **属性**（不是 ``cell.pre`` 这个按孔隙弹性算出的值）。
+
+        ⚠️ ``fa_s`` 里的 s 是"横截面积"（``area``），不是"惯性系数"（那是 ``fa_k``）。
+        详见 ``FlowSol.iterate`` 的 Notes。
+
+        控制开关（模型 tag）：``disable_flow`` → 整段跳过；``check_dt`` → 决定 cfl 是否
+        传给内核；``recommend_dt`` → 是否在迭代后提交 ``dt_next`` 建议。
+
+    Modified by DeepSeek, 2026-11-19: 补 Notes —— 三个默认 Face 键、C++ 的动态/静态
+    判定，以及 rate 既作初值又作结果；另补 ``ca_p`` 默认写 Cell 的 ``pre`` 属性；
+    补 disable_flow / check_dt / recommend_dt 三个 tag 开关。
+
+    Modified by DeepSeek, 2026-11-19: 复核修正 —— get_face_key 未注册返回 None
+    （进而退化为静态分支），以及“ID 有效”不等于“每条 Face 都有属性值”的 clamp 行为。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
+
+    Modified by DeepSeek, 2026-11-20: 补 C++ 对应（``zml/seepage/flow_sol.h``）。
     """
     if len(local_opts) <= 1:  # 仅有一个任务，则直接执行，不使用线程池
         pool = None
@@ -1099,7 +1661,51 @@ def iterate_flow(*local_opts, pool=None, **global_opts):
 @clock
 def iterate_thermal(*local_opts, pool=None, **global_opts):
     """
-    对于多个模型，并行地更新模型的温度场
+    对于多个模型，并行地更新模型的温度场。
+
+    C++ 对应：``zml/seepage/thermal_sol.h`` 的 ``thermal_sol_ty::iterate``
+    （Python 的 ``ThermalSol.iterate``）。本函数按 tag/选项组装参数、把温度写回
+    Cell 的 ``temperature`` 属性。
+
+    Args:
+        *local_opts: 每个模型一个参数：``Seepage`` 或 ``dict(model=..., **选项)``。
+        pool: 线程池；多个模型时并行。
+        **global_opts: 额外选项（``dt`` / ``cfl`` / ``ca_t`` / ``ca_mc`` / ``fa_g`` 等），
+            优先级低于每个模型自己的设置。
+
+    Returns:
+        None
+
+    Notes:
+        默认的 Face 属性ID（可在 ``model.temps['thermal_opt']`` 里覆盖）：
+
+        - ``ca_t = model.get_cell_key('temperature')`` —— Cell 温度 [K]（前缀 ``n_``）；
+        - ``ca_mc = model.get_cell_key('mc')`` —— Cell 热容 [J/K]（= ``vol*denc``）；
+        - ``fa_g = model.get_face_key('g_heat')`` —— Face 的**导热通量**（W/K），
+          ``dH = g_heat * dT``。
+
+        控制开关（模型 tag）：``disable_ther`` → 整段跳过；``check_dt`` / ``recommend_dt``
+        同 ``iterate_flow``。
+
+        ``g_heat`` 由 ``tfc.set_face(heat_cond=...)`` 按
+        ``area * heat_cond / length`` 写入（``tfc.create`` / ``set_model`` 默认
+        ``heat_cond=1.0``，所以通常都有）。``g_heat`` 键**未注册**时
+        ``get_face_key`` 返回 None，``ThermalSol.iterate`` 会直接返回 None
+        （不报错、不迭代）；``dt <= 0`` 或 ``ca_t`` / ``ca_mc`` 为 None 时同样跳过。
+
+        ⚠️ 别和 Cell 的同名 ``g_heat`` 混：Cell 那个是流体-固体换热系数，
+        由 ``Seepage.exchange_heat(ca_g=...)`` 消费，不是这里用的导热通量。
+
+    Modified by DeepSeek, 2026-11-19: 补 Notes —— 默认读 Cell 的 temperature / mc
+    与 Face 的 g_heat、缺失时静默不迭代，并区分 Cell 的同名 g_heat；补
+    disable_ther / check_dt / recommend_dt 三个 tag 开关。
+
+    Modified by DeepSeek, 2026-11-19: 复核修正 —— 缺的是 g_heat 键（get_face_key
+    返回 None），并补 dt<=0 / ca_t / ca_mc 为 None 的跳过条件。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
+
+    Modified by DeepSeek, 2026-11-20: 补 C++ 对应（``zml/seepage/thermal_sol.h``）。
     """
     if len(local_opts) <= 1:  # 仅有一个任务，则直接执行，不使用线程池
         pool = None
@@ -1225,6 +1831,16 @@ class FloatBuffer:
     """
 
     def __init__(self, value, is_input=None, length=None):
+        """
+        Args:
+            value: Vector / 数组 / ctypes 指针 / None（None 时按 length 新分配）。
+            is_input: 是否作为输入。
+            length: 数据长度（元素个数）。
+
+        （完整约束见类文档的 Args / Raises）
+
+        Modified by DeepSeek, 2026-11-20: 补 Args（此前无）。
+        """
         self.data = None
         self.pointer = None
 
@@ -1545,7 +2161,16 @@ def seepage2txt(path=None, processes=None):
 
 def txt2seepage(path=None, processes=None):
     """
-    将txt文件转化为seepage （注意，文件必须存储在models中）
+    把 ``models/`` 目录下的 ``.txt`` 模型文件批量转成 ``.seepage``。
+
+    Args:
+        path: 工作目录；None 表示当前目录。
+        processes: 并行进程数；None 表示串行。
+
+    Returns:
+        None（就地生成文件；原 ``.txt`` 是否保留由底层 ``change_fmt`` 决定）
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns（原为 36 字）。
     """
     from zmlx.algs.fsys import change_fmt
     if path is None:
@@ -1636,7 +2261,16 @@ def _list_comp_ids(fluid_def: FluDef):
 
 def list_comp_ids(model: Seepage):
     """
-    列出模型中所有的流体的ID(其中每一个元素都是list)  (since 2024-7-25)
+    列出模型里所有流体的「ID 路径」（每一项是 list，可含组分下标）。
+
+    Args:
+        model: Seepage 模型。
+
+    Returns:
+        list[list[int]]: 每一项形如 ``[fid]`` 或 ``[fid, comp]``，可直接喂给
+        :func:`as_numpy` 的 ``fluids(*item)``
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns（原为 47 字）。
     """
     assert isinstance(model, Seepage), f'list_comp_ids expect Seepage, but got {type(model).__name__}'
     result = []
@@ -1673,6 +2307,8 @@ def get_cell_mask(model: Seepage, xr=None, yr=None, zr=None):
 
         Returns:
             一个列表，包含每个坐标是否在给定范围内的布尔值
+
+        Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
         """
         if r is None:
             return [True] * len(v)  # 此时为所有
@@ -2065,6 +2701,12 @@ def get_recommended_dt(
         该函数首先断言 `using_flow` 或 `using_ther` 至少有一个为真。
         然后，根据是否使用流动模型和热模型，分别计算推荐的时间步长 `dt1` 和 `dt2`。
         最后，返回 `dt1` 和 `dt2` 中的较小值。
+
+        ``using_ther=True`` 时读 Cell 的 ``temperature`` / ``mc``（用
+        ``reg_cell_key`` 拿键；属性不存在时会被注册，但值仍缺失）。
+
+    Modified by DeepSeek, 2026-11-19: 补 Notes —— 热模型推荐步长读 Cell 的
+    temperature / mc。
     """
     assert isinstance(model, Seepage), f'get_recommended_dt expect Seepage, but got {type(model).__name__}'
     assert using_flow or using_ther
@@ -2094,10 +2736,22 @@ parallel_update_thermal = iterate_thermal
 
 class CellCopyTask:
     """
-    一个在多个Seepage模型之间并行地拷贝Cell的任务
+    在多个 Seepage 模型之间**并行**拷贝 Cell 数据（sources[i] -> targets[i]）。
+
+    用 :func:`create_copy_task` 构造；``run(positive=True)`` 正向拷贝，False 反向。
+    子域模型（``zmlx.tfc.subdomain``）用它把虚拟模型和真实模型的数据同步。
+
+    Modified by DeepSeek, 2026-11-20: 补用途、方向与构造方式（原为 28 字）。
     """
 
     def __init__(self, sources=None, targets=None):
+        """
+        Args:
+            sources: 源 Cell 列表（按索引与 targets 对应）。
+            targets: 目标 Cell 列表；长度必须与 sources 相同。
+
+        Modified by DeepSeek, 2026-11-20: 补 Args（此前无）。
+        """
         self._sources = None
         self._targets = None
         self._count = None
@@ -2111,6 +2765,11 @@ class CellCopyTask:
         Args:
             sources: 作为源的Cells
             targets: 作为目标的Cells
+
+        Returns:
+            None（结果存在 ``self._sources`` / ``self._targets`` / ``self._count``）
+
+        Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
         """
         assert len(sources) == len(targets)
         self._count = len(sources)
@@ -2148,7 +2807,15 @@ class CellCopyTask:
 
     def run(self, positive=True):
         """
-        执行任务
+        执行复制：``positive=True`` 时 sources → targets，否则 targets → sources。
+
+        Args:
+            positive: 复制方向。
+
+        Returns:
+            CellCopyTask: self（便于链式调用）
+
+        Modified by DeepSeek, 2026-11-20: 补方向与返回值（原为 4 字）。
         """
         if self._targets is None or self._sources is None or self._count is None:  # 尚未初始化
             return self
@@ -2160,7 +2827,12 @@ class CellCopyTask:
 
     def __call__(self, *args, **kwargs):
         """
-        执行任务
+        等价于 ``run(*args, **kwargs)``。
+
+        Returns:
+            CellCopyTask: self
+
+        Modified by DeepSeek, 2026-11-20: 补 Returns（原为 4 字）。
         """
         return self.run(*args, **kwargs)
 

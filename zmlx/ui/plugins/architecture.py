@@ -143,6 +143,24 @@ Modified by DeepSeek, 2026-10-31: 由 ``zmlx/ui/setups/architecture.py`` 整体�
     扩展）。命令名 ``gui.show_architecture``、菜单项（``name='architecture'``）、
     控件公开接口均**未变**；原文件删除、**不留垫片**。``provide_gui_setup()`` 改名
     ``setup_ui()``，由 ``__name__ == '__zml_plugin__'`` 分支调起。
+
+Modified by DeepSeek, 2026-11-19: gr 一节补「写 g0 的入口与 bk_g 默认值」对照表
+（set_face / set_model / create / add_face / update_g0 五处默认值不同）与
+``create_krf`` 的命名坑说明；Face 属性表由 4 行扩为 10 行（`cond` / `dr` /
+`area` / `length` / `perm` / `g0` / `igr` / `g_heat` / `rate` / `inertia`），
+每行补「谁写 → 谁读」，并注明 `rate` / `inertia` 是 tfc 不写的两个键；
+Cell 一节拆成「原生成员 / 自定义属性」两张表（每行补「谁写 → 谁读」，并纠正
+`v0` / `k` 的旧说法），标明 `cell.pre`、Cell/流体两个温度、Cell/Face 两个 `g_heat`
+的区别；流体一节拆成「FluDef 定义侧 / FluData 实例侧」，补 `temperature` /
+`specific_heat` 的写入方 / 消费者与原生量（mass / den / vis / vol）的区别；
+Seepage 一节补「模型属性」表（dt / time / step / cfl 等），修正结构图里把
+dt / time / step 归到 `temps` 的说法，并把 CFL 回退链写准；另补「模型 tag」表
+（10 个约定 tag 的作用 / 设置方 / 消费者）。
+
+Modified by DeepSeek, 2026-11-19: 复核修正 —— cond / g0 的量纲改为 m³；fv0 改为
+初始总流体体积（含固体，初始压力下的孔隙体积）；gr 的自变量统一写 v/fv0；
+补 check_dt 不约束 _diff、Face 缺值时的 clamp，以及 TherFlowConfig 固定编号的
+“标准顺序下恰好读对”说明。
 """
 
 import os
@@ -502,7 +520,7 @@ zmlx/demos   create()   iterate()     tfc.get_p()   plot_on_figure()
 | `_interp.py` `_coord.py` `_map.py` | `Interp1/2/3`、`Coord2/3`、`Map` |
 | `_sol.py` | 线性求解器：`ConjugateGradientSolver`、`SparseLUSolver`、`BiCGSTABSolver`、`ICCGSolver` 等（Eigen 后端） |
 | `_pool.py` `_timer.py` `_fmap.py` | `ThreadPool`、`Timer` / `clock`、`FileMap` |
-| `_lic.py` | `lic`（本机授权）与 `web_license`（在线登录） |
+| `_lic.py` | `lic`（本机授权，**2026-11-16 起已弃用、2027-11-16 删除**）与 `web_license`（在线登录） |
 
 ### 与内核有关的坑
 
@@ -530,7 +548,7 @@ Seepage  (多相多组分渗流模型)
 ├── flu_def[i]   : FluDef   —— 流体"定义"（密度/粘度随 P、T 变化、比热、组分）
 ├── reaction[i]  : Reaction —— 化学反应（左右组分、平衡温度、反应热、速率）
 ├── injector[i]  : Injector —— 注入点（往某个 cell 注入流体或能量）
-└── temps / tags / keys     —— 迭代状态（时间 time、步长 dt、步数 step、标签开关）
+└── attrs / temps / tags / keys —— 模型属性（dt / time / step / cfl…）、临时对象、标签、键表
 ```
 
 > ⚠️ **`FluDef` 与 `FluData` 不要混**：`FluDef` 是"这个流体是什么"（定义，模型级，
@@ -548,6 +566,42 @@ Seepage  (多相多组分渗流模型)
 | `gravity` | 重力加速度向量（如 `[0, 0, -10]`） |
 | `fludef_number` / `reaction_number` / `kr_number` / `pc_number` | 各类子对象的数量 |
 | `fluid_mass` / `fluid_vol` | 整体的流体质量 / 体积（汇总） |
+
+**模型属性**（自定义属性，键名 `m_` 前缀；不是原生字段）：
+
+| 键 | 单位 | 含义 | 谁写 → 谁读 |
+|---|---|---|---|
+| `dt` | s | 当前时间步长（缺省 `1e-10`） | `set_dt` / `create(dt_ini)` / 每步结束 `dt_next` → 所有物理过程 |
+| `time` | s | 累计模拟时间（缺省 0） | 每步 `time += dt` → `_time` / `_inj` / `_prod` / solve |
+| `step` | — | 迭代步数（缺省 0） | 每步 `+1` → `_step` / solve |
+| `cfl` | — | 全局 CFL（缺省 0.1） | `create(cfl=)` / `set_cfl` → flow / thermal / diff |
+| `flow_cfl` / `thermal_cfl` | — | 分项 CFL（未设回退 `cfl`） | `create` / `set_*` → 流动 / 传热 |
+| `dv_relative` | — | **已弃用**（= `cfl`，2027-6-17 移除） | `get_cfl` 回退 |
+| `dt_min` / `dt_max` | s | 步长硬约束（`1e-15` / `1e10`） | `create` / `set_*` → `get_dt_next` |
+| `vis_min` / `vis_max` | Pa·s | 粘性上下限（`1e-7` / `1e30`） | `set_*` → `_fluid` → `update_vis` |
+
+⚠️ 这些是 tfc / 用户层的记账，**C++ 内核不读**：`dt` / `cfl` 是每次调用
+`FlowSol.iterate` / `ThermalSol.iterate` 时作为参数传入的。
+⚠️ `dt_next` 不是属性，存在模型 text 配置（`text_key='dt_next'`）。
+
+**模型 tag**（字符串开关，不是属性；C++ `has_tags_ty` 的 `std::set<std::string>`，随存档）：
+
+| tag | 作用 | 谁设 → 谁读 |
+|---|---|---|
+| `has_solid` | 最后一种流体是固体；每步临时弹出/放回 | `create(has_solid=True)` → `_solid` |
+| `disable_flow` | 跳过流动迭代 | 手工 / `tags=` → `iterate_flow` |
+| `disable_ther` | 跳过传热**求解** | `create(disable_ther=True)` → `iterate_thermal` |
+| `disable_heat_exchange` | 跳过固-流换热 | `create(disable_heat_exchange=True)` → `_exchange_heat` |
+| `disable_update_den` | 跳过密度更新 | `create(disable_update_den=True)` → `_fluid` |
+| `disable_update_vis` | 跳过粘性更新 | `create(disable_update_vis=True)` → `_fluid` |
+| `disable_update_dt` | 不按 `dt_next` 更新 `dt` | 手工 → `_main.iterate` |
+| `check_dt` | 是否把 `cfl` 传给内核 | 手工（惯例） → `iterate_flow` / `iterate_thermal` |
+| `recommend_dt` | 是否提交 `dt_next` 建议 | 手工；`tfc.iterate` 固定 True → flow / thermal / diff |
+| `has_inertia` | **遗留**，只被 `TherFlowConfig` 读 | 手工 → 旧 `config.iterate` |
+
+⚠️ `create` 只自动设置 `has_solid` 与四个 `disable_*`；`disable_flow` / `disable_update_dt` /
+`check_dt` / `recommend_dt` 要用 `tags=[...]` 或 `add_tag(...)` 手工加。
+⚠️ `has_solid` 的约定很强：**最后一种流体必须是固体**，否则 `pop_fluids` 会弹错对象。
 
 **取元素**：`get_cell(i)`、`get_face(i)`、`get_fluid(fid)`（取 `FluDef`）、`get_injector(i)`、
 `get_reaction(i)`、`get_kr(i)`、`find_fludef(name)`。
@@ -572,12 +626,14 @@ Seepage  (多相多组分渗流模型)
 
 ### Cell —— 网格单元
 
+原生成员 / 原生量（**不是**自定义属性）：
+
 | 属性 | 单位 | 含义 |
 |---|---|---|
 | `pos` / `x` `y` `z` | m | 单元中心坐标（`pos` 可整体读写） |
-| `v0` | m³ | 单元总体积 |
-| `k` | — | 体积比例系数（`v0` 的有效部分，一般 1.0） |
-| `pre` | Pa | 孔隙压力 |
+| `v0` | m³ | **孔隙**体积（p=0 时），由 `set_pore` 从参考点换算；**不是**网格体积 |
+| `k` | m³/Pa | 孔隙体积随净压力的变化率（体积压缩系数）；`k` 越大刚度越小 |
+| `pre`（原生） | Pa | **按孔隙弹性算出的压力** = `pore.get_p(fluid_vol)`；不是下面那个 `pre` 属性 |
 | `fluid_number` | — | 该单元里有多少种流体 |
 | `fluid_vol` / `fluid_mass` | m³ / kg | 汇总的流体体积 / 质量 |
 
@@ -585,27 +641,57 @@ Seepage  (多相多组分渗流模型)
 一对参考点）、`v2p(v)`（体积 → 压力）、`p2v(p)`（压力 → 体积）。
 ⚠️ **孔隙度不是 Cell 的直接字段**，而是通过 `set_pore` 换算进来的。
 
-**属性（含用户自定义的）**：`get_attr(key)` / `set_attr(key, value)`。
-tfc 里常用的键：
+**自定义属性**（`get_attr` / `set_attr`，键名注册为 `n_<name>`）：
 
-| 键 | 单位 | 含义 |
-|---|---|---|
-| `porosity` | — | 孔隙度 |
-| `perm` | m² | 渗透率 |
-| `heat_cond` | W/(m·K) | 导热系数 |
-| `denc` | J/(m³·K) | 密度 × 比热 |
-| `pore_modulus` | Pa | 孔隙模量 |
-| `temperature` | K | 温度 |
+| 键 | 单位 | 含义 | 谁写 → 谁读 |
+|---|---|---|---|
+| `temperature` | K | Cell（基质）温度 | `set_cell` / `ThermalSol` / `Seepage.heating` / 注热 → `ThermalSol`、`exchange_heat`、注热 |
+| `mc` | J/K | 热容（`vol*denc`） | `set_cell`（`vol*denc`） → `ThermalSol`、`exchange_heat`、注热 |
+| `pre` | Pa | **迭代压力**（流动求解写回） | `iterate_flow`（`ca_p`） → `update_vis`、输出 |
+| `vol` | m³ | 网格体积（几何） | `add_mesh` / `set_cell` → `set_cell`（算 mc/孔隙）、用户 |
+| `fv0` | m³ | 初始**总**流体体积（含固体；全饱和时即初始压力下的孔隙体积） | `set_cell(bk_fv)` → `update_cond`（v/fv0 是流体体积分数） |
+| `g_heat` | W/K | 流体-固体换热系数（`vol*heat_cond/dist²`） | `set_cell` → `exchange_heat` |
+| `temp_variable` | — | 历史遗留临时槽 | tfc 不用 |
+
+⚠️ `cell.pre`（原生）与 `pre` 自定义属性不是一回事；`as_numpy(cells).pre`（负索引 -12）
+也是前者，`cells.get(model.get_cell_key('pre'))` 才读后者。⚠️ 读写跨两步：
+`_fluid.iterate`（`update_vis`）先用**上一步**写回的 `pre`，`iterate_flow` 在本步末尾
+才写入新值；所以同一时刻 `pre` 属性与 `cell.pre` 可能不同。
+
+⚠️ 温度有两个：Cell 的 `temperature`（基质）与流体的 `temperature`（`f_` 前缀，
+`update_vis` / `_heating` 用的是它）。
+
+⚠️ `g_heat` 也有两个：Cell 的（流体-固体换热系数，`exchange_heat` 用）与 Face 的
+（相邻 Cell 的导热通量，`ThermalSol` 用）。
+
+建模输入（`porosity` / `perm` / `heat_cond` / `denc` / `pore_modulus`）**不是** Cell 的
+存储键：它们经 `set_model` / `set_cell` 换算成原生 `pore`（v0, k）和 `mc` / `g_heat`
+等；`perm` 是 Face 的属性。
 
 **流体**：`get_fluid(i)` 取第 i 个 `FluData`、`get_component(...)`、
 `get_fluid_vol_fraction(fid)`。
 
 ### Face —— 单元之间的连接
 
-| 属性 | 单位 | 含义 |
-|---|---|---|
-| `cond` | — | **导流系数**：流动的传导能力 |
-| `dr` | m⁻¹ | 距离相关的系数 |
+| 属性 | 单位 | 含义 | 谁写 → 谁读 |
+|---|---|---|---|
+| `cond` | m³ | **当前**导流系数（C++ 成员，不是自定义属性）：粘性为 1 时的体积导流能力（`dv = cond·dp·dt/vis`，所以不含粘性） | `tfc.set_face` 写 → 流动求解；启用 gr 时每步被 `update_cond` 改写 |
+| `dr` | Pa | 加在两端压差上的**恒定等效附加压差**（可正可负，默认 0） | 用户写 → 流动求解 |
+| `area`（自定义属性） | m² | 横截面积 | `add_mesh` / `set_face` 写 → `set_face`（算 cond/g_heat）、`update_g0`、惯性 `fa_s`、`_diff`（算扩散） |
+| `length`（自定义属性） | m | 流动距离 | 同上 → `set_face`、`update_g0`、`_diff` |
+| `perm`（自定义属性） | m² | 渗透率 | `set_face` 写 → `update_g0` 重算 g0（**流动求解不直接读**） |
+| `g0`（自定义属性） | m³ | **基准**导流系数（无固相、流体充满孔隙时的 cond；只有 `gr(1)=1` 时才等于该时刻的 cond），gr 折减的参照值 | `set_face(bk_g=True)` / `set_model` / `create(gr=...)` / `update_g0` → `update_cond` |
+| `igr`（自定义属性） | — | 该 Face 用哪条 gr 曲线的**编号**（`Seepage.add_gr` 的返回值） | `create(gr=...)` / `set_face(igr=...)` → `update_cond` |
+| `g_heat`（自定义属性） | W/K | **导热通量**：`dH = g_heat·dT`（`= area·heat_cond/length`） | `set_face(heat_cond=...)` → `ThermalSol` |
+| `rate`（自定义属性） | m³/s | 面内体积流量 q（惯性用；迭代中会被写回） | 用户注册/赋值 → `FlowSol` 的动态分支 |
+| `inertia`（自定义属性） | kg/m² | 惯性系数 k（`momentum = k·q`） | 用户注册/赋值 → `FlowSol` 的动态分支 |
+
+⚠️ 表里标「自定义属性」的都是 Face 的 `_Myattrs` 槽位；`Face` 的 C++ 成员只有
+`cond` / `dr` / `ikr` / `dv`。`rate` / `inertia` 是 tfc **唯一不写**的两个标准键：
+`area`（受力面积）、`rate`、`inertia` 三者的属性 ID 都有效时，C++ 才走含惯性的
+动态分支，缺一个就退化为静态达西流（详见 `FlowSol.iterate`）。⚠️「ID 有效」不等于
+「每条 Face 都有值」：缺值时内核按 clamp 处理（area→1e10、rate→0、inertia→1e-30），
+不报错但结果没有物理意义。
 
 **底层建模必须自己算对这一行**：
 
@@ -613,24 +699,37 @@ tfc 里常用的键：
 face.cond = area * perm / dist
 ```
 
-其中 `area` 是横截面积（m²）、`perm` 是渗透率（m²）、`dist` 是流动距离（m）。
-高层 `tfc.create()` 会替你算好。
+其中 `area` 是横截面积（m²，Face 的 `area` 属性）、`perm` 是渗透率（m²）、`dist` 是流动距离
+（`tfc.set_face` 里叫 `length`，即 Face 的 `length` 属性）。高层 `tfc.create()` 会替你算好。
+
+`dr` 不参与上面那一行：它乘的是求解时的 `g = cond·kr/vis`，所以最终流量是
+`dv = cond·kr/vis·dt·(p0 − p1 + dr)`；`dr > 0` 表示流体倾向于从 `get_cell(0)`
+流向 `get_cell(1)`。**重力 / 浮力不需要手工设它** —— 那由 `model.gravity` 在每步内
+自动算（`bonds_dr`），`face.dr` 只是叠加在它上面的那个 `extra_dr`。详见 `Face.cond` /
+`Face.dr` 的 docstring。
 
 方法：`get_cell(i)`（取两端的 cell）、`distance()`、`get_another(cell)`、
 `get_attr` / `set_attr`、`get_dv()`、`get_ikr()` / `set_ikr()`。
 
 ### FluDef —— 流体定义
 
-| 属性 | 单位 | 含义 |
-|---|---|---|
-| `den` | kg/m³ | 密度（可以是 P、T 的函数） |
-| `vis` | Pa·s | 粘度 |
-| `specific_heat` | J/(kg·K) | 比热 |
-| `component_number` / `components` | — | 组分（混合物才有） |
-| `name` | — | 名字（**饱和度字典里用的就是这个名字**） |
+**定义侧**（模型级、所有 Cell 共用；不是 Cell 里的实例）：
+
+| 属性 | 单位 | 含义 | 备注 |
+|---|---|---|---|
+| `den` | kg/m³ | 密度 | 可以是 p,T 的函数（`Interp2`） |
+| `vis` | Pa·s | 粘度 | 同上；固体用 `1e30` |
+| `specific_heat` | J/(kg·K) | 比热（**常数**，默认 4200） | 初始化时被复制到实例的 `f_specific_heat` 属性 |
+| `component_number` / `components` | — | 组分（混合物才有） | 有组分时读写 `den` / `vis` / `specific_heat` 会断言失败 |
+| `name` | — | 名字 | **饱和度字典里用的就是这个名字** |
 
 方法：`get_den(p, t)` / `get_vis(p, t)`、`add_component(...)`、`create(...)`、
 `clone()` / `get_copy()`。
+
+⚠️ `FluDef` 与 `FluData` 不是一回事：`FluDef.den` / `vis` 是 p,T 的**函数**，
+`FluData.den` / `vis` 是**当前值**（原生成员）；`FluDef.specific_heat` 是常数定义，
+实例上对应的是 `f_specific_heat` **属性**，由 `set_fluid_property` 初始化时复制。
+改 `FluDef` **不会**自动更新已有实例。
 
 **怎么造一个 `FluDef`**：用 [`zmlx/fluids/`](zmlx://doc/zmlx/fluids/) 里的工厂函数 ——
 `create_h2o()`、`create_ch4()`、`create_co2()`、`create_ch4_hydrate()`、`create_h2o_ice()`、
@@ -638,16 +737,29 @@ face.cond = area * perm / dist
 
 ### FluData —— 单元里的流体实例
 
+**原生物理量**（不是自定义属性）：
+
 | 属性 | 单位 | 含义 |
 |---|---|---|
-| `mass` | kg | 质量 |
-| `vol` | m³ | 体积 |
-| `den` | kg/m³ | 当前密度 |
-| `vis` | Pa·s | 当前粘度 |
-| `is_solid` | — | 是否固相 |
+| `mass` | kg | 质量（受 `[1e-100, 1e100]` 约束） |
+| `vol` | m³ | 体积（`= mass/den`，算出来的；setter 改的是 mass） |
+| `den` | kg/m³ | 当前密度（受 `[1e-5, 1e10]` 约束） |
+| `vis` | Pa·s | 当前粘度（受 `[1e-7, 1e30]` 约束） |
+| `is_solid` | — | **已弃用**；判据是 `vis >= 0.5e30` |
+
+**自定义属性**（前缀 `f_`）：
+
+| 键 | 单位 | 含义 | 谁写 → 谁读 |
+|---|---|---|---|
+| `temperature` | K | 流体温度 | `set_cell` / `_heating` / `exchange_heat` → `update_den`、`update_vis`、`exchange_heat`、`_heating` |
+| `specific_heat` | J/(kg·K) | 比热（**常数**） | `set_cell_ini`（从 `FluDef` 复制） → `exchange_heat`、`_heating` |
 
 方法：`get_attr` / `set_attr`、`add(...)`、`get_component(i)`、`set_components(...)`、
 `set_property(...)`、`clone()`。
+
+⚠️ 流体 `temperature` 与 Cell 的 `temperature` 是**两个**属性（`set_cell` 初值相同，
+之后可能分离）；`mass` / `den` / `vis` 是原生成员、不是属性键；`vol` 由 mass/den 算出。
+⚠️ `specific_heat` 是初始化时复制的常数，`update_den` / `update_vis` 每步**不会**更新它。
 
 ### Reaction —— 化学反应
 
@@ -693,8 +805,14 @@ dict，交给 `add_reaction(model, data)`。
 
 ```
 cond = area * perm / length          （tfc.set_face 里算的）
-流量 ∝ cond × ΔP                     （再按相对渗透率与粘度修正）
+流量 ∝ cond × (ΔP + dr)              （再按相对渗透率与粘度修正）
 ```
+
+`ΔP` 之外还有一个 `Face.dr`（默认 0）：它是一条面上**加在两端压差上的恒定等效压差**
+（Pa，可负），在隐式求解里以 `g·dr·dt` 的形式进入常数项（`g = cond·kr/vis`）。日常建模
+**不需要手工设它** —— 重力/浮力由 `model.gravity` 每步算出的 `bonds_dr` 承担，`dr` 只是
+叠加在上面的「额外驱动」（外加压差、人工边界偏置等）。注意它**只服务流动**：导热模型里
+驱动压差恒为 0，`dr` 不影响纯导热。
 
 `Seepage.get_cond_for_exchange(fid0, fid1)` 负责"根据相对渗透率曲线、粘性系数，
 计算相邻两个 Cell 交换流体时的导流系数"。求解是全隐式 / 牛顿迭代 + 线性求解器。
@@ -704,6 +822,7 @@ cond = area * perm / length          （tfc.set_face 里算的）
 | 主入口 | `tfc.seepage.iterate_flow(...)`（`tfc/_base.py`） |
 | 求解器 | `Seepage.get_flow_sol().iterate(...)` → C++ `seepage_fs_iterate` |
 | 相渗修正 | `Seepage.get_cond_for_exchange(fid0, fid1)` |
+| 相渗选型 | `Face.get_ikr(流体序号)` / `Face.set_ikr(流体序号, 曲线编号)`，曲线本体在 `Seepage.get_kr(编号)` |
 | 导流更新 | `Seepage.update_cond(...)` / `update_g0(...)`，由 `tfc._cond.iterate` 每步调用 |
 
 ⚠️ **惯性**：要模拟流体的惯性（`flow_dy` 类算例），必须同时给定 `fa_s`（面积）、
@@ -832,12 +951,162 @@ CO₂ 以三种形态共存：**游离气相**（走多相流）+ **溶解相** 
 **不设置时第 i 种流体默认用第 i 条**，缺失则回退到默认曲线。
 [`zmlx/krs/`](zmlx://doc/zmlx/krs/) 只提供**曲线生成器**，真正的取用在内核。
 
+⚠️ **`get_ikr` / `set_ikr` 的两个参数都是"序号"**：前者是**流体序号**（0、1、2…
+对应 Cell 里第几个流体），后者是**曲线编号**（在 `Seepage` 上由 `add_kr` 产生）。
+常见误读是把它们当成"曲线 → 流体"的映射，顺序正好相反。两点补充：
+
+- **编号越界不会报错**：`Face` 上只存一个整数，真正取曲线时由 `Seepage.get_kr(id)`
+  检查 —— 越界或该位置为空就**安静地回退到默认曲线**。"改了 kr 却没效果"时先查这里；
+- **曲线本体在 `Seepage` 上**：换掉某条曲线，所有指向该编号的 Face 一起变；
+  `Face` 只是"用哪条"的选择器。要空间上分区，做法是 `add_kr` 出多条、
+  再对目标 Face `set_ikr`（显式编号 >= 流体种类数，避免与"第 i 种流体用第 i 条"冲突）。
+
+⚠️ **模型里其实是两份相渗数据**（C++ `_Myvkr` + `_Mydefault_kr`）：
+
+| | 是什么 | 相关接口 | 陷阱 |
+|---|---|---|---|
+| 编号曲线 | `std::vector<linterp1d>`，长度就是 `kr_number`（上限 10000） | `set_kr(index=int)` / `add_kr` / `get_kr(i)` | `kr_number` 是**数组长度**、不是"填了几条"：`set_kr(index=5)` 从 0 条直接变 6 条，中间是**空槽** |
+| 默认曲线 | 独立的一条，**不计入** `kr_number` | `set_kr(index=None)` / `set_default_kr` / `get_kr(None)` | 初值是一条 `(s³−0.2³)/(1−0.2³)` 的曲线，**不是 0、也不是 s** |
+
+因此"某流体没配相渗"时的实际行为是：取到**默认曲线**，而不是报错、也不是 0 渗透率。
+`get_kr` 返回的是**模型内的共享句柄**（不是副本），改它就是改模型。
+
+⚠️ **求解时的两处再加工**（`data::get_kr`，C++ `zml/data/relative_permeability.h`）：
+`s` 先夹到 `[0,1]`、结果夹到 `[0,1]`（**kr 大于 1 会被截成 1**，与 `gr` 允许 >1 不同），
+且 `s < 1e-3` 时改成从 `(0,0)` 到 `(1e-3, kr(1e-3))` 的线性过渡，避免低饱和段插出负值。
+
 | 模型 | 函数 | 公式 |
 |---|---|---|
 | Corey 两相（气-水） | `create_kr(srg=0.02, srw=0.2, ag=3.5, aw=4.5)` | `s > srg`: `kg = clamp(((s−srg)/(1−srw))^ag, 0, 1)`；`s > srw`: `kw = clamp(((s−srw)/(1−srw))^aw, 0, 1)`。要求 `1 ≤ ag, aw ≤ 6` |
 | 水合物占据孔隙的折减 | `create_krf(faic=0.2, n=2.0)` | `s ≤ faic`: 0；否则 `k = clamp(((s−faic)/(1−faic))^n, 0, k_max)`。`faic` = 临界孔隙度 / 原始孔隙度，取值 `[0, 0.98)` |
 | 裂缝（立方定律） | `create_fracture_kr()` | `kr = s³` —— 导流能力与裂缝开度的**三次方**成正比 |
 | 三相 Stone Model I | `stone_model_I(...)` | 两个 Corey 两相系统 + Aziz & Settari (1979) 归一化 Stone I + Fayers & Matthews (1984) 残余油处理 |
+
+### gr —— 导流折减曲线（不是相渗！）
+
+⚠️ **最容易混淆的一对名字**：`kr` 是**相对渗透率**（乘在每种流体上，由 `Face.ikr` 选曲线）；
+`gr` 是**导流折减曲线**（乘在整条 Face 的 `cond` 上，由 `Face` 上的 `igr` 属性选曲线）。
+两者都存成"插值曲线"，但**自变量与作用对象完全不同**：
+
+| | `kr`（相对渗透率） | `gr`（导流折减） |
+|---|---|---|
+| 自变量 | 该流体的**饱和度** | 上游端（无净流动时两端平均）的 **v / fv0**（流体体积 / 初始压力下的孔隙体积） |
+| 作用对象 | 每种流体各自的导流 | 整条 Face 的 `cond`（对所有流体一起） |
+| 曲线存在哪 | `Seepage.set_kr` / `add_kr`（最多 10000 条 + 默认） | `Seepage.add_gr`（无默认、无上限） |
+| Face 怎么选 | `Face.set_ikr(流体序号, 曲线编号)` | Face 的 **`igr`** 属性存编号 |
+| 越界时 | 回退到默认 `kr` | **静默跳过**该 Face（cond 不更新） |
+| 谁执行更新 | 流动求解（每步） | `tfc._cond.iterate` → `Seepage.update_cond` |
+
+```
+cond ← relax_set(cond, max(1e-50, g0) * gr(v / fv0), relax_factor)
+```
+
+⚠️ `fv0` 是**初始压力下的孔隙体积**（含作为最后一种流体的固体），不是“弹出固体后的流体
+体积”。每步 `_solid.backup` 把固体弹出后，`v` 只统计流体，`v/fv0` 才是
+`create_krf` 的“流体体积分数”；若把 `fv0` 改成流体-only，固相占位会被扣掉，
+`gr` 看不到固体，cond 不会按固体饱和度折减。
+
+用法（高层由 `tfc` 代劳，底层要自己配）：
+
+```python
+gr = zmlx.krs.create_krf(as_interp=True)      # 流体体积分数 → 导流倍数
+tfc.create(model, gr=gr)                      # 自动 add_gr + 写 igr + 备份 g0/fv0
+```
+
+`tfc.create(gr=...)` 会做三件事：`add_gr` 拿到编号、把编号写进**所有** Face 的 `igr`、
+在 `bk_fv` / `bk_g` 未显式给定时把它们设为 `True`（备份 `fv0` / `g0`）。
+之后每步都会按上面的式子改写 `cond`；**`gr_number == 0` 就整段跳过**，手工设的 `cond` 长期有效。
+
+⚠️ **三个静默失败点**（都不报错，只是"没效果"）：
+
+1. Face 缺 `g0` 或 `igr` 属性、`g0 < 0`（负值=约定"此条 Face 不更新"）或
+   `g0 > 1e30`、或 `igr` 越界 / 指向空曲线 —— 该 Face 被跳过。⚠️ 若
+   `fv0` / `g0` / `igr` 三个**键**里任一没注册，`tfc._cond.iterate` 连
+   `update_cond` 都不会调用，整个模型都没有效果；
+2. 模型里还有固体（`has_solid`）却没 `pop_fluids` → `v` 含固体，`v/fv0` 被拉高
+   甚至钳到 1.0（`tfc` 的顺序恰好是**先 pop 再 update**）；
+3. `clear_grs()` 只清空曲线列表，**不清 Face 的 `igr`** —— 再 `add_gr` 时旧编号
+   可能指向新曲线。
+
+#### `g0` 到底是什么（C++ 视角）
+
+⚠️ **`g0` 不是 C++ bond 的专用字段。** `zml/seepage/bond.h` 的 `bond_ty` 只有
+`_Mycond` / `_Mydv` / `_Myikr` / `_Mydr` 四个成员，没有 `_Myg0`；内核里也没有任何
+地方认识字符串 `"g0"`。`g0` 是 **Face 自定义属性数组里的一个槽位**（`has_attrs_ty::_Myattrs`，
+`zml/attr.h`），`'g0'` 这个键名只存在于 Python 侧（`reg_face_key('g0')`），
+C++ 只收到一个整数属性 ID（`ba_g0`）。三个 C++ 常量定义了它的行为：
+
+| 常量 | 值 | 后果 |
+|---|---|---|
+| `ZML_ATTR_INF` | `1.0e200` | 未设置/已删除的哨兵。所以 `set_attr(..., None)` = 删除，Python 端 `get_attr` 读到 **None** |
+| `has_attr` 判据 | `v*2 < 1e200` | 有效值必须 < 5e199；`update_cond` 里 `if (!has_attr) return;` 靠它 |
+| `ZML_ATTR_NMAX` | `1000` | 属性索引上限，**越界时 `set_attr` 静默丢弃**（g0 根本没写进去，也不报错） |
+
+它还被 `update_cond` 的第二个守卫拦住：`if (g0 < 0 || g0 > 1.0e30) return;`
+—— 负值是"这条 Face 不参与 gr 更新"的**约定**，`> 1e30` 则兜住哨兵与荒谬值。
+
+#### 全链路（谁写 g0、谁读 g0）
+
+**诞生**（建模时）：
+
+```
+tfc.create(gr=gr)
+ ├─ add_gr(gr) → igr 编号；bk_g 未给 ⇒ bk_g = (gr_number > 0)
+ └─ set_model(..., igr=, bk_fv=, bk_g=) → 逐 face 调 set_face(...)
+       g0 = area × perm / length;  face.cond = g0
+       if bk_g: face.set_attr('g0', g0)        ← 备份基准（C++ 落进 _Myattrs）
+```
+
+写 `g0` 的入口和 `bk_g` 的默认值（**默认值不一样**，最容易踩）：
+
+| 入口 | `bk_g` 默认 | 说明 |
+|---|---|---|
+| `tfc.set_face(...)` | `True` | 每次调用都写 |
+| `tfc.set_model(...)` | `True` | 逐 face 调 `set_face`，所以默认写 |
+| `tfc.create(...)` | `None` → `gr_number > 0` | **只有配了 gr 才备份** |
+| `tfc.add_face(...)` | 转 `set_face`，默认 `True` | 运行中新增的 face 也有基准 |
+| `Seepage.update_g0(...)` | — | 只重算 g0，不改 cond |
+
+⚠️ **`create_krf` 的命名坑**：名字里的 `kr` 是历史包袱，它返回的曲线既能当 `kr`
+也能当 `gr`；**当 `gr` 用时 x 必须是 `v/fv0`（流体体积 / 初始压力下的孔隙体积）**，
+不是饱和度。`fv0` 要包含初始固体，弹出固体后 `v` 才是纯流体体积。
+
+**消费**（每一步，`tfc/_main.py` 的迭代顺序里位置很关键）：
+
+```
+_solid.backup(...)            ← 先弹固体（否则 v 含固体，v/fv0 被拉高）
+_cond.iterate(...)            ← if gr_number>0 且 fv0/g0/igr 三键齐备:
+      model.update_cond(ca_v0=fv0, fa_g0=g0, fa_igr=igr, relax_factor=0.3)
+        → C++ seepage_update_cond → zml::seepage::update_cond
+             cond ← relax_set(cond, max(1e-50, g0)·gr(v/fv0), relax)
+      → 再跑 cond_updaters（callable(model) 列表）
+iterate_flow(...)             ← 用改写后的 cond 求解
+_solid.restore(...)           ← 最后放回固体
+```
+
+**重算**（可选，改了几何/渗透率之后）：
+
+```
+TherFlowConfig.update_g0(model) → Seepage.update_g0(fa_g0, fa_k, fa_s, fa_l)
+   → C++ zml::seepage::update_g0：g0 = (area/length) × perm
+     ⚠️ 只写 g0，不改 cond、不写 igr/fv0 —— cond 要等下一次 update_cond 才跟上
+```
+
+⚠️ **别把两套"属性编号"混用**：`TherFlowConfig`（已弃用）用的是
+`AttrKeys` 的**自身固定编号**（从 0 起排序），与模型的注册键（`reg_face_key` /
+`get_face_key`）**不是一套**。拿它的 `set_g0` / `get_g0` / `update_g0` 去操作
+`tfc.create(...)` 建的模型，只有该槽位恰好也是 `b_g0` 时才碰巧正确（标准注册顺序
+下 `b_g0` 是 3，实测 `get_g0` 能读对）；Face 键的注册顺序一变，就会读写到别的
+属性槽、拿到无意义的值。新代码一律用模型自己的键：
+
+```python
+idx = model.reg_face_key('g0')
+face.set_attr(idx, face.cond)          # 把当前 cond 固定成新基准
+# 或者批量：model.faces_write(pointer=..., index=idx)
+```
+
+⚠️ 别把 `Seepage.update_g0` 和 `zml/dll/exports/update_g0.h` 里那个同名导出混淆：后者走
+`zml::pnw::update_g0`，是对 `Vector` 算 `g0 = s1·k` 的孔隙网络版本，Python 侧没有绑定。
 
 ### 毛细管压力
 
@@ -926,8 +1195,9 @@ g = area * D / length
 
 | 相关项 | 说明 |
 |---|---|
-| `cfl` | 默认 **0.1**；三个层级：全局 `cfl` → `flow_cfl` → `thermal_cfl`，逐级回退 |
-| `check_dt` 标签 | **决定 cfl 是否真的传给内核**。不加这个标签时 `cfl=None`，内核**必须完全接受给定的 dt**，可能不稳定 |
+| `cfl` | 默认 **0.1**；作为全局默认值 —— `flow_cfl` / `thermal_cfl` 未设时各自回退到它 |
+| `flow_cfl` / `thermal_cfl` | 分项 CFL，只影响各自的求解器（流动 / 传热） |
+| `check_dt` 标签 | **决定 cfl 是否真的传给内核**（仅 flow / thermal）。不加这个标签时 `cfl=None`，内核**必须完全接受给定的 dt**，可能不稳定。⚠️ `_diff` 例外：它总是把 cfl 传给 `ThermalSol` |
 | `dv_relative` | **已弃用**（2027-6-17 后移除），现在等价于 `cfl` |
 
 ⚠️ 实务惯例：建模后 `model.add_tag('check_dt')`；**注入 / 加热之后**
@@ -2465,7 +2735,10 @@ if __name__ == '__main__':
 | **iterate** | 时间推进一步；内部按固定顺序跑完流动、传热、反应等子过程 |
 | **CFL** | Courant-Friedrichs-Lewy 数：`dt` 内流体流过的距离与网格尺寸的比值。默认 0.1 |
 | **dt / dt_min / dt_max** | 时间步长及其硬约束（默认 1e-10 / 1e-15 / 1e10 秒） |
-| **cond（导流系数）** | `Face` 上流动的传导能力，`= area × perm / dist` |
+| **cond（导流系数）** | `Face` 上流动的传导能力，`= area × perm / dist`（量纲 **m³**），意为「粘性为 1 时」的体积导流能力，求解时还会再乘 `kr/vis` |
+| **dr（附加驱动压差）** | `Face` 上加在两端压差上的恒定等效压差（Pa，默认 0、可负）；与每步自动算出的重力驱动**相加**。⚠️ 不是「m⁻¹ 的距离系数」 |
+| **gr（导流折减曲线）** | `Face` 的 `cond` 随「v/fv0（流体体积/初始压力下的孔隙体积）」衰减的曲线，`cond = g0 × gr(v/fv0)`；由 `igr` 选曲线。⚠️ **不是相渗 `kr`** |
+| **g0（基准导流系数）** | `Face` 的**自定义属性**（非 C++ 专用字段），gr 折减的参照值；未设置时是哨兵 `1e200`（Python 读到 `None`），负值 = 该 Face 不更新 |
 | **denc** | **不是密度**，是密度 × 比热，单位 J/(m³·K) |
 | **mc** | 热容 = 体积 × `denc`，单位 J/K |
 | **g_heat** | 导热通量：Face 上 `= area × heat_cond / length`；Cell 上 `= vol × heat_cond / dist²` |

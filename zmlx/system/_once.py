@@ -8,9 +8,20 @@ from zmlx.system._app_data import app_data
 
 
 def first_execute(name, key=None):
-    """
-    检查给定的文件是否是第一次运行（只有在首次启动first_execute函数的时候返回True）.
-    其中name为文件的全路径。key为在app_data中存储的名字。
+    """判断某个名字是不是「第一次执行」。
+
+    Args:
+        name: 用于去重的名字/全路径；为 None 时按 ``''`` 处理。
+        key: 在 ``app_data`` 内存空间里的存储键，默认 ``'files_executed'``。
+
+    Returns:
+        bool: 该名字此前没记录过返回 True（并记录它），否则返回 False。
+
+    Notes:
+        记录写在 ``app_data`` 的**内存空间**（``put``），因此**只在本次运行内有效**：
+        新进程里同一个名字会重新返回 True。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns/Notes（记录不跨进程）。
     """
     if name is None:
         name = ''

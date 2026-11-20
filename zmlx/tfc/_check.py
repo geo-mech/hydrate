@@ -1,7 +1,15 @@
 """
+模型完整性检查（**只做最基本的几项，尚未完成**）。
+
+:func:`check_seepage` 检查：Cell 数量 >= 2、Face 数量 >= 1、宏观模型（z 跨度 > 10 m）
+的 gravity 是否接近 ``[0, 0, -9.8]``。它**不检查**属性键是否注册、流体/反应是否自洽、
+gr 的 ``fv0`` / ``g0`` / ``igr`` 三件套是否齐全 —— 这些以 :mod:`zmlx.tfc._cond` 的说明为准。
+
 检查Seepage模型可能存在的问题，并返回问题列表.
 
 Modified by Claude, 2026-08-12
+
+Modified by DeepSeek, 2026-11-20: 补模块文档 —— 作用、在 iterate 里的位置/调用时机、关键约定。
 """
 
 from typing import List

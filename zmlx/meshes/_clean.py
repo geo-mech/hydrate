@@ -11,7 +11,18 @@ from zmlx.exts import Mesh3
 
 
 def remove_orphan_faces(mesh: Mesh3) -> Mesh3:
-    """去除不隶属于任何 Body 的 Face，返回新的 Mesh3。"""
+    """去除不隶属于任何 Body 的 Face，返回新的 Mesh3。
+
+    原始 ``mesh`` 不被修改；新网格中的 Node / Link 由保留下来的 Face 反推。
+
+    Args:
+        mesh: 原始网格（Mesh3）。
+
+    Returns:
+        Mesh3: 只保留被 Body 引用的 Face 及其依赖元素的新网格。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 文档。
+    """
     face_used = [False] * mesh.face_number
     for body in list(mesh.bodies):
         for face in list(body.faces):
@@ -20,7 +31,18 @@ def remove_orphan_faces(mesh: Mesh3) -> Mesh3:
 
 
 def remove_orphan_links(mesh: Mesh3) -> Mesh3:
-    """去除不隶属于任何 Face 的 Link，返回新的 Mesh3。"""
+    """去除不隶属于任何 Face 的 Link，返回新的 Mesh3。
+
+    原始 ``mesh`` 不被修改；新网格中的 Node 由保留下来的 Link 反推。
+
+    Args:
+        mesh: 原始网格（Mesh3）。
+
+    Returns:
+        Mesh3: 只保留被 Face 引用的 Link 及其依赖元素的新网格。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 文档。
+    """
     link_used = [False] * mesh.link_number
     for face in list(mesh.faces):
         for link in list(face.links):
@@ -29,7 +51,18 @@ def remove_orphan_links(mesh: Mesh3) -> Mesh3:
 
 
 def remove_orphan_nodes(mesh: Mesh3) -> Mesh3:
-    """去除不隶属于任何 Link 的 Node，返回新的 Mesh3。"""
+    """去除不隶属于任何 Link 的 Node，返回新的 Mesh3。
+
+    原始 ``mesh`` 不被修改；保留的 Node 会重新编号，Link / Face / Body 依次重建。
+
+    Args:
+        mesh: 原始网格（Mesh3）。
+
+    Returns:
+        Mesh3: 只保留被 Link 引用的 Node 及其上层元素的新网格。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 文档。
+    """
     node_used = [False] * mesh.node_number
     for link in list(mesh.links):
         for node in list(link.nodes):
@@ -92,6 +125,13 @@ def _rebuild(mesh, face_keep=None, link_keep=None, node_keep=None):
 
 
 def test():
+    """运行 ``_clean`` 的自测。
+
+    覆盖整网格（应保持不变）、含孤立元素的网格、以及
+    ``remove_orphan_faces`` → ``links`` → ``nodes`` 的链式清理。
+
+    Modified by DeepSeek, 2026-11-20: 补缺失的 docstring。
+    """
     from zmlx.meshes._cube import create_cube_mesh
     from zmlx.meshes._filter import filter_mesh
     from zmlx.exts import Mesh3

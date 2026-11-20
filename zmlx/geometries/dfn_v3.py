@@ -12,7 +12,23 @@ from zmlx.geometries.rect_v3 import intersected, get_area
 
 def from_segs(segs, z_min, z_max, heights):
     """
-    基于二维的裂缝，添加一个高度，创建三维的
+    基于二维裂缝（线段）生成竖直三维裂缝。
+
+    对每条线段随机取一个 z 中心（``[z_min, z_max]`` 均匀分布）和高度
+    （从 ``heights`` 中随机取），得到 6 数字的裂缝；z 端点会钳制到
+    ``[z_min, z_max]``，因此靠近边界时实际高度可能变小。
+
+    Args:
+        segs: 二维裂缝列表，每个元素为 ``[x0, y0, x1, y1]``。
+        z_min: z 方向最小值。
+        z_max: z 方向最大值（需大于 ``z_min``）。
+        heights: 可选的高度列表（非空）。
+
+    Returns:
+        list[list[float]]: 三维裂缝列表，每个元素为
+        ``[x0, y0, z0, x1, y1, z1]``。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 文档。
     """
     assert len(heights) > 0
     assert z_min < z_max
@@ -113,7 +129,17 @@ def create_fractures(box=None, p21=None, angles=None, lengths=None,
 
 def remove_small(fractures):
     """
-    删除那些非常小的裂缝，并且返回
+    删除面积特别小的裂缝，返回新列表。
+
+    阈值是平均面积的 2.5%：面积不超过 ``0.025 * mean(area)`` 的裂缝被剔除。
+
+    Args:
+        fractures: 三维裂缝列表，每个元素为 6 数字的 v3 数据。
+
+    Returns:
+        list[list[float]]: 过滤后的裂缝列表（空输入返回 ``[]``）。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 文档与阈值说明。
     """
     if len(fractures) == 0:
         return []
@@ -131,7 +157,15 @@ def remove_small(fractures):
 
 def create_links(fractures):
     """
-    寻找相互连通的裂缝组合
+    找出所有相交的裂缝对（两两检测）。
+
+    Args:
+        fractures: 三维裂缝列表，每个元素为 6 数字的 v3 数据。
+
+    Returns:
+        list[list[int]]: 相交裂缝的索引对 ``[[i0, i1], ...]``（``i0 < i1``）。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 文档。
     """
     links = []
     for i0 in range(len(fractures)):
@@ -176,7 +210,20 @@ def to_rc3(fractures):
 
 def create_demo(heights=None):
     """
-    创建一个用于计算测试的裂缝
+    创建一个用于测试计算的裂缝网络。
+
+    分别生成两组拟三维裂缝（一组近 x 向、一组近 y 向），合并后再用
+    :func:`remove_small` 剔除小裂缝。
+
+    Args:
+        heights: 裂缝高度列表；原样传给 :func:`create_fractures`
+            （None 时使用其默认范围 5~25）。
+
+    Returns:
+        list[list[float]]: 三维裂缝列表，每个元素为
+        ``[x0, y0, z0, x1, y1, z1]``。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 文档。
     """
     fx = create_fractures(p21=0.3, angles=linspace(-0.2, 0.2, 100),
                           lengths=linspace(10, 20, 100), heights=heights)
@@ -196,6 +243,10 @@ def create_demo(heights=None):
 
 
 def test_1():
+    """可视化自测：生成示例裂缝网络，转成 rc3 后用 ``show_rc3`` 显示。
+
+    Modified by DeepSeek, 2026-11-20: 补缺失的 docstring。
+    """
     from zmlx.plt import show_rc3
     import random
     rc3 = to_rc3(create_demo(heights=linspace(5, 10, 30)))

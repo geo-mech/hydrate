@@ -1,9 +1,5 @@
 # ** desc = '圆柱坐标注水驱油：一维径向流模型（长1m、半径0.25m），左侧恒定流量注水，驱替油向右侧定压边界流动'
 # ** highlight = '#d73027'
-# ** has_option = True
-# ** caption = '圆柱注水驱油'
-# ** icon = 'matplotlib'
-# ** tip = '填参数后计算：圆柱模型左端恒流量注水，把油驱向右端定压边界'
 #
 # 物理问题描述：
 #   本模型模拟圆柱坐标系下的油-水两相驱替过程。
@@ -20,11 +16,6 @@
 #   3. 通过 add_injector 在左侧注入水（恒定流量）
 #   4. 关闭密度更新、粘度更新、热传导和热交换以简化计算
 #   5. 通过 tfc.solve 自动求解流动过程
-#
-# 可调参数：
-#   全部参数都是 main 的命名参数，默认值只此一份（见下面的 docstring；参数界面由它
-#   自动生成）。常用的是：jx / jy（网格）、length / r_max（几何）、q_inj（注水量）、
-#   perm（渗透率）、time_forward（模拟时长）。
 
 from zmlx import *
 
@@ -148,82 +139,6 @@ def show(model: Seepage, jx: int, jy: int):
     plot(on_figure, caption=f'Seepage({model.handle_str})', tight_layout=True)
 
 
-def draw_sketch(options):
-    """画出**模型设置示意图**：圆柱截面（轴向 × 径向）+ 左侧注入 + 右侧定压.
-
-    只画模型长什么样，**不做任何计算**。
-
-    Args:
-        options: 参数字典（至少含 ``length`` / ``r_max`` / ``q_inj``）。
-
-    Returns:
-        callable: ``on_figure(fig)``，可直接交给 ``MatplotWidget.plot_on_figure``。
-    """
-    def on_figure(fig):
-        from matplotlib.patches import Rectangle
-
-        fig.clear()
-        ax = fig.add_subplot(1, 1, 1)
-        ax.set_title('模型示意（点「开始计算」查看驱替结果）')
-        ax.axis('off')
-
-        length = float(options['length'])
-        r_max = float(options['r_max'])
-        ax.add_patch(Rectangle((0, 0), length, r_max, fill=False,
-                               edgecolor='gray', lw=1.5))
-        ax.add_patch(Rectangle((0, 0), length * 0.06, r_max * 0.5,
-                               facecolor='#4575b4', edgecolor='none'))
-        ax.text(length * 0.03, r_max * 0.55, '注水', ha='center', va='bottom',
-                fontsize=9, color='#4575b4')
-        ax.plot([length], [r_max / 2], marker='>', markersize=12,
-                color='#e05555')
-        ax.text(length, r_max * 0.62, '定压出口', ha='right', va='bottom',
-                fontsize=9, color='#e05555')
-        ax.annotate('', xy=(length * 0.9, r_max * 0.25),
-                    xytext=(length * 0.12, r_max * 0.25),
-                    arrowprops={'arrowstyle': '->', 'color': '#888888'})
-        ax.text(length / 2, r_max * 0.32, f'q = {float(options["q_inj"]):g} ' +
-                r'$\mathrm{m^3/s}$', ha='center', va='bottom', fontsize=9,
-                color='#555555')
-        ax.text(length / 2, -r_max * 0.12,
-                f'轴向 {length:g} m × 径向 {r_max:g} m；'
-                f'{int(options["jx"])} × {int(options["jy"])} 网格',
-                ha='center', va='top', fontsize=9, color='gray')
-        ax.set_xlim(-length * 0.08, length * 1.08)
-        ax.set_ylim(-r_max * 0.22, r_max * 1.15)
-
-    return on_figure
-
-
-def hint(options):
-    """按当前参数估计注入孔隙体积倍数与径向网格分辨率.
-
-    Args:
-        options: 参数字典（至少含 ``jx`` / ``jy`` / ``length`` / ``r_max`` /
-            ``q_inj`` / ``porosity`` / ``time_forward``）。
-
-    Returns:
-        str: 一行提示；参数不合法时返回空串。
-    """
-    try:
-        jx = float(options['jx'])
-        jy = float(options['jy'])
-        length = float(options['length'])
-        r_max = float(options['r_max'])
-        q_inj = float(options['q_inj'])
-        porosity = float(options['porosity'])
-        time_forward = float(options['time_forward'])
-    except (KeyError, TypeError, ValueError):
-        return ''
-    if jx <= 0 or jy <= 0 or length <= 0 or r_max <= 0 or porosity <= 0 or time_forward <= 0:
-        return ''
-    pore_volume = np.pi * r_max ** 2 * length * porosity
-    injected = q_inj * time_forward
-    return (f'孔隙体积 ≈ {pore_volume:.3g} m³；模拟 {time_forward:.3g} s 注入 '
-            f'{injected:.3g} m³ ≈ {injected / pore_volume:.2f} 倍孔隙体积；'
-            f'轴向单元 {length / jx * 100:.1f} cm')
-
-
 def main(jx=50, jy=20,
          length=1.0, r_max=0.25,
          porosity=0.2, pore_modulus=100e6, p_init=1e6, temperature=280.0,
@@ -253,27 +168,7 @@ def main(jx=50, jy=20,
         oil_vis: 油相粘度，Pa·s。
         water_den: 水相密度，kg/m³。
         water_vis: 水相粘度，Pa·s。
-        logger: 打印函数，传 None 则不打印（参数界面就是这么调的）。
-
-    Options:
-        jx: label=轴向网格数; group=网格; range=5~300
-        jy: label=径向网格数; group=网格; range=3~200
-        length: label=轴向长度; unit=m; group=几何; range=0.01~100
-        r_max: label=径向半径; unit=m; group=几何; range=0.01~10
-        porosity: label=孔隙度; group=物性; range=0.01~0.6
-        pore_modulus: label=孔隙模量; unit=Pa; group=物性; style=log; range=1e7~1e10
-        perm: label=渗透率; unit=m²; group=物性; style=log; range=1e-18~1e-12
-        p_init: label=初始压力; unit=Pa; group=物性; style=log; range=1e5~1e8
-        temperature: label=温度; unit=K; group=物性; range=250~400
-        q_inj: label=注水流量; unit=m³/s; group=注入与边界; style=log; range=1e-9~1e-2
-        s_water: label=初始含水饱和度; group=初始条件; range=0~1
-        time_forward: label=模拟时长; unit=s; group=时间推进; style=log; range=1~1e9
-        dt_max: label=最大步长; unit=s; group=时间推进; style=log; range=1~1e8
-        v_out: label=出口单元体积; unit=m³; group=注入与边界; style=log; range=1e3~1e12
-        oil_den: label=油相密度; unit=kg/m³; group=流体; range=1~2000
-        oil_vis: label=油相粘度; unit=Pa·s; group=流体; style=log; range=1e-5~10
-        water_den: label=水相密度; unit=kg/m³; group=流体; range=500~1500
-        water_vis: label=水相粘度; unit=Pa·s; group=流体; style=log; range=1e-6~1
+        logger: 打印函数，传 None 则不打印。
 
     Raises:
         ValueError: 任一参数越界。

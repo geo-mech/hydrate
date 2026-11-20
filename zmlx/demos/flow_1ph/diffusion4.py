@@ -1,9 +1,5 @@
 # ** desc = '压力对流与盐度扩散同时作用：中心高盐区在分子扩散与对角压差(0.3MPa)驱动的对流传输共同影响下演化'
 # ** highlight = '#4575b4'
-# ** has_option = True
-# ** caption = '盐度对流-扩散：对角压差'
-# ** icon = 'matplotlib'
-# ** tip = '填参数后计算：中心高盐区在扩散 + 对角压差对流下演化，可调压差 / 扩散系数 / 网格'
 """单相渗流 + 盐度分子扩散：对流与扩散同时作用。
 
 模型
@@ -25,8 +21,6 @@
 与 ``diffusion1`` 的区别：``diffusion1`` 只有扩散；本案例额外加了对角压差，
 用来对比「扩散 vs 对流」两种输运。
 
-参数界面：在「帮助 → 示例」里选 ``flow_1ph/diffusion4`` → 「打开界面」；等价命令
-``gui.show_demo_view('flow_1ph/diffusion4.py')``。
 """
 
 from zmlx import *
@@ -144,129 +138,6 @@ def show(model: Seepage, jx, jy, time=None, s_range=None):
     )
 
 
-def draw_sketch(options):
-    """画出**模型设置示意图**：矩形区域 + 中心盐斑 + 对角压差与流向.
-
-    只画模型长什么样（区域尺寸、盐斑初始浓度、两个定压角点的压力），**不做计算**。
-
-    Args:
-        options: 参数字典（至少含 ``jx`` / ``jy`` / ``radius`` / ``s0`` /
-            ``p_init`` / ``d_pre``）。
-
-    Returns:
-        callable: ``on_figure(fig)``，可直接交给 ``MatplotWidget.plot_on_figure``。
-    """
-    def on_figure(fig):
-        from matplotlib.patches import Circle, Rectangle
-
-        fig.clear()
-        ax = fig.add_subplot(1, 1, 1)
-        ax.set_title('模型示意（点「开始计算」查看压力 / 盐度分布）')
-        ax.axis('off')
-
-        lx = float(options['jx'])  # 区域边长 = 网格数（单元边长恒为 1 m）
-        ly = float(options['jy'])
-        r0 = float(options['radius'])
-        s0 = float(options['s0'])
-        p_init = float(options['p_init'])
-        d_pre = float(options['d_pre'])
-        p_high = p_init + d_pre * 0.5
-        p_low = p_init - d_pre * 0.5
-
-        ax.add_patch(Rectangle((0, 0), lx, ly, fill=False,
-                               edgecolor='gray', lw=1.5, zorder=1))
-
-        # 对角流向：高压角 (0,0) → 低压角 (jx,jy)
-        ax.annotate('', xy=(lx * 0.86, ly * 0.86),
-                    xytext=(lx * 0.14, ly * 0.14),
-                    arrowprops={'arrowstyle': '-|>', 'color': '#555555',
-                                'lw': 1.4, 'ls': '--'})
-        # Δp 标注放在左上角空白处（对角线中点会压到中心盐斑）
-        ax.text(lx * 0.22, ly * 0.86,
-                f'Δp = {d_pre / 1e6:g} MPa', ha='center', va='center',
-                fontsize=9, color='#555555')
-
-        # 中心盐斑
-        if r0 > 0:
-            ax.add_patch(Circle((lx / 2, ly / 2), r0, facecolor='#e05555',
-                                edgecolor='#a03030', lw=1.2, alpha=0.8,
-                                zorder=3))
-            ax.text(lx / 2, ly / 2, f's = {s0:g}', ha='center', va='center',
-                    fontsize=8, color='white', fontweight='bold', zorder=4)
-
-        # 两个定压角点
-        ax.text(lx * 0.02, ly * 0.02,
-                f'(0, 0) 高压\n{p_high / 1e6:g} MPa',
-                ha='left', va='bottom', fontsize=8, color='#a03030')
-        ax.text(lx * 0.98, ly * 0.98,
-                f'(jx, jy) 低压\n{p_low / 1e6:g} MPa',
-                ha='right', va='top', fontsize=8, color='#2b5d8a')
-
-        ax.text(lx / 2, -ly * 0.06,
-                f'jx = {options["jx"]}，jy = {options["jy"]}'
-                f'（区域 {lx:g} × {ly:g} m，单元边长 1 m）',
-                ha='center', va='top', fontsize=9, color='gray')
-        if r0 > 0:
-            ax.text(lx / 2, -ly * 0.15,
-                    f'中心盐度 s = {s0:g}，半径 r = {r0:g} m',
-                    ha='center', va='top', fontsize=9, color='#a03030')
-
-        ax.set_xlim(-lx * 0.12, lx * 1.12)
-        ax.set_ylim(-ly * 0.24, ly * 1.1)
-        ax.set_aspect('equal')
-
-    return on_figure
-
-
-def hint(options):
-    """按当前参数给出盐斑占比、Péclet 数、对流 / 扩散特征时间与 Fourier 数.
-
-    只做量级提示，**不参与计算**：
-
-    - Péclet 数 ``Pe = perm·Δp / (vis·diff)``：远大于 1 表示对流占主导；
-    - 对流穿越时间 ``t_flow = L / v``，其中对角线长度 ``L = hypot(jx, jy)``、
-      达西速度 ``v = perm·Δp / (vis·L)``；
-    - 特征扩散时间 ``t_diff = r² / diff``；
-    - 网格 Fourier 数 ``diff·dt / dx²``（单元边长 1 m）。
-
-    Args:
-        options: 参数字典（至少含 ``jx`` / ``jy`` / ``perm`` / ``vis`` / ``diff`` /
-            ``d_pre`` / ``radius`` / ``s0`` / ``dt``）。
-
-    Returns:
-        str: 一行提示；参数不合法时返回空串。
-    """
-    try:
-        lx = float(options['jx'])
-        ly = float(options['jy'])
-        perm = float(options['perm'])
-        vis = float(options['vis'])
-        diff = float(options['diff'])
-        d_pre = float(options['d_pre'])
-        r0 = float(options['radius'])
-        s0 = float(options['s0'])
-        dt = float(options['dt'])
-    except (KeyError, TypeError, ValueError):
-        return ''
-    if lx <= 0 or ly <= 0 or perm <= 0 or vis <= 0 or diff <= 0 or dt <= 0:
-        return ''
-    if d_pre < 0 or r0 < 0 or not 0.0 <= s0 <= 1.0:
-        return ''
-
-    area_ratio = np.pi * r0 ** 2 / (lx * ly)
-    text = f'区域 {lx:g} × {ly:g} m；盐斑占面积 ≈ {area_ratio * 100:.1f}%'
-    pe = perm * d_pre / (vis * diff)
-    text += f'；Péclet ≈ {pe:.3g}（{"对流主导" if pe > 1 else "扩散主导"}）'
-    if pe > 1:
-        length = np.hypot(lx, ly)
-        t_flow = length ** 2 * vis / (perm * d_pre)
-        text += f'；对流穿越时间 ≈ {t_flow:.2e} s'
-    if r0 > 0:
-        text += f'；特征扩散时间 r²/d ≈ {r0 ** 2 / diff:.2e} s'
-    text += f'；dt = {dt:g} s 时 Fourier ≈ {diff * dt:.1e}'
-    return text
-
-
 def main(jx=40, jy=40,
          perm=1.0e-15, diff=1.0e-9, dv_ratio=0.1, vis=1.0e-3,
          p_init=1.5e6, s0=0.1, radius=3.0, d_pre=0.3e6,
@@ -278,9 +149,6 @@ def main(jx=40, jy=40,
 
     在 ``jx × jy`` 的二维区域中，同时存在压力梯度驱动的对流传质和浓度梯度
     驱动的分子扩散，模拟盐度在两种输运机制共同作用下的时空演变。
-
-    **签名就是参数表**：参数名与默认值在这里定义，``logger`` 由参数界面自动跳过
-    （可调用对象不进表单）。
 
     Args:
         jx: x 方向网格数（同时是区域边长，m；单元边长恒为 1 m）。
@@ -301,26 +169,7 @@ def main(jx=40, jy=40,
         cfl_diff: 扩散推荐步长用的 CFL 数（越小越保守）。
         dt_max: 步长上限，s。
         show_every: 每隔多少步画一张压力 / 盐度云图。
-        logger: 打印函数，传 None 则不打印（参数界面就是这么调的）。
-
-    Options:
-        jx: label=x 方向网格数; group=网格; range=2~200
-        jy: label=y 方向网格数; group=网格; range=2~200
-        perm: label=渗透率; unit=m²; group=物性; style=log; range=1e-18~1e-12
-        diff: label=扩散系数; unit=m²/s; group=物性; style=log; range=1e-12~1e-6
-        dv_ratio: label=孔隙刚度系数; group=物性; range=1e-3~1
-        vis: label=流体粘性; unit=Pa·s; group=物性; style=log; range=1e-5~1e-1
-        p_init: label=平均压力; unit=Pa; group=初始条件; style=line; range=1e5~1e7
-        s0: label=中心盐度; group=初始条件; range=0~1
-        radius: label=高盐区半径; unit=m; group=初始条件; range=0~50
-        d_pre: label=对角压差; unit=Pa; group=初始条件; style=line; range=0~2e6
-        v_bound: label=定压单元体积; unit=m³; group=数值设置; range=1e3~1e9
-        time_max: label=总模拟时间; unit=s; group=求解控制; style=log; range=1e6~1e12
-        dt: label=初始步长; unit=s; group=求解控制; style=log; range=1e-3~1e6
-        cfl_flow: label=渗流 CFL 数; group=求解控制; range=0.01~2
-        cfl_diff: label=扩散 CFL 数; group=求解控制; range=0.01~2
-        dt_max: label=步长上限; unit=s; group=求解控制; style=log; range=1~1e12
-        show_every: label=绘图间隔; unit=步; group=求解控制; range=1~1000
+        logger: 打印函数，传 None 则不打印。
 
     Raises:
         ValueError: 任一参数越界（网格数、扩散系数、盐度、压差、总模拟时间、步长等）。

@@ -1,13 +1,27 @@
 """从 demo 文件的入口函数生成参数定义（``ParamEdit`` 用的 spec）.
 
-**demo 侧不需要写任何 options** —— 参数表直接从入口函数推导：
+**参数的默认值只有 demo 入口函数签名一个来源** —— 参数表直接从入口函数推导：
 
 1. ``# ** entry = 'main'``（可省，默认 ``'main'``）指名入口函数；
 2. ``inspect.signature`` 取「参数名 + 默认值」；
 3. docstring 的 ``Args:`` 段取描述；
 4. 默认值的类型决定 ``type``：bool / int / float / str / 二元组（int_range / float_range）。
 
-**显示信息（可选）**：入口函数 docstring 里再写一个 ``Options:`` 段 —— 只描述「怎么显示」，
+**显示信息（推荐写在 spec 里）**：每个 demo 可以在
+``zmlx/scen/demo_center/specs/<相对路径>.py`` 放一份界面配置，用 ``OPTIONS`` 字典补
+中文标签 / 单位 / 分组 / 范围 / 样式，或把展示类参数藏掉::
+
+    # specs/flow_1ph/foo.py
+    OPTIONS = {
+        'dt': dict(label='时间步长', unit='s', group='时间推进'),
+        'color0': dict(hide=True),
+    }
+
+spec 只描述「怎么显示」，**不能写 default**；默认值仍来自签名。旧路径（入口函数
+docstring 里的 ``Options:`` 段）继续支持，供外部 / 手动添加的 demo 使用；两者同时
+存在时 spec 优先。
+
+**显示信息（旧路径，仍支持）**：入口函数 docstring 里再写一个 ``Options:`` 段 —— 只描述「怎么显示」，
 不重复默认值和类型::
 
     def main(dt=1e4, ..., color0='#e05555'):
@@ -39,8 +53,13 @@
 **不要**在插件加载 / 扫描阶段调用。demo 必须「import 安全」（顶层只定义，入口在
 ``if __name__ == '__main__'`` 下）——这是现有 demo 的通用惯例。
 
-⚠️ ``Options:`` 里只能写**确实生成了的**参数；写错名字 / 不支持的字段会抛 ``ValueError``
-（宁可报错，也别让界面静默少一项）。
+⚠️ ``Options:`` / ``OPTIONS`` 里只能写**确实生成了的**参数；写错名字 / 不支持的字段会抛
+``ValueError``（宁可报错，也别让界面静默少一项）。
+
+Modified by DeepSeek, 2026-11-19: 界面配置改为「spec 优先」——
+    有 ``specs/...py`` 时从 spec 读 ``OPTIONS`` / ``draw_sketch`` / ``hint`` / caption；
+    没有 spec 时才走原来的 demo 内 ``# ** has_option`` + docstring ``Options:`` 路径。
+    默认值仍然只来自入口函数签名。
 
 Created by DeepSeek, 2026-11-09
 """
@@ -60,6 +79,7 @@ if __name__ == '__main__':  # 直接运行本文件时，把仓库根目录加�
 
 from zmlx.algs import code_config, list_files
 from zmlx.demos import get_path
+from zmlx.scen.demo_center import spec as demo_spec
 
 #: ``Args:`` 段的标题（Google 风格的不同写法）。
 _SECTION = re.compile(r'^(Args|Arguments|Keyword Args|Keyword Arguments|参数)\s*[:：]\s*$')
@@ -80,6 +100,10 @@ _OPTION_KEYS = (
     'label', 'unit', 'group', 'desc', 'range', 'style',
     'step', 'decimals', 'readonly', 'must_exist', 'mode', 'type',
 )
+
+#: spec 的 ``OPTIONS`` 子 dict 里允许的字段：比 docstring 多 ``choices`` / ``ext``
+#: （与 ``ParamEdit`` 的 ``_Spec.KEYS`` 对齐），``hide`` 单独处理。
+_SPEC_KEYS = set(_OPTION_KEYS) | {'choices', 'ext', 'hide'}
 
 #: ``Options:`` 里 ``type=`` 允许的写法（与 ``ParamEdit`` 的类型名一致）。
 _TYPE_ALIASES = {
@@ -131,51 +155,61 @@ def get_demo_opts(filename):
 
     Returns:
         dict | None: ``{参数名: dict(type=..., default=..., label=..., desc=...)}``；
-        **没有 ``# ** has_option = True`` 时返回 ``None``**（不 import、不解析）；
-        声明了但没有可生成的参数时返回 ``{}``。
+        **既没有 spec、也没有 ``# ** has_option = True`` 时返回 ``None``**（不 import、
+        不解析）；有配置但没有可生成的参数时返回 ``{}``。
 
     Raises:
         ValueError: 文件不存在 / 文件名不唯一 / 入口函数不存在。
         ImportError: demo 模块导入失败（依赖缺失、顶层代码抛异常等）。
 
-    ⚠️ **先筛元数据再决定要不要 import**：没有 ``has_option`` 的 demo **一律不 import**
-    —— 脚本型 demo（没有 ``main``、没有 ``if __name__ == '__main__'`` 保护）的顶层代码
-    可能直接执行，import 既危险也没有意义。没有标记时返回 ``None``，调用方回退到
-    「只打开脚本」。
+    ⚠️ **先筛配置再决定要不要 import**：既没有 spec、也没有 ``has_option`` 的 demo
+    **一律不 import** —— 脚本型 demo（没有 ``main``、没有 ``if __name__ == '__main__'``
+    保护）的顶层代码可能直接执行，import 既危险也没有意义。没有配置时返回 ``None``，
+    调用方回退到「只打开脚本」。
+
+    Modified by DeepSeek, 2026-11-19: 判据改为「有 spec 或 demo 旧元数据
+        ``has_option``」；spec 优先，旧路径保留兼容。
     """
     case = load_demo(filename)
     return None if case is None else case.options
 
 
 def load_demo(filename):
-    """加载一个 demo 的界面数据（只对 ``has_option = True`` 的 demo 做）.
+    """加载一个 demo 的界面数据（有 spec，或旧 ``# ** has_option = True``）.
 
-    除了参数表，还按**约定**找两个可选钩子：
+    界面配置按「spec 优先、demo 旧元数据兜底」取：
 
-    - ``draw_sketch(options) -> on_figure``：模型示意图，缺省函数名 ``draw_sketch``；
-    - ``hint(options) -> str``：随参数变化的提示，缺省函数名 ``hint``。
-
-    两者都可以用元数据改名（``# ** sketch = 'xxx'``），或显式关闭（``sketch = None``）。
+    - spec（``zmlx/scen/demo_center/specs/<相对路径>.py``）：``caption`` / ``icon`` /
+      ``tip`` / ``entry`` 元数据、``OPTIONS`` 显示信息、``draw_sketch`` / ``hint`` 钩子；
+    - 旧路径：demo 文件顶部的 ``# ** has_option`` / ``caption`` / ``icon`` / ``tip``，
+      入口函数 docstring 的 ``Options:`` 段，以及 demo 自己定义的 ``draw_sketch`` /
+      ``hint``（可用 ``# ** sketch`` / ``# ** hint`` 改名或关闭）。
 
     Args:
         filename: 同 :func:`get_demo_opts`。
 
     Returns:
-        DemoCase | None: 没有 ``# ** has_option = True`` 时返回 ``None``（**不 import**）；
-        否则返回 :class:`DemoCase`。
+        DemoCase | None: 既没有 spec、也没有 ``# ** has_option = True`` 时返回 ``None``
+        （**不 import**）；否则返回 :class:`DemoCase`。
 
     Raises:
-        ValueError: 文件不存在 / 入口函数或指定的钩子不存在 / 元数据非法。
-        ImportError: demo 模块导入失败。
+        ValueError: 文件不存在 / 入口函数或指定的钩子不存在 / 元数据或 OPTIONS 非法。
+        ImportError: demo 模块或 spec 模块导入失败。
+
+    Modified by DeepSeek, 2026-11-19: 从 spec 读 ``OPTIONS`` / 钩子 / caption / entry；
+        没有 spec 时才走原来的 demo 内路径。默认值仍只来自入口函数签名。
     """
     path = _resolve_path(filename)
     cfg = code_config(path=path, encoding='utf-8')
-    if not bool(cfg.get('has_option', False)):
-        # ⚠️ 没有声明「有参数界面」⇒ **不 import**：脚本型 demo 的顶层代码可能直接执行
+    spec_meta = demo_spec.read_meta(path)
+    spec_module = demo_spec.load(path)
+    if spec_module is None and not bool(cfg.get('has_option', False)):
+        # ⚠️ 没有界面配置 ⇒ **不 import**：脚本型 demo 的顶层代码可能直接执行
         return None
 
     module = _import_module(path)
-    entry_name = cfg.get('entry', 'main')
+    entry_name = ((spec_meta or {}).get('entry')
+                  or cfg.get('entry', 'main'))
     if not isinstance(entry_name, str) or entry_name.strip() == '':
         raise ValueError(
             f'demo {path!r} 的 entry 元数据必须是非空字符串，实际是 {entry_name!r}')
@@ -190,10 +224,12 @@ def load_demo(filename):
         module=module,
         entry=entry,
         entry_name=entry_name,
-        options=_spec_of(entry),
-        sketch=_resolve_hook(module, cfg, 'sketch', 'draw_sketch'),
-        hint=_resolve_hook(module, cfg, 'hint', 'hint'),
-        caption=_caption(cfg, path),
+        options=_spec_of(entry, overrides=getattr(spec_module, 'OPTIONS', None)),
+        sketch=_spec_hook(spec_module, 'draw_sketch')
+               or _resolve_hook(module, cfg, 'sketch', 'draw_sketch'),
+        hint=_spec_hook(spec_module, 'hint')
+             or _resolve_hook(module, cfg, 'hint', 'hint'),
+        caption=_caption(cfg, path, spec_meta),
     )
 
 
@@ -257,8 +293,43 @@ def _resolve_hook(module, cfg, key, default):
     return None
 
 
-def _caption(cfg, path):
-    """标签页标题：``caption`` 元数据 → ``desc`` 首行 → 文件名."""
+def _spec_hook(module, name):
+    """从 spec 模块里取一个可选钩子（没有返回 ``None``；有但不可调用则报错）.
+
+    Args:
+        module: spec 模块（可能为 ``None``）。
+        name: ``'draw_sketch'`` / ``'hint'``。
+
+    Returns:
+        callable | None: 钩子函数。
+
+    Raises:
+        ValueError: spec 里定义了同名对象但不可调用。
+
+    Created by DeepSeek, 2026-11-19.
+    """
+    if module is None:
+        return None
+    value = getattr(module, name, None)
+    if value is None:
+        return None
+    if not callable(value):
+        raise ValueError(
+            f'demo 的界面配置 {getattr(module, "__file__", "?")!r} 里的 '
+            f'{name} 不是可调用对象')
+    return value
+
+
+def _caption(cfg, path, spec_meta=None):
+    """标签页标题：spec 的 ``caption`` → demo 的 ``caption`` → ``desc`` 首行 → 文件名.
+
+    Modified by DeepSeek, 2026-11-19: 优先用 spec 的 ``# ** caption``；没有 spec 时
+        行为与原来完全一致。
+    """
+    if spec_meta:
+        caption = spec_meta.get('caption')
+        if isinstance(caption, str) and caption.strip() != '':
+            return caption.strip()
     caption = cfg.get('caption')
     if isinstance(caption, str) and caption.strip() != '':
         return caption.strip()
@@ -299,12 +370,29 @@ def _import_module(path):
     return module
 
 
-def _spec_of(func):
-    """由入口函数的签名 + docstring 生成参数定义."""
+def _spec_of(func, overrides=None):
+    """由入口函数的签名 + docstring + spec 的 ``OPTIONS`` 生成参数定义.
+
+    Args:
+        func: 入口函数。
+        overrides: spec 的 ``OPTIONS`` 字典（可省）。只描述显示信息，**不能写
+            ``default``**；同名键覆盖 docstring 的 ``Options:`` 段。
+
+    Returns:
+        dict: 参数名 → 参数定义（含 ``type`` / ``default`` / ``label`` …）。
+
+    Raises:
+        ValueError: ``Options:`` / ``OPTIONS`` 里的参数名或字段非法。
+
+    Modified by DeepSeek, 2026-11-19: 新增 ``overrides`` 参数（spec 的 OPTIONS）；
+        合并优先级为 demo docstring ``Options:`` < spec ``OPTIONS``；两处都不允许写
+        ``default``。原「签名是默认值唯一来源」的规则不变。
+    """
     sig = inspect.signature(func)
     doc = inspect.getdoc(func)
     descs = _parse_args(doc)
-    overrides = _parse_options(doc)
+    doc_overrides = _parse_options(doc)
+    spec_overrides = _normalize_spec_options(overrides)
     spec = {}
     generated = set()
     for name, param in sig.parameters.items():
@@ -321,7 +409,8 @@ def _spec_of(func):
         desc = descs.get(name, '')
         if desc:
             item['desc'] = desc
-        override = overrides.get(name)
+        override = _merge_override(doc_overrides.get(name),
+                                   spec_overrides.get(name))
         if override is not None:
             if override.get('hide'):
                 continue  # 展示类参数：从表单里去掉
@@ -337,13 +426,67 @@ def _spec_of(func):
                     item[key] = value
         spec[name] = item
 
-    unknown = set(overrides) - generated
-    if unknown:
-        names = ' / '.join(sorted(unknown))
-        raise ValueError(
-            f'Options 段里的参数 {names} 不在自动生成的参数表里'
-            '（必填 / None / 非标量参数不会生成；见 demo_opts 模块文档）')
+    for label, items in (('Options 段', doc_overrides),
+                         ('spec 的 OPTIONS', spec_overrides)):
+        unknown = set(items) - generated
+        if unknown:
+            names = ' / '.join(sorted(unknown))
+            raise ValueError(
+                f'{label}里的参数 {names} 不在自动生成的参数表里'
+                '（必填 / None / 非标量参数不会生成；见 demo_opts 模块文档）')
     return spec
+
+
+def _normalize_spec_options(overrides):
+    """校验并复制 spec 的 ``OPTIONS``（``None`` → ``{}``）.
+
+    Args:
+        overrides: spec 模块里的 ``OPTIONS`` 对象。
+
+    Returns:
+        dict: ``{参数名: dict}``（浅拷贝，避免调用方改到模块全局）。
+
+    Raises:
+        ValueError: 不是 dict / 子项不是 dict / 写了 ``default`` / 有未知字段。
+
+    Created by DeepSeek, 2026-11-19.
+    """
+    if overrides is None:
+        return {}
+    if not isinstance(overrides, dict):
+        raise ValueError(
+            f'spec 的 OPTIONS 必须是 dict，实际是 {type(overrides).__name__}')
+    result = {}
+    for name, raw in overrides.items():
+        if not isinstance(name, str) or name.strip() == '':
+            raise ValueError(f'spec 的 OPTIONS 里参数名必须是非空字符串，实际是 {name!r}')
+        if not isinstance(raw, dict):
+            raise ValueError(
+                f'spec 的 OPTIONS 里参数 {name!r} 的定义必须是 dict，'
+                f'实际是 {type(raw).__name__}')
+        if 'default' in raw:
+            raise ValueError(
+                f'spec 的 OPTIONS 里参数 {name!r} 写了 default —— '
+                '默认值只来自入口函数签名，spec 只描述「怎么显示」')
+        unknown = set(raw) - _SPEC_KEYS
+        if unknown:
+            raise ValueError(
+                f'spec 的 OPTIONS 里参数 {name!r} 有未知字段 '
+                f'{", ".join(sorted(unknown))}（可用：{", ".join(sorted(_SPEC_KEYS))}）')
+        result[name] = dict(raw)
+    return result
+
+
+def _merge_override(doc_override, spec_override):
+    """合并 docstring ``Options:`` 与 spec ``OPTIONS``（spec 优先；都没有返回 None）."""
+    if doc_override is None and spec_override is None:
+        return None
+    merged = {}
+    if doc_override:
+        merged.update(doc_override)
+    if spec_override:
+        merged.update(spec_override)
+    return merged
 
 
 def _kind_of(value):

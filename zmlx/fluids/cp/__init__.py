@@ -23,6 +23,23 @@
 ----
     from zmlx.fluids.cp._plot import plot_contours
     plot_contours("CH4", ch4_density, ch4_viscosity, ch4_specific_heat)
+
+C++ 对应
+--------
+    **内核无对应实现** —— C++ 侧不认识 CoolProp，``zml/data/`` 里只硬编码了水与
+    甲烷两条 Sanchez et al. (2018) 关联式（``h2o.h`` / ``ch4.h``）。
+
+    本子包只提供 ``fn(P, T)`` 形式的物性函数（返回 float），**不是** ``FluDef``；
+    要交给内核，得先转成 p-T 表：用 :func:`zmlx.fluids.cp.create_fludef` 采样成
+    ``FluDef``（``den`` / ``vis`` 是 ``linterp2d``、``specific_heat`` 取范围内均值
+    常数），或自己在自己的模型里采样。内核只消费 ``zml/fluid.h`` 里 ``fludef_ty``
+    的这三项，不会去调用 CoolProp。
+
+    依赖第三方库 ``CoolProp``：未安装时本子包 ``import`` 即抛
+    ``ModuleNotFoundError``（带安装提示）。
+
+Modified by DeepSeek, 2026-11-20: 补「C++ 对应」小节（内核无对应实现、需先转成
+FluDef 的 p-T 表、CoolProp 是外部依赖），原有流体清单与用法保留。
 """
 
 try:

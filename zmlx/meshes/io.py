@@ -7,7 +7,21 @@ from zmlx.exts import Mesh3
 
 def load_trimesh(node_file, triangle_file, i_beg=0, encoding=None):
     """
-    利用节点node文件（包含2或者3列，为node的位置）和三角形文件<包含三列，为三角形的编号>
+    从文本文件读取节点和三角形，构建 ``Mesh3``（每个三角形一个 Face）。
+
+    节点文件每行 2 或 3 个浮点数（x y [z]），不足 3 列时 z 补 0；
+    三角形文件每行 3 个编号，按编号建 Link 与 Face。**不创建 Body**。
+
+    Args:
+        node_file: 节点文件路径。
+        triangle_file: 三角形文件路径。
+        i_beg: 三角形文件中节点编号的起始值（读取时减去它），默认 0。
+        encoding: 打开文件用的编码，None 表示使用平台默认。
+
+    Returns:
+        Mesh3: 含 Node、Link、Face 的网格（不含 Body）。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 文档。
     """
     mesh = Mesh3()
 

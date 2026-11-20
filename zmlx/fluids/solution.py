@@ -4,7 +4,37 @@
     1、溶液的密度/粘性随着溶质的浓度而线性变化；
     2、而溶液的比热等于水的比热。
 
+实现方式（:func:`create_solute`）：以“溶剂”的 FluDef 为模板，用二分法反解出
+“纯溶质”自身的密度/粘度倍数 d，使得“质量分数 1-c 的溶剂 + c 的溶质”这一
+混合物恰好等于溶剂值的 ``den_times`` / ``vis_times`` 倍；返回的 FluDef 是
+**纯溶质**（不是溶液），它保留溶剂的 P×T 依赖，只是把密度表、粘度表各乘一个
+常数 d，比热与溶剂相同。
+
+**C++ 对应**：本模块不引入任何新公式，它反解的目标就是内核 ``zml/fluid.h`` 里
+``fluid_ty`` 的混合规则，所以两边的数**必然一致**：
+
+- 密度：``fluid_ty::get_den()`` = 总质量 / 总体积（体积可加，``get_vol()`` 是
+  各组分体积之和）→ 由此解出 ``d = c / (1/den_times - (1 - c))``；
+- 粘度：``fluid_ty::get_vis()`` = **体积加权**平均 ``Σ(v_i·μ_i)/Σv_i``
+  （不是质量加权，也不是调和平均）；
+- 比热：``fludef_ty::get_specific_heat()`` 只在“无组分”时可用
+  （``ZML_ASSERT(_Mycomponents.empty())``）；多组分时由 ``set_fluid_property``
+  把**每个叶子组分**的 cp 写进流体实例属性，``fluid_ty::get_attr()`` 再按
+  **质量加权**平均 —— 而本模块让溶质沿用溶剂的 cp，所以溶液 cp 仍等于水的 cp
+  （这正是上面第 2 条假设的落地方式）；
+- 缩放：``res.den *= d`` / ``res.vis *= d`` 走 ``interp2_imul`` →
+  ``linterp2d *= double``，即把整张 p-T 表乘同一个常数；
+- 组分树：Python 的 ``FluDef.add_component`` 对应 ``fludef_ty::append``
+  （``std::vector<fludef_ty> components``）。
+
 @2025-11-20  张召彬
+
+Modified by DeepSeek, 2026-11-20: 补实现方式（二分法反解纯溶质、按常数倍缩放、
+比热不变），原有假设与署名保留。
+
+Modified by DeepSeek, 2026-11-20: 补 C++ 对应 —— 反解目标就是 ``fluid_ty`` 的
+ den/vis 混合规则（体积可加 + 体积加权粘度）与 cp 的质量加权，以及组分树/整表
+ 缩放的对应关系。
 """
 
 from zmlx.exts import FluDef, FluData
@@ -26,6 +56,37 @@ def create_solute(
 
     Returns:
         FluDef: “溶质”的流体定义
+
+    Notes:
+        ``c`` 是**质量分数**（溶质质量 / 溶液质量），实现里断言
+        ``0.0 < c <= 0.2``。``den_times`` / ``vis_times`` 是**倍数**（浓度 c 下
+        溶液值 ÷ 纯溶剂值），必须为正，不是绝对密度/粘度。
+
+        按“体积可加”的混合规则，反解出的纯溶质倍数
+        ``d = c / (1/den_times - (1 - c))``，且必须落在 ``(1e-5, 1e5)`` 内
+        （实现里的断言）。由此 ``den_times`` 的可行上限是 ``1/(1-c)``
+        （如 c=0.1 时必须 < 1.111…），贴上限会让 ``d`` 趋于无穷而报错。
+        ``vis_times`` 同理。
+
+        返回的是**纯溶质**，不是溶液：``den`` / ``vis`` 仍是 P×T 插值表
+        （溶剂表整体乘常数 d），``specific_heat`` 沿用溶剂的值；``name`` 为
+        None 时沿用溶剂的名字。把它按质量分数 c 与溶剂混合，才得到
+        ``den_times`` / ``vis_times`` 倍的溶液（见 :func:`zmlx.fluids._aqueous.create_aqueous`）。
+
+        二分法比较的是 ``FluData``（内核 ``zml/fluid.h`` 的 ``fluid_ty``）上的
+        混合结果：密度按“体积可加”求（``get_den``），粘度按“体积加权平均”求
+        （``get_vis``），与 :mod:`zmlx.fluids._aqueous` / ``tfc`` 里最终用的规则
+        完全相同，所以这里反解出的 d 拿到内核里也成立。
+
+    Raises:
+        AssertionError: ``c`` 不在 ``(0, 0.2]`` 内，或反解出的倍数超出
+            ``(1e-5, 1e5)``。
+
+    Modified by DeepSeek, 2026-11-20: 补 c 的断言范围、倍数的语义（含反解公式与
+    可行上限）、以及“返回纯溶质而非溶液”的说明。
+
+    Modified by DeepSeek, 2026-11-20: 补“二分法比较的就是内核 ``fluid_ty`` 的
+    混合规则”这一对应关系。
     """
     assert 0.0 < c <= 0.2, 'c must be in (0, 0.2]'
 

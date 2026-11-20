@@ -41,11 +41,12 @@
 ⚠️ **``app_data.get('show_about')`` 那层间接原样保留**：与 ``show_readme`` 一样，
 它是一个**可替换实现**的历史扩展点 —— 有人接管就调它，否则开自己的标签页。
 
-⚠️ **菜单的 slot 比 ``show_about`` 多一步**：它先 ``print(lic.desc)`` 再调
-``show_about()``（把授权描述打到控制台，便于排查）。这层包装搬过来时原样保留 ——
-**打开的是同一个页面**，只是菜单这条路径会多打一行。``is_enabled`` 也一并从
-``not_running`` 改成 ``not gui.is_running()``（搬出 ``MainWindow`` 后没有 ``self``；
-``is_running`` 本来就会被自动注册成同名命令，两者是同一个函数）。
+⚠️ **菜单的 slot 就是 ``show_about`` 本身**（2026-11-16 起）：原先它包了一层
+``about()``，先进 ``print(lic.desc)`` 再开页；``lic``（``License``）已弃用，那一行
+授权描述连同包装一起去掉 —— 现在**从菜单进去与调命令完全一样**。
+``is_enabled`` 也一并从 ``not_running`` 改成 ``not gui.is_running()``（搬出
+``MainWindow`` 后没有 ``self``；``is_running`` 本来就会被自动注册成同名命令，
+两者是同一个函数）。
 
 下面是控件本身的说明
 --------------------
@@ -76,12 +77,13 @@
 
 两种入口的查询都在后台线程里跑（最长 60 秒，界面不卡），且都可重复调用。
 
-代码行数
---------
+Python代码量
+------------
 
-「关于」页面里还有一行「代码行数」（见 :data:`CODE_LINES_LABEL`）：统计 ``zmlx``
-包内所有 Python 源文件的行数与文件个数。这一项**也是**在后台线程里算的
-（:class:`CodeLinesThread`），因为要遍历上千个文件；算完同样用信号发回主线程填表。
+「关于」页面里还有一行「Python代码量」（原名「代码行数」，2026-11-16 改名；见
+:data:`CODE_LINES_LABEL`）：统计 ``zmlx`` 包内所有 Python 源文件的行数与文件个数。
+这一项**也是**在后台线程里算的（:class:`CodeLinesThread`），因为要遍历上千个文件；
+算完同样用信号发回主线程填表。
 
 ⚠️ 与慢信息不同，代码行数**不会**被 :meth:`About.refresh` 重算：代码量的变化极其
 缓慢，每次刷新都重扫一遍上千个文件是纯浪费。它只在**首次**统计（:meth:`About.setup`
@@ -131,14 +133,19 @@ Modified by DeepSeek, 2026-10-18: 移除「彩蛋」按钮与 show_easter_egg �
     两个游戏改由插件机制管理（plugins/ 里声明 enabled = False，勾选后菜单
     「帮助 → 彩蛋」出现入口）
 Modified by DeepSeek, 2026-10-26: 「代码行数」那一行最后一列加「架构」按钮（→ 帮助 → 架构）
+Modified by DeepSeek, 2026-11-16: 「版本号」一行改为**只显示** `zmlx.__version__`（不再带
+    `core.version`）；内核 DLL 那一行挪到它的**下一行**，标题由「当前版本」改为「DLL版本」
+Modified by DeepSeek, 2026-11-16: 行标题「代码行数」改为「Python代码量」（改的是常量
+    `CODE_LINES_LABEL` 的值，常量名不变）
+Modified by DeepSeek, 2026-11-16: 菜单 slot 去掉 `print(lic.desc)` 那层包装 ——
+    `License` / `lic` 已弃用，现在菜单直接调 `show_about`
 """
 
-from zmlx.exts import lic
 from zmlx.system import app_data, execute_once
 from zmlx.ui import gui
 from zmlx.ui.alg import open_url
 from zmlx.ui.gui_buffer import gui
-from zmlx.ui.utils.lic_utils import ADMIN_EMAIL, is_admin_by_web_license
+from zmlx.ui.utils.lic_utils import is_admin_by_web_license
 from zmlx.ui.pyqt import QtCore, QtWidgets, QWebEngineView, qt_name
 
 # 这些行的取值需要读 DLL / 联网，耗时不可控，因此放在后台线程里取
@@ -147,8 +154,12 @@ SLOW_LABELS = ('管理员权限', '登录状态')
 # 后台线程还没返回结果时，这几行先显示的内容
 WAITING_TEXT = '查询中...'
 
-#: 「代码行数」一行的行标题（值由 :class:`CodeLinesThread` 在后台算好后填入）
-CODE_LINES_LABEL = '代码行数'
+#: 「Python代码量」一行的行标题（值由 :class:`CodeLinesThread` 在后台算好后填入）
+#:
+#: ⚠️ 2026-11-16 起标题由「代码行数」改为「Python代码量」（用户要求）—— 统计的
+#: 仍然只是 ``.py`` / ``.pyw`` 的行数，换个说法是为了让人一眼看出**统计范围是
+#: Python 源码**（C++ 内核、数据文件都不算）。常量名 ``CODE_LINES_LABEL`` 保持不变。
+CODE_LINES_LABEL = 'Python代码量'
 
 #: 「机器码」一行的行标题。
 #:
@@ -363,6 +374,10 @@ class About(QtWidgets.QTableWidget):
         表格中的快信息当场填好；慢信息（见 :data:`SLOW_LABELS`）先占位，
         由 :meth:`start_slow_query` 起后台线程取，回来后由
         :meth:`_on_slow_data` 填表。
+
+        Modified by DeepSeek, 2026-11-16: 「版本号」一行只显示 ``zmlx.__version__``；
+        内核编译时间 / 编译器那一行（原「当前版本」）移到「版本号」的下一行，
+        标题改为「DLL版本」。
         """
         import sys
 
@@ -371,7 +386,7 @@ class About(QtWidgets.QTableWidget):
 
         # ⚠️ 行的顺序按**用户关心程度**排（2026-10-11 重排）：第一行是「安装路径」
         #    （带 ReadMe 按钮，也最常被用来确认「我装的是哪一份」）；接着是
-        #    「当前版本 / 版本号」（更新、日志）与「登录状态 / 管理员权限 / 登录记录」
+        #    「版本号 / DLL版本」（日志、更新）与「登录状态 / 管理员权限 / 登录记录」
         #    （登录、统计），都排在**第一屏**；再接着是与作者的联系方式（最可能需要
         #    照着填 / 照着抄的几行）；最后才是其余的「运行环境」（Python、Qt、DLL、
         #    代码行数），这些只在报障时才有人看。
@@ -380,8 +395,14 @@ class About(QtWidgets.QTableWidget):
             # —— 安装 ——
             ["安装路径", f"{get_dir()}"],
             # —— 版本 ——
-            ["当前版本", f"{core.time_compile}; {core.compiler}"],
-            ["版本号", f"{core.version} (zmlx {pkg_version})"],
+            # ★ 2026-11-16（用户要求）：「版本号」**只显示** `zmlx.__version__`（包版本），
+            #   内核编译日期不再挤在这一行里；它下面一行是**内核 DLL 的版本信息**
+            #   （编译时间 + 编译器），行标题由「当前版本」改为「DLL版本」——
+            #   「当前版本」与上一行的「版本号」读起来像同一个东西，改掉更不容易混。
+            #   方向：`zmlx.__version__` 后续会**取代** `core.version` 成为主要的版本
+            #   标识 —— 它单独占一行、排在最前，就是「主要标识」在界面上的落点。
+            ["版本号", str(pkg_version)],
+            ["DLL版本", f"{core.time_compile}; {core.compiler}"],
             # —— 账户 ——
             ["登录状态", WAITING_TEXT],
             ["管理员权限", WAITING_TEXT],
@@ -420,7 +441,7 @@ class About(QtWidgets.QTableWidget):
             if label == "安装路径":
                 btn = QtWidgets.QPushButton("ReadMe")
                 btn.clicked.connect(lambda: gui.show_readme())
-            elif label == "当前版本":
+            elif label == "DLL版本":
                 btn = QtWidgets.QPushButton("更新")
                 btn.clicked.connect(self._check_update)
             elif label == "版本号":
@@ -439,7 +460,7 @@ class About(QtWidgets.QTableWidget):
                 btn = QtWidgets.QPushButton("打开")
                 btn.clicked.connect(lambda checked: open_url("http://www.igg.cas.cn/"))
             elif label == CODE_LINES_LABEL:
-                # ★ 2026-10-26：最后一列加「架构」按钮 —— 代码行数那一行正好是
+                # ★ 2026-10-26：最后一列加「架构」按钮 —— 「Python代码量」那一行正好是
                 #   「源码有多少」的信息，"想看看这些代码是怎么组织的"是紧接着的下一步。
                 #   ⚠️ 走 ``_show_architecture`` 而不是直接调 ``gui.show_architecture``：
                 #   后者由插件 ``plugins/architecture.py`` 注册（2026-10-31 前在
@@ -487,7 +508,7 @@ class About(QtWidgets.QTableWidget):
         return item
 
     def _show_architecture(self):
-        """「代码行数」那一行的「架构」按钮：打开「帮助 → 架构」那个页面（2026-10-26）.
+        """「Python代码量」那一行的「架构」按钮：打开「帮助 → 架构」那个页面（2026-10-26）.
 
         ⚠️ 按**命令名**取，不直接 ``gui.show_architecture()``：那条命令由插件
         ``plugins/architecture.py`` 注册（2026-10-31 前在 ``setups/``），
@@ -755,15 +776,11 @@ def setup_ui():
     ⚠️ **``menu="帮助"`` 必须与 ``main.py`` 里那一处逐字相同**，否则 ``get_menu`` 会另建
     一个同名顶层菜单，界面上出现两个「帮助」。
 
-    ⚠️ **菜单的 slot 是 ``about()`` 而不是 ``show_about`` 本身**：它先 ``print(lic.desc)``
-    再调 ``show_about()`` —— 搬运时原样保留（与搬迁前一致）。这样**从菜单进去**会多
-    打一行授权描述到控制台；从命令 / 版本按钮 / ReadMe 右键菜单进去则不会。
+    ⚠️ **菜单的 slot 就是 ``show_about`` 本身**（2026-11-16 起）：原先它包了一层
+    ``about()``，只为了先 ``print(lic.desc)`` 再开页。``lic``（``License``）已弃用，
+    那行授权描述与这层包装一起去掉 —— 于是「从菜单进去」与「调命令」是同一条路径。
     """
     gui.add_func('show_about', show_about)
-
-    def about():
-        print(lic.desc)
-        show_about()
 
     def not_running():
         return not gui.is_running()
@@ -774,7 +791,7 @@ def setup_ui():
         text="关于",
         shortcut="Ctrl+Shift+A",
         icon="info",
-        slot=about,
+        slot=show_about,
         is_enabled=not_running,
         overwrite=False,
     )

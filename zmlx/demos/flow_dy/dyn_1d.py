@@ -1,9 +1,5 @@
 # ** desc = '一维的模型，初始一端的压力比较高，计算此压力的传递和震荡过程'
 # ** highlight = '#fc8d59'
-# ** has_option = True
-# ** caption = '一维压力波传递（1D）'
-# ** icon = 'matplotlib'
-# ** tip = '填参数后计算：左侧一段高压、右侧低压，看压力波如何传播并震荡'
 #
 # 本案例构建了一个一维（1D）渗流动力学模型：
 # 沿一条直线排列30个单元格，左侧10个单元格初始压力较高（2.0），右侧20个单元格初始压力较低（1.0）。
@@ -11,11 +7,6 @@
 # 与传统的扩散方程不同，动力学模型考虑了惯性效应，因此压力传播过程中会出现震荡现象，
 # 类似于弹性波在介质中的传播。这对于理解非稳态渗流、水击效应等物理现象具有重要意义。
 # 通过绘制所有单元格的压力分布和所有面的流量分布，可以直观地观察压力波的传播和演化。
-#
-# 可调参数：
-# 全部参数都是 main 的命名参数，默认值只此一份。常用的是：n_cell（网格数）、
-# n_high（左侧高压单元数）、p_high / p_low（初始压力）、cond（传导系数）、
-# dt（时间步长）、n_step（步数）。
 
 from zmlx import *
 
@@ -33,66 +24,6 @@ def set_cell(c: Seepage.Cell, p, v=1.0, dv=0.5):
     c.set_pore(p=1, v=v, dp=1, dv=dv)
     c.fluid_number = 1                    # 单相流体
     c.get_fluid(0).vol = c.p2v(p)         # 根据初始压力计算流体体积
-
-
-def draw_sketch(options):
-    """画出**模型设置示意图**：一维链 + 左侧高压段.
-
-    Args:
-        options: 参数字典（至少含 ``n_cell`` / ``n_high`` / ``p_high`` / ``p_low``）。
-
-    Returns:
-        callable: ``on_figure(fig)``。
-    """
-    def on_figure(fig):
-        from matplotlib.patches import Rectangle
-
-        fig.clear()
-        ax = fig.add_subplot(1, 1, 1)
-        ax.set_title('模型示意（点「开始计算」查看压力波传播）')
-        ax.axis('off')
-        n = max(int(options['n_cell']), 2)
-        n_high = max(0, min(int(options['n_high']), n))
-        frac = n_high / n
-        ax.add_patch(Rectangle((0.05, 0.4), 0.9, 0.2, facecolor='#dbe7f3',
-                               edgecolor='gray'))
-        if frac > 0:
-            ax.add_patch(Rectangle((0.05, 0.4), 0.9 * frac, 0.2,
-                                   facecolor='#f6c9c9', edgecolor='none'))
-        ax.text(0.05 + 0.9 * frac / 2, 0.5, f'{n_high} 个\n{float(options["p_high"]):g}',
-                ha='center', va='center', fontsize=9, color='#a03030')
-        ax.text(0.05 + 0.9 * (frac + 1) / 2, 0.5, f'{n - n_high} 个\n{float(options["p_low"]):g}',
-                ha='center', va='center', fontsize=9, color='#4575b4')
-        ax.annotate('', xy=(0.92, 0.3), xytext=(0.08, 0.3),
-                    arrowprops={'arrowstyle': '->', 'color': '#888888'})
-        ax.text(0.5, 0.22, '压力波向右传播并震荡', ha='center', va='top',
-                fontsize=9, color='gray')
-        ax.text(0.5, 0.1, f'{n} 个单元，dt = {float(options["dt"]):g}，'
-                          f'{int(options["n_step"])} 步',
-                ha='center', va='top', fontsize=9, color='gray')
-        ax.set_xlim(0, 1)
-        ax.set_ylim(0, 1)
-
-    return on_figure
-
-
-def hint(options):
-    """给出总模拟时间与总单元数（纯提示，不参与计算）.
-
-    Args:
-        options: 参数字典（至少含 ``n_cell`` / ``dt`` / ``n_step``）。
-
-    Returns:
-        str: 一行提示；参数不合法时返回空串。
-    """
-    try:
-        n_cell = int(options['n_cell'])
-        dt = float(options['dt'])
-        n_step = int(options['n_step'])
-    except (KeyError, TypeError, ValueError):
-        return ''
-    return (f'{n_cell} 个单元、{n_cell - 1} 个连接面；'
-            f'总模拟时间 {dt * n_step:g}（{n_step} 步 × {dt:g}）')
 
 
 def main(n_cell=30, n_high=10,
@@ -115,21 +46,7 @@ def main(n_cell=30, n_high=10,
         dt: 时间步长。
         n_step: 迭代步数。
         show_every: 每隔多少步画一张图。
-        logger: 打印函数，传 None 则不打印（参数界面就是这么调的）。
-
-    Options:
-        n_cell: label=单元数; group=网格; range=3~500
-        n_high: label=左侧高压单元数; group=初始条件; range=0~500
-        p_high: label=高压段压力; group=初始条件
-        p_low: label=低压段压力; group=初始条件
-        v: label=单元参考体积; group=孔隙; range=0.01~1000
-        dv: label=体积变化量; group=孔隙; range=1e-6~10
-        cond: label=传导系数; group=连接面; style=log; range=1e-4~1e4
-        k: label=弹性系数; group=连接面; style=log; range=1e-4~1e4
-        s: label=惯性系数; group=连接面; style=log; range=1e-4~1e4
-        dt: label=时间步长; group=时间推进; style=log; range=1e-4~10
-        n_step: label=迭代步数; group=时间推进; range=1~100000
-        show_every: label=绘图间隔; unit=步; group=时间推进; range=1~1000
+        logger: 打印函数，传 None 则不打印。
 
     Raises:
         ValueError: 任一参数越界。

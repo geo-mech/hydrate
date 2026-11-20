@@ -63,7 +63,7 @@ if qt_name is None:
 
         qt_name = "PyQt6"
         print("PyQt6 is imported.")
-    except Exception:
+    except Exception:  # noqa: BLE001
         pass
 
 if qt_name is None:
@@ -72,7 +72,7 @@ if qt_name is None:
 
         qt_name = "PyQt5"
         print("PyQt5 is imported.")
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001, S110
         pass
 
 if qt_name is None:

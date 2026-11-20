@@ -66,9 +66,8 @@ def list_demo_files():
             continue
         cfg = code_config(path=file, encoding='utf-8')
         desc = cfg.get('desc', '')
-        if isinstance(desc, str):
-            if len(desc) > 0:
-                results.append([file, desc])
+        if isinstance(desc, str) and len(desc) > 0:
+            results.append([file, desc])
     paths = {os.path.normcase(file) for file, _ in results}
     for file in _read_extra_files():
         file = file.strip()

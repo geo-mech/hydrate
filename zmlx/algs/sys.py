@@ -1,8 +1,17 @@
-"""
-处理系统相关的操作。后续修改的时候需要保证：
-    此模块应不依赖于任何第三方模块，以及不依赖于zml
+"""处理系统相关的操作（子进程、包安装、路径、网络信息等）。
+
+后续修改的时候需要保证：**此模块不依赖任何第三方模块，也不依赖 zml 内核**（顶层只
+导入标准库与 :mod:`zmlx.system`）。
+
+本模块还顺带把 :func:`zmlx.system.warn` / :func:`zmlx.system.deprecated` /
+:func:`zmlx.system.first_execute` 转发出去（见 ``_keep``）—— 历史上很多模块是
+``import zmlx.algs.sys as warnings`` 之后调 ``warnings.warn`` 的。
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
+
+Modified by DeepSeek, 2026-11-20: 补模块说明；修正 import_module 的 Returns（原写
+None，实际返回模块/属性）；补 get_desktop_path / get_pythonw_path / get_ipinfo /
+get_city / add_pth_file / create_deprecated / get_deprecated 的文档。
 """
 import importlib
 import os
@@ -146,7 +155,13 @@ def py2pyc(ipath: str, opath: str):
 
 
 def is_conda_env():
-    """检测当前是否在 conda 环境中."""
+    """检测当前是否在 conda 环境中（看 ``sys.prefix/conda-meta`` 是否存在）。
+
+    Returns:
+        bool: 存在 ``conda-meta`` 目录返回 True。
+
+    Modified by DeepSeek, 2026-11-20: 补 Returns（原只有一句）。
+    """
     return os.path.isdir(os.path.join(sys.prefix, 'conda-meta'))
 
 
@@ -296,14 +311,21 @@ def install_dep(show_exists=True):
 
 
 def add_pth_file(name, folder):
-    """
-    Add the current folder to python's search path
+    """把一个目录写进 ``.pth`` 文件，从而加入 Python 的模块搜索路径。
 
     Args:
-        name: the name of the pth file
-        folder: the folder to add
+        name: ``.pth`` 文件名（写到 ``os.path.dirname(sys.executable)`` 下）。
+        folder: 要加入搜索路径的目录。
+
     Returns:
         None
+
+    Notes:
+        - ``folder`` 不存在时直接返回，什么都不做；
+        - 已有 ``.pth`` 指向同一目录（``os.path.samefile``）时也直接返回；
+        - 成功时打印 ``Succeed Installed`` 提示。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns/Notes（原文档只有一句英文）。
     """
     pth = os.path.join(os.path.dirname(sys.executable), name)
     if not os.path.isdir(folder):
@@ -320,17 +342,24 @@ def add_pth_file(name, folder):
 
 
 def import_module(name, package=None, field=None, pip=None, show=None):
-    """
-    尝试导入一个外部的模块。 如果失败，则尝试通过pip来安装，之后，重新导入
+    """尝试导入一个外部模块；失败时（**仅 Windows**）用 pip 安装后重试。
 
     Args:
-        name: 模块的名字
-        package: 包的名字
-        field: 字段的名字
-        pip: 安装的名字
-        show: 显示的函数
+        name: 模块名（传给 ``importlib.import_module``）。
+        package: 包名，用于相对导入。
+        field: 需要返回的属性名；为 None 时返回模块本身。
+        pip: 需要 pip 安装的包名；为 None（或非 Windows）时**不**尝试安装。
+        show: 显示安装输出的回调，接收 ``subprocess.getstatusoutput`` 的 stdout。
+
     Returns:
-        None
+        module | Any | None: ``field`` 为 None 时返回模块，否则返回它的该属性；
+        导入/安装全程失败时返回 None（不抛异常）。
+
+    Notes:
+        安装命令是 ``"<当前解释器>" -m pip install <pip>``。
+
+    Modified by DeepSeek, 2026-11-20: 修正 Returns（原写「None」，实际返回模块或属性），
+    并补 Args/Notes。
     """
     try:  # 首次尝试导入
         m = importlib.import_module(name=name, package=package)
@@ -357,8 +386,20 @@ def import_module(name, package=None, field=None, pip=None, show=None):
 
 
 def get_desktop_path(*args):
-    """
-    返回本机Desktop文件夹的路径
+    """[已弃用] 返回本机 Desktop 文件夹下的路径。
+
+    Args:
+        *args: 相对于桌面的路径片段。
+
+    Returns:
+        str | None: 拼好的路径；实现见 :func:`zmlx.algs.os.get_desktop_path`
+        （找不到桌面时可能返回 None 或抛 ``FileNotFoundError``）。
+
+    Notes:
+        调用即发 ``DeprecationWarning``（``stacklevel=2``），计划 2026-5-16 之后
+        移除，请改用 :func:`zmlx.algs.os.get_desktop_path`。
+
+    Modified by DeepSeek, 2026-11-20: 补弃用说明与 Args/Returns。
     """
     warn(f'The zmlx.algs.sys.get_desktop_path is deprecated '
          f'and will be removed after 2026-5-16, please use '
@@ -369,11 +410,13 @@ def get_desktop_path(*args):
 
 
 def get_pythonw_path():
-    """
-    获取pythonw.exe的路径
-    Args:
+    """获取 ``pythonw.exe`` 的路径（与当前解释器同目录）。
+
     Returns:
-        str: pythonw.exe的路径
+        str: 同目录下的 ``pythonw.exe``；不存在时退回到 ``sys.executable``
+        （即 ``python.exe``）。
+
+    Modified by DeepSeek, 2026-11-20: 去掉空的 Args 段，补 Returns 的退回分支。
     """
     # 获取当前Python解释器的路径（通常是python.exe的路径）
     python_exe = sys.executable
@@ -494,8 +537,16 @@ def has_module(name):
 
 
 def get_ipinfo():
-    """
-    返回当前主机的IP信息
+    """查询当前主机的 IP 信息（HTTPS 请求 ``ipinfo.io/json``）。
+
+    Returns:
+        dict: 服务返回的 JSON，常见键有 ``ip``、``city``、``region``、
+        ``country``、``loc``。
+
+    Notes:
+        需要联网；网络或解析异常**不会被捕获**，会直接抛给调用方。
+
+    Modified by DeepSeek, 2026-11-20: 补 Returns/Notes（网络异常不捕获）。
     """
     import http.client
     import json
@@ -509,23 +560,55 @@ def get_ipinfo():
 
 
 def get_city():
-    """
-    获得当前主机的位置(具体到城市)
+    """获得当前主机的位置（具体到城市）。
+
+    Returns:
+        str: 形如 ``'Beijing, CN'``；取不到时对应位置是 ``'error'``。
+
+    Notes:
+        数据来自 :func:`get_ipinfo`，因此同样需要联网、且网络异常会抛出。
+
+    Modified by DeepSeek, 2026-11-20: 补 Returns/Notes。
     """
     info = get_ipinfo()
     return info.get('city', 'error') + ', ' + info.get('country', 'error')
 
 
 def create_deprecated(pack_name, func, date=None):
-    """
-    创建一个弃用的函数
+    """创建一条「弃用记录」（一个 dict，供 :func:`get_deprecated` 使用）。
+
+    Args:
+        pack_name: 新模块/包的完整名字。
+        func: 新函数的名字。
+        date: 计划移除的日期字符串。
+
+    Returns:
+        dict: 含 ``pack_name`` / ``func`` / ``date`` 三个键。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns。
     """
     return dict(pack_name=pack_name, func=func, date=date)
 
 
 def get_deprecated(name, data, current_pack_name):
-    """
-    当访问不存在的属性时，尝试从其他模块中导入
+    """在模块 ``__getattr__`` 里按弃用记录转发属性访问。
+
+    Args:
+        name: 被访问的属性名。
+        data: 弃用记录字典（``{属性名: 记录}``）。
+        current_pack_name: 当前模块名，只用于警告文本。
+
+    Returns:
+        Any: 新模块里的同名函数/对象。
+
+    Raises:
+        AttributeError: ``data`` 中没有该名字时抛出。
+
+    Notes:
+        命中时先发 ``DeprecationWarning``（``stacklevel=2``，指向调用方），再按记录
+        里的 ``pack_name`` / ``func`` 导入并返回；``date`` 只出现在警告文本里。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns/Raises/Notes。
     """
     import importlib
     value = data.get(name)

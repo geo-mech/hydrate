@@ -1,9 +1,5 @@
 # ** desc = '验证达西定律：直立水柱在纯重力驱动下自顶向底渗流，追踪流体运移时间，数值结果与达西定律理论解对比'
 # ** highlight = '#999999'
-# ** has_option = True
-# ** caption = '达西定律验证（重力驱动）'
-# ** icon = 'matplotlib'
-# ** tip = '填参数后计算：水柱在重力下自顶向底渗流，底部检测到示踪流体即停止'
 #
 # 本案例模拟单相流体在纯重力驱动下的垂向渗流过程，用于验证达西定律的正确性。
 # 物理问题：充满水的直立柱体，顶部和底部保持高渗透性（模拟开放边界），
@@ -12,10 +8,6 @@
 # 模型结果与理论估算一致，验证了达西定律和重力驱动流的正确实现。
 # 建模方法：使用tfc框架建立垂向渗流模型，在顶部和底部设置极高的孔隙度
 # （模拟开放边界条件），通过追踪流体属性记录运移时间。
-#
-# 可调参数：
-# 全部参数都是 main 的命名参数，默认值只此一份。常用的是：nx / nz（网格）、
-# width / height（柱体尺寸）、perm（渗透率）、step_max（最大步数）。
 
 from zmlx import *
 
@@ -127,73 +119,6 @@ def show(model):
         x, z, time, caption='流体time', title=title)
 
 
-def draw_sketch(options):
-    """画出**模型设置示意图**：直立水柱 + 顶/底开放边界 + 重力.
-
-    Args:
-        options: 参数字典（至少含 ``nx`` / ``nz`` / ``perm`` / ``gravity_z``）。
-
-    Returns:
-        callable: ``on_figure(fig)``。
-    """
-    def on_figure(fig):
-        from matplotlib.patches import Rectangle
-
-        fig.clear()
-        ax = fig.add_subplot(1, 1, 1)
-        ax.set_title('模型示意（点「开始计算」查看示踪流体运移）')
-        ax.axis('off')
-        ax.add_patch(Rectangle((0.35, 0.05), 0.3, 0.9, facecolor='#dbe7f3',
-                               edgecolor='gray', lw=1.2))
-        ax.text(0.5, 0.95, '顶部开放边界', ha='center', va='bottom',
-                fontsize=8, color='#4575b4')
-        ax.text(0.5, 0.04, '底部开放边界（检测示踪剂）', ha='center',
-                va='top', fontsize=8, color='#4575b4')
-        ax.annotate('', xy=(0.5, 0.12), xytext=(0.5, 0.85),
-                    arrowprops={'arrowstyle': '->', 'color': '#e05555', 'lw': 1.6})
-        ax.text(0.56, 0.5, f'g = {float(options["gravity_z"]):g} m/s²',
-                ha='left', va='center', fontsize=8, color='#e05555')
-        ax.text(0.5, -0.02,
-                f'{int(options["nx"])} × {int(options["nz"])} 网格；'
-                f'K = {float(options["perm"]):g} m²',
-                ha='center', va='top', fontsize=8, color='gray')
-        ax.set_xlim(0, 1)
-        ax.set_ylim(-0.12, 1.05)
-
-    return on_figure
-
-
-def hint(options):
-    """按达西定律估算穿透时间（纯提示，不参与计算）.
-
-    ``Q = Δp·k·S/(L·μ)``，其中 Δp 取水柱重力 ``ρgL``，穿透时间
-    ``t = V/Q``（V 为孔隙体积）。
-
-    Args:
-        options: 参数字典（至少含 ``width`` / ``height`` / ``porosity`` /
-            ``perm`` / ``gravity_z``）。
-
-    Returns:
-        str: 一行提示；参数不合法时返回空串。
-    """
-    try:
-        width = float(options['width'])
-        height = float(options['height'])
-        porosity = float(options['porosity'])
-        perm = float(options['perm'])
-        g = abs(float(options['gravity_z']))
-    except (KeyError, TypeError, ValueError):
-        return ''
-    if width <= 0 or height <= 0 or porosity <= 0 or perm <= 0 or g <= 0:
-        return ''
-    # 用水的密度 1000 kg/m³、粘度 1e-3 Pa·s
-    q = 1000.0 * g * height * perm * (width * 1.0) / (height * 1.0e-3)
-    v = width * height * porosity
-    t = v / q
-    return (f'达西流量 Q ≈ {q:.2e} m³/s，孔隙体积 ≈ {v:.2g} m³；'
-            f'理论穿透时间 ≈ {t:.2e} s（{t / 86400:.2f} 天）')
-
-
 def main(nx=10, nz=100, width=1.0, height=1.0,
          porosity=0.2, perm=1.0e-14, p_init=2e6, gravity_z=-10.0,
          step_max=STEP_MAX, logger=print):
@@ -210,18 +135,7 @@ def main(nx=10, nz=100, width=1.0, height=1.0,
         p_init: 初始压力，Pa。
         gravity_z: 重力加速度 z 分量，m/s²。
         step_max: 最大迭代步数。
-        logger: 打印函数，传 None 则不打印（参数界面就是这么调的）。
-
-    Options:
-        nx: label=x 方向网格数; group=网格; range=3~100
-        nz: label=z 方向网格数; group=网格; range=5~500
-        width: label=x 方向宽度; unit=m; group=几何; range=0.1~100
-        height: label=z 方向高度; unit=m; group=几何; range=0.1~100
-        porosity: label=内部孔隙度; group=物性; range=0.01~0.6
-        perm: label=渗透率; unit=m²; group=物性; style=log; range=1e-18~1e-10
-        p_init: label=初始压力; unit=Pa; group=物性; style=log; range=1e5~1e8
-        gravity_z: label=重力加速度 (z); unit=m/s²; group=物性; range=-100~100
-        step_max: label=最大步数; group=求解; range=1~1e9
+        logger: 打印函数，传 None 则不打印。
 
     Raises:
         ValueError: 任一参数越界。

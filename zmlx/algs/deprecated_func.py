@@ -16,8 +16,19 @@ from zmlx.algs.sys import create_deprecated as create, get_deprecated as get
 
 
 def deprecated_func(deprecated_name, pack_name, func_name, date=None):
-    """
-    定义一个废弃的函数.
+    """生成一个「弃用转发」函数：调用时发警告、记日志，再转发到新实现。
+
+    Args:
+        deprecated_name: 旧函数名（只用于警告文本）。
+        pack_name: 新实现所在的模块名。
+        func_name: 新实现里的函数名。
+        date: 计划移除日期（只用于警告文本）。
+
+    Returns:
+        function: 包装后的函数。它先 ``warn(..., DeprecationWarning,
+        stacklevel=2)`` 并记一条日志，再调用新实现；转发过程出异常时返回 None。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns（转发失败返回 None）。
     """
 
     def the_function(*args, **kwargs):

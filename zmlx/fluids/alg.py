@@ -1,3 +1,28 @@
+"""流体定义的“从数据/文件创建”工具（不是某个具体流体）。
+
+本模块把外部数据整理成 :class:`zmlx.exts.FluDef`：密度和粘度都存成 (P, T) 的
+二维插值表，比热存成常数。适用于手上有实测或 NIST 的 p-T-ρ-μ 数据、但不想
+自己写关联式的场合。
+
+- :func:`from_data`：从 Python 数据（如 ``list[tuple]``）建 ``FluDef``；
+- :func:`from_file`：从四列文本文件建 ``FluDef``（T, P, ρ, μ）；
+- :func:`load_fludefs`：按 JSON 描述从文件（``.txt``/``.xml``/二进制）载入 ``FluDef``；
+- :func:`get_density` / :func:`get_viscosity`：查询已有 ``FluDef`` 的 ρ / μ。
+
+返回的 ``FluDef`` 可直接用于 ``tfc.create(fludefs=[...])``。
+
+**C++ 对应**：``FluDef`` 绑定 ``zml/fluid.h`` 的 ``fludef_ty``：``den`` / ``vis`` 是
+``linterp2d``（P-T 二维线性插值），``specific_heat`` 是常数（C++ 默认 4200 J/(kg·K)），
+``components`` 是组分树。存档/读取走 C++ 的 archive（``.txt`` / ``.xml`` / 二进制由
+扩展名决定，见 ``FluDef`` 的 ``save``/``load``）。本模块的 ``from_data`` /
+``from_file`` 就是往这三个字段里填数据。
+
+Modified by DeepSeek, 2026-11-20: 新增模块 docstring（原先没有）。
+
+Modified by DeepSeek, 2026-11-20: 补 C++ 对应（``fludef_ty`` 的 den/vis 插值表、
+specific_heat 常数、components 与 archive 存档）。
+"""
+
 import os
 
 from zmlx.exts import Interp2, FluDef, np
@@ -10,6 +35,28 @@ def load_fludefs(option, folder):
     从文件导入流体的定义(多个定义).
     返回：
         None或者list
+
+    Args:
+        option: str | list | dict。为 str 时按 ``folder`` 下的相对路径（绝对
+            路径亦可）读取 JSON，再按读出的结构（list 或 dict）递归处理；
+            为 list 时逐项载入；为 dict 时按单个定义载入；其它类型抛
+            ``TypeError``。
+        folder: str，数据文件所在目录。``option`` 里的相对路径、以及定义中
+            ``data`` 指向的文件都相对它解析。
+
+    Returns:
+        list[FluDef] 或 FluDef：``option`` 为 list 时返回逐项载入的列表；为
+        dict（或 JSON 读出的 dict）时返回单个 :class:`FluDef`。
+
+    Notes:
+        单个定义（dict）的字段：
+
+        - ``name``：流体名，必须非空；若同时给了 ``data``，用它覆盖文件里的名字。
+        - ``data``：相对 ``folder`` 的序列化文件路径（``.txt``/``.xml``/二进制，
+          见 ``FluDef.save``），文件必须存在。
+        - ``components``：子定义列表，递归载入后逐个 ``add_component``。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns/字段说明（原「返回」行保留）。
     """
     if isinstance(option, str):
         option = json_ex.read(os.path.join(folder, option))
@@ -156,6 +203,29 @@ def from_data(data, get_t, get_p, get_den, get_vis,
     """
     创建流体的定义.
         注意，对于流体数据，小于1.0e-20的密度或者粘性系数，将会被忽略掉
+
+    Args:
+        data: 数据行序列（list/tuple 等），每行交给下面的 ``get_*`` 取值。
+        get_t: 取值函数，从一行数据取出温度 [K]。
+        get_p: 取值函数，从一行数据取出压力 [Pa]。
+        get_den: 取值函数，从一行数据取出密度 [kg/m³]。
+        get_vis: 取值函数，从一行数据取出粘度 [Pa·s]。
+        t_min / t_max: 温度采样范围 [K]。为 None 时取数据中的最小/最大值；
+            要求 ``t_min <= t_max``，给反了对应的表会被清空（之后查表会报错）。
+        p_min / p_max: 压力采样范围 [Pa]，规则同上。
+        name: 写入 ``FluDef.name`` 的名字；None 则保持空串（``''``）。
+        specific_heat: 比热 [J/(kg·K)]；None 则取 2000。
+
+    Returns:
+        FluDef: 密度/粘度是 P×T 插值表（表格分辨率 p 向 1 MPa、T 向 1 K）、
+        比热为常数的流体定义。
+
+    Notes:
+        有效数值范围是 ``1e-20 <= ρ, μ <= 1e50``：超出该范围（或取值为 None）
+        的数据行不参与建表；一行有效数据都没有时，返回的 FluDef 对应属性会被
+        清空（之后查表会报错）。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 与有效数值范围。
     """
     den = _get_itp(data, get_x=get_p, get_y=get_t, get_v=get_den,
                    dx=1e6, dy=1, x_min=p_min, x_max=p_max,
@@ -177,6 +247,16 @@ def from_data(data, get_t, get_p, get_den, get_vis,
 def get_density(pre, temp, flu_def: FluDef):
     """
     返回给定压力和温度下的密度
+
+    Args:
+        pre: 压力 [Pa]。
+        temp: 温度 [K]。
+        flu_def: 流体定义（:class:`FluDef`）。
+
+    Returns:
+        float 或 None: 密度 [kg/m³]；``flu_def`` 没有密度表时返回 None。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 与单位。
     """
     data = flu_def.den
 
@@ -188,6 +268,16 @@ def get_density(pre, temp, flu_def: FluDef):
 def get_viscosity(pre, temp, flu_def: FluDef):
     """
     返回给定压力和温度下的粘性系数
+
+    Args:
+        pre: 压力 [Pa]。
+        temp: 温度 [K]。
+        flu_def: 流体定义（:class:`FluDef`）。
+
+    Returns:
+        float 或 None: 粘度 [Pa·s]；``flu_def`` 没有粘度表时返回 None。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 与单位。
     """
     data = flu_def.vis
 
@@ -213,6 +303,22 @@ def from_file(fname, t_min=None, t_max=None, p_min=None, p_max=None, name=None,
         第二列: 压力[Pa]
         第三列: 密度[kg/m^3]
         第四列: 粘性系数 [Pa.s]
+
+    Args:
+        fname: str，文本文件路径。四列顺序固定：T[K]、P[Pa]、ρ[kg/m³]、
+            μ[Pa·s]，空白分隔；``#`` 开头的注释行由 ``np.loadtxt`` 忽略。
+        t_min / t_max / p_min / p_max: 采样范围（K / Pa），含义与
+            :func:`from_data` 相同；None 则取数据中的最值。
+        name: 写入 ``FluDef.name`` 的名字；None 则空串。
+        specific_heat: 比热 [J/(kg·K)]；None 则取 2000。
+
+    Returns:
+        FluDef: 由文件数据建立的流体定义，见 :func:`from_data`。
+
+    Raises:
+        AssertionError: 未安装 numpy（本函数依赖 ``np.loadtxt``）。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 与列格式细节。
     """
     assert np is not None, "from_file: numpy is not installed"
     data = np.loadtxt(fname=fname).tolist()

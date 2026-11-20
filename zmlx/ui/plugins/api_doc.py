@@ -118,8 +118,8 @@ GUI 命令                 ``gui.show_api_doc(name=None)``（给名字时直接�
 Qt 三个模块            建本页**自己的**控件（``QWidget`` / ``QSplitter`` / ``QTableWidget`` …）
 ``TextBrowser``       ``zmlx.ui.widgets``：项目统一的只读正文控件，自带「清除内容」右键与
                       悬停状态栏提示；换成裸 ``QTextBrowser`` 会丢掉这两样
-``load_icon``         ``zmlx.ui.settings``：读图标资源。命令表里**没有**图标命令
-                      （``gui.list_all()`` 实测无 ``icon`` 相关项）
+``load_icon``         ``zmlx.ui.settings``：读图标资源（也接受图片的 base64 文本）。
+                      命令表里**没有**图标命令（``gui.list_all()`` 实测无 ``icon`` 相关项）
 ``app_data``          ``zmlx.system``：记住「上次看的是哪一条」。纯数据、不碰界面，
                       命令表里没有等价物
 ``inspect``           读函数的真实签名 / docstring / 源文件行号（本页的数据来源）

@@ -13,7 +13,7 @@
 编译时间是**内核 DLL** 的构建时间，普通用户看不出「我现在装的是哪一版」；
 ``zmlx.__version__`` 才是这个包对外声明的版本号（``projects/zml/AGENTS.md``：
 它是 ``pyproject.toml`` 的影子）。**前缀「版本: 」沿用原格式**（用户定的），
-中间**没有** 'v'。编译时间没丢：「关于」页的「当前版本」一行仍有它，悬停提示里也写了。
+中间**没有** 'v'。编译时间没丢：「关于」页的「DLL版本」一行仍有它，悬停提示里也写了。
 
 ⚠️⚠️ **2026-10-26：控件由 ``QPushButton`` 改为 ``QToolButton``**，并且**去掉了所有
 尺寸相关策略**（不重写 ``sizeHint`` / ``minimumSizeHint``、不设 ``setStyleSheet`` 的
@@ -83,7 +83,7 @@ class VersionButton(QtWidgets.QToolButton):
         #    一眼能对上）。
         #    ⚠️ 格式**沿用原来的「版本: 」前缀**（用户 2026-10-26 定的）：状态的是一种说法、
         #       版本是另一种，前缀让这一格一眼可辨；去掉了 'v' 前缀（与原格式一致）。
-        #    ⚠️ 编译时间**没有丢**：它仍在「关于」页的「当前版本」一行里，悬停提示里也写了。
+        #    ⚠️ 编译时间**没有丢**：它仍在「关于」页的「DLL版本」一行里，悬停提示里也写了。
         try:
             from zmlx import __version__ as pkg_version
             self.version_text = f'版本: {pkg_version}'

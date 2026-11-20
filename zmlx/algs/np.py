@@ -2,9 +2,15 @@
 一些针对numpy的函数. 同时，也默认讲numpy内的内容引入. 因此，在大部分情况下，可以使用此模块来代替numpy
 .
 
+⚠️ 目前本模块**只提供已弃用的** :func:`get_pointer`，**不再**重导出 numpy 的内容；
+需要 numpy 请直接 ``import numpy``，或从 ``zmlx.exts`` 取 ``np``。
+
 Modified by Claude, 2026-08-12
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
+
+Modified by DeepSeek, 2026-11-20: 修正模块说明（不再重导出 numpy），并补 get_pointer 的
+Args/Returns/Notes。
 """
 from zmlx.system import warn
 from ctypes import c_double, POINTER
@@ -14,8 +20,23 @@ from zmlx.exts import get_pointer64, np
 
 
 def get_pointer(data, dtype=None):
-    """
-    返回指针;
+    """返回 numpy 数组数据的 C 指针（**已弃用**，请改用 ``zmlx.get_pointer64``）。
+
+    Args:
+        data: numpy 数组。
+        dtype: 目标 ctypes 类型。为 None / ``c_double`` / ``float`` /
+            ``np.float64`` 时直接走 ``get_pointer64``；其它类型时先确保数组 C 连续，
+            再用 ``data.ctypes.data_as(POINTER(dtype))``。
+
+    Returns:
+        ctypes 指针: 指向数组首元素的内存地址。
+
+    Notes:
+        调用即发 ``DeprecationWarning``（``stacklevel=2``，因此警告位置指向调用方），
+        计划 2026-4-17 之后移除。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns/Notes（弃用、stacklevel 与两种
+    dtype 分支）。
     """
     warn(
         f'The {__name__}.get_pointer will be removed after 2026-4-17, '

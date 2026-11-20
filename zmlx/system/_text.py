@@ -43,9 +43,13 @@ def write_text(path: str, text: Optional[str] = None, encoding: Optional[str] = 
 
     Note:
         - 自动创建不存在的父目录
-        - 静默处理所有I/O异常
-        - 当text为None时写入空字符串
-        - 使用原子写操作避免数据损坏
+        - **不捕获异常**：目录建不出来、无写权限、编码不合法时会直接抛出（这一点
+          与 :func:`read_text` 不同）
+        - 当 text 为 None 时写入空字符串
+        - 直接覆盖写入，**不是**原子写；中途失败会留下半截文件
+
+    Modified by DeepSeek, 2026-11-20: 修正 Note（原写「静默处理所有 I/O 异常」与
+    「原子写操作」，与实现不符）。
     """
     folder = os.path.dirname(path)
     if len(folder) > 0 and not os.path.isdir(folder):

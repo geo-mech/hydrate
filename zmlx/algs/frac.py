@@ -32,8 +32,23 @@ def get_frac_width(pos, half_length, shear_modulus, poisson_ratio,
 
 def get_frac_cond(fracture_aperture, fracture_length, fracture_height,
                   fluid_viscosity):
-    """
-    计算裂缝的导流系数 (假设裂缝的横截面积是一个矩形)
+    """计算裂缝的导流系数（假设裂缝的横截面是一个矩形）。
+
+    Args:
+        fracture_aperture: 裂缝开度（m）；``<= 0`` 时直接返回 ``1e-30``。
+        fracture_length: 裂缝长度（m），必须 ``> 1e-50``。
+        fracture_height: 裂缝高度（m），即垂直于流动方向的截面宽度。
+        fluid_viscosity: 流体粘度（Pa·s），会先被限制在 ``[1e-10, 1e5]``。
+
+    Returns:
+        float: ``aperture^3 * height / (viscosity * length * 12)``，结果被限制在
+        ``[1e-30, 1e20]``。
+
+    Raises:
+        AssertionError: ``fracture_aperture >= 1e50``、``fracture_length <= 1e-50``
+            或 ``fluid_viscosity <= 1e-50``。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns/Raises（公式与两处 clamp 范围）。
     """
     if fracture_aperture <= 0.0:
         return 1.0e-30

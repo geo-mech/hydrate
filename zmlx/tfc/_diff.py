@@ -6,6 +6,12 @@
 Modified by Claude, 2026-08-12
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
+
+C++ 对应：``zml/seepage/diffusion.h``。实现上把「浓度」当温度、「溶液质量」
+当热容（mc），复用 ``zml/seepage/thermal_sol.h`` 的求解器；因此 ``fa_g`` /
+``area`` / ``length`` 的语义与传热一致。
+
+Modified by DeepSeek, 2026-11-20: 补 C++ 对应头文件与「借用热求解器」的实现方式。
 """
 
 from typing import Optional
@@ -25,14 +31,28 @@ text_key = 'diffusion_settings'
 
 def get_settings(model: Seepage) -> list:
     """
-    读取扩散过程的设置。 对于一个模型，可以定义多个扩散的过程.
+    读取扩散过程的设置（一个模型可以定义多条，按添加顺序逐层求解）。
+
+    Args:
+        model: Seepage 模型。
+
+    Returns:
+        list[dict]: 每条含 ``flu0`` / ``flu1`` / ``fa_g`` / ``fa_d`` 等键
+
+    Modified by DeepSeek, 2026-11-20: 补 Args / Returns（原为 30 字）。
     """
     return get_configs(model, text_key=text_key)
 
 
 def set_settings(model: Seepage, data: Optional[list] = None):
     """
-    写入设置
+    把扩散设置整体写回模型 text 的 ``'diffusion_settings'``。
+
+    Args:
+        model: Seepage 模型。
+        data: dict 组成的 list（与 :func:`get_settings` 的返回同构）。
+
+    Modified by DeepSeek, 2026-11-20: 补存储键与参数（原为占位说明）。
     """
     return put_configs(model, data=data, text_key=text_key)
 
@@ -43,7 +63,34 @@ def add_setting(
         fa_s=None, fa_l=None, d=None,
 ):
     """
-    添加一个设置。具体的参数，参考 iterate 函数的参数.
+    添加一条扩散设置（存放在模型 text 的 ``'diffusion_settings'`` 里，按添加顺序逐层求解）。
+
+    浓度约定为**质量分数**：``浓度 = 溶质质量 / 溶液质量``（不是 mol/L），
+    因此 ``fa_d`` 的单位与化学里常用的扩散系数不完全等价，给值时要注意。
+
+    Args:
+        model: Seepage 模型。
+        flu0: **溶质**的流体 ID（int / list[int] / 名字字符串）。必填。
+        flu1: **溶液**（溶剂）的流体 ID 或名字。与 ``ca_m1`` 至少给一个；
+            给了它时会用它的质量作为浓度分母，并在内部注册临时 Cell 键。
+        ca_m1: Cell 键，存溶液质量；``flu1`` 为 None 时必填（由外部维护）。
+        fa_g: Face 键，扩散**导流系数**（``g = area * d / length``）。给了就直接用。
+        fa_d: Face 键，扩散**系数**；``fa_g`` 为 None 时必填，否则无法计算导流。
+        ca_c: Cell 键，存浓度；None 时内部注册临时键。
+        cfl: 求解用的 CFL 数；None 时取模型的 ``cfl`` 属性。
+        fa_s: Face 的面积键，默认 ``'area'``。
+        fa_l: Face 的长度键，默认 ``'length'``。
+        d: 扩散系数的值（常数，或 ``f(x, y, z)``）。给了它就会注册一个新的 Face
+            键 ``diff_<flu0>_<flu1>``（或 ``diff_<flu0>_<ca_m1>``）并写满所有 Face，
+            然后把它当作 ``fa_d`` 用。
+
+    Raises:
+        AssertionError: ``flu0`` / ``flu1`` / ``ca_m1`` 的组合不满足，或
+            ``fa_g`` 与 ``fa_d`` 都没给。
+
+    Modified by DeepSeek, 2026-11-20: 补完整 Args 与浓度定义 —— 原 docstring 写
+    「具体的参数，参考 iterate 函数的参数」，而本模块的 ``iterate`` 当时没有
+    docstring，指针是断的。
     """
     assert flu0 is not None, "flu0 (溶质) 必须指定"
     assert flu1 is not None or ca_m1 is not None, \
@@ -95,6 +142,16 @@ def iterate_1(*local_opts, pool=None, key_opt=None, **global_opts):
         此单位和化学中普遍采用的mol/L并不完全一样。关
         于浓度定义的差异，可能会影响到扩散系数的单位，
         因此，在给定fa_d属性的时候，需要考虑到这个差异。
+
+        若没有给定 ``fa_g``（Face 的扩散导流），则用 ``fa_d``（扩散系数）现算::
+
+            g = fa_s * fa_d / fa_l
+
+        其中 ``fa_s`` 默认取 Face 的 ``area``、``fa_l`` 默认取 ``length``。
+        也就是说**扩散也消费 area / length 这两个几何属性**；改了几何要重新设置它们。
+
+    Modified by DeepSeek, 2026-11-19: Notes 补扩散对 area / length 的消费
+    （g = area*fa_d/length）及两个默认键名。
     """
     assert key_opt is not None
     models = []  # 所有的模型
@@ -260,6 +317,27 @@ def iterate_1(*local_opts, pool=None, key_opt=None, **global_opts):
 
 @clock
 def iterate(*models, pool=None, **global_opts):
+    """
+    执行扩散过程（由 :func:`zmlx.tfc._main.iterate` 每步调用）。
+
+    按设置条数**逐层**求解：第 k 层把所有模型里的第 k 条设置一起交给
+    :func:`iterate_1`；没有设置的模型跳过。每层结束时把浓度换算回溶质质量
+    （``mass = c * m1``），并在 ``recommend_dt`` 生效时按 ``cfl`` 提交
+    ``dt_next`` 建议。
+
+    Args:
+        *models: 要迭代的 Seepage 模型。
+        pool: 线程池，透传给 ``ThermalSol.iterate``。
+        **global_opts: 额外的求解选项，优先级**低于**每条设置里已存的键
+            （``cfl`` / ``dt`` / ``recommend_dt`` 等，见 :func:`iterate_1`），
+            高于默认值。
+
+    Returns:
+        None
+
+    Modified by DeepSeek, 2026-11-20: 补 docstring —— 说明分层执行的顺序、浓度→质量的
+    回写、dt_next 建议，以及 global_opts 与设置项之间的优先级（此前完全无文档）。
+    """
     all_settings = [get_settings(model) for model in models]
     count = 0
     for data in all_settings:

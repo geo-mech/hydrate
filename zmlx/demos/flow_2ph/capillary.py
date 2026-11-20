@@ -1,9 +1,5 @@
 # ** desc = '毛管压力驱动的气-水渗吸：100m×100m区域中心圆形泥岩含气、外围四种砂岩含水，五种岩性毛管压力曲线不同'
 # ** highlight = '#d73027'
-# ** has_option = True
-# ** caption = '毛管压力渗吸（五种岩性）'
-# ** icon = 'matplotlib'
-# ** tip = '填参数后计算：中心泥岩含气、外围四种砂岩含水，看毛管力驱动的气-水渗吸'
 #
 # 物理问题描述：
 #   本模型模拟二维平面区域中，在毛管压力（毛细管力）驱动下的气-水两相渗吸过程。
@@ -19,11 +15,6 @@
 #   3. 使用 capillary.add_setting 为每种岩石类型设置毛管压力曲线
 #   4. 通过 capillary.iterate 单独进行毛管平衡迭代（不包含渗流计算）
 #   5. 毛管压力数据格式：第一列为Gas饱和度，第二列为Gas压力-Water压力（即毛管压力Pc）
-#
-# 可调参数：
-#   全部参数都是 main 的命名参数，默认值只此一份（见下面的 docstring；参数界面由它
-#   自动生成）。常用的是：jx / jy（网格）、radius_mud（泥岩半径）、
-#   radius_gas（含气区半径）、gas_x（含气区中心 x）、step_max / dt（推进控制）。
 
 from zmlx import *
 
@@ -291,7 +282,7 @@ def solve(model: Seepage, jx, jy, get_idx=None, radius_mud=20.0,
         step_max: 毛管平衡迭代步数。
         dt: 每步的时间步长，s。
         show_every: 每隔多少步画一张饱和度图。
-        logger: 打印函数，传 None 则不打印（参数界面就是这么调的）。
+        logger: 打印函数，传 None 则不打印。
     """
     idx_of = get_idx if get_idx is not None else (
         lambda x, y, z: globals()['get_idx'](x, y, z))
@@ -328,79 +319,6 @@ def solve(model: Seepage, jx, jy, get_idx=None, radius_mud=20.0,
             show_s('实时饱和度', title=f'饱和度(红色为Gas), step = {step}')
 
 
-def draw_sketch(options):
-    """画出**模型设置示意图**：正方形区域 + 中心泥岩圆 + 四个砂岩象限.
-
-    只画模型长什么样，**不做任何计算**。
-
-    Args:
-        options: 参数字典（至少含 ``jx`` / ``jy`` / ``radius_mud`` /
-            ``radius_gas`` / ``gas_x``）。
-
-    Returns:
-        callable: ``on_figure(fig)``，可直接交给 ``MatplotWidget.plot_on_figure``。
-    """
-    def on_figure(fig):
-        from matplotlib.patches import Circle, Rectangle
-
-        fig.clear()
-        ax = fig.add_subplot(1, 1, 1)
-        ax.set_title('模型示意（点「开始计算」查看毛管渗吸）')
-        ax.axis('off')
-
-        lx = 100.0  # 区域固定 100 m × 100 m（x/y 方向 -50~50）
-        ax.add_patch(Rectangle((-lx / 2, -lx / 2), lx, lx, fill=False,
-                               edgecolor='gray', lw=1.5))
-        rm = float(options['radius_mud'])
-        rg = float(options['radius_gas'])
-        gx = float(options['gas_x'])
-        ax.add_patch(Circle((0, 0), rm, fill=False, edgecolor='#a03030', lw=1.5))
-        ax.text(0, 0, 'mud', ha='center', va='center', fontsize=9)
-        if rg > 0:
-            ax.add_patch(Circle((gx, 0), rg, facecolor='#e05555',
-                                edgecolor='#a03030', lw=1.0, alpha=0.35))
-        # 四个象限的分隔线
-        for xs, ys in (([0, 0], [rm, lx / 2]), ([0, 0], [-rm, -lx / 2]),
-                       ([rm, lx / 2], [0, 0]), ([-rm, -lx / 2], [0, 0])):
-            ax.plot(xs, ys, 'r--', lw=0.8)
-        for tx, ty, name in ((-30, -30, 'sand_J'), (-30, 30, 'sand_K'),
-                             (30, -30, 'sand_P'), (30, 30, 'sand_T')):
-            ax.text(tx, ty, name, ha='center', va='center', fontsize=9)
-        ax.text(0, -lx * 0.55,
-                f'{int(options["jx"])} × {int(options["jy"])} 网格；'
-                f'泥岩 r = {rm:g} m；含气区 r = {rg:g} m（中心 x = {gx:g} m）',
-                ha='center', va='top', fontsize=9, color='gray')
-        ax.set_xlim(-lx * 0.55, lx * 0.55)
-        ax.set_ylim(-lx * 0.6, lx * 0.55)
-        ax.set_aspect('equal')
-
-    return on_figure
-
-
-def hint(options):
-    """按当前参数给出网格分辨率与含气区占比.
-
-    Args:
-        options: 参数字典（至少含 ``jx`` / ``jy`` / ``radius_gas``）。
-
-    Returns:
-        str: 一行提示；参数不合法时返回空串。
-    """
-    try:
-        jx = float(options['jx'])
-        jy = float(options['jy'])
-        rg = float(options['radius_gas'])
-    except (KeyError, TypeError, ValueError):
-        return ''
-    if jx <= 0 or jy <= 0 or rg < 0:
-        return ''
-    dx, dy = 100.0 / jx, 100.0 / jy
-    text = f'单元尺寸 {dx:g} × {dy:g} m；含气区半径 {rg:g} m ≈ {rg / dx:.1f} 个单元'
-    if rg > 0:
-        text += f'；含气区占面积 {np.pi * rg ** 2 / 10000 * 100:.1f}%'
-    return text
-
-
 def main(jx=100, jy=100,
          radius_mud=20.0, radius_gas=20.0, gas_x=10.0, s_gas=1.0,
          porosity=0.2, pore_modulus=100e6, p_init=1e6, temperature=280.0,
@@ -432,27 +350,7 @@ def main(jx=100, jy=100,
         step_max: 毛管平衡迭代步数。
         dt: 每步时间步长，s。
         show_every: 每隔多少步画一张图。
-        logger: 打印函数，传 None 则不打印（参数界面就是这么调的）。
-
-    Options:
-        jx: label=x 方向网格数; group=网格; range=10~300
-        jy: label=y 方向网格数; group=网格; range=10~300
-        radius_mud: label=泥岩半径; unit=m; group=几何; range=0~50
-        radius_gas: label=含气区半径; unit=m; group=几何; range=0~50
-        gas_x: label=含气区中心 x; unit=m; group=几何; range=-50~50
-        s_gas: label=含气区气饱和度; group=初始条件; range=0~1
-        porosity: label=孔隙度; group=物性; range=0.01~0.6
-        pore_modulus: label=孔隙模量; unit=Pa; group=物性; style=log; range=1e7~1e10
-        perm: label=渗透率; unit=m²; group=物性; style=log; range=1e-18~1e-12
-        temperature: label=温度; unit=K; group=物性; range=250~400
-        p_init: label=初始压力; unit=Pa; group=物性; style=log; range=1e5~1e8
-        gas_den: label=气相密度; unit=kg/m³; group=流体; range=1~1000
-        gas_vis: label=气相粘度; unit=Pa·s; group=流体; style=log; range=1e-6~1
-        water_den: label=水相密度; unit=kg/m³; group=流体; range=500~1500
-        water_vis: label=水相粘度; unit=Pa·s; group=流体; style=log; range=1e-6~1
-        step_max: label=迭代步数; unit=步; group=时间推进; range=1~5000
-        dt: label=时间步长; unit=s; group=时间推进; style=log; range=1e2~1e8
-        show_every: label=绘图间隔; unit=步; group=时间推进; range=1~100
+        logger: 打印函数，传 None 则不打印。
 
     Raises:
         ValueError: 任一参数越界。

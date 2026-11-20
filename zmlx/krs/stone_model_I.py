@@ -8,9 +8,36 @@ from zmlx.exts import np
 def stone_model_I(swir, sorg, sorw, sgc, krwro, kroiw, krgro, nw, nsorw, ng,
                   nog):
     """
-    An oil-gas-water three-phase relative permeability model.
+    油-气-水三相相对渗透率模型（Stone Model I）。
 
-    By Maryelin.
+    先用 Corey 两相模型分别算出水-油、气-油两组曲线，再按 Stone Model I
+    （Aziz & Settari 1979 的归一化形式，残余油饱和度用 Fayers & Matthews
+    1984 的插值）合成油相相对渗透率。
+
+    Args:
+        swir: 束缚水饱和度（要求 < 1）。
+        sorg: 残余气饱和度。
+        sorw: 残余油饱和度。
+        sgc: 临界（残余）气饱和度。
+        krwro: 水相端点相对渗透率（``sw = 1 - sorw`` 处）。
+        kroiw: 油相相对渗透率的端点系数（krow、krog 共用）。
+        krgro: 气相端点相对渗透率。
+        nw: 水相 Corey 指数。
+        nsorw: 油相（水-油系统）Corey 指数。
+        ng: 气相 Corey 指数。
+        nog: 油相（气-油系统）Corey 指数。
+
+    Returns:
+        tuple: 6 个长度为 20 的数组 ``(sw, krw, sg, krg, so, kro)`` ——
+        水相饱和度/相对渗透率、气相饱和度/相对渗透率、油相饱和度/相对渗透率。
+        水、气两组各自在自己的饱和度区间上采样，油相为两者的合成结果。
+
+    Notes:
+        原作者：Maryelin。
+        返回值是 20 个采样点、不做插值；需要连续曲线时请自行插值。
+        代码中 ``so = 1 - sg``（并非严格的三相归一化），沿用原实现。
+
+    Modified by DeepSeek, 2026-11-20: 补 Args/Returns 文档（原 docstring 只有一句说明）。
     """
 
     assert swir < 1

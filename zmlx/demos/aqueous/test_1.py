@@ -1,18 +1,10 @@
 # ** desc = '重力驱动CO2对流：垂直二维剖面(宽2m、高4m)底部纯水区与顶部高CO2浓度区，密度差在重力下驱动对流，实时绘制密度/浓度场'
 # ** highlight = '#1a9641'
-# ** has_option = True
-# ** caption = '重力驱动的CO2对流'
-# ** icon = 'matplotlib'
-# ** tip = '填参数后计算：底部纯水、顶部高 CO2，密度差在重力下驱动对流'
 #
 # 本案例模拟重力驱动下的CO2对流现象。在垂直二维剖面中，上下两侧分别设置低密度和高密度
 # 区（通过CO2浓度差异实现密度差），在重力作用下形成对流。模型采用热-流-化学（TFC）耦合
 # 框架，仅启用流体流动模块（通过标签禁用热传导更新）。主要演示tfc模块的求解器功能，
 # 以及利用matplotlib进行实时可视化，包括密度场、流体组分和CO2浓度分布图的绘制。
-#
-# 可调参数：
-# 全部参数都是 main 的命名参数，默认值只此一份。常用的是：jx / jz（网格）、
-# co2 三个区的浓度、radius（圆形区半径）、perm（渗透率）、time_days（模拟时长）。
 
 from zmlx import *
 
@@ -135,70 +127,6 @@ def show(model: Seepage, caption=None,
     plot_on_figure(f, caption=caption, clear=True, tight_layout=True)
 
 
-def draw_sketch(options):
-    """画出**模型设置示意图**：垂直剖面 + 底部纯水区 + 顶部高 CO2 区.
-
-    Args:
-        options: 参数字典（至少含 ``radius`` / ``bottom_z`` / ``top_z`` /
-            ``co2_bottom`` / ``co2_top`` / ``co2_bg``）。
-
-    Returns:
-        callable: ``on_figure(fig)``。
-    """
-    def on_figure(fig):
-        from matplotlib.patches import Circle, Rectangle
-
-        fig.clear()
-        ax = fig.add_subplot(1, 1, 1)
-        ax.set_title('模型示意（点「开始计算」查看对流）')
-        ax.axis('off')
-        ax.add_patch(Rectangle((-1, -2), 2, 4, fill=False,
-                               edgecolor='gray', lw=1.5))
-        r = float(options['radius'])
-        for z, c, name, color in ((float(options['bottom_z']), options['co2_bottom'],
-                                   '纯水', '#4575b4'),
-                                  (float(options['top_z']), options['co2_top'],
-                                   '高 CO2', '#e05555')):
-            ax.add_patch(Circle((0, z), r, facecolor=color, edgecolor='none',
-                                alpha=0.65))
-            ax.text(0, z, f'{name}\nco2 = {float(c):g}', ha='center',
-                    va='center', fontsize=8, color='white')
-        ax.text(0.95, 0, f'背景 co2 = {float(options["co2_bg"]):g}',
-                ha='right', va='center', fontsize=9, color='#555555')
-        ax.annotate('', xy=(-0.55, 1.4), xytext=(-0.55, -1.4),
-                    arrowprops={'arrowstyle': '->', 'color': '#888888'})
-        ax.text(-0.62, 0, '密度差驱动对流', rotation=90, ha='right',
-                va='center', fontsize=8, color='gray')
-        ax.text(0, -2.15, f'{int(options["jx"])} × {int(options["jz"])} 网格',
-                ha='center', va='top', fontsize=9, color='gray')
-        ax.set_xlim(-1.15, 1.15)
-        ax.set_ylim(-2.3, 2.1)
-        ax.set_aspect('equal')
-
-    return on_figure
-
-
-def hint(options):
-    """给出三个区的 CO2 浓度对比（纯提示，不参与计算）.
-
-    Args:
-        options: 参数字典（至少含 ``co2_bottom`` / ``co2_top`` / ``co2_bg`` /
-            ``radius``）。
-
-    Returns:
-        str: 一行提示；参数不合法时返回空串。
-    """
-    try:
-        cb = float(options['co2_bottom'])
-        ct = float(options['co2_top'])
-        cg = float(options['co2_bg'])
-        r = float(options['radius'])
-    except (KeyError, TypeError, ValueError):
-        return ''
-    return (f'底部 co2 = {cb:g}，顶部 co2 = {ct:g}，背景 = {cg:g}；'
-            f'圆形区半径 {r:g} m（占剖面高度 {r:.2g}/4 m）')
-
-
 def main(jx=50, jz=100,
          radius=0.3, bottom_z=-1.5, top_z=1.5,
          co2_bottom=0.0, co2_top=0.1, co2_bg=0.05,
@@ -222,23 +150,7 @@ def main(jx=50, jz=100,
         cfl: CFL 数。
         time_days: 模拟时长，天。
         gravity_z: 重力加速度的 z 分量，m/s²。
-        logger: 打印函数，传 None 则不打印（参数界面就是这么调的）。
-
-    Options:
-        jx: label=x 方向网格数; group=网格; range=5~300
-        jz: label=z 方向网格数; group=网格; range=5~300
-        radius: label=圆形区半径; unit=m; group=初始条件; range=0.05~1.5
-        bottom_z: label=底部区中心 z; unit=m; group=初始条件; range=-2~0
-        top_z: label=顶部区中心 z; unit=m; group=初始条件; range=0~2
-        co2_bottom: label=底部 CO2 浓度; group=初始条件; range=0~1
-        co2_top: label=顶部 CO2 浓度; group=初始条件; range=0~1
-        co2_bg: label=背景 CO2 浓度; group=初始条件; range=0~1
-        porosity: label=孔隙度; group=物性; range=0.01~0.6
-        p_init: label=初始压力; unit=Pa; group=物性; style=log; range=1e5~1e8
-        perm: label=渗透率; unit=m²; group=物性; style=log; range=1e-18~1e-10
-        cfl: label=CFL 数; group=时间推进; range=0.01~2
-        time_days: label=模拟时长; unit=天; group=时间推进; range=0.1~100000
-        gravity_z: label=重力加速度 (z); unit=m/s²; group=初始条件; range=-100~100
+        logger: 打印函数，传 None 则不打印。
 
     Raises:
         ValueError: 任一参数越界。

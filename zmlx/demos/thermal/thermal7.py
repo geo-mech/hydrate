@@ -1,9 +1,5 @@
 # ** desc = '各向异性导热系数热传导：Tensor3定义xx=3、yy=0.1、zz=1 W/m·K，中心500K热源井模拟10年温度扩散，展示各向异性传播差异'
 # ** highlight = '#fc4e2a'
-# ** has_option = True
-# ** caption = '各向异性导热系数'
-# ** icon = 'matplotlib'
-# ** tip = '填参数后计算：x/y 方向导热系数不同，热源温度场沿不同方向传播快慢不同'
 #
 # 二维各向异性导热系数下的热传导模拟。
 #
@@ -18,10 +14,6 @@
 # 关键技术：
 #     - 使用 Tensor3 对象定义各向异性导热系数
 #     - 展示了各向异性介质中热流沿不同方向传播速度的差异
-#
-# 可调参数：
-# 全部参数都是 main 的命名参数，默认值只此一份。常用的是：jx / jy（网格）、
-# cond_x / cond_y / cond_z（各向异性导热系数）、well_t（井温）、time_years。
 
 from zmlx import *
 
@@ -88,75 +80,6 @@ def show(model: Seepage, jx, jy, caption=None, t_ref=300.0):
          caption=caption, aspect='equal')
 
 
-def draw_sketch(options):
-    """画出**模型设置示意图**：正方形区域 + 中心热源 + 各方向导热系数.
-
-    Args:
-        options: 参数字典（至少含 ``cond_x`` / ``cond_y`` / ``cond_z`` / ``well_t``）。
-
-    Returns:
-        callable: ``on_figure(fig)``。
-    """
-    def on_figure(fig):
-        from matplotlib.patches import Rectangle
-
-        fig.clear()
-        ax = fig.add_subplot(1, 1, 1)
-        ax.set_title('模型示意（点「开始计算」查看各向异性扩散）')
-        ax.axis('off')
-        ax.add_patch(Rectangle((-50, -50), 100, 100, facecolor='#f2f2f2',
-                               edgecolor='gray', lw=1.2))
-        ax.plot([0], [0], marker='o', markersize=9, color='#e05555')
-        ax.text(0, 0, f' {float(options["well_t"]):g} K', ha='left', va='center',
-                fontsize=9, color='#e05555')
-        # 方向箭头长度按导热系数示意（开方缩放）
-        for (dx, dy), key, name in (((1, 0), 'cond_x', 'x'),
-                                    ((0, 1), 'cond_y', 'y'),
-                                    ((0, 0), 'cond_z', 'z')):
-            k = float(options[key])
-            length = 18.0 * (abs(k) ** 0.5) / 3 ** 0.5
-            if dx or dy:
-                ax.annotate('', xy=(dx * length, dy * length),
-                            xytext=(0, 0),
-                            arrowprops={'arrowstyle': '->', 'color': '#4575b4',
-                                        'lw': 1.6})
-                ax.text(dx * (length + 3), dy * (length + 3),
-                        f'{name}: {k:g}', ha='left', va='bottom', fontsize=8,
-                        color='#4575b4')
-            else:
-                ax.text(-45, -45, f'z: {k:g}（厚度方向）', ha='left',
-                        va='bottom', fontsize=8, color='#4575b4')
-        ax.text(0, -57, f'{int(options["jx"])} × {int(options["jy"])} 网格；'
-                        f'{float(options["time_years"]):g} 年',
-                ha='center', va='top', fontsize=9, color='gray')
-        ax.set_xlim(-58, 58)
-        ax.set_ylim(-68, 58)
-        ax.set_aspect('equal')
-
-    return on_figure
-
-
-def hint(options):
-    """给出各向异性比（纯提示，不参与计算）.
-
-    Args:
-        options: 参数字典（至少含 ``cond_x`` / ``cond_y`` / ``cond_z``）。
-
-    Returns:
-        str: 一行提示；参数不合法时返回空串。
-    """
-    try:
-        kx = float(options['cond_x'])
-        ky = float(options['cond_y'])
-        kz = float(options['cond_z'])
-    except (KeyError, TypeError, ValueError):
-        return ''
-    if kx <= 0 or ky <= 0 or kz <= 0:
-        return ''
-    return (f'导热系数 {kx:g} / {ky:g} / {kz:g} W/(m·K)；'
-            f'Kx/Ky = {kx / ky:.1f}（x 方向传播最快）')
-
-
 def main(jx=50, jy=50,
          t_init=400.0, denc=1.0e6,
          cond_x=3.0, cond_y=0.1, cond_z=1.0,
@@ -175,20 +98,7 @@ def main(jx=50, jy=50,
         well_mc: 井点的体积热容，J/(m³·K)。
         time_years: 模拟时长，年。
         dt_max: 最大时间步长，s。
-        logger: 打印函数，传 None 则不打印（参数界面就是这么调的）。
-
-    Options:
-        jx: label=x 方向网格数; group=网格; range=5~300
-        jy: label=y 方向网格数; group=网格; range=5~300
-        t_init: label=初始温度; unit=K; group=温度; range=250~800
-        well_t: label=井温; unit=K; group=温度; range=250~1000
-        well_mc: label=井点热容; unit=J/(m³·K); group=温度; style=log; range=1e6~1e14
-        denc: label=体积热容; unit=J/(m³·K); group=物性; style=log; range=1e5~1e8
-        cond_x: label=x 方向导热; unit=W/(m·K); group=各向异性; style=log; range=1e-3~100
-        cond_y: label=y 方向导热; unit=W/(m·K); group=各向异性; style=log; range=1e-3~100
-        cond_z: label=z 方向导热; unit=W/(m·K); group=各向异性; style=log; range=1e-3~100
-        time_years: label=模拟时长; unit=年; group=时间推进; range=0.01~1000
-        dt_max: label=最大步长; unit=s; group=时间推进; style=log; range=1e3~1e9
+        logger: 打印函数，传 None 则不打印。
 
     Raises:
         ValueError: 任一参数越界。

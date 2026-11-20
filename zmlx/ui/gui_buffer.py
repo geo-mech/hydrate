@@ -42,9 +42,11 @@ gui.execute() 启动主程序时才会生效。在非 GUI 模式下，这些调�
 （只响一声）。调之前必须判 ``gui.is_running()`` —— 完整规则、死锁警告与排查表见
 [`AGENTS.md`](AGENTS.md) §6。
 
-⚠️ **``Console`` 仍是长任务唯一槽位。** 上表第 3 行说的「跑长任务」= 要能被暂停/停止的
-仿真、批量计算。**多个短/中任务并发**是另一件事，用
-``zmlx.ui.utils.thread_runner``（§6.8），别反复调 ``gui.start``（第二个必被丢），
+⚠️ **``Console`` 仍是长任务唯一槽位，而且全进程只有一个实例（单例）**：它是
+``MainWindow.console``，由主窗口构造时创建、寿命等于主窗口，**不要**再 ``Console(...)``
+新建第二个（暂停 / 停止 / 运行历史 / 输出都只有一份）。上表第 3 行说的「跑长任务」=
+要能被暂停/停止的仿真、批量计算这类**非常耗时**的工作。**多个短/中任务并发**是另一件事，
+用 ``zmlx.ui.utils.thread_runner``（§6.8），别反复调 ``gui.start``（第二个必被丢），
 也别自己写 ``QThread`` 子类。判据：需要暂停/继续/停止 ⇒ ``gui.start``；
 并行做完再回写界面 ⇒ ``thread_runner``。
 
@@ -77,15 +79,16 @@ Modified by DeepSeek, 2026-10-23: ``mark_direct`` 补 docstring —— 它去掉
     默认不要用（判据与踩坑见 ``ui/AGENTS.md`` §6.2）
 Modified by DeepSeek, 2026-11-02: 补「调用已注册的函数：只写 ``gui.xxx(...)``」一节 ——
     ``gui.get().xxx()`` 绕过派发层，跨线程没有线程保证（判据见 ``ui/AGENTS.md`` §6.2）
+Modified by DeepSeek, 2026-11-17: 文档补「``Console`` 是全进程唯一实例（单例）」，与「单槽位」
+    区分开（用户确认）；行为未改。
 """
 
-from zmlx.system import warn
 import datetime
 import os
 import sys
-from typing import Optional, Tuple, List, Union
+from typing import List, Optional, Tuple, Union
 
-from zmlx.system import app_data, is_headless, make_parent
+from zmlx.system import app_data, is_headless, make_parent, warn
 
 
 class GuiBuffer:
