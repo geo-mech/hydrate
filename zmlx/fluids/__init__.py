@@ -27,9 +27,9 @@ Modified by DeepSeek, 2026-10-16: 包名由 ``zmlx.fluid`` 改为 ``zmlx.fluids`
 - ``ch4_hydrate_th.create``：按 Tough+Hydrate 公式算密度的甲烷水合物
   （⚠ 代码自己 ``warn`` 说密度数值可疑，不要用于正式计算）。
 - ``co2_hydrate.create``：CO₂ 水合物（固相），默认密度 1112 kg/m³。
-- ``co2.create``（子包 ``co2/``）：CO₂ 的**气相侧**数据表，读取同目录
-  ``den.txt``/``vis.txt``（1~30 MPa、250~300 K）；液态/密相 CO₂ 别用它，
-  用 ``cp.co2_density`` 或 ``nist.co2``（对比见该子包 docstring）。
+- ``co2.create``（子包 ``co2/``）：CO₂ 的**全相态**数据表（气相、液相、超临界的
+  稳定相，NIST / Span-Wagner），读取同目录 ``den.txt``/``vis.txt``
+  （0.1~60 MPa、250~380 K；生成脚本 ``co2/create_data.py``）。
 - ``c11h24.create``（子包 ``c11h24/``）：十一烷（液态），读取同目录数据表。
 - ``ch4_lyx.create``（子包 ``ch4_lyx/``）：甲烷（LYX 数据表，250~600 K）。
 - ``oil.create``：重油，粘度随温度急剧下降（低温时几乎不流动）。
@@ -83,6 +83,9 @@ Modified by DeepSeek, 2026-11-20: 补一条使用陷阱 —— ``flu.den`` / ``f
 
 Modified by DeepSeek, 2026-11-20: **修正错误** —— ``co2.create`` 原写成通用 CO₂，
 实测是**气相侧**表（密相区比参考 EOS 低 0.2~0.7 倍），补上语气与替代模块。
+
+Modified by Claude, 2026-11-20: ``co2.create`` 的数据表已换成全相态 NIST 数据
+（0.1~60 MPa、250~380 K），相应改写该条说明。
 """
 
 from zmlx.exts import SelfPath
