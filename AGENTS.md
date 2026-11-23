@@ -71,10 +71,8 @@ committed as usual but are **outside** version-number / CHANGELOG tracking.
 This package is published as **IGG-Hydrate** (<https://gitee.com/geomech/hydrate>), so treat
 everything here as **publicly shipped code**:
 
-- **API stability**: `zmlx/__init__.py` defines the public API. Changes must be *additive*
-  (new params with defaults, new functions). Never remove, rename, or change the meaning of an
-  existing signature. Renames need a forwarding shim that emits `DeprecationWarning` and states a
-  definite removal date (convention: one year), see the "包名" section below.
+- **API stability**: `zmlx/__init__.py` defines the public API. 两条线都要守 —— **接口**只可新增、
+  **结果**不可变（容差内）。完整规则见 [CONTRIBUTING.md](CONTRIBUTING.md) 的「兼容性」一节。
 - **Keep this file public-facing**: durable engineering guidance only — no personal notes,
   scratch reasoning, or pointers to files that do not ship in this directory.
 
@@ -144,7 +142,13 @@ Produce figures via a callback + `zmlx.ui.plot(on_figure, caption="...")` (the c
 
 **zmlx is a foundational library** — `zmlx/__init__.py` defines the public API.
 
-- **Additive only**: new params (with defaults), new functions. Never remove/rename/change signatures.
+两条兼容线（接口 + 结果）、A/B/C 三分类、容差与弃用流程，**唯一全文**在
+[CONTRIBUTING.md](CONTRIBUTING.md) 的「兼容性」一节 —— 本节不复制，避免两处规则漂移。
+
+⚠️ **别把「测试通过」当成「结果没变」**：`zmlx/demos/test_all_demos.py` 只判断能否跑完
+（退出码 + 超时），**不比对任何数值**。B 类改动要自己导出关键标量（终止时间、步数、累计
+产气 / 产水量、平均压力等）跟旧版比，再下结论。
+
 - **Small changes**: 1–2 files at a time, then test.
 
 ## Anti-patterns

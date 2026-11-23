@@ -234,7 +234,7 @@ mix = create_mixture('mix', ch4=create_ch4(), co2=create_co2())
 | `create_h2o_ice()` | 冰 | 固相 | 917 | 1e30 | 固定值 |
 | `create_ch4()` | 甲烷 | 气相 | 理想气体+压缩性修正 | 经验公式 | 经验公式 |
 | `create_ch4_hydrate()` | 甲烷水合物 | 固相 | 919.7 | 1e30 | 固定值 |
-| `create_co2()` | 二氧化碳 | 气/液/超临界（稳定相） | NIST 插值表（0.1~60 MPa、250~380 K） | NIST 插值表 | NIST（Span-Wagner） |
+| `create_co2()` | 二氧化碳 | 气相 | NIST 插值表 | NIST 插值表 | NIST |
 | `create_co2_hydrate()` | CO₂水合物 | 固相 | 1112（可配置） | 1e30 | 固定值 |
 
 ### 重油与有机物
@@ -334,7 +334,7 @@ Reaktoro 独有：气-液平衡分配下的水溶液密度计算，6 种气体�
 | `ch4.py` | 甲烷气体（经验公式） |
 | `ch4_hydrate.py` | 甲烷水合物（固定属性） |
 | `ch4_hydrate_th.py` | 甲烷水合物（Tough+Hydrate 公式，未验证） |
-| `co2/` | CO₂ 全相态（NIST 插值表，`create_data.py` 生成） |
+| `co2/` | CO₂ 气体（NIST 插值表） |
 | `co2_hydrate.py` | CO₂ 水合物（可配置密度） |
 | `co2_liq.py` | 液态 CO₂（委托给 nist.co2） |
 | `oil.py` | 重油（经验公式） |

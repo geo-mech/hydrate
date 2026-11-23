@@ -41,17 +41,16 @@
 5. 基于指针(依托比如numpy等)，处理各个功能模块之间的数据交换，从而实现以上过程的高效耦合。
 
 其次，[IGG-Hydrate](https://gitee.com/geomech/hydrate)也是一个面向不同应用场景的计算软件：
-在水合物、页岩油、碳封存等领域，多个不同的场景，都有案例可以直接运行，学习成本不高。更多的应用场景在开发中，也欢迎(
-并感谢)[联系作者](https://gitee.com/geomech/hydrate/issues/ID5HZX)
+在水合物、页岩油、碳封存等领域，多个不同的场景，都有案例可以直接运行，学习成本不高。
+更多的应用场景在开发中，也欢迎（并感谢）[联系作者](https://gitee.com/geomech/hydrate/issues/ID5HZX)
 或者[新建Issue](https://gitee.com/geomech/hydrate/issues/new)来提出软件应用场景需求。
 
 ### 反馈
 
-技术问题(bug反馈/建模咨询等)请[新建Issue](https://gitee.com/geomech/hydrate/issues/new)<sup>①</sup>
-，其他问题请[联系作者](https://gitee.com/geomech/hydrate/issues/ID5HZX).
+技术问题（bug 反馈 / 建模咨询等）请[新建 Issue](https://gitee.com/geomech/hydrate/issues/new)，
+其他问题请[联系作者](https://gitee.com/geomech/hydrate/issues/ID5HZX)。
 
-> 注：<sup>①</sup> 在[新建Issue](https://gitee.com/geomech/hydrate/issues/new)
-> 之前，建议浏览[已有的Issues](https://gitee.com/geomech/hydrate/issues).
+> 注：新建 Issue 之前，建议先浏览[已有的 Issues](https://gitee.com/geomech/hydrate/issues)。
 
 ### 安装
 
@@ -62,7 +61,9 @@
 3. 安装[git](https://git-scm.com/)并确保`git`命令可用;
 4. 使用[git](https://git-scm.com/)来拉取代码 (首次安装：`git clone https://gitee.com/geomech/hydrate.git`; 后续更新:
    `git pull`);
-5. 将`hydrate`文件夹添加到Python搜索路径<sup>④</sup>;
+5. 让 Python 能找到 `zmlx`：在 `hydrate` 目录下执行 `pip install .`（包名是 `IggHydrate`，
+   **导入名仍是 `zmlx`**；开发时用 `pip install -e .`），或把 `hydrate` 文件夹添加到 Python
+   搜索路径<sup>④</sup>；
 6. 运行`python -m zmlx ui`打开界面;
 7. 参考[`zmlx/demos`](https://gitee.com/geomech/hydrate/tree/master/zmlx/demos)建模<sup>⑤</sup>.
 
@@ -90,12 +91,14 @@ import zmlx                # 顶层 API：建模、流体、求解、绘图等�
 常用入口集中在 `zmlx` 顶层命名空间，例如：
 
 ```python
-from zmlx import seepage, create_ch4, create_h2o   # 模型与流体定义
-from zmlx.tfc import solve                          # 多场耦合求解
+from zmlx import Seepage, create_ch4, create_h2o    # 模型与流体定义
+from zmlx import tfc                                # 多场耦合：tfc.iterate / tfc.solve
 from zmlx import plot_xy, show_xy                   # 绘图
 ```
 
-完整的建模流程可参考 [`zmlx/demos`](https://gitee.com/geomech/hydrate/tree/master/zmlx/demos)。
+完整可运行的建模流程见 [`zmlx/demos`](https://gitee.com/geomech/hydrate/tree/master/zmlx/demos)：
+`flow_1ph/` 从最简单的单相流起步，`hydrate/` 是场景级的完整例子（`tfc.create()` 建模型、
+`tfc.solve()` 推进，含传热、反应、水合物等）。
 
 ### 学习/快速入门
 
@@ -115,9 +118,19 @@ python zmlx/demos/flow_2ph/wat_disp_oil.py              # GUI 模式
 python zmlx/demos/flow_2ph/wat_disp_oil.py --no-gui     # 命令行模式
 ```
 
+### 兼容性承诺
+
+- **接口**：只新增（新函数、带默认值的新参数），不删除、不改名、不改已有签名的含义。
+- **结果**：同样的输入，算出来的数不变。唯一例外是**明确的错误** —— 这类修复会在
+  [CHANGELOG](zmlx/data/CHANGELOG.md) 里标 `[行为变更]`，并说明影响面。
+- 需要更准的物理模型或更快的算法时，我们**新增函数**并保留旧函数（标记弃用，一年后移除），
+  不会原地改掉它。完整规则见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
 ### 协作/开发
 
-欢迎并感谢您成为[IGG-Hydrate](https://gitee.com/geomech/hydrate)的开发者：
+欢迎并感谢您成为[IGG-Hydrate](https://gitee.com/geomech/hydrate)的开发者。
+完整的协作约定（改动边界、兼容性要求、提交与 PR、评审标准）见 [CONTRIBUTING.md](CONTRIBUTING.md)；
+下面 5 条是最常用的速查：
 
 1. 请只修改自己创建的文件(以避免冲突);
 2. 请只推送代码，*不要推送比较大的数据* (Gitee仓库有500Mb的总量限制);
@@ -130,7 +143,8 @@ python zmlx/demos/flow_2ph/wat_disp_oil.py --no-gui     # 命令行模式
 > 注：<sup>①</sup> 在[Gitee帮助中心](https://gitee.com/help#article-header0)
 > 有不少git的入门资料；新手建议安装[TortoiseGit](https://tortoisegit.org/)，它会在文件管理器添加右键菜单，可以满足大部分操作;
 > 另外，如果是Pycharm用户，可以参考 https://gitee.com/geomech/hydrate/issues/IJT65R;
-<sup>②</sup>[Fork + Pull 模式](https://help.gitee.com/base/pullrequest/Fork+Pull)是Gitee建议的方式. 如果不想使用Fork + Pull 模式，也可以点击[申请加入仓库](https://gitee.com/geomech/hydrate)成为开发者. 
+> <sup>②</sup>[Fork + Pull 模式](https://help.gitee.com/base/pullrequest/Fork+Pull)是Gitee建议的方式. 如果不想使用Fork + Pull 模式，也可以点击[申请加入仓库
+> ](https://gitee.com/geomech/hydrate)成为开发者. 
 
 ### 镜像
 
@@ -142,7 +156,7 @@ python zmlx/demos/flow_2ph/wat_disp_oil.py --no-gui     # 命令行模式
 
 ### 登录与使用
 
-本软件可免费用于学术研究，发表文章时请声明使用了本软件。商业使用须联系作者获得许可。
+使用前须先完成一次登录。授权与引用条款见下文「许可证与引用」一节。
 
 #### 需要登录：把「本机」关联到你的邮箱
 
@@ -178,13 +192,17 @@ python zmlx/demos/flow_2ph/wat_disp_oil.py --no-gui     # 命令行模式
 二、联网查询（无法关闭）。本软件采用邮箱登录（见上文「登录与使用」），登录状态校验
 需要访问服务器。这是软件正常运行所必需的，关掉将无法使用。
 
+### 许可证与引用
+
+本软件可免费用于学术研究，发表文章时请声明使用了本软件；商业使用须联系作者获得许可。
+完整条款见 [LICENSE](LICENSE)。
+
+引用时建议注明软件名称与版本号（`python -c "import zmlx; print(zmlx.__version__)"`）；
+建模方法本身的引用，见上文「简介」中列出的对应论文。
+
 ### 关于软件名
 
 之所以采用[IGG-Hydrate](https://gitee.com/geomech/hydrate)
 ，其中IGG是作者单位([中国科学院地质与地球物理研究所](http://www.igg.cas.cn/))的简称;
 此软件模块，是作者在地球所重点部署项目“水合物开发的基础理论与技术”(IGGCAS-201903)
 水合物试采系统温压场演化与流动保障机制”(U2244223)的支持下完成的初步版本。
-
-### 更新
-
-自2026年下半年起，IGG-Hydrate会按照**两个月一次**的频率进行更新。在此期间，除非有明确bug，否则代码将保持不变。
