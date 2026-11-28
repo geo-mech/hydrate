@@ -9,28 +9,38 @@
 # 仍使用批量接口（与IP_v2.py相同）。求解过程依旧复用IP.py中的solve函数，
 # 以验证批量创建API的正确性和兼容性。
 
-from zmlx import *
+from zmlx import InvasionPercolation, const_f64_ptr, create_cube, gui, ip, np
 
 
-def create(jx=100, jy=300):
-    """
-    创建侵入逾渗（IP）模型，使用批量接口创建节点和喉道。
+def create(jx=100, jy=300, seed=1000000, logger=print):
+    """创建侵入逾渗（IP）模型，使用批量接口创建节点和喉道。
 
-    与IP.py和IP_v2.py的最主要区别：
-    - 节点创建：使用ip.set_nodes批量接口，一次性传入所有节点的坐标、相位和半径
-    - 喉道创建：使用ip.set_bonds批量接口，一次性传入所有连接信息和喉道半径
-    - 注入点和出口使用批量接口设置（同IP_v2.py）
+    与 IP.py 和 IP_v2.py 的最主要区别：
+
+    - 节点创建：使用 ``ip.set_nodes`` 批量接口，一次性传入所有节点的坐标、相位和半径；
+    - 喉道创建：使用 ``ip.set_bonds`` 批量接口，一次性传入所有连接信息和喉道半径；
+    - 注入点和出口使用批量接口设置（同 IP_v2.py）。
 
     批量创建方式在大规模模型中能大幅提高创建效率，避免逐个添加的开销。
 
-    参数:
-        jx: x方向网格数量（默认100）
-        jy: y方向网格数量（默认300）
+    Args:
+        jx: x 方向网格数。
+        jy: y 方向网格数。
+        seed: 随机种子（节点 / 喉道半径由它决定，固定后可复现）。
+        logger: 打印函数，传 None 则不打印。
 
-    返回:
-        InvasionPercolation: 创建好的IP模型对象
+    Returns:
+        InvasionPercolation: 创建好的 IP 模型对象。
+
+    Raises:
+        ValueError: 网格数小于 2。
+
+    Modified by DeepSeek, 2026-11-26: 把随机种子（原为写死的 1000000）提到签名里，
+        默认值与改前一致；打印改走 ``logger``；补 ``Args`` / ``Returns`` / ``Raises``。
     """
     assert np is not None
+    if jx < 2 or jy < 2:
+        raise ValueError(f'网格数必须 >= 2，实际 jx={jx}, jy={jy}')
     import random
     # 创建100x300的二维网格
     mesh = create_cube(
@@ -43,7 +53,7 @@ def create(jx=100, jy=300):
     links = np.asarray([f.link for f in mesh.faces])    # 连接关系数组（每行两个节点索引）
 
     model = InvasionPercolation()
-    random.seed(1000000)  # 固定随机种子
+    random.seed(seed)  # 固定随机种子
 
     # 使用批量接口一次性创建所有节点
     ip.set_nodes(
@@ -52,14 +62,16 @@ def create(jx=100, jy=300):
         phase=0,  # 所有节点初始相位为0
         radi=[random.uniform(1.0, 2.0) for _ in range(mesh.cell_number)])  # 随机半径
     node_n = model.node_n
-    print(f'Load nodes. Count = {node_n}')
+    if logger is not None:
+        logger(f'Load nodes. Count = {node_n}')
 
     # 使用批量接口一次性创建所有喉道
     ip.set_bonds(
         model, mesh.face_number, node0=links[:, 0], node1=links[:, 1],
         radi=[random.uniform(0.5, 1.0) for _ in range(mesh.face_number)])  # 随机喉道半径
     bond_n = model.bond_n
-    print(f'Load bonds. Count = {bond_n}')
+    if logger is not None:
+        logger(f'Load bonds. Count = {bond_n}')
 
     # 设置重力和流体密度
     model.gravity = (0, -0.001, 0)
@@ -84,24 +96,46 @@ def create(jx=100, jy=300):
     return model
 
 
-def execute(gui_mode=True, close_after_done=False):
-    """
-    程序入口：执行侵入逾渗模拟（使用批量创建接口测试）。
+def main(jx=100, jy=300, step_max=4000, show_every=50, tilt=0.3,
+         seed=1000000, logger=print):
+    """主函数：用批量创建接口建模型，加构造倾斜后复用 IP.py 的 solve 求解。
 
-    创建模型（全部使用批量API），然后复用IP.py中的solve函数进行求解。
-    通过复用求解函数，确保批量创建的模型与逐个创建的模型行为一致。
+    Args:
+        jx: x 方向网格数。
+        jy: y 方向网格数。
+        step_max: 总迭代步数。
+        show_every: 每隔多少步刷新图形 / 打印状态。
+        tilt: 构造倾斜系数（x 坐标加上 tilt × y 坐标，模拟地层倾角）。
+        seed: 随机种子（节点 / 喉道半径由此决定）。
+        logger: 打印函数，传 None 则不打印。
 
-    参数:
-        gui_mode: 是否启用GUI显示（默认为True）
-        close_after_done: 计算完成后是否自动关闭窗口（默认为False）
+    Raises:
+        ValueError: 任一参数越界。
+
+    Created by DeepSeek, 2026-11-26（由原 ``execute`` 改名并参数化）:
+        入口改为可直接无参调用的 ``main``，网格 / 步数 / 输出间隔 / 倾斜系数 /
+        随机种子提到签名里，默认值与改前逐项一致。
     """
+    # ── 参数校验（不靠 assert：-O 会把它去掉）──────────────────────
+    if int(jx) < 2 or int(jy) < 2:
+        raise ValueError(f'网格数必须 >= 2，实际 jx={jx}, jy={jy}')
+    if int(step_max) < 1:
+        raise ValueError(f'总步数必须 >= 1，实际 {step_max}')
+    if int(show_every) < 1:
+        raise ValueError(f'输出间隔必须 >= 1，实际 {show_every}')
+    if tilt < 0:
+        raise ValueError(f'倾斜系数不能为负，实际 {tilt}')
+
     from zmlx.demos.others.IP import solve  # 复用IP.py中的求解函数
-    jx, jy = 100, 300
-    model = create(jx, jy)
-    ip.set_x(model, ip.get_x(model) + ip.get_y(model) * 0.3)  # 构造倾斜
-    gui.execute(lambda: solve(model, jx, jy), close_after_done=close_after_done,
-                disable_gui=not gui_mode)
+
+    jx, jy = int(jx), int(jy)
+    model = create(jx, jy, seed=seed, logger=logger)
+    ip.set_x(model, ip.get_x(model) + ip.get_y(model) * tilt)  # 构造倾斜
+    if logger is not None:
+        logger(f'{jx} × {jy} 网格（{jx * jy} 个节点），倾斜系数 {tilt:g}，'
+               f'迭代 {int(step_max)} 步。')
+    solve(model, jx, jy, step_max=step_max, show_every=show_every, logger=logger)
 
 
 if __name__ == '__main__':
-    execute()
+    gui.execute(main, close_after_done=False)

@@ -5,7 +5,7 @@ Modified by Claude, 2026-08-12
 
 import sys
 
-from zmlx.ui.pyqt import QtWidgets, QtCore
+from zmlx.ui.pyqt import QtCore, QtWidgets
 
 
 class AttrView(QtWidgets.QTableWidget):

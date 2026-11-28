@@ -11,12 +11,12 @@ Modified by Claude, 2026-08-12
 
 Modified by DeepSeek, 2026-11-20: 补模块文档 —— 作用、在 iterate 里的位置/调用时机、关键约定。
 
-C++ 对应：``zml/seepage/injector.h`` —— ``apply_injectors`` 按注入器的
+实现说明：内核 —— ``apply_injectors`` 按注入器的
 ``fluid`` / ``value`` / ``ca_mc`` / ``ca_t`` 等字段改 Cell 的质量或能量。
 
-Modified by DeepSeek, 2026-11-20: 补 C++ 对应头文件。
+Modified by DeepSeek, 2026-11-20: 补内核头文件出处。
 """
-from zmlx.exts import clock, ThreadPool
+from zmlx.exts import ThreadPool, clock
 from zmlx.tfc._base import Seepage, get_dt, get_time
 
 

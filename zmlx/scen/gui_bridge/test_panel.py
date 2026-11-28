@@ -26,11 +26,11 @@ import os
 import tempfile
 import time
 
+from zmlx.scen.gui_bridge import client as client_mod
+from zmlx.scen.gui_bridge import discovery
+from zmlx.scen.gui_bridge import server as server_mod
 from zmlx.ui.pyqt import QtCore, QtWidgets
 from zmlx.ui.utils.thread_runner import run
-
-from zmlx.scen.gui_bridge import client as client_mod
-from zmlx.scen.gui_bridge import discovery, server as server_mod
 
 #: 进程级单例：一个进程只该有一个桥服务
 _SERVER = None

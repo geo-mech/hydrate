@@ -16,6 +16,7 @@ except ImportError:
     np = None
 
 from zmlx.exts import Interp1, Interp2
+from zmlx.plt.cmap import get_cm
 from zmlx.ui.alg import create_action
 from zmlx.ui.gui_buffer import gui
 from zmlx.ui.pyqt import QtCore, QtWidgets
@@ -23,7 +24,6 @@ from zmlx.ui.widgets.editors.array_edit import NumpyAlgs
 from zmlx.ui.widgets.editors.data_edit import XyzEdit
 from zmlx.ui.widgets.editors.text_edit import ArrayTextEdit
 from zmlx.ui.widgets.plt import MatplotWidget
-from zmlx.plt.cmap import get_cm
 
 
 class Interp1Edit(MatplotWidget):

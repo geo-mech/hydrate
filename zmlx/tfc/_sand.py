@@ -16,8 +16,8 @@ Modified by DeepSeek, 2026-11-20: 补模块文档 —— 作用、在 iterate �
 """
 
 
-from zmlx.exts import Seepage, np, clock, const_f64_ptr
-from zmlx.tfc._base import as_numpy, get_configs, add_config, put_configs
+from zmlx.exts import Seepage, clock, const_f64_ptr, np
+from zmlx.tfc._base import add_config, as_numpy, get_configs, put_configs
 
 # 存储的text
 text_key = 'sand_settings'

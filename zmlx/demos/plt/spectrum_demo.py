@@ -6,7 +6,7 @@
 # 幅度谱、对数幅度谱（dB）、相位谱和角度谱。展示了信号处理中
 # 常用频谱分析函数的绘图方法。
 
-from zmlx import *
+from zmlx import np, plot
 
 
 def on_figure(fig):

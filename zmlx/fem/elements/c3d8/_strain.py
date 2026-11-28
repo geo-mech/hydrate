@@ -3,7 +3,7 @@ try:
 except ImportError:
     np = None
 
-from zmlx.fem.elements.c3d8._stiffness import _shape_derivs, _B_matrix, _shape_funcs
+from zmlx.fem.elements.c3d8._stiffness import _B_matrix, _shape_derivs, _shape_funcs
 
 
 def calc_strain(nodes, displacement, xi=0.0, eta=0.0, zeta=0.0):
@@ -73,12 +73,6 @@ def calc_strain_extrapolated(nodes, displacement):
 
     gp_results = calc_strain_at_gauss_points(nodes, displacement)
     gp_strains = np.array([r[0] for r in gp_results])
-
-    gp = 1.0 / np.sqrt(3.0)
-    gp_coords = [
-        (-gp, -gp, -gp), (gp, -gp, -gp), (gp, gp, -gp), (-gp, gp, -gp),
-        (-gp, -gp, gp), (gp, -gp, gp), (gp, gp, gp), (-gp, gp, gp)
-    ]
 
     node_coords = [
         (-1.0, -1.0, -1.0), (1.0, -1.0, -1.0), (1.0, 1.0, -1.0), (-1.0, 1.0, -1.0),

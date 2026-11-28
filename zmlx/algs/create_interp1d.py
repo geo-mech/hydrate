@@ -3,8 +3,8 @@
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
 
-from zmlx.system import warn
 from zmlx.algs.interp import create_interp1d
+from zmlx.system import warn
 
 warn(f'{__name__} will be removed after 2026-4-15, '
               f'please import from "zmlx.algs.interp" instead',

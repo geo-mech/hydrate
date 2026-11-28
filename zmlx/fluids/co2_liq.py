@@ -17,9 +17,9 @@
 :func:`test1` 用 274~329 K、1~49 MPa 画密度/粘度云图，只是演示（它的
 ``p_min`` 与 ``create`` 的默认值不同）。
 
-**C++ 对应**：**内核无对应实现**。``zml/data/`` 只有水与甲烷的关联式
-（``h2o.h`` / ``ch4.h``），没有 CO₂ 的物性；内核只通过 ``FluDef``
-（``zml/fluid.h`` 的 ``fludef_ty``）的 ``den`` / ``vis`` 插值表消费这份数据。
+**实现说明**：**内核无对应实现**。内核只有水与甲烷的关联式
+（内核），没有 CO₂ 的物性；内核只通过 ``FluDef``
+的 ``den`` / ``vis`` 插值表消费这份数据。
 
 Modified by Claude, 2026-08-12
 
@@ -29,7 +29,7 @@ Modified by DeepSeek, 2026-11-20: 补真正 ``create`` 的签名/采样范围/�
 Modified by DeepSeek, 2026-11-20: **修正错误** —— 原文写“域外查询由插值器外推”，
 实际 ``Interp2.get`` 默认 ``no_external=True``、内核 ``set_fluid_property`` 用
 ``get_no_external``，两边都是**夹到边界值**、不进行外推；同时补数据出处与
-C++ 无对应实现的说明。
+内核无对应实现的说明。
 """
 from zmlx.fluids.nist.co2 import create
 

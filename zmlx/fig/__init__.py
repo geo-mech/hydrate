@@ -6,13 +6,14 @@ Modified by Claude, 2026-08-12
 
 
 # 作用在Axes上的项目
-from zmlx.fig._on_ax import *
+from zmlx.fig._on_ax import *  # noqa: F401,F403
 
 # 作用在Figure上的项目
-from zmlx.fig._on_fig import *
+from zmlx.fig._on_fig import *  # noqa: F401,F403
 
 # 基于matplotlib的绘图函数
-from zmlx.fig._plt import show, show as plt_show, plot2d, plot3d, add_to_figure, add_to_axes
+from zmlx.fig._plt import add_to_axes, add_to_figure, plot2d, plot3d, show
+from zmlx.fig._plt import show as plt_show
 
 
 def save(fname, data):

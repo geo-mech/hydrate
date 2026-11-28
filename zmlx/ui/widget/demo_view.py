@@ -44,7 +44,6 @@ Modified by DeepSeek, 2026-11-11: 目标改为 ``zmlx.scen.demo_center.demo_view
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.ui.widgets.demo_view`` 已弃用（2026-10-16）：控件 ``DemoView`` 已随插件搬到 '
     '``zmlx.scen.demo_center.demo_view``；本转发层将于 **2027-10-16** 删除。'
@@ -53,16 +52,71 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.scen.demo_center.demo_view import *  # noqa: F401,F403
 # ⚠️ 这里**只能**列 ``demo_view`` 里真实存在的名字：少一个，本模块就 import 失败
 #    （它是兼容层，但 import 失败会连累任何还在走老路径的调用方）。
 #    ``HtmlDelegate`` 已于 2026-11-06 随「示例页改成导读 + 列表 + 详情」一并删除 ——
 #    那是表格行高的委托，新界面用固定行高的 QTreeWidget，不再需要它。
-from zmlx.scen.demo_center.demo_view import (  # noqa: F401
+from zmlx.scen.demo_center.demo_view import (
+    DETAIL_ICON_SIZE,
+    EMPTY_TEXT,
+    GROUP_TEXT_ALL,
+    GROUP_TEXT_RECENT,
+    LAST_FILE,
+    NARROW_THEME_WIDTH,
+    NO_DESC_TEXT,
+    NO_SELECTION_TEXT,
+    RECENT_FILE,
+    RECENT_MAX,
+    RECENT_POLL_MS,
+    RECENT_SHOWN,
+    RESCAN_INTERVAL,
+    SEARCH_PLACEHOLDER,
+    VIEW_ICON,
+    VIEW_ICON_SIZE,
+    WAITING_TEXT,
     DemoScanThread,
     DemoView,
-    EMPTY_TEXT,
-    RESCAN_INTERVAL,
-    WAITING_TEXT,
-    scan_demo_files
+    last_file,
+    load_last,
+    load_recent,
+    mark_run,
+    recent_file,
+    save_last,
+    save_recent,
+    scan_demo_files,
+    show_demo,
+    test_1,
 )
+
+__all__ = [
+    "DETAIL_ICON_SIZE",
+    "DemoScanThread",
+    "DemoView",
+    "EMPTY_TEXT",
+    "GROUP_TEXT_ALL",
+    "GROUP_TEXT_RECENT",
+    "LAST_FILE",
+    "NARROW_THEME_WIDTH",
+    "NO_DESC_TEXT",
+    "NO_SELECTION_TEXT",
+    "RECENT_FILE",
+    "RECENT_MAX",
+    "RECENT_POLL_MS",
+    "RECENT_SHOWN",
+    "RESCAN_INTERVAL",
+    "SEARCH_PLACEHOLDER",
+    "VIEW_ICON",
+    "VIEW_ICON_SIZE",
+    "WAITING_TEXT",
+    "last_file",
+    "load_last",
+    "load_recent",
+    "mark_run",
+    "recent_file",
+    "save_last",
+    "save_recent",
+    "scan_demo_files",
+    "show_demo",
+    "test_1",
+    "warn",
+]

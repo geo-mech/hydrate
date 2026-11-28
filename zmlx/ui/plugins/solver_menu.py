@@ -43,7 +43,6 @@ Modified by DeepSeek, 2026-10-22: ``MainWindow.show_solver_selector`` 与控件
 from zmlx.system import execute_once
 from zmlx.ui.pyqt import QtCore, QtGui, QtWidgets
 
-
 # ── 求解器元数据 ──────────────────────────────────────────────────────
 
 SOLVER_META = [
@@ -105,7 +104,7 @@ SOLVER_META = [
     {
         'id': 'scipy', 'name': 'SciPy (SuperLU)',
         'desc': '基于 scipy.sparse.linalg.spsolve 的直接求解器。\n'
-                '纯 Python 实现，零编译。\n'
+                '纯 Python 实现，无需构建。\n'
                 '适用于中小规模一般稀疏矩阵 (n < 5e4)。',
         'params': [],
         'factory': lambda: None,
@@ -117,7 +116,7 @@ SOLVER_META = [
                 'LDL^T 分解 (SPD) 或 LU 分解 (一般)。\n'
                 '并行 METIS 重排 + 多线程分解，百万级未知量。\n\n'
                 '需要: Intel MKL 运行时 (pip install mkl mkl-devel)\n'
-                '需要: 编译 pardiso.dll',
+                '需要: 构建 PARDISO 内核库',
         'params': ['mtype'],
         'factory': lambda: None,
         'optional': True,
@@ -437,8 +436,8 @@ class SolverSelector(QtWidgets.QWidget):
         if solver is None:
             return
 
-        from ctypes import c_double, c_int
         import time
+        from ctypes import c_double, c_int
 
         n = self._test_size.currentData()  # matrix size
         # 1D Poisson (tridiagonal SPD): diag=4, off-diag=-1
@@ -451,7 +450,9 @@ class SolverSelector(QtWidgets.QWidget):
         cols = (c_int * nnz)()
         vals = (c_double * nnz)()
         for idx, (r, c, v) in enumerate(triplets):
-            rows[idx] = r; cols[idx] = c; vals[idx] = v
+            rows[idx] = r
+            cols[idx] = c
+            vals[idx] = v
         x = (c_double * n)()
         b = (c_double * n)()
         for i in range(n):
@@ -502,7 +503,7 @@ class SolverSelector(QtWidgets.QWidget):
             'from zmlx.exts._sol import ConjugateGradientSolver\n'
             'solver = ConjugateGradientSolver(tolerance=1e-20)')
         self._update_status()
-        print(f'\n默认求解器 → 恢复为 CG (tolerance=1e-20)\n')
+        print('\n默认求解器 → 恢复为 CG (tolerance=1e-20)\n')
 
     def _update_status(self):
         from zmlx.exts import get_default_solver_code

@@ -12,7 +12,7 @@ Modified by Claude, 2026-08-12
 """
 
 import time
-from typing import Tuple, Optional
+from typing import Optional, Tuple
 
 try:
     import matplotlib.pyplot as plt
@@ -491,7 +491,7 @@ def generate_mesh_quality_report(vertexes: np.ndarray, triangles: np.ndarray,
     # 检查边长是否在目标范围内
     target_min = min_ratio * target_length
     target_max = max_ratio * target_length
-    edges_in_range = np.sum((stats['edge_length']['min'] >= target_min * 0.9) &
+    np.sum((stats['edge_length']['min'] >= target_min * 0.9) &
                             (stats['edge_length']['max'] <= target_max * 1.1))
     print(f"\n边长目标范围: [{target_min:.3f}, {target_max:.3f}]")
 

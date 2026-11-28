@@ -1,7 +1,8 @@
 #  '平面应力CST单元应变验证：悬臂梁(L=4,H=1)，左侧固定，右上角y负方向力'
 
-from zmlx.fem.xy import FemModel, Mesh3, FaceType
 import numpy as np
+
+from zmlx.fem.xy import FaceType, FemModel, Mesh3
 
 
 def create_mesh():

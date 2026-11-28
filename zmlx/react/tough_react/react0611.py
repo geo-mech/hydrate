@@ -23,7 +23,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.react.tough_react.react0611`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.reactions.tough_react.react0611``；本转发层将于 **2027-10-16** 删除。',
@@ -31,12 +30,21 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.reactions.tough_react.react0611 import *  # noqa: F401,F403
-from zmlx.reactions.tough_react.react0611 import (  # noqa: F401
+from zmlx.reactions.tough_react.react0611 import (
     R,
     build_components,
     build_reaction,
     extract_reaction,
     fit_kinetics,
-    load_mol_weights
+    load_mol_weights,
 )
+
+__all__ = [
+    "R",
+    "build_components",
+    "build_reaction",
+    "extract_reaction",
+    "fit_kinetics",
+    "load_mol_weights",
+    "warn",
+]

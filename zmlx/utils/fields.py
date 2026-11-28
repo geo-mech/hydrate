@@ -12,7 +12,7 @@ except ImportError:
 
 try:
     from scipy.interpolate import interp1d
-except ImportError as e:
+except ImportError:
     interp1d = None
 
 from zmlx.algs.base import join_cols

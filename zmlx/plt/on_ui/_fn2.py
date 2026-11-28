@@ -80,7 +80,7 @@ def show_fn2(
 
 
 def test():
-    from zmlx.data.example_fn2 import pos, w, c
+    from zmlx.data.example_fn2 import c, pos, w
     show_fn2(pos, w, c, w_max=3, clabel='Pressure', ctitle='Pa')
 
 

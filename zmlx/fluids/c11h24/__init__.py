@@ -24,9 +24,9 @@
 旧版内核的 ``Interp2.create`` 存的，那时 ``dx`` 被当作实际步长）。**域外查询被夹到
 最近的边界值**，不报错、不外推。
 
-**C++ 对应**：**内核无对应实现**。``zml/data/`` 只有水与甲烷的关联式
-（``h2o.h`` / ``ch4.h``），没有十一烷的任何模型；内核只通过 ``FluDef``
-（``zml/fluid.h`` 的 ``fludef_ty``）的 ``den`` / ``vis`` 插值表和
+**实现说明**：**内核无对应实现**。内核只有水与甲烷的关联式
+（内核），没有十一烷的任何模型；内核只通过 ``FluDef``
+的 ``den`` / ``vis`` 插值表和
 ``specific_heat`` 常数消费这张表。
 
 Modified by Claude, 2026-08-12
@@ -37,12 +37,12 @@ Modified by DeepSeek, 2026-11-20: 补数据表来源/采样范围与默认比热
 
 Modified by DeepSeek, 2026-11-20: **修正错误** —— 原文写“域外查询由插值器外推”，
 实际是夹到边界值；同时补相态、两个关联式的文献出处、实测有效域、粘度与压力无关
-的已知缺陷，以及 C++ 无对应实现的说明。
+的已知缺陷，以及内核无对应实现的说明。
 """
-from zmlx.system import warn
 import os
 
-from zmlx.exts import Interp2, FluDef
+from zmlx.exts import FluDef, Interp2
+from zmlx.system import warn
 
 
 def create(name=None, specific_heat=None):

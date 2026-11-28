@@ -23,7 +23,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from zmlx.scen.gui_bridge import discovery, protocol
 
-
 #: 命令名：**整个功能唯一的 gui 入口**（单一面便于白名单校验与审计，不污染命令表）
 COMMAND_NAME = 'bridge_call'
 

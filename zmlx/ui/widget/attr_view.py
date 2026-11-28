@@ -22,7 +22,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.ui.widget.attr_view`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.ui.widgets.attr_view``；本转发层将于 **2027-10-16** 删除。',
@@ -30,8 +29,10 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.ui.widgets.attr_view import *  # noqa: F401,F403
-from zmlx.ui.widgets.attr_view import (  # noqa: F401
-    AttrView,
-    test
-)
+from zmlx.ui.widgets.attr_view import AttrView, test
+
+__all__ = [
+    "AttrView",
+    "test",
+    "warn",
+]

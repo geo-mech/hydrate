@@ -1,7 +1,8 @@
 # ** desc = '测试：纵向二维。重力驱动下的沉降过程'
 # ** highlight = '#999999'
 
-from zmlx import *
+from zmlx import FluDef, as_numpy, create_cube, gui, np, tfc, time2str, tricontourf
+from zmlx.tfc import _settle as settle
 
 
 def create():

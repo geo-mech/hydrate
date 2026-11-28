@@ -23,7 +23,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.seepage_mesh.cube`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.seepage_meshes.cube``；本转发层将于 **2027-10-16** 删除。',
@@ -31,13 +30,15 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.seepage_meshes.cube import *  # noqa: F401,F403
 
-from zmlx.seepage_meshes.cube import (  # noqa: F401
-    SeepageMesh,
-    create_cube,
-    create_xy,
-    create_xyz,
-    create_xz,
-    np,
-)
+from zmlx.seepage_meshes.cube import SeepageMesh, create_cube, create_xy, create_xyz, create_xz, np
+
+__all__ = [
+    "SeepageMesh",
+    "create_cube",
+    "create_xy",
+    "create_xyz",
+    "create_xz",
+    "np",
+    "warn",
+]

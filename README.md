@@ -68,9 +68,8 @@
 7. 参考[`zmlx/demos`](https://gitee.com/geomech/hydrate/tree/master/zmlx/demos)建模<sup>⑤</sup>.
 
 > 注：<sup>①</sup>
-> 软件内核采用Visual Studio 2019编译，建议安装
-> Visual
-> Studio运行库 [VC_redist.x64.exe](https://gitee.com/geomech/hydrate/attach_files);
+> Windows 上建议安装
+> Visual Studio 运行库 [VC_redist.x64.exe](https://gitee.com/geomech/hydrate/attach_files);
 > <sup>②</sup>
 > 推荐[WinPython](https://gitee.com/geomech/hydrate/attach_files),
 > [Miniconda](https://www.anaconda.com/docs/getting-started/miniconda/main)

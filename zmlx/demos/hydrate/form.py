@@ -9,7 +9,7 @@
 # 热-流-化耦合模型。模型考虑抑制剂（盐分）的影响和CH4在水中的溶解。
 # 边界条件：四周为封闭边界；上下边界另取极大体积热容（denc_bound）以固定温度。
 
-from zmlx import *
+from zmlx import Seepage, create_cube, get_distance, gui, hydrate, item, np
 
 
 def create(jx=150, jz=250,

@@ -14,7 +14,7 @@ Modified by DeepSeek, 2026-11-20: 补模块文档 —— 作用、在 iterate �
 
 
 from zmlx.exts import Seepage, clock
-from zmlx.tfc._base import get_time, get_dt, get_configs
+from zmlx.tfc._base import get_configs, get_dt, get_time
 from zmlx.tfc._slots import get_slot, get_slots
 
 text_key = 'timers'

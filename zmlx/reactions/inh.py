@@ -7,8 +7,8 @@
 抑制剂本身不参与反应，只影响**平衡温度**与**反应速率**；盐度对水合物相平衡的
 影响就是通过 ``c2t`` 实现的（见 :mod:`zmlx.reactions.alpha.salinity`）。
 
-反应 dict 里 ``inhibitors=[...]`` 的一项 → C++ ``reaction_ty::inhibitor_ty``
-（``zml/seepage/reaction.h``，DLL 导出 ``zml/dll/exports/reaction.h`` 的 ``rea_inh_*``），
+反应 dict 里 ``inhibitors=[...]`` 的一项 → 内核 ``reaction_ty::inhibitor_ty``
+（内核导出 ``rea_inh_*``），
 字段逐项对应：
 
 * ``sol`` → ``sol``：溶质（抑制剂载体）的 fluid 索引路径（``[流体ID]`` 或
@@ -23,13 +23,13 @@
   ``qf *= c**exp``、``qr *= c**exp_r``（仅当 ``|exp|`` / ``|exp_r|`` ``>= 1e-10``）；
   默认 0 = 不起作用。
 
-浓度 ``c`` 由 C++ 的 ``get_c`` 计算：``m(sol) / m(liq)``（``use_vol=True`` 时为
+浓度 ``c`` 由内核的 ``get_c`` 计算：``m(sol) / m(liq)``（``use_vol=True`` 时为
 ``v(sol) / v(liq)``，``liq`` 为空则分母取全部流体），结果**夹到 [0, 1]**。
-**C++ 里没有"盐度""抑制剂种类"这些概念** —— 它只把 inhibitor 当作「一个浓度 →
+**内核里没有"盐度""抑制剂种类"这些概念** —— 它只把 inhibitor 当作「一个浓度 →
 两条曲线」，物理含义全在 Python 侧。
 
-**C++ 对应**：本模块只负责构造上面这些字段的 dict，真正的计算全在内核的
-``reaction_ty::get_rate`` 里；具体抑制机理（盐度对相平衡的影响等）C++ 没有对应实现。
+**实现说明**：本模块只负责构造上面这些字段的 dict，真正的计算全在内核的
+``reaction_ty::get_rate`` 里；具体抑制机理（盐度对相平衡的影响等）内核没有对应实现。
 
 Modified by Claude, 2026-08-12
 
@@ -38,11 +38,12 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 Modified by DeepSeek, 2026-11-20: 补模块说明（inhibitors 的作用与 c2t/c2q 的分工），
     并补齐 create_inh / add_inh 的 Args、Returns 与单位。
 
-Modified by DeepSeek, 2026-11-20: 补「与 C++ ``inhibitor_ty`` 的字段对照」—— sol/liq/
+Modified by DeepSeek, 2026-11-20: 补「与内核 ``inhibitor_ty`` 的字段对照」—— sol/liq/
     use_vol/c2t/c2q/exp/exp_r 的语义与单位、get_c 的 m(sol)/m(liq) 并夹到 [0,1]、
     c2t 是基准温度调整量（正 = 实际 dT 减小）、c2q 是直接加到速率上、exp 乘 c**exp。
 """
 from zmlx.system import warn
+
 
 def create_inh(
         sol, liq, c=None, t=None, *, use_vol=False,
@@ -76,14 +77,14 @@ def create_inh(
     Notes:
         同时给 ``c`` 和 ``t`` 时会发 ``DeprecationWarning``（``c`` / ``t`` 计划
         2026-5-30 之后删除，改用 ``c2t``）。
-        返回 dict 的键与 C++ ``inhibitor_ty`` 一一对应（见模块文档）；值为 ``None``
+        返回 dict 的键与内核 ``inhibitor_ty`` 一一对应（见模块文档）；值为 ``None``
         的键在 :func:`zmlx.reactions.alg.add_reaction` 里会被当作"不设置"，于是
-        C++ 侧保持默认（空曲线 = 该修正不起作用、``exp``/``exp_r`` = 0）。
+        内核侧保持默认（空曲线 = 该修正不起作用、``exp``/``exp_r`` = 0）。
         曲线的 x 须单调递增（浓度 0~1）；浓度先被内核夹到 [0, 1] 再插值，越界不外推。
 
     Modified by DeepSeek, 2026-11-20: 补 Args/Returns、单位与弃用说明。
 
-    Modified by DeepSeek, 2026-11-20: 补与 C++ ``inhibitor_ty`` 的键对应、None 的语义
+    Modified by DeepSeek, 2026-11-20: 补与内核 ``inhibitor_ty`` 的键对应、None 的语义
         与曲线单调性/越界夹紧。
     """
     if c is not None and t is not None:
@@ -111,14 +112,14 @@ def add_inh(r: dict, *args, **kwargs):
         None: 结果直接写进 ``r['inhibitors']`` 的末尾。
 
     Notes:
-        追加顺序不影响结果：C++ ``reaction_ty::get_rate`` 对 ``inhibitors`` 逐个遍历，
+        追加顺序不影响结果：内核 ``reaction_ty::get_rate`` 对 ``inhibitors`` 逐个遍历，
         ``c2t`` 是依次**减**、``exp`` 是依次**累乘**、``c2q`` 是依次**累加**（都可交换）。
         但一个反应最终只对应一条 ``reaction_ty``，所以抑制剂数量受模型对象限制
-        （每追加一个就相当于 C++ 里 ``reaction_set_inh_n`` +1）。
+        （每追加一个就相当于内核里 ``reaction_set_inh_n`` +1）。
 
     Modified by DeepSeek, 2026-11-20: 补 Args/Returns 与就地修改的语义（此前无 docstring）。
 
-    Modified by DeepSeek, 2026-11-20: 补追加顺序无关（C++ 逐个遍历、加减乘均可交换）。
+    Modified by DeepSeek, 2026-11-20: 补追加顺序无关（内核逐个遍历、加减乘均可交换）。
     """
     r['inhibitors'].append(
         create_inh(*args, **kwargs)

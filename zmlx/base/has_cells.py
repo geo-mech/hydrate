@@ -2,8 +2,12 @@
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
+from zmlx.exts import get_cell_mask
 from zmlx.system import warn
-from zmlx.exts import *
+
+__all__ = [
+    "get_cell_mask",
+]
 
 _keep = [get_cell_mask]
 

@@ -23,7 +23,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.fluid.from_data`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.fluids.from_data``；本转发层将于 **2027-10-16** 删除。',
@@ -31,4 +30,9 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.fluids.from_data import *  # noqa: F401,F403
+from zmlx.fluids.from_data import from_data
+
+__all__ = [
+    "from_data",
+    "warn",
+]

@@ -18,7 +18,7 @@
 # 4. 使用云图（contourf）显示压力场的空间分布
 # 5. 使用旧版plot/add_axes2/add_items/item API进行可视化
 
-from zmlx import *
+from zmlx import Seepage, add_axes2, add_items, gui, item, plot, tfc
 
 
 def set_cell(c: Seepage.CellData, x, y, v, p, dv_ratio=0.1, vis=1.0e-3):

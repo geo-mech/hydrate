@@ -32,16 +32,7 @@ warn(f'The module {__name__} is deprecated (remove after 2027-10-16), '
               f'please import from zmlx instead.',
               DeprecationWarning, stacklevel=2)
 
-from zmlx.ui.gui_buffer import *  # noqa: F401,F403
-from zmlx.ui.gui_buffer import (  # noqa: F401
-    GuiBuffer,
-    break_point,
-    gui,
-    gui_exec,
-    information,
-    plot,
-    question,
-)
+from zmlx.ui.gui_buffer import GuiBuffer, break_point, gui, gui_exec, information, plot, question
 
 __all__ = [
               'GuiBuffer',

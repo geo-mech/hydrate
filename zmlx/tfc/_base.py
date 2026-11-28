@@ -22,16 +22,26 @@ Modified by DeepSeek, 2026-11-20: 文档开头补四类内容的索引，方便�
 （2500 行）里定位要用的函数。
 """
 
-from zmlx.system import warn
 import ctypes
 import os
 from ctypes import c_void_p
 from typing import Dict, Optional
 
-from zmlx.algs import sys as warnings, time2str, clamp
+from zmlx.algs import clamp, time2str
 from zmlx.exts import (
-    Seepage, Vector, is_array, Map, ThreadPool, np, clock, f64_ptr, const_f64_ptr, FluDef, calc_recommended_dt
+    FluDef,
+    Map,
+    Seepage,
+    ThreadPool,
+    Vector,
+    calc_recommended_dt,
+    clock,
+    const_f64_ptr,
+    f64_ptr,
+    is_array,
+    np,
 )
+from zmlx.system import warn
 from zmlx.tfc._opts import merge_opts
 
 
@@ -343,12 +353,12 @@ class SeepageNumpy:
             各个Face位置的导流系数（批量版本，等价于对每个Face读取 ``Face.cond``）。
             对应 ``faces_write(index=-1)``，返回形状为 (face_number,) 的 numpy 数组。
 
-            cond的含义（C++ 中为 ``zml::seepage::bond_ty::_Mycond``）：
+            cond的含义（内核中为 ``zml::seepage::bond_ty::_Mycond``）：
                 dv = cond * dp * dt / vis，即"粘性为1的时候"的体积导流能力，
                 常用算法为 cond = area * perm / dist，量纲 **m³**（不是
                 m³/(Pa·s)；乘除粘性之后才是 m³/(Pa·s)）。
                 它**不含粘性和相对渗透率**，求解时会再乘上 kr/vis（dp中还含dr）。
-                默认值0表示这条Face不导流；负值会被截为0（C++ 断言还要求
+                默认值0表示这条Face不导流；负值会被截为0（内核断言还要求
                 >= -1e-10，Debug 下更小的负值会报错）。
 
             注意：
@@ -389,7 +399,7 @@ class SeepageNumpy:
             各个Face的额外驱动力（批量版本，等价于对每个Face读取 ``Face.dr``）。
             对应 ``faces_write(index=-2)``，返回形状为 (face_number,) 的 numpy 数组。
 
-            dr的含义（C++ 中为 ``zml::seepage::bond_ty::_Mydr``）：
+            dr的含义（内核中为 ``zml::seepage::bond_ty::_Mydr``）：
                 一条面上**加在两端压力差上的恒定等效压差**（Pa，可负，默认 0）。
                 求解时它随 cond 一起进入流量：dv = cond*kr/vis*dt*(p0 - p1 + dr)。
                 dr>0 表示流体倾向于从 get_cell(0) 流向 get_cell(1)。
@@ -1130,7 +1140,7 @@ def get_cfl(model: Seepage) -> float:
 
     缺省时回退到已弃用的 ``dv_relative``（并发出 DeprecationWarning），再缺省
     返回 **0.1**。``cfl`` 只是 tfc 的默认值：``flow_cfl`` / ``thermal_cfl`` 未设时
-    也会回退到它，最终作为参数传给 C++ 求解器（内核不读这个属性）。
+    也会回退到它，最终作为参数传给内核求解器（内核不读这个属性）。
 
     Args:
         model: 渗流模型对象
@@ -1223,7 +1233,7 @@ def get_flow_cfl(model: Seepage) -> float:
     返回**流动**使用的 CFL（模型属性 ``flow_cfl``，注册键 ``m_flow_cfl``）。
 
     未设置时回退到全局 ``get_cfl(model)``；被 ``iterate_flow`` 读取，最终作为
-    ``iterate(..., cfl=...)`` 的参数传给 C++ 流动求解器（内核不读这个属性）。
+    ``iterate(..., cfl=...)`` 的参数传给内核流动求解器（内核不读这个属性）。
 
     Args:
         model: 渗流模型对象
@@ -1264,7 +1274,7 @@ def get_thermal_cfl(model: Seepage) -> float:
     返回**传热**使用的 CFL（模型属性 ``thermal_cfl``，注册键 ``m_thermal_cfl``）。
 
     未设置时回退到全局 ``get_cfl(model)``；被 ``iterate_thermal`` 读取，最终作为
-    ``ThermalSol.iterate(..., cfl=...)`` 的参数传给 C++ 传热求解器。
+    ``ThermalSol.iterate(..., cfl=...)`` 的参数传给内核传热求解器。
 
     Args:
         model: 渗流模型对象
@@ -1386,7 +1396,7 @@ def set_dt_max(model: Seepage, value):
 def get_vis_min(model: Seepage):
     """获取流体粘性的**下限**（模型属性 ``vis_min``，注册键 ``m_vis_min``）。
 
-    默认 1.0e-7 Pa·s；被 ``_fluid.iterate`` 传给 ``update_vis``，C++ 会把粘性
+    默认 1.0e-7 Pa·s；被 ``_fluid.iterate`` 传给 ``update_vis``，内核会把粘性
     夹在 [vis_min, vis_max] 内。
 
 
@@ -1501,7 +1511,7 @@ def iterate_flow(*local_opts, pool=None, **global_opts):
     """
     保持当前所有的流体性质不变，迭代模型的流动状态。如果给定pool，则尝试并行执行。
 
-    C++ 对应：``zml/seepage/flow_sol.h`` 的 ``flow_sol_ty::iterate``
+    实现说明：``flow_sol_ty::iterate``
     （Python 的 ``FlowSol.iterate``）。本函数只负责按 tag/选项组装参数、把结果写回
     Cell 的 ``pre`` 属性并提交 ``dt_next`` 建议。
 
@@ -1524,14 +1534,14 @@ def iterate_flow(*local_opts, pool=None, **global_opts):
 
         注意 ``get_face_key`` **不注册**：键没注册时返回 None，``FlowSol.iterate``
         会把它换成 1e9（>= ``ZML_ATTR_NMAX``），于是走静态分支。
-        C++ 的 ``iterate_auto`` 只有在**三个ID都有效**（< ``ZML_ATTR_NMAX``）时才走
+        内核的 ``iterate_auto`` 只有在**三个ID都有效**（< ``ZML_ATTR_NMAX``）时才走
         "动态（含惯性）"分支，否则退化为静态达西分支。因此：
 
         - 模型里没有 ``rate`` / ``inertia`` 键 ⇒ 不启用惯性（``tfc.create`` 默认如此）；
         - 三者齐备 ⇒ 每步用 ``area`` 算受力、``inertia`` 算动量，并把新的
           ``dv/dt`` 写回 ``rate``（它既是初值也是结果）。
         - ⚠️ “ID 有效”只表示走动态分支，不保证每条 Face 都有这三个属性；缺值时
-          C++ 读到哨兵后按 clamp 处理（area→1e10、rate→0、inertia→1e-30），
+          内核读到哨兵后按 clamp 处理（area→1e10、rate→0、inertia→1e-30），
           不报错但结果无意义。
 
         另外 ``ca_p`` 默认走 ``model.reg_cell_key('pre')``：流动结束后把压力写回
@@ -1543,7 +1553,7 @@ def iterate_flow(*local_opts, pool=None, **global_opts):
         控制开关（模型 tag）：``disable_flow`` → 整段跳过；``check_dt`` → 决定 cfl 是否
         传给内核；``recommend_dt`` → 是否在迭代后提交 ``dt_next`` 建议。
 
-    Modified by DeepSeek, 2026-11-19: 补 Notes —— 三个默认 Face 键、C++ 的动态/静态
+    Modified by DeepSeek, 2026-11-19: 补 Notes —— 三个默认 Face 键、内核的动态/静态
     判定，以及 rate 既作初值又作结果；另补 ``ca_p`` 默认写 Cell 的 ``pre`` 属性；
     补 disable_flow / check_dt / recommend_dt 三个 tag 开关。
 
@@ -1552,7 +1562,7 @@ def iterate_flow(*local_opts, pool=None, **global_opts):
 
     Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 对应（``zml/seepage/flow_sol.h``）。
+    Modified by DeepSeek, 2026-11-20: 补实现说明。
     """
     if len(local_opts) <= 1:  # 仅有一个任务，则直接执行，不使用线程池
         pool = None
@@ -1663,7 +1673,7 @@ def iterate_thermal(*local_opts, pool=None, **global_opts):
     """
     对于多个模型，并行地更新模型的温度场。
 
-    C++ 对应：``zml/seepage/thermal_sol.h`` 的 ``thermal_sol_ty::iterate``
+    实现说明：``thermal_sol_ty::iterate``
     （Python 的 ``ThermalSol.iterate``）。本函数按 tag/选项组装参数、把温度写回
     Cell 的 ``temperature`` 属性。
 
@@ -1705,7 +1715,7 @@ def iterate_thermal(*local_opts, pool=None, **global_opts):
 
     Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 对应（``zml/seepage/thermal_sol.h``）。
+    Modified by DeepSeek, 2026-11-20: 补实现说明。
     """
     if len(local_opts) <= 1:  # 仅有一个任务，则直接执行，不使用线程池
         pool = None
@@ -2649,9 +2659,15 @@ def _pop_sat(name, table: dict):
         并从饱和度表中获取相应的饱和度值。如果 name 不在表中，它会返回默认值 0.0。
         如果 name 是列表，函数会遍历列表中的每个元素，递归调用 _pop_sat
         函数获取每个流体组分的饱和度值，并将这些值收集到一个列表中返回。
+
+    Modified by DeepSeek, 2026-11-27: 空名字从 assert 改为 ValueError，消息说明
+    「每个 FluDef 都要给 name」；assert 在 python -O 下会被剥掉，等于不校验。
     """
     if isinstance(name, str):
-        assert len(name) > 0, 'fluid name not set'
+        if len(name) == 0:
+            raise ValueError(
+                '有 FluDef 没有设置 name（name 是空字符串）。按名字给 s 时，每个 FluDef '
+                "都必须有名字，例如 create_h2o(name='h2o')、create_ch4(name='ch4')。")
         return table.pop(name, 0.0)
     else:
         values = []
@@ -2671,12 +2687,21 @@ def get_sat(names, table: Dict[str, float]):
         各个组分的饱和度（维持和name相同的结构，默认为0）
     Notes:
         如果指定的流体或流体组分名称不在饱和度表中，则返回默认值 0.0。
+
+    Modified by DeepSeek, 2026-11-27: 有未知名字时从 assert 改为 ValueError（消息含
+    未知名字、当前模型的名字与修法）；assert 在 python -O 下会被剥掉，名字写错会静默
+    按 0 处理。
     """
     the_copy = table.copy()
     values = _pop_sat(names, the_copy)
     if len(the_copy) > 0:
-        assert False, (f'names not used: {list(the_copy.keys())}. '
-                       f'The required names: {names}')
+        # 用 ValueError 而不是 assert：assert 在 python -O 下会被剥掉，于是「名字写错」
+        # 变成静默忽略（错的那一项按 0 算），比直接报错危险得多。
+        known = list(names) if isinstance(names, (list, tuple)) else [names]
+        raise ValueError(
+            f'饱和度表里有模型中不存在的流体名: {list(the_copy.keys())}。'
+            f'当前模型的流体名是: {known}。名字必须与 fludefs 里 FluDef 的 name 一致'
+            f"（例如 create_h2o(name='h2o')）；没给 name 的 FluDef 名字是空字符串。")
     return values
 
 
@@ -2890,3 +2915,72 @@ def reg_flu_tmp(model: Seepage, index):
     """
     assert isinstance(model, Seepage), f'reg_flu_tmp expect Seepage, but got {type(model).__name__}'
     return model.reg_flu_key(f'tmp_{index}')
+
+
+def summary(model: Seepage) -> Dict[str, object]:
+    """返回模型当前状态的**数值快照**（时间 / 步长 / 压力温度范围 / 各相体积）。
+
+    只做统计，**不做物理判断**（「模型建得对不对」用 :func:`zmlx.tfc.check_seepage`）；
+    用于「建完模型先看一眼量级」和「长算例中途确认结果是否在动」。返回的键都是
+    JSON 可序列化的 Python 原生类型（float / int / str / list），可以直接
+    ``json.dumps`` 或原样打印给调用方。
+
+    Args:
+        model: ``Seepage`` 模型（``tfc.create`` / 场景创建器的返回值）。
+
+    Returns:
+        dict: 固定含 ``time`` / ``step`` / ``dt`` / ``cell_number`` / ``face_number``；
+        有 Cell 时还有 ``p_min`` / ``p_mean`` / ``p_max`` / ``t_min`` / ``t_mean`` /
+        ``t_max``；以及 ``fluid_names`` / ``fluid_volume``（按 FluDef 顺序，总体积 [m³]）。
+
+    Raises:
+        TypeError: ``model`` 不是 ``Seepage``。
+
+    Note:
+        ⚠️ 压力/温度是**全体 Cell 的算术统计**：分区模型（储层 + 盖层 + 边界）里
+        ``p_mean`` 会被边界 Cell 拉偏，判读时结合 ``p_min`` / ``p_max`` 一起看。
+        ⚠️ 每次调用都会做一次全量取值（O(Cell 数)），不要在很长的循环里每步都调。
+
+    示例::
+
+        model = tfc.create(mesh, fludefs=[...], p=10e6, s={'h2o': 1})
+        print(tfc.summary(model))       # 建完先看量级
+        tfc.solve(model, step_max=10)
+        print(tfc.summary(model))       # 确认 time / step / 压力确实在变
+
+    Created by DeepSeek, 2026-11-27
+    """
+    if not isinstance(model, Seepage):
+        raise TypeError(f'summary expects Seepage, but got {type(model).__name__}')
+
+    result: Dict[str, object] = {
+        'time': float(get_time(model)),
+        'step': int(get_step(model)),
+        'dt': float(get_dt(model)),
+        'cell_number': int(model.cell_number),
+        'face_number': int(model.face_number),
+    }
+
+    p = get_cell_pre(model)
+    if p.size > 0:
+        result['p_min'] = float(np.min(p))
+        result['p_mean'] = float(np.mean(p))
+        result['p_max'] = float(np.max(p))
+
+    t = get_cell_temp(model)
+    if t.size > 0:
+        result['t_min'] = float(np.min(t))
+        result['t_mean'] = float(np.mean(t))
+        result['t_max'] = float(np.max(t))
+
+    names = []
+    volumes = []
+    for index in range(model.fludef_number):
+        try:
+            names.append(str(model.get_fludef(index).name))
+        except Exception:  # noqa: BLE001 - 取不到名字不影响体积统计
+            names.append('')
+        volumes.append(float(np.sum(get_cell_fv(model, fid=index))))
+    result['fluid_names'] = names
+    result['fluid_volume'] = volumes
+    return result

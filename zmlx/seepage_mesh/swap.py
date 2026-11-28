@@ -2,8 +2,8 @@
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
+from zmlx.seepage_mesh.edit import swap_xy, swap_xz, swap_yz
 from zmlx.system import warn
-from zmlx.seepage_mesh.edit import swap_yz, swap_xy, swap_xz
 
 __all__ = [
     'swap_yz',

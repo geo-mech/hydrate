@@ -7,21 +7,31 @@ Modified by Claude, 2026-08-12
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 
-C++ 对应：``zml/seepage/diffusion.h``。实现上把「浓度」当温度、「溶液质量」
-当热容（mc），复用 ``zml/seepage/thermal_sol.h`` 的求解器；因此 ``fa_g`` /
+实现说明：内核。实现上把「浓度」当温度、「溶液质量」
+当热容（mc），复用内核的求解器；因此 ``fa_g`` /
 ``area`` / ``length`` 的语义与传热一致。
 
-Modified by DeepSeek, 2026-11-20: 补 C++ 对应头文件与「借用热求解器」的实现方式。
+Modified by DeepSeek, 2026-11-20: 补内核头文件出处与「借用热求解器」的实现方式。
 """
 
 from typing import Optional
 
+from zmlx.exts import calc_recommended_dt, clock
 from zmlx.system import warn
-from zmlx.exts import clock, calc_recommended_dt
 from zmlx.tfc._base import (
-    as_numpy, Seepage, reg_cell_tmp, reg_face_tmp,
-    get_dt, get_func_opts, get_cfl, Map, ThreadPool,
-    add_dt_next, get_configs, put_configs, add_config
+    Map,
+    Seepage,
+    ThreadPool,
+    add_config,
+    add_dt_next,
+    as_numpy,
+    get_cfl,
+    get_configs,
+    get_dt,
+    get_func_opts,
+    put_configs,
+    reg_cell_tmp,
+    reg_face_tmp,
 )
 from zmlx.tfc._opts import merge_opts
 
@@ -186,7 +196,7 @@ def iterate_1(*local_opts, pool=None, key_opt=None, **global_opts):
         if cfl is None:
             cfl = opts.get('dv_rela')
             if cfl is not None:
-                warn(f"dv_rela is deprecated (remove after 2027-6-17), use cfl instead.",
+                warn("dv_rela is deprecated (remove after 2027-6-17), use cfl instead.",
                      DeprecationWarning, stacklevel=3)
         if cfl is None:
             cfl = get_cfl(model)

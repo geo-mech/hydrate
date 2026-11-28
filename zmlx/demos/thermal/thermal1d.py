@@ -29,7 +29,7 @@ by 徐涛、张召彬
 
 from scipy.special import erf
 
-from zmlx import *
+from zmlx import Seepage, add_axes2, create_cube, gui, np, plot, tfc
 
 
 class CellAttrs:

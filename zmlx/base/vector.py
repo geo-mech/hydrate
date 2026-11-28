@@ -2,8 +2,12 @@
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
+from zmlx.algs.vec import Vector
 from zmlx.system import warn
-from zmlx.algs.vec import *
+
+__all__ = [
+    "Vector",
+]
 
 _keep = [Vector]
 

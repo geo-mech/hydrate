@@ -2,7 +2,9 @@
 
 Modified by Claude, 2026-08-12
 """
-from zmlx.exts import *
+import os
+
+import numpy as np
 
 # 读取生成的相交矩阵序号
 demo_path = os.path.join(os.path.dirname(__file__), 'demo_links.txt')

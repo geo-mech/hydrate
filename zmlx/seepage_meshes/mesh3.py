@@ -2,7 +2,7 @@
 
 Modified by Claude, 2026-08-12
 """
-from zmlx.exts import SeepageMesh, Mesh3
+from zmlx.exts import Mesh3, SeepageMesh
 from zmlx.geometries.base import point_distance
 
 

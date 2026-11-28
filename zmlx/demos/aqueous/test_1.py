@@ -6,7 +6,20 @@
 # 框架，仅启用流体流动模块（通过标签禁用热传导更新）。主要演示tfc模块的求解器功能，
 # 以及利用matplotlib进行实时可视化，包括密度场、流体组分和CO2浓度分布图的绘制。
 
-from zmlx import *
+from zmlx import (
+    AutoFigLayout,
+    Seepage,
+    add_tricontourf,
+    create_aqueous,
+    create_cube,
+    fig,
+    gui,
+    linspace,
+    np,
+    plot_on_figure,
+    point_distance,
+    tfc,
+)
 
 
 def create(jx, jz,

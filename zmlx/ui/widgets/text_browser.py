@@ -6,7 +6,7 @@ Modified by Claude, 2026-08-12
 from zmlx.system import write_text
 from zmlx.ui.alg import create_action
 from zmlx.ui.gui_buffer import gui
-from zmlx.ui.pyqt import QtWidgets, QAction
+from zmlx.ui.pyqt import QAction, QtWidgets
 
 
 class TextBrowser(QtWidgets.QTextBrowser):
@@ -42,7 +42,7 @@ class TextBrowser(QtWidgets.QTextBrowser):
         fpath, _ = QtWidgets.QFileDialog.getSaveFileName(
             self, '导出文本',
             '',
-            f'文本文件 (*.txt)')
+            '文本文件 (*.txt)')
         if len(fpath) > 0:
             write_text(
                 path=fpath, text=self.toPlainText(),

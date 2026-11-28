@@ -24,7 +24,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.geometry.dfn2`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.geometries.dfn2``；本转发层将于 **2027-10-16** 删除。',
@@ -32,12 +31,21 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.geometries.dfn2 import *  # noqa: F401,F403
-from zmlx.geometries.dfn2 import (  # noqa: F401
+from zmlx.geometries.dfn2 import (
     dfn2,
     get_avg_length,
     get_center,
     get_length,
     get_total_length,
-    test
+    test,
 )
+
+__all__ = [
+    "dfn2",
+    "get_avg_length",
+    "get_center",
+    "get_length",
+    "get_total_length",
+    "test",
+    "warn",
+]

@@ -1,22 +1,9 @@
 """入侵渗流（Invasion Percolation, IP）绑定.
 
-C++ 对应（内核只读，定义在仓库根的 ``zml/`` 下）:
-    模型与数据
-        ``zml/ip/model.h`` 的 ``model_ty``（全部状态）、``zml/ip/node.h`` 的 ``node_ty``、
-        ``zml/ip/bond.h`` 的 ``bond_ty``、``zml/ip/injector.h`` 的 ``injector_ty``、
-        ``zml/ip/fluid_library.h`` 的 ``fluid_library_ty``（全局两相流体库）。
-        Node / Bond / Injector 分别存在 ``model_ty`` 内部的三个 ``std::vector`` 里
-        （容器见 ``zml/pnw/data.h``；键的拓扑关系见 ``zml/pnw/topology.h``，C++ 里叫
-        ``link``，下标与 ``bond_ty`` 一一对应）。
-    算法
-        ``zml/ip/iterate.h`` 的 ``iterate()``（推进一个事件）、
-        ``zml/ip/invade.h`` 的 ``invade()``（在前缘键里挑毛管阻力最小的一条）、
-        ``zml/ip/update_dp.h`` 的 ``update_dp()``（并行刷新所有键的毛管压力）、
-        ``zml/ip/get_pc.h`` 的 ``get_pc()``（杨-拉普拉斯公式）、
-        ``zml/ip/update_cid.h`` 的 ``update_cid()``（按 phase + 连通性重编簇号）。
-    DLL 导出
-        ``zml/dll/exports/ip.h``：本文件每个 ``core.use(...)`` 的导出名都能在其中按
-        ``ip_*`` 找到，例如 ``ip_iterate`` / ``ip_add_bond`` / ``ip_write_phase``。
+实现：内核（内核库，源码不随 pip 包发布）。``InvasionPercolation`` 持有
+内核的模型对象；Node / Bond / Injector 存在模型内部的三个数组里，键的拓扑与
+``bond`` 下标一一对应。推进由一组自由函数完成：推进一个事件、在前缘键里选毛管
+阻力最小的一条、并行刷新毛管压力、按相态 + 连通性重建簇号。
 
 物理模型:
     **拟静态、事件驱动的侵入渗流**。Node 是孔隙（流体存储空间，只装**一种**相态
@@ -26,7 +13,7 @@ C++ 对应（内核只读，定义在仓库根的 ``zml/`` 下）:
     改成注入相。整个过程**不求解压力场 / 流量场 / 饱和度场**：``qinj`` 不进入侵入判据，
     只决定时间步长（以及多注入点之间的随机挑选）。
 
-侵入准则（C++ ``invade`` + ``update_dp``）:
+侵入准则（内核 ``invade`` + ``update_dp``）:
     对每条前缘键计算标量阻力 ``dp``::
 
         dp = dp0（或 dp1）
@@ -34,21 +21,21 @@ C++ 对应（内核只读，定义在仓库根的 ``zml/`` 下）:
              + gradp_vis * |pos_out - pos_seed|
 
     取 ``dp`` 最小的键侵入。``dp0`` 是「键的左端相态侵入右端」时该键的毛管阻力，``dp1``
-    反之。毛管压力按杨-拉普拉斯公式（``zml/ip/get_pc.h``）::
+    反之。毛管压力按杨-拉普拉斯公式::
 
         pc = -2 * tension * cos(angle) / r          # 单位 Pa（N/m ÷ m）
 
     单条键的 ``dp0`` / ``dp1`` 取「用吼道半径算出的 pc」与「用**被侵入侧** Node 半径算出
-    的 pc」中的**较大值**（C++ ``std::max``，``update_dp``）。``tension`` /
+    的 pc」中的**较大值**（内核 ``std::max``，``update_dp``）。``tension`` /
     ``angle`` 优先用键上的局部值，局部值无效（``tension <= 0``；角度 < -1e-5 或 >
     PI+1e-5）时回退全局 ``fluid_library`` 的值，角度最后夹到 ``[0, PI]``。
     ``ip_iterate`` 调的是 ``invade(model, node_id, 0)``，所以 ``gradp_vis`` 恒为 0 ——
-    粘性项在 DLL 的迭代路径里**不生效**；重力项用被侵入侧（``pos_out``）的密度与位置。
+    粘性项在内核库的迭代路径里**不生效**；重力项用被侵入侧（``pos_out``）的密度与位置。
 
 围困（trap）:
     ``outlet_n > 0`` 且 :attr:`InvasionPercolation.trap_enabled` 为 True 时，一个簇只有
     与某个出口 Node 属于同一 cluster 才能继续侵入；注入簇若已与出口连通，该注入点在本次
-    迭代中**不产生任何操作**（C++ ``invade`` 提前返回 ``bond_n``）。
+    迭代中**不产生任何操作**（内核 ``invade`` 提前返回 ``bond_n``）。
 
 单位（除特别说明外均为 SI）:
     - Node ``pos`` / ``radi``、Bond ``radi``：m（半径下限 1e-100 m，内核用
@@ -75,11 +62,11 @@ C++ 对应（内核只读，定义在仓库根的 ``zml/`` 下）:
     Python 侧**不拥有**它也不负责释放；模型销毁、或增删元素导致 vector 重新分配后，旧
     ``handle`` 立刻悬空。``Node`` / ``Bond`` / ``Injector`` / ``InvadeOperation`` 另外保存
     ``model`` + ``index``，用的时候重新经 ``ip_get_node`` / ``ip_get_bond`` / ``ip_get_inj``
-    取指针。:meth:`InvasionPercolation.save` / :meth:`load` 把整个模型交给 C++
-    ``archive::write`` / ``archive::read``（``zml/archive.h``），扩展名决定格式。
+    取指针。:meth:`InvasionPercolation.save` / :meth:`load` 把整个模型交给内核
+    ``archive::write`` / ``archive::read``，扩展名决定格式。
 
 ⚠️ 删除会让**索引重排**:
-    ``remove_node`` / ``remove_bond`` 在 C++ 里是 swap-back 删除（``zml/vector_oper.h``
+    ``remove_node`` / ``remove_bond`` 在内核里是 swap-back 删除（内核
     的 ``copy_back`` + ``pop_back``）：被删位置由**最后一个元素**补上，其他元素的索引随之
     变化。所以不要在遍历（或持有 ``Node`` / ``Bond`` 对象）的过程中删除；删完要按新索引
     重新取对象。
@@ -87,8 +74,8 @@ C++ 对应（内核只读，定义在仓库根的 ``zml/`` 下）:
 线程安全:
     - **同一个模型不能并发修改**：``iterate`` 与所有 ``read_*`` / ``write_*`` 都直接改模型
       状态，Python 侧不加锁。
-    - :meth:`InvasionPercolation.iterate` 尤其要注意：DLL 导出 ``ip_iterate`` 内部有一个
-      **函数级 static** 的 ``zml::pnw::floodfill_ty``（``zml/dll/exports/ip.h``），被
+    - :meth:`InvasionPercolation.iterate` 尤其要注意：该接口内部有一个
+      **函数级 static** 的 ``zml::pnw::floodfill_ty``，被
       **所有模型、所有调用**共享 —— 即使操作的是不同模型，多线程同时调用 ``iterate`` 也
       不安全，必须自己串行化。
     - 其余导出内部大量用 ``zml::parallel_for``（内核线程池）逐元素读写，前提是调用方保证
@@ -97,12 +84,12 @@ C++ 对应（内核只读，定义在仓库根的 ``zml/`` 下）:
 迭代与终止:
     :meth:`InvasionPercolation.iterate` 每次推进**一个事件**，没有“收敛判据”：调用方通常
     循环到 :attr:`InvasionPercolation.oper_n` 变成 0（本次没有任何侵入），或按时间/出口
-    条件自己停。⚠️ C++ 在「没有注入点」和「所有 ``qinj < 1e-30``」两条提前返回路径上
+    条件自己停。⚠️ 内核在「没有注入点」和「所有 ``qinj < 1e-30``」两条提前返回路径上
     **还没清空**上一次的操作列表，所以这两种情况下 ``oper_n`` 仍是上一步的值，不能用它
     判断“是否刚发生侵入”。
 
 与 Seepage 的关系:
-    **没有** C++ 层耦合：``zml/ip/*.h`` 不引用 seepage，``zml/dll/exports/ip.h`` 也不导出
+    **没有** 内核层耦合：内核不引用 seepage，内核也不导出
     任何渗流接口；二者是独立物理模型（IP = 孔隙网络事件模型，``Seepage`` = 连续介质 FVM）。
     需要交换数据时只能在 Python 侧搬数组 —— 本文件提供 ``write_pos`` / ``read_pos`` /
     ``write_phase`` / ``read_phase`` / ``write_node_radi`` 等批量接口（统一 ``double*``，
@@ -110,47 +97,56 @@ C++ 对应（内核只读，定义在仓库根的 ``zml/`` 下）:
     ``zmlx.exts`` **没有**现成的 IP ↔ Seepage 转换函数。
 
 本文件的定位:
-    一个 C++ 导出对应一个方法，只做 ctypes 声明与极薄的参数检查；**不补 C++ 没有的默认
+    一个内核导出对应一个方法，只做 ctypes 声明与极薄的参数检查；**不补内核没有的默认
     值**，也不改写内核状态机的语义。
 
 Modified by Claude, 2026-08-12
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 
-Modified by DeepSeek, 2026-11-20: 补模块文档 —— C++ 出处、侵入渗流物理模型与侵入准则、
+Modified by DeepSeek, 2026-11-20: 补模块文档 —— 实现出处、侵入渗流物理模型与侵入准则、
 围困条件、各物理量单位、0 基索引与越界规则、视图对象的裸指针所有权与失效条件、删除导致
 索引重排、``ip_iterate`` 的 static floodfill 导致的线程安全限制、无收敛判据与 ``oper_n``
-在提前返回时可能滞留的问题，以及 IP 与 Seepage 无 C++ 层耦合的边界。
+在提前返回时可能滞留的问题，以及 IP 与 Seepage 无内核层耦合的边界。
 """
 
-from zmlx.system import warn
-from ctypes import c_double, c_void_p, c_size_t, c_bool, c_char_p, POINTER
+from ctypes import POINTER, c_bool, c_char_p, c_double, c_size_t, c_void_p
 from typing import Union
 
 from zmlx.exts._dll import core, make_c_char_p
 from zmlx.exts._utils import (
-    HasHandle, Object, f64_ptr, const_f64_ptr, get_index, IDX_INF, log, make_parent, check_ipath, np
+    IDX_INF,
+    HasHandle,
+    Object,
+    check_ipath,
+    const_f64_ptr,
+    f64_ptr,
+    get_index,
+    log,
+    make_parent,
+    np,
 )
 from zmlx.exts._vec import Vector
+from zmlx.system import warn
 
 
 class InvasionPercolation(HasHandle):
     """
-    IP 模型（C++ ``zml::ip::model_ty``，见 ``zml/ip/model.h``）。该模型定义了所有用于
+    IP 模型（内核 ``zml::ip::model_ty``）。该模型定义了所有用于
     求解的数据以及方法。
 
     建模流程（``add_*``）:
         1. :meth:`add_node` 建孔隙（每个 Node 一个相态 + 一个半径 + 一个位置）；
         2. :meth:`add_bond` 建吼道（连接两个 Node，只存半径）；
         3. :meth:`set_density` / :meth:`set_tension` / :meth:`set_contact_angle` 配置全局
-           流体库（C++ 只支持 **2 种相态**，编号 0/1），需要时再用 Node/Bond 上的局部值
+           流体库（内核只支持 **2 种相态**，编号 0/1），需要时再用 Node/Bond 上的局部值
            覆盖；
         4. :meth:`add_inj` 加注入点（必须绑定 Node），:meth:`add_outlet` 加出口；
         5. :meth:`set_gravity` 设置重力向量（与 Node 的 ``pos`` 同一坐标系）。
 
     推进（step）:
         :meth:`iterate` 一次推进一个侵入事件；:attr:`time` 增加 ``1 / max(qinj)``；
-        :attr:`oper_n` / :meth:`get_oper` 给出本次执行的操作（C++ 只保留**最后一次**迭代
+        :attr:`oper_n` / :meth:`get_oper` 给出本次执行的操作（内核只保留**最后一次**迭代
         的操作列表）。没有收敛判据，终止条件由调用方决定。
 
     读取（``get_*``）:
@@ -165,7 +161,7 @@ class InvasionPercolation(HasHandle):
 
     构造:
         ``InvasionPercolation()`` 用 ``new_ip`` 新建空模型（无 Node / Bond / 注入点 /
-        出口，``time = 0``、``gravity = (0, 0, 0)``、``trap_enabled = True``，均为 C++
+        出口，``time = 0``、``gravity = (0, 0, 0)``、``trap_enabled = True``，均为内核
         成员初值）；``InvasionPercolation(handle=...)`` 则包装已存在的内核对象、不接管
         所有权。
 
@@ -177,9 +173,9 @@ class InvasionPercolation(HasHandle):
         - 模块级 ``get_*``：numpy ``ndarray``（``dtype=float64``，长度 = ``node_n``）。
 
     Note:
-        与 ``Seepage`` **没有** C++ 层数据交换，只能按模块文档的批量接口在 Python 侧搬运。
+        与 ``Seepage`` **没有** 内核层数据交换，只能按模块文档的批量接口在 Python 侧搬运。
 
-    Modified by DeepSeek, 2026-11-20: 补建模/推进/读取总览、构造语义、返回容器类型与 C++
+    Modified by DeepSeek, 2026-11-20: 补建模/推进/读取总览、构造语义、返回容器类型与内核
     出处（原仅一句“IP模型计算模型”）。
     """
 
@@ -188,11 +184,11 @@ class InvasionPercolation(HasHandle):
         IP模型中的节点，也对应于Pore(相应地，Bond类型也可以对应于throat)；
         Node为流体的存储空间。
 
-        C++ 对应 ``zml/ip/node.h`` 的 ``node_ty``。每个 Node 只存：一个相态 ``phase``
+        内核里是 ``node_ty``。每个 Node 只存：一个相态 ``phase``
         （从 0 开始的流体编号）、一个三维位置 ``pos``、一个孔隙半径 ``radi``、一个簇号
         ``cid``，以及最近一次相态改变时的 ``time_invaded`` / ``rate_invaded``。内核初值：
         ``phase = 0``、``pos = (0, 0, 0)``、``radi = 1e-100``、``cid = 0``、两个侵入记录
-        都是 0（``zml/ip/node.h``）。
+        都是 0。
 
         Attributes:
             handle (c_void_p): 节点的句柄。
@@ -201,7 +197,7 @@ class InvasionPercolation(HasHandle):
             ``handle`` 是指向模型内部 ``std::vector<node_ty>`` 元素的裸指针，**不拥有**
             该对象；模型销毁或增删节点后可能悬空（见模块文档）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处与字段初值，并说明 handle 的所有权。
+        Modified by DeepSeek, 2026-11-20: 补实现出处与字段初值，并说明 handle 的所有权。
         """
 
         def __init__(self, handle):
@@ -261,7 +257,7 @@ class InvasionPercolation(HasHandle):
                 int: 节点中流体的相态；内核初值为 0。
 
             Note:
-                C++ 侧 ``phase_ty`` 是 ``std::size_t``，不校验是否超出流体库的相态个数。
+                内核侧 ``phase_ty`` 是 ``std::size_t``，不校验是否超出流体库的相态个数。
 
             Modified by DeepSeek, 2026-11-20: 补初值与类型说明。
             """
@@ -364,9 +360,9 @@ class InvasionPercolation(HasHandle):
                 AssertionError: 如果提供的值小于等于0。
 
             Note:
-                内核还有一层下限：实际存进去的是 ``max(1e-100, value)``（``zml/ip/node.h``）。
+                内核还有一层下限：实际存进去的是 ``max(1e-100, value)``。
 
-            Modified by DeepSeek, 2026-11-20: 补内核 1e-100 m 下限（C++ 出处）。
+            Modified by DeepSeek, 2026-11-20: 补内核 1e-100 m 下限（实现出处）。
             """
             assert value > 0
             core.ip_node_set_radi(self.handle, value)
@@ -402,7 +398,7 @@ class InvasionPercolation(HasHandle):
             Note:
                 时间单位由注入点的 ``qinj`` 决定（``qinj`` 是「Node 数 / 时间」）；内核初值
                 为 0。``iterate`` 内部改写相态时（注入点直接充注、或侵入事件）会写入当时的
-                :attr:`InvasionPercolation.time`（``zml/ip/iterate.h``）；直接用 Python 的
+                :attr:`InvasionPercolation.time`；直接用 Python 的
                 :meth:`set_phase` 改相态**不会**更新它。
 
             Modified by DeepSeek, 2026-11-20: 补写入时机、单位与初值。
@@ -433,7 +429,7 @@ class InvasionPercolation(HasHandle):
             Note:
                 单位与 ``qinj`` 相同（Node 数 / 时间）；内核初值 0。由注入点充注时写入该
                 注入点的 ``qinj``，由侵入事件触发时写入**执行该操作的注入点**的 ``qinj``
-                （``zml/ip/iterate.h`` 的 ``oper_rates``）。
+。
 
             Modified by DeepSeek, 2026-11-20: 补单位、初值与写入来源。
             """
@@ -489,7 +485,7 @@ class InvasionPercolation(HasHandle):
         IP模型中的节点，继承自NodeData。
 
         构造时从模型取一次 ``ip_get_node(model.handle, index)`` 的裸指针存进 ``handle``；
-        之后所有属性读写都直接用这个指针。C++ 对应 ``zml/ip/node.h`` 的 ``node_ty``。
+        之后所有属性读写都直接用这个指针。内核里是 ``node_ty``。
 
         Attributes:
             model (InvasionPercolation): 所属的IP模型。
@@ -497,7 +493,7 @@ class InvasionPercolation(HasHandle):
 
         Note:
             - 索引是 **0 基**的；传入负数虽然能通过本类的 ``index < node_number`` 检查，但
-              会被 C++ 当成极大的 ``size_t``，触发内核断言 —— 请不要用负索引构造。
+              会被内核当成极大的 ``size_t``，触发内核断言 —— 请不要用负索引构造。
             - 模型增删节点（尤其 ``remove_node``）后 ``index`` 可能指向别的 Node，需要重新
               用 :meth:`InvasionPercolation.get_node` 取。
 
@@ -589,12 +585,12 @@ class InvasionPercolation(HasHandle):
         """
         在IP模型中，连接两个Node的流体流动通道。
 
-        C++ 对应 ``zml/ip/bond.h`` 的 ``bond_ty``。每个 Bond 只存：喉道半径 ``radi``、
+        内核里是 ``bond_ty``。每个 Bond 只存：喉道半径 ``radi``、
         两个方向的毛管阻力 ``dp0`` / ``dp1``（由 ``update_dp`` 在每次迭代开始时计算）、
         一个局部界面张力 ``tension`` 和两个局部接触角 ``contact_angles``。内核初值：
         ``radi = 1e-100``、``dp0 = dp1 = 1e100``（相当于“尚未计算 / 不可侵入”）、
         ``tension = -1.0``、``contact_angles = {-1, -1}`` —— 后两者是**无效标记**，计算时
-        会回退到全局 ``fluid_library`` 的值（``zml/ip/update_dp.h``）。
+        会回退到全局 ``fluid_library`` 的值。
 
         Attributes:
             handle (c_void_p): 通道的句柄。
@@ -603,7 +599,7 @@ class InvasionPercolation(HasHandle):
             与 :class:`NodeData` 一样，``handle`` 是模型内部 ``std::vector<bond_ty>`` 元素的
             裸指针，不拥有对象。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、字段初值与“-1 表示回退全局”的含义。
+        Modified by DeepSeek, 2026-11-20: 补实现出处、字段初值与“-1 表示回退全局”的含义。
         """
 
         def __init__(self, handle):
@@ -801,7 +797,7 @@ class InvasionPercolation(HasHandle):
 
             Note:
                 内核 ``bond_ty::get_contact_angle`` 还要求 ``ph0 < 2``（只支持两种相态），
-                否则触发内核断言（``zml/ip/bond.h``）。另有别名 :attr:`ca0` / :attr:`ca1`。
+                否则触发内核断言。另有别名 :attr:`ca0` / :attr:`ca1`。
 
             Modified by DeepSeek, 2026-11-20: 补返回值、ph0 < 2 的内核限制与单位。
             """
@@ -846,10 +842,10 @@ class InvasionPercolation(HasHandle):
                 AssertionError: 如果ph0或ph1小于0，或者ph0等于ph1。
 
             Note:
-                C++ 的 ``bond_ty`` 每个键只存**一个** ``tension``，``_Ph0`` / ``_Ph1``
-                两个参数会被忽略，两个方向读到的是同一个值（``zml/ip/bond.h``）。
+                内核的 ``bond_ty`` 每个键只存**一个** ``tension``，``_Ph0`` / ``_Ph1``
+                两个参数会被忽略，两个方向读到的是同一个值。
 
-            Modified by DeepSeek, 2026-11-20: 补单位、无效标记与“参数被 C++ 忽略”这一事实。
+            Modified by DeepSeek, 2026-11-20: 补单位、无效标记与“参数被内核忽略”这一事实。
             """
             assert 0 <= ph0 != ph1 >= 0
             return core.ip_bond_get_tension(self.handle, ph0, ph1)
@@ -924,7 +920,7 @@ class InvasionPercolation(HasHandle):
         """
         IP模型中的通道，继承自BondData。
 
-        C++ 对应 ``zml/ip/bond.h`` 的 ``bond_ty``，拓扑上对应 ``pnw::topology_ty`` 的一条
+        内核里是 ``bond_ty``，拓扑上对应 ``pnw::topology_ty`` 的一条
         ``link``（两个 Node 索引）。一个 Bond **固定连接 2 个 Node**（:attr:`node_n` 恒为
         2），且同一对 Node 之间最多只有一条 Bond。
 
@@ -935,7 +931,7 @@ class InvasionPercolation(HasHandle):
         Note:
             与 :class:`Node` 一样，``index`` 是 0 基的，删除 bond 后可能指向别的 Bond。
 
-        Modified by DeepSeek, 2026-11-20: 补拓扑语义、固定 2 个节点与 C++ 出处。
+        Modified by DeepSeek, 2026-11-20: 补拓扑语义、固定 2 个节点与 实现出处。
         """
 
         core.use(c_void_p, 'ip_get_bond',
@@ -990,7 +986,7 @@ class InvasionPercolation(HasHandle):
         代表一个注入点。注意：一个注入点必须依赖于一个Node，即流体只能注入到Node里面。
         所以，注入点必须设置其作用的Node。
 
-        C++ 对应 ``zml/ip/injector.h`` 的 ``injector_ty``。内核初值：``node_id`` 为
+        内核里是 ``injector_ty``。内核初值：``node_id`` 为
         ``size_t`` 的最大值（**无效**，必须显式设置）、``phase = 0``、``qinj = 0``；
         ``qinj`` 在存取时都被夹到 ``>= 1e-100``，所以新建注入点读出来是 ``1e-100``。
 
@@ -1001,7 +997,7 @@ class InvasionPercolation(HasHandle):
             ``handle`` 指向模型内部 ``std::vector<injector_ty>`` 元素，不拥有对象；修改
             ``inj_n``（扩容）可能让旧指针失效。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处与三个字段的内核初值/夹取规则。
+        Modified by DeepSeek, 2026-11-20: 补实现出处与三个字段的内核初值/夹取规则。
         """
 
         def __init__(self, handle):
@@ -1138,7 +1134,7 @@ class InvasionPercolation(HasHandle):
 
             Note:
                 内核在读取时做 ``max(1e-100, qinj)``，因此新建（未设置）的注入点返回
-                ``1e-100`` 而不是 0（``zml/ip/injector.h``）。``qinj`` 只影响时间步长和
+                ``1e-100`` 而不是 0。``qinj`` 只影响时间步长和
                 多注入点之间的随机选择，不进入侵入判据。
 
             Modified by DeepSeek, 2026-11-20: 补单位、1e-100 下限与“不进入侵入判据”。
@@ -1160,7 +1156,7 @@ class InvasionPercolation(HasHandle):
                 AssertionError: 如果提供的值小于等于0。
 
             Note:
-                内核另有一层下限：实际存的是 ``max(1e-100, value)``（``zml/ip/injector.h``）；
+                内核另有一层下限：实际存的是 ``max(1e-100, value)``；
                 且 :meth:`InvasionPercolation.iterate` 会跳过 ``qinj < 1e-30`` 的注入点。
 
             Modified by DeepSeek, 2026-11-20: 补内核 1e-100 下限与 iterate 的 1e-30 门槛。
@@ -1213,8 +1209,8 @@ class InvasionPercolation(HasHandle):
         """
         一个侵入操作。
 
-        C++ 里操作就是一个 ``std::pair<std::size_t, bool>``（``model_ty::_Myopers``，
-        见 ``zml/ip/model.h``）：第一个是 **Bond 的编号**，第二个是**侵入方向** ——
+        内核里操作就是一个 ``std::pair<std::size_t, bool>``（``model_ty::_Myopers``，
+        见内核）：第一个是 **Bond 的编号**，第二个是**侵入方向** ——
         True 表示「Bond 的 ``first`` 端节点在簇内、侵入 ``second`` 端」，False 反之。
         ``model.opers`` 只保存**最后一次** ``iterate`` 实际执行的操作。
 
@@ -1222,7 +1218,7 @@ class InvasionPercolation(HasHandle):
             model (InvasionPercolation): 所属的IP模型。
             index (int): 侵入操作的索引。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 里 pair<bond_id, dir> 的表示与“仅最后一次”。
+        Modified by DeepSeek, 2026-11-20: 补内核里 pair<bond_id, dir> 的表示与“仅最后一次”。
         """
 
         def __init__(self, model, index):
@@ -1311,8 +1307,8 @@ class InvasionPercolation(HasHandle):
 
             Note:
                 True 表示 Bond 在拓扑里的 ``first`` 端在簇内（即 ``first`` 的相态侵入
-                ``second``），False 表示 ``second`` 在簇内。C++ 里由 ``invade`` 返回
-                ``cid0 == cid``（``zml/ip/invade.h``）。
+                ``second``），False 表示 ``second`` 在簇内。内核里由 ``invade`` 返回
+                ``cid0 == cid``。
 
             Modified by DeepSeek, 2026-11-20: 补方向的物理含义（对应 topo link 的 first/second）。
             """
@@ -1335,7 +1331,7 @@ class InvasionPercolation(HasHandle):
                 “上游”指**侵入侧**（相态保持不变的那个簇内的 Node），“下游”指**被侵入侧**。
                 实现上先按 :attr:`dir` 决定是否把 index 翻成 ``1 - index``，再取
                 ``Bond.get_node(index)`` —— 而 Bond 的 0/1 端就是拓扑 link 的
-                ``first`` / ``second``（``zml/ip/invade.h``）。
+                ``first`` / ``second``。
 
             Modified by DeepSeek, 2026-11-20: 补上下游的定义与 dir → Bond 端点的换算方式。
             """
@@ -1363,7 +1359,7 @@ class InvasionPercolation(HasHandle):
             ``handle`` 为 None 时调用内核 ``new_ip`` 新建空模型；提供 ``handle`` 时只包装、
             **不接管**所有权（``HasHandle`` 的 release 被置空），即不会 ``delete`` 它。
             新建后内核状态：无 Node / Bond / 注入点 / 出口，``time = 0``，
-            ``gravity = (0, 0, 0)``，``trap_enabled = True``（``zml/ip/model.h``）。
+            ``gravity = (0, 0, 0)``，``trap_enabled = True``。
 
         Modified by DeepSeek, 2026-11-20: 补 new_ip 语义、handle 包装不接管所有权与初始状态。
         """
@@ -1430,10 +1426,10 @@ class InvasionPercolation(HasHandle):
                 队列后由 ``check_error`` 抛出）。
 
         Note:
-            格式由 C++ 的 ``archive::write``（``zml/archive.h``）按**扩展名**选择，导出函数
+            格式由内核的 ``archive::write``按**扩展名**选择，导出函数
             是 ``ip_save``。会自动创建父目录（Python 侧 ``make_parent``）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、格式由扩展名决定与 RuntimeError。
+        Modified by DeepSeek, 2026-11-20: 补实现出处、格式由扩展名决定与 RuntimeError。
         """
         assert isinstance(path, str)
         make_parent(path)
@@ -1475,8 +1471,8 @@ class InvasionPercolation(HasHandle):
         """
         向前迭代一步。这个模型求解所需要的全部操作。
 
-        对应 C++ ``zml/ip/iterate.h`` 的 ``iterate(model, ff)``（导出 ``ip_iterate``）。
-        一次调用推进**一个事件**，算法（按 C++ 顺序）：
+        对应内核 ``iterate(model, ff)``。
+        一次调用推进**一个事件**，算法（按内核顺序）：
 
         1. **注入点充注**：对每个注入点，若 ``node_id`` 有效、``qinj >= 1e-30`` 且该 Node
            的相态与注入相不同，就把该 Node 的相态改成注入相，并记录
@@ -1497,7 +1493,7 @@ class InvasionPercolation(HasHandle):
            ``model.opers``（可用 :attr:`oper_n` / :meth:`get_oper` 读取）。
 
         Returns:
-            None（C++ 的导出也没有返回值）。
+            None（内核的导出也没有返回值）。
 
         Raises:
             RuntimeError: 内核断言 / 异常被压入错误队列后由 ``check_error`` 抛出。
@@ -1506,11 +1502,11 @@ class InvasionPercolation(HasHandle):
             - **没有收敛判据**：每次只推进一个事件，是否继续由调用方决定（常见做法是
               ``while model.oper_n > 0``）。
             - ⚠️ 两条提前返回路径（没有注入点；合并后注入点为空，即所有 ``qinj < 1e-30``）
-              发生在 C++ 清空 ``opers`` **之前**，此时 :attr:`oper_n` 仍是上一次迭代的值。
+              发生在内核清空 ``opers`` **之前**，此时 :attr:`oper_n` 仍是上一次迭代的值。
             - 时间单位由 ``qinj`` 决定（``qinj`` 是 Node 数 / 时间），不是秒。
             - 线程安全：导出内部使用函数级 static 的 floodfill，不可跨线程并发调用。
 
-        Modified by DeepSeek, 2026-11-20: 按 C++ ``iterate.h`` 补完整 7 步算法、时间增量
+        Modified by DeepSeek, 2026-11-20: 按内核补完整 7 步算法、时间增量
         ``1/max(qinj)``、随机选点、无收敛判据、提前返回时 oper_n 滞留、单位与线程安全
         （原仅一句“向前迭代一步”）。
         """
@@ -1590,7 +1586,7 @@ class InvasionPercolation(HasHandle):
 
         Note:
             单个模式走 ``ip_add_node``，编号 = 添加前的 ``node_n``；批量模式走
-            ``ip_add_nodes``（C++ 内部循环逐个 ``add_node``）。新增 Node 的内核初值见
+            ``ip_add_nodes``（内核内部循环逐个 ``add_node``）。新增 Node 的内核初值见
             :class:`NodeData`。
 
         Modified by DeepSeek, 2026-11-20: 补批量模式的返回值与两个导出名。
@@ -1649,12 +1645,12 @@ class InvasionPercolation(HasHandle):
             的一致性，这里仍假设它们是指向float64类型的指针。
             批量添加的功能(2025-4-8)尚未测试
 
-            - **已存在的节点对不会重复建键**：C++ ``topology_ty::add_link`` 发现两端已连
-              时直接返回**已有**的 bond 编号（``zml/pnw/topology.h``）。
-            - 单个模式下若节点编号非法（例如在 ``-O`` 下跳过 Python 断言），C++
+            - **已存在的节点对不会重复建键**：内核 ``topology_ty::add_link`` 发现两端已连
+              时直接返回**已有**的 bond 编号。
+            - 单个模式下若节点编号非法（例如在 ``-O`` 下跳过 Python 断言），内核
               ``ip_add_bond`` 返回 ``size_t`` 最大值，本方法经 :meth:`get_bond` 得到
               ``None``。
-            - 批量模式下 C++ 用 ``llround`` 把 ``double`` 指针里的值转成节点号，``count``
+            - 批量模式下内核用 ``llround`` 把 ``double`` 指针里的值转成节点号，``count``
               个 bond 的编号写回 ``p_bond_ids``（同样是 ``double*``）。
 
         Modified by DeepSeek, 2026-11-20: 补“已存在则复用”的语义、单/批量失败时的返回值，
@@ -1711,10 +1707,10 @@ class InvasionPercolation(HasHandle):
             int: 两个节点中间的bond的id，如果不存在则返回无穷大。
 
         Note:
-            “无穷大”是 C++ 的 ``std::numeric_limits<std::size_t>::max()``
+            “无穷大”是内核的 ``std::numeric_limits<std::size_t>::max()``
             （18446744073709551615），不是 ``math.inf``；:meth:`find_bond` 正是靠
             :func:`~zmlx.exts._utils.get_index` 把它变成 ``None``。同一对节点只可能有一条
-            Bond（``zml/pnw/topology.h`` 的 ``get_link_id``）。
+            Bond。
 
         Modified by DeepSeek, 2026-11-20: 补“无穷大”的具体数值与单键约束。
         """
@@ -1809,7 +1805,7 @@ class InvasionPercolation(HasHandle):
             AssertionError: 如果提供的值小于0。
 
         Note:
-            只是把 ``std::vector<size_t> outlet_ids`` resize 到 ``value``（C++
+            只是把 ``std::vector<size_t> outlet_ids`` resize 到 ``value``（内核
             ``ip_set_outlet_n``）：新增的槽位填 ``size_t`` 最大值（无效编号），需要再用
             :meth:`set_outlet` 逐个赋值；缩小时截断。``invade`` 会跳过 >= ``node_n`` 的
             无效编号，``write_outlet`` 则原样写出。
@@ -1860,11 +1856,11 @@ class InvasionPercolation(HasHandle):
         Note:
             索引经 :func:`~zmlx.exts._utils.get_index` 归一化（支持负索引）：``index`` 或
             ``value`` 越界时**静默忽略**，不会抛异常（原 docstring 里写的 AssertionError
-            与实际行为不符）。C++ ``ip_set_outlet`` 本身还会二次检查
+            与实际行为不符）。内核 ``ip_set_outlet`` 本身还会二次检查
             ``index < outlet_ids.size()``。
 
         Modified by DeepSeek, 2026-11-20: 纠正 Raises —— 越界是静默忽略而不是 AssertionError，
-        并补负索引与 C++ 的二次检查。
+        并补负索引与内核的二次检查。
         """
         index = get_index(index, self.outlet_n)
         if index is not None:
@@ -1934,9 +1930,9 @@ class InvasionPercolation(HasHandle):
             AssertionError: 如果相态索引无效。
 
         Note:
-            这是**全局** ``fluid_library`` 的值（C++ ``ip_get_tension`` →
+            这是**全局** ``fluid_library`` 的值（内核 ``ip_get_tension`` →
             ``p_self->get_flulib().get_tension``）。内核里只有一个 ``_Mytension``，所以
-            任何相态组合读到的是同一个数；初值 ``72.0e-3`` N/m（``zml/ip/fluid_library.h``）。
+            任何相态组合读到的是同一个数；初值 ``72.0e-3`` N/m。
             键上还有局部覆盖值（:meth:`BondData.get_tension`），计算时优先用局部值。
 
         Modified by DeepSeek, 2026-11-20: 补“全局且只有一个值”、初值与局部覆盖的关系。
@@ -1960,11 +1956,11 @@ class InvasionPercolation(HasHandle):
             AssertionError: 如果相态索引无效或界面张力值为负数。
 
         Note:
-            本方法**没有**对 ``value`` 的 Python 断言；C++ ``set_tension`` 内部做
-            ``max(0, value)``，所以负数会被静默夹成 0（``zml/ip/fluid_library.h``）。
+            本方法**没有**对 ``value`` 的 Python 断言；内核 ``set_tension`` 内部做
+            ``max(0, value)``，所以负数会被静默夹成 0。
             设置的是全局值，对所有键生效（键上的局部值仍优先）。
 
-        Modified by DeepSeek, 2026-11-20: 纠正“必须为正数”的说法 —— Python 无断言、C++ 只夹到 0。
+        Modified by DeepSeek, 2026-11-20: 纠正“必须为正数”的说法 —— Python 无断言、内核只夹到 0。
         """
         assert 0 <= ph0 != ph1 >= 0
         core.ip_set_tension(self.handle, ph0, ph1, value)
@@ -1988,8 +1984,8 @@ class InvasionPercolation(HasHandle):
             AssertionError: 如果相态索引无效。
 
         Note:
-            C++ ``fluid_library_ty::get_contact_angle`` 还要求 ``ph0 < 2``（只支持两种
-            相态），否则触发内核断言。单位 rad；初值 ``PI``（``zml/ip/fluid_library.h``）。
+            内核 ``fluid_library_ty::get_contact_angle`` 还要求 ``ph0 < 2``（只支持两种
+            相态），否则触发内核断言。单位 rad；初值 ``PI``。
             返回值不会再被夹取，设置时才会（见 :meth:`set_contact_angle`）。
 
         Modified by DeepSeek, 2026-11-20: 补 ph0 < 2 的内核限制、单位与初值。
@@ -2015,10 +2011,10 @@ class InvasionPercolation(HasHandle):
             AssertionError: 如果相态索引无效。
 
         Note:
-            C++ 在存储前把角度夹到 ``[0, PI]``（``get_modified<double>(value, 0, PI)``，
-            ``zml/ip/fluid_library.h``），因此越界角度不会报错、会被静默修正。单位 rad。
+            内核在存储前把角度夹到 ``[0, PI]``（``get_modified<double>(value, 0, PI)``，
+            内核），因此越界角度不会报错、会被静默修正。单位 rad。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 的 [0, PI] 夹取与单位（原无 Note）。
+        Modified by DeepSeek, 2026-11-20: 补内核的 [0, PI] 夹取与单位（原无 Note）。
         """
         assert 0 <= ph0 != ph1 >= 0
         core.ip_set_contact_angle(self.handle, ph0, ph1, value)
@@ -2040,9 +2036,9 @@ class InvasionPercolation(HasHandle):
             AssertionError: 如果相态索引无效。
 
         Note:
-            C++ ``fluid_library_ty`` 的密度数组长度**固定为 2**，``get_density`` 会
+            内核 ``fluid_library_ty`` 的密度数组长度**固定为 2**，``get_density`` 会
             ``ZML_VERIFY(ph < 2)``，所以 ``ph >= 2`` 会触发内核断言（表现为
-            ``RuntimeError``）。单位 kg/m³；初值 ``{1, 1}``（``zml/ip/fluid_library.h``）。
+            ``RuntimeError``）。单位 kg/m³；初值 ``{1, 1}``。
 
         Modified by DeepSeek, 2026-11-20: 纠正“ph 只需 >= 0”为“还必须 < 2”，并补单位/初值。
         """
@@ -2067,7 +2063,7 @@ class InvasionPercolation(HasHandle):
             AssertionError: 如果相态索引无效或密度值为负数。
 
         Note:
-            相态数组长度固定为 2，``ph >= 2`` 会触发内核断言；C++ 侧把密度夹到
+            相态数组长度固定为 2，``ph >= 2`` 会触发内核断言；内核侧把密度夹到
             ``max(0, value)``（即允许 0），但本方法的 Python 断言要求 ``value > 0``。
             单位 kg/m³。
 
@@ -2242,7 +2238,7 @@ class InvasionPercolation(HasHandle):
             bool: 是否允许围困。
 
         Note:
-            内核初值为 **True**（``zml/ip/model.h`` 的 ``_Mytrap_enabled = true``）。
+            内核初值为 **True**。
             ``outlet_n == 0`` 时该开关不起作用（没有“出口簇”可判断）。
 
         Modified by DeepSeek, 2026-11-20: 补内核初值 True 与 outlet_n == 0 时的无效性。
@@ -2273,9 +2269,9 @@ class InvasionPercolation(HasHandle):
             int: 模型中操作的数量。
 
         Note:
-            这就是 C++ ``model_ty::_Myopers`` 的长度 —— **最后一次** ``iterate`` 实际执行的
+            这就是内核 ``model_ty::_Myopers`` 的长度 —— **最后一次** ``iterate`` 实际执行的
             操作个数，不是历史累计。⚠️ 若上次 ``iterate`` 因“没有注入点”或“所有 qinj <
-            1e-30”提前返回，C++ 还没清空它，读到的是更早一次的值（见 :meth:`iterate`）。
+            1e-30”提前返回，内核还没清空它，读到的是更早一次的值（见 :meth:`iterate`）。
 
         Modified by DeepSeek, 2026-11-20: 补“仅最后一次”语义与提前返回时的滞留问题。
         """
@@ -2327,9 +2323,9 @@ class InvasionPercolation(HasHandle):
             node (InvasionPercolation.Node or int): 要删除的节点对象或其索引。
 
         Note:
-            - 先 ``remove_bonds_of_node`` 再 ``remove_node``（C++ ``ip_remove_node``）。
+            - 先 ``remove_bonds_of_node`` 再 ``remove_node``（内核 ``ip_remove_node``）。
             - ⚠️ 删除是 **swap-back**：被删位置由**最后一个** Node 补上，其余节点的索引会
-              变；Bond 的删除同理。删除后不要再用旧索引/旧对象（``zml/vector_oper.h``）。
+              变；Bond 的删除同理。删除后不要再用旧索引/旧对象。
             - 传入对象时校验它属于本模型；索引越界静默忽略。``node is None`` 直接返回。
 
         Modified by DeepSeek, 2026-11-20: 补两步删除、swap-back 索引重排与越界静默忽略。
@@ -2351,7 +2347,7 @@ class InvasionPercolation(HasHandle):
 
         Note:
             ⚠️ 同样是 swap-back 删除：被删位置由**最后一个** Bond 补上，其余 Bond 的索引
-            会变（``zml/vector_oper.h``），之后要重新按新索引取对象。
+            会变，之后要重新按新索引取对象。
 
         Modified by DeepSeek, 2026-11-20: 补 swap-back 索引重排提醒。
         """
@@ -2402,10 +2398,10 @@ class InvasionPercolation(HasHandle):
             tuple: 包含三个Vector对象的元组，表示节点的x、y、z坐标。
 
         Note:
-            C++ 的筛选条件是 ``node.phase == phase or phase > 99999999``（不是
+            内核的筛选条件是 ``node.phase == phase or phase > 99999999``（不是
             ``INT_INF`` 本身），默认值 ``IDX_INF = 2147483647`` 满足后者，所以默认返回
             **全部**节点。三个 Vector 会被 ``clear`` 后重新填充，长度 = 命中的节点数
-            （``zml/dll/exports/ip.h`` 的 ``ip_get_node_pos``）。
+。
 
         Modified by DeepSeek, 2026-11-20: 纠正筛选阈值（是 99999999，不是 INT_INF），并补
         输出向量的清空/长度语义。
@@ -2502,8 +2498,8 @@ class InvasionPercolation(HasHandle):
             pointer (POINTER(c_double)): 指向存储相态信息的指针。
 
         Note:
-            C++ 侧直接做 ``phase_ty(p_data[node_id])``（``size_t`` 构造），**不做**四舍五入
-            或范围校验；传负数/小数的后果由 C++ 转换规则决定，请只传合法的整数相态。
+            内核侧直接做 ``phase_ty(p_data[node_id])``（``size_t`` 构造），**不做**四舍五入
+            或范围校验；传负数/小数的后果由内核转换规则决定，请只传合法的整数相态。
 
         Modified by DeepSeek, 2026-11-20: 补数据方向与“无取整/无校验”的转换语义。
         """
@@ -2902,7 +2898,7 @@ def ip_nodes_write(model: InvasionPercolation, index: Union[int, str], pointer=N
         else:
             assert len(buf) == model.node_n
             buf = np.ascontiguousarray(buf)
-        assert buf.flags.c_contiguous, f'The buffer must be contiguous for save'
+        assert buf.flags.c_contiguous, 'The buffer must be contiguous for save'
         pointer = buf.ctypes.data_as(POINTER(c_double))
 
     if isinstance(index, str):
@@ -3129,7 +3125,7 @@ def set_node_radi(model: InvasionPercolation, radi):
         AssertionError: numpy 不可用。
 
     Note:
-        内核会把每个值夹到 ``>= 1e-100``（``zml/ip/node.h``）。
+        内核会把每个值夹到 ``>= 1e-100``。
 
     Modified by DeepSeek, 2026-11-20: 补 docstring（此前无），含标量广播、单位与内核下限。
     """
@@ -3183,7 +3179,7 @@ def set_bonds(model: InvasionPercolation, count, node0, node1, radi=None):
     Args:
         model: InvasionPercolation 模型（必须还没有键）。
         count (int): 要建立的键数量。
-        node0: 每条键第一个端点的节点编号（长度 ``count`` 的 ``float64`` 数组；C++ 用
+        node0: 每条键第一个端点的节点编号（长度 ``count`` 的 ``float64`` 数组；内核用
             ``llround`` 取整）。
         node1: 每条键第二个端点的节点编号（同上）。
         radi: 键半径，长度 ``count`` 的数组（单位 m），可选。
@@ -3193,8 +3189,8 @@ def set_bonds(model: InvasionPercolation, count, node0, node1, radi=None):
 
     Note:
         底层是 ``model.add_bond(node0=const_f64_ptr(node0), node1=..., count=count)``
-        （``ip_add_bonds``）。C++ 对非法节点对返回 ``size_t`` 最大值，这里**不检查**；
-        键半径在 C++ 里夹到 ``>= 1e-100``。
+        （``ip_add_bonds``）。内核对非法节点对返回 ``size_t`` 最大值，这里**不检查**；
+        键半径在内核里夹到 ``>= 1e-100``。
 
     Modified by DeepSeek, 2026-11-20: 补 docstring（此前无），含 llround、前置条件与失败语义。
     """
@@ -3237,7 +3233,7 @@ def show_xy(
 
     Modified by DeepSeek, 2026-11-20: 补 docstring（此前无），含参数、返回与绘图分支说明。
     """
-    from zmlx.fig import contourf, tricontourf, plot2d
+    from zmlx.fig import contourf, plot2d, tricontourf
     x = get_x(model)
     y = get_y(model)
     v = get_phase(model)

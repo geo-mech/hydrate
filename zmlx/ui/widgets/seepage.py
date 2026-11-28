@@ -50,8 +50,7 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.ui.widgets.editors.field_edit import (  # noqa: F401
-    FloatFieldEdit, IntFieldEdit, TextFieldEdit)
+from zmlx.ui.widgets.editors.field_edit import FloatFieldEdit, IntFieldEdit, TextFieldEdit  # noqa: F401
 from zmlx.ui.widgets.editors.seepage_edit import (  # noqa: F401
     FludefEdit,
     SeepageEdit,

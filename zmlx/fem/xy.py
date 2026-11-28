@@ -10,17 +10,23 @@
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
 
-from zmlx.system import warn
 from enum import Enum
 from typing import List, Optional
 
-from zmlx.algs import sys as warnings
-from zmlx.exts import Mesh3, DynSys
+from zmlx.exts import DynSys, Mesh3
 from zmlx.fem import dyn
-from zmlx.fem.elements import planar_strain_cst, planar_stress_cst, truss2
-from zmlx.fem.elements import planar_strain_quad4, planar_stress_quad4
-from zmlx.fem.elements import planar_strain_t6, planar_stress_t6
-from zmlx.fem.elements import planar_strain_quad8, planar_stress_quad8
+from zmlx.fem.elements import (
+    planar_strain_cst,
+    planar_strain_quad4,
+    planar_strain_quad8,
+    planar_strain_t6,
+    planar_stress_cst,
+    planar_stress_quad4,
+    planar_stress_quad8,
+    planar_stress_t6,
+    truss2,
+)
+from zmlx.system import warn
 
 try:
     import numpy as np

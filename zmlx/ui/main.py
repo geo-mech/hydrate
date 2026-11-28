@@ -146,7 +146,7 @@ class MainWindow(QtWidgets.QMainWindow):
         def new_empty_file(fname):
             from zmlx.system import make_parent
 
-            with open(make_parent(fname), "w") as file:
+            with open(make_parent(fname), "w"):
                 pass
 
         for opt in [
@@ -457,7 +457,7 @@ class MainWindow(QtWidgets.QMainWindow):
             func = getattr(self, key)
             if callable(func):
                 self.gui_api.add_func(key, func)
-        # Qt 自己的几个方法（``close`` / ``resize`` / ``styleSheet`` …）是 **C++ 内建**，
+        # Qt 自己的几个方法（``close`` / ``resize`` / ``styleSheet`` …）是 **内核内建**，
         # 加不了 docstring（``__doc__`` 只读）。可它们在「帮助 → GUI 接口」里是用户看得到
         # 的命令，必须有中文说明 —— 于是在注册处**包一层**：签名与行为都不变，只多一段文档。
         def close():
@@ -1512,7 +1512,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 于是「同一菜单 + 同一文字」的两次注册会得到**同一个**名字，判重因此对
                 所有调用方式一致生效（见下面的 ``overwrite``）。
             slot: 点击后执行的动作（经 :meth:`parse_value` 解析，见那里的三种形态）。
-            icon: 图标名（``zml/ui/data/zml_icons/`` 下的文件名，不带扩展名）。
+            icon: 图标名（下的文件名，不带扩展名）。
                 ⚠️ 名字不存在时**静默**得到空图标，不会报错。
             tooltip: 悬停提示。
             shortcut: 快捷键，``str`` 或 ``QKeySequence``。
@@ -2903,6 +2903,15 @@ class MainWindow(QtWidgets.QMainWindow):
 
             同一张图上叠加第二条线（不清除已有内容）：
             >>> gui.plot(kernel2, caption='曲线', clear=False)
+
+        Notes:
+            内核只负责往 figure 里加内容，**不要修改 figure 的尺寸**：有界面时 figure
+            的大小由画布控件按控件像素尺寸设定，内核改大后只有左上角落在控件里，右侧和
+            底部的子图会被裁掉。需要更大的图请调整标签页/窗口大小。完整说明见
+            :func:`zmlx.ui.gui_buffer.plot` 的 Notes。
+
+        Modified by DeepSeek, 2026-11-24: 新增 Notes，说明内核不应修改 figure 尺寸
+        （GUI 下画布按控件尺寸设定 figure），并指向 zmlx.ui.plot 的完整说明。
         """
         return self.get_tab_widget(position=position).plot(
             kernel,
@@ -3803,7 +3812,7 @@ class MainWindow(QtWidgets.QMainWindow):
 
         Args:
             read_cache: 是否允许直接读结果缓存（默认 True）。
-                - ``True``：本机已有结论时不再发网络请求（C++ 侧按 feature 名
+                - ``True``：本机已有结论时不再发网络请求（内核侧按 feature 名
                   保留**成功**结果），适合「刷新一下看看」这类日常调用；
                 - ``False``：强制向服务端要最新结果 —— **刚注册/绑定完的自检
                   必须传它**，否则会读到「绑定之前」的旧结论，把新机器判成

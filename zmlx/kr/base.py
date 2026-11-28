@@ -23,7 +23,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.kr.base`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.krs.base``；本转发层将于 **2027-10-16** 删除。',
@@ -31,12 +30,14 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.krs.base import *  # noqa: F401,F403
 
-from zmlx.krs.base import (  # noqa: F401
-    Interp1,
-    create_fracture_kr,
-    create_kr,
-    create_krf,
-    linspace,
-)
+from zmlx.krs.base import Interp1, create_fracture_kr, create_kr, create_krf, linspace
+
+__all__ = [
+    "Interp1",
+    "create_fracture_kr",
+    "create_kr",
+    "create_krf",
+    "linspace",
+    "warn",
+]

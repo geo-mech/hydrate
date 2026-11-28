@@ -8,6 +8,7 @@ Modified by Claude, 2026-08-12
 
 
 from typing import Sequence
+
 from zmlx.exts import Mesh3
 
 

@@ -52,17 +52,15 @@ Modified by DeepSeek, 2026-10-26: 「浏览」改挂到「文件 → 浏览 → 
     ``image_browser`` 的「图片」合成子菜单）；命令名 / action name / Ctrl+B 均未变
 """
 
-import timeit
-
-from zmlx.system import execute_once
-from zmlx.algs.base import time2str, clamp
-from zmlx.exts import make_parent, timer
-from zmlx.ui.pyqt import QtCore, QtWidgets
 import os
 import time
-from zmlx.algs.base import fsize2str, clamp
+import timeit
+
+from zmlx.algs.base import clamp, fsize2str, time2str
+from zmlx.exts import make_parent, timer
+from zmlx.system import execute_once
 from zmlx.ui.gui_buffer import gui
-from zmlx.ui.pyqt import QtWidgets
+from zmlx.ui.pyqt import QtCore, QtWidgets
 
 
 class TimerView(QtWidgets.QTableWidget):
@@ -99,7 +97,7 @@ class TimerView(QtWidgets.QTableWidget):
         fpath, _ = QtWidgets.QFileDialog.getSaveFileName(
             self, '导出Timer',
             '',
-            f'Text File(*.txt)')
+            'Text File(*.txt)')
         with open(make_parent(fpath), 'w', encoding='utf-8') as file:
             for key, val in timer.key2nt.items():
                 n, t = val
@@ -303,7 +301,7 @@ class TabDetailView(QtWidgets.QTableWidget):
         # ⚠️ **整张表禁止就地编辑**（这里只是「已打开标签页」的清单，没有可编辑项）。
         #    Qt 的默认触发器是 ``DoubleClicked|EditKeyPressed|AnyKeyPressed``，
         #    于是双击任一单元格会当场弹出**行内编辑器**；而在 WSLg 下，编辑器还
-        #    开着时再双击**另一个**单元格会让 Qt 在 C++ 层直接**段错误**
+        #    开着时再双击**另一个**单元格会让 Qt 在内核层直接**段错误**
         #    （不是异常，Python 侧兜不住，表现就是「整个软件卡死」）。
         #    这一处比「关于」页更危险：它本来是双击就该「切到那个标签页」的，
         #    双击反而弹出编辑器已经不对，再双击一次就直接崩。

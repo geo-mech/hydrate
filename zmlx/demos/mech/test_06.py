@@ -10,7 +10,7 @@
 #   - 弹性体在内部压力作用下发生膨胀变形
 #   - 通过alg_xy.add_face_pressure在三角形面上施加压力载荷
 
-from zmlx import *
+from zmlx import ConjugateGradientSolver, FemAlg, Mesh3, gui, plot
 from zmlx.fem import alg_xy
 from zmlx.fem.compute_face_stiff2 import compute_face_stiff2
 from zmlx.meshes.triangle import layered_triangles

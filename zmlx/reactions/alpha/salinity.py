@@ -16,12 +16,12 @@ todo:
 * :func:`get_ch4_hydrate_t` / :func:`get_ch4_hydrate_p` —— 给定盐度后查甲烷水合物的
   平衡温度 / 平衡压力（在 :mod:`zmlx.reactions.ch4_hydrate` 的纯水曲线基础上叠加偏移）。
 
-**C++ 对应**：本模块只是**一张数据表**（盐度质量分数 → 平衡温度偏移，K）。它进入
+**实现说明**：本模块只是**一张数据表**（盐度质量分数 → 平衡温度偏移，K）。它进入
 内核的唯一途径是当抑制剂的 ``c2t``：``create_inh(sol=..., liq=..., c2t=data)`` →
-``reaction_ty::inhibitor_ty.c2t``（``zml/seepage/reaction.h``），内核按浓度线性插值后
+``reaction_ty::inhibitor_ty.c2t``，内核按浓度线性插值后
 **从基准温度里减掉**（``temperature -= c2t(c)``）。因为 ``vt`` 是负的（盐使平衡温度
 降低），减一个负数 = 把 dT 抬高 = 同一温度下水合物更易分解（更难生成）—— 这正是盐的
-抑制作用。**盐度对水合物相平衡的影响在 C++ 里没有对应实现**：内核不知道"盐度"，
+抑制作用。**盐度对水合物相平衡的影响在内核里没有对应实现**：内核不知道"盐度"，
 只知道"一个浓度 → 一条温度修正曲线"，且浓度先被夹到 [0, 1]（单位必须是**质量分数**，
 ``use_vol=False``）。
 
@@ -29,8 +29,8 @@ Modified by DeepSeek, 2026-11-20: 补模块说明（data 的含义与两个查�
     并补齐 get_ch4_hydrate_t / get_ch4_hydrate_p / test_1 / test_2 的
     Args、Returns 与单位。
 
-Modified by DeepSeek, 2026-11-20: 补「C++ 对应」—— 数据表只通过 inhibitor.c2t 进入内核，
-    盐度模型 C++ 无对应实现。
+Modified by DeepSeek, 2026-11-20: 补「实现说明」—— 数据表只通过 inhibitor.c2t 进入内核，
+    盐度模型内核无对应实现。
 """
 
 from zmlx.algs.interp import interp1

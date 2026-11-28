@@ -44,8 +44,8 @@ def show_gui_bridge():
 
 def _open():
     """真正打开标签页（注册成命令，故只在 GUI 线程里执行）."""
-    from zmlx.ui import gui
     from zmlx.scen.gui_bridge.test_panel import BridgeTestPanel
+    from zmlx.ui import gui
 
     def _oper(widget):
         widget.gui_restore = 'gui.show_gui_bridge()'
@@ -62,9 +62,8 @@ def _open():
 @execute_once(file=__file__)
 def setup_ui():
     """注册命令与菜单项（由 ``plugins.load_all`` 执行本文件时触发）."""
-    from zmlx.ui import gui
-
     from zmlx.scen.gui_bridge import methods
+    from zmlx.ui import gui
 
     # ① 外部请求的唯一入口。⚠️ **不要** mark_direct：它要建控件、切标签页，
     #    必须派发到 GUI 线程（见 ReadMe.md §6.2）。

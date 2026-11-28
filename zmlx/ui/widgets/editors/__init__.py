@@ -122,7 +122,16 @@ Modified by DeepSeek, 2026-10-22: ``seepage_edit`` / ``field_edit`` 一度搬到
 """
 
 # 文本类
-from zmlx.ui.widgets.editors.text_edit import ArrayTextEdit, TextEdit
+import numpy as np  # noqa: F401
+
+# ⚠️ 本包**不**转发 ``setup_ui``（2026-10-22 起）：注册文件类型属于「把控件挂到界面上」的
+#    装配动作，在插件 ``zmlx/ui/plugins/editors.py`` 里。本包只定义控件 ——
+#    装配层在上、控件层在下，反向 import 会倒置分层。
+# ⚠️ 以下三个名字**不是**本子包的控件，但旧 ``editors.py`` 里 ``import *`` 会一并导出它们，
+#    而 ``widgets/seepage.py`` 正是靠 ``from ...editors import *`` 拿到 ``gui`` 的。
+#    为了让老写法与老 ``import *`` 的行为一致，这里显式重导出（改动前先搜 ``import *``）。
+from zmlx.exts import Interp1, Interp2  # noqa: F401
+from zmlx.ui.gui_buffer import gui  # noqa: F401
 
 # numpy 数组
 from zmlx.ui.widgets.editors.array_edit import ArrayEdit, NumpyAlgs
@@ -130,19 +139,17 @@ from zmlx.ui.widgets.editors.array_edit import ArrayEdit, NumpyAlgs
 # 带绘图预览的曲线 / 曲面
 from zmlx.ui.widgets.editors.data_edit import DataEdit, XyEdit, XyzEdit
 
-# 插值
-from zmlx.ui.widgets.editors.interp_edit import Interp1Edit, Interp2Edit
-
-# 通用包装器：自持值编辑器 → 引用模型编辑器（另含三个自持值叶子）
-from zmlx.ui.widgets.editors.object_edit import (
-    FloatSpin, IntSpin, ObjectEdit, TextInput)
+# 渗流相关的控件（2026-10-22 起回到本子包；只被插件 plugins/editors.py 注册）
+from zmlx.ui.widgets.editors.field_edit import FloatFieldEdit, IntFieldEdit, TextFieldEdit
 
 # 单浮点数编辑器（自己持有值）
 from zmlx.ui.widgets.editors.float_edit import Dial, Slider
 
-# 渗流相关的控件（2026-10-22 起回到本子包；只被插件 plugins/editors.py 注册）
-from zmlx.ui.widgets.editors.field_edit import (
-    FloatFieldEdit, IntFieldEdit, TextFieldEdit)
+# 插值
+from zmlx.ui.widgets.editors.interp_edit import Interp1Edit, Interp2Edit
+
+# 通用包装器：自持值编辑器 → 引用模型编辑器（另含三个自持值叶子）
+from zmlx.ui.widgets.editors.object_edit import FloatSpin, IntSpin, ObjectEdit, TextInput
 from zmlx.ui.widgets.editors.seepage_edit import (
     FludefEdit,
     SeepageEdit,
@@ -152,17 +159,7 @@ from zmlx.ui.widgets.editors.seepage_edit import (
     SeepageSummary,
     SeepageTabEdit,
 )
-
-# ⚠️ 本包**不**转发 ``setup_ui``（2026-10-22 起）：注册文件类型属于「把控件挂到界面上」的
-#    装配动作，在插件 ``zmlx/ui/plugins/editors.py`` 里。本包只定义控件 ——
-#    装配层在上、控件层在下，反向 import 会倒置分层。
-
-# ⚠️ 以下三个名字**不是**本子包的控件，但旧 ``editors.py`` 里 ``import *`` 会一并导出它们，
-#    而 ``widgets/seepage.py`` 正是靠 ``from ...editors import *`` 拿到 ``gui`` 的。
-#    为了让老写法与老 ``import *`` 的行为一致，这里显式重导出（改动前先搜 ``import *``）。
-from zmlx.exts import Interp1, Interp2  # noqa: F401
-from zmlx.ui.gui_buffer import gui  # noqa: F401
-import numpy as np  # noqa: F401
+from zmlx.ui.widgets.editors.text_edit import ArrayTextEdit, TextEdit
 
 __all__ = [
     'TextEdit', 'ArrayTextEdit',

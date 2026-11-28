@@ -8,7 +8,7 @@
 # 这是理解和验证渗流动力学算法的基础测试案例，与传统的稳态渗流不同，
 # 动力学模式能够捕捉到压力波传播和流体惯性的瞬态效应。
 
-from zmlx import *
+from zmlx import Seepage, add_axes2, add_items, gui, item, plot
 
 
 def set_cell(c: Seepage.Cell, p, v=1.0, dv=0.5):

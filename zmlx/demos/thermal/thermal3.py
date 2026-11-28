@@ -9,7 +9,7 @@
 # 可视化方法：三维曲面图 (surf) + 等值线填充图 (contourf) 叠加显示。
 # 关键技巧：通过 set_attr 修改 mc 属性可实现"钉扎"某个位置的温度。
 
-from zmlx import *
+from zmlx import Seepage, add_axes3, add_items, create_cube, gui, item, np, plot, tfc
 
 
 def create(jx, jy,

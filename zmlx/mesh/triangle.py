@@ -23,7 +23,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.mesh.triangle`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.meshes.triangle``；本转发层将于 **2027-10-16** 删除。',
@@ -31,9 +30,9 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.meshes.triangle import *  # noqa: F401,F403
 
-from zmlx.meshes.triangle import (  # noqa: F401
+from zmlx.meshes.triangle import (
+    Delaunay,
     Mesh3,
     get_triangles,
     layered_triangles,
@@ -42,3 +41,15 @@ from zmlx.meshes.triangle import (  # noqa: F401
     np,
     test,
 )
+
+__all__ = [
+    "Delaunay",
+    "Mesh3",
+    "get_triangles",
+    "layered_triangles",
+    "math",
+    "mesh3_from_triangles",
+    "np",
+    "test",
+    "warn",
+]

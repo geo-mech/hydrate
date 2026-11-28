@@ -2,8 +2,8 @@
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
-from zmlx.system import warn
 from zmlx.alg.base import fsize2str
+from zmlx.system import warn
 
 __all__ = ['fsize2str']
 

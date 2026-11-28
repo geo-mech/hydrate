@@ -2,8 +2,8 @@
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
-from zmlx.system import warn
 from zmlx.geometry.point import get_angle
+from zmlx.system import warn
 
 _keep = [get_angle]
 

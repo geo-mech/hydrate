@@ -23,7 +23,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.utility.save_manager`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.utils.save_manager``；本转发层将于 **2027-10-16** 删除。',
@@ -31,4 +30,9 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.utils.save_manager import *  # noqa: F401,F403
+from zmlx.utils.save_manager import SaveManager
+
+__all__ = [
+    "SaveManager",
+    "warn",
+]

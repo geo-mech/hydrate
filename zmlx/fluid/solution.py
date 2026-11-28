@@ -23,7 +23,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.fluid.solution`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.fluids.solution``；本转发层将于 **2027-10-16** 删除。',
@@ -31,8 +30,10 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.fluids.solution import *  # noqa: F401,F403
-from zmlx.fluids.solution import (  # noqa: F401
-    create_solute,
-    test
-)
+from zmlx.fluids.solution import create_solute, test
+
+__all__ = [
+    "create_solute",
+    "test",
+    "warn",
+]

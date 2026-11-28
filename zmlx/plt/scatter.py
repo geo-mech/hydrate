@@ -7,7 +7,7 @@ def scatter(
     """
     绘制三维的散点图
     """
-    from zmlx.fig import scatter, plot3d
+    from zmlx.fig import plot3d, scatter
     if x is None or y is None or z is None:
         if get_pos is None:
             def get_pos(item):
@@ -25,7 +25,8 @@ def scatter(
 
 def test():
     import numpy as np
-    from zmlx.fig import scatter, plot3d
+
+    from zmlx.fig import plot3d, scatter
 
     x = np.random.rand(100)
     y = np.random.rand(100)

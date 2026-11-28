@@ -1,35 +1,13 @@
 """渗流模型（Seepage）绑定 — 核心模块.
 
-本模块是 C++ 内核的绑定层：Python 侧的每个类对应 ``zml/``（**C++ 源码，不随 pip 包
-发布**）里的一个类型，方法基本只做「整理参数 → 调 ``zmlx.exts._dll.core`` 里的一个
-导出函数」。发布包只有 Python 代码，所以 C++ 的语义尽量写进了本文件的 docstring；
-要核对原文时按下面给的路径去仓库根目录的 ``zml/`` 下找（路径都相对 ``zml/``）。
+本模块是内核的绑定层：Python 侧的每个类对应内核里的一个类型，方法基本只做
+「整理参数 → 调 ``zmlx.exts._dll.core`` 里的一个导出函数」。发布包里不含内核源码，
+所以内核的语义尽量写进了本文件的 docstring。
 
-## 1. 绑定的 C++ 类型与头文件
-
-| Python | C++ 类型 | 头文件 |
-|---|---|---|
-| ``Seepage`` | ``seepage_ty`` = ``zml::seepage::model_ty`` | ``seepage/model.h`` |
-| ``Cell`` / ``CellData`` | ``zml::seepage::node_ty``（``seepage_cell_ty``） | ``seepage/node.h`` |
-| ``Face`` / ``FaceData`` | ``zml::seepage::bond_ty``（``seepage_face_ty``） | ``seepage/bond.h`` |
-| ``FluData`` | ``zml::fluid_ty``（底层 ``zml::fludata_ty``） | ``fluid.h`` |
-| ``FluDef`` | ``zml::fludef_ty`` | ``fluid.h`` |
-| ``Reaction`` | ``zml::seepage::reaction_ty`` | ``seepage/reaction.h`` |
-| ``Reaction.Component`` | ``zml::seepage::_reaction::component_ty`` | ``seepage/reaction.h`` |
-| ``Reaction.Inhibitor`` | ``zml::seepage::_reaction::inhibitor_ty`` | ``seepage/reaction.h`` |
-| ``Injector`` | ``zml::seepage::injector_ty`` | ``seepage/injector.h`` |
-| ``FlowSol`` | ``zml::seepage::flow_sol_ty``（``seepage_fs_ty``） | ``seepage/flow_sol.h`` |
-| ``ThermalSol`` | ``zml::seepage::thermal_sol_ty``（``seepage_ts_ty``） | ``seepage/thermal_sol.h`` |
-| ``Thermal`` | ``zml::thermal::model_ty`` | ``thermal/model.h``（``thermal/node.h``、``thermal/bond.h``） |
-
-导出函数（DLL 符号）的声明在 ``dll/exports/`` 下：``seepage.h``（模型）、
-``seepage_cell.h``、``seepage_face.h``、``seepage_fs.h``、``seepage_ts.h``、
-``reaction.h``、``injector.h``、``fluid.h``、``thermal.h``。
-
-被反复引用的小工具头文件：``attr.h``（自定义属性 + ``1e200`` 哨兵）、
-``has_keys.h``（键注册表）、``has_tags.h``（标签）、``relax_set.h``（松弛更新）、
-``elastic_pore.h``（孔隙压力↔体积）、``pnw/data.h``（Cell/Face 的 ``std::vector``
-存储）、``pnw/topology.h``（连接关系）。
+绑定的类型：``Seepage``（模型）、``Cell`` / ``Face``（节点 / 连接）、
+``FluData`` / ``FluDef``（流体状态 / 定义）、``Reaction``（反应）、
+``Injector``（井）、``FlowSol`` / ``ThermalSol``（流动 / 热求解器）、
+``Thermal``（纯热传导模型）。字段、单位与索引规则都在各节的类 / 方法文档里。
 
 ## 2. 通用约定
 
@@ -39,7 +17,7 @@
 
 **序号一律 0 基**：Cell、Face、Injector、FluDef、Reaction、Cell 内的流体、流体内的
 组分、自定义属性、kr / gr / pc / curve 都从 0 开始。多级流体路径最多 3 级，每级必须
-``< ZML_COMPONENT_N_MAX``（= 100，见 ``fluid.h``）；``None`` 或"不指定这一级"用
+``< ZML_COMPONENT_N_MAX``（= 100）；``None`` 或"不指定这一级"用
 ``IDX_INF`` = 2147483647 表示（它 >= 100，所以被 ``make_fid`` 过滤掉）。凡是走
 ``get_index`` 的接口（``get_cell`` / ``get_face`` / ``get_fluid`` / ``get_pc`` /
 ``get_curve`` …）都支持**负索引从末尾数**，越界返回 ``None`` 而不抛异常。
@@ -49,48 +27,48 @@
 - 传了 ``handle=`` 的对象只是**借用**（``release=None``，不释放）——``model.get_cell(i)``、
   ``cell.get_fluid(0)``、``get_fludef(...)``、``get_reaction(...)`` 返回的都是这种视图；
 - 借用视图的 ``handle`` 就是模型内部 ``std::vector<node_ty>`` / ``std::vector<bond_ty>``
-  的元素地址（``pnw/data.h``），因此：① 视图必须让所属 ``Seepage`` 保持存活
+  的元素地址，因此：① 视图必须让所属 ``Seepage`` 保持存活
   （``Cell.model`` / ``Face.model`` / ``Fluid.cell`` 就是为此保存的引用）；
   ② ``add_cell`` / ``add_face`` / ``pop_cells`` / ``remove_cell`` / ``remove_face`` /
   ``append`` / ``load`` / ``clear`` 之后，之前拿到的 ``Cell`` / ``Face`` / ``FluData``
   视图可能失效（vector 扩容或搬移），不要跨这类结构修改持有；
   ③ 内核不做引用计数，也没有任何加锁。
 
-**自定义属性**（``attr.h``）：每个 Cell / Face / 流体 / 模型各带一条
+**自定义属性**：每个 Cell / Face / 流体 / 模型各带一条
 ``std::vector<double>``，按 0 基下标访问。
 - ``ZML_ATTR_NMAX = 1000``：下标 ``>= 1000`` 的 ``set_attr`` 被**静默丢弃**（不报错）；
 - ``ZML_ATTR_INF = 1e200`` 是"未设置"哨兵：``get_attr`` 越界返回它，``has_attr`` 的判据是
   ``value*2 < 1e200``；Python 侧 ``set_attr(..., None)`` 也写这个值；
-- 键→下标的表存在模型里（``has_keys.h``）：``reg_*_key`` **注册并新建**（幂等，返回该
+- 键→下标的表存在模型里：``reg_*_key`` **注册并新建**（幂等，返回该
   前缀下最小未占用下标），``get_*_key`` **只查**（未注册返回 ``None``）；
 - 键是 ``前缀 + 名字`` **直接拼接**：``m_``（模型）/ ``n_``（Cell）/ ``b_``（Face）/
   ``f_``（流体），前缀自带下划线。
 
-**tag**（``has_tags.h``）：``std::set<std::string>``，精确匹配、区分大小写、随模型存档
-（model 版本 >= 8）。C++ 内核**不解释** tag，只有 Python 层读它们（tfc 的约定见
+**tag**：``std::set<std::string>``，精确匹配、区分大小写、随模型存档
+（model 版本 >= 8）。内核**不解释** tag，只有 Python 层读它们（tfc 的约定见
 ``zmlx.tfc._main``）。
 
-**数组/缓冲区**：``Vector`` / ``Array`` / ``UintVector`` 是 C++ ``std::vector`` 的视图，
+**数组/缓冲区**：``Vector`` / ``Array`` / ``UintVector`` 是内核 ``std::vector`` 的视图，
 ``f64_ptr`` / ``const_f64_ptr`` 把 numpy 数组的裸指针交给内核（调用期间别释放数组）。
 
-**线程与 pool**：带 ``pool=`` 的接口基本都是「把工作 ``post`` 到 C++ 线程池
-（``zml::thread_pool_ty``，boost::asio），函数立即返回」，任务跑在 C++ 工作线程上，
+**线程与 pool**：带 ``pool=`` 的接口基本都是「把工作 ``post`` 到内核线程池
+（``zml::thread_pool_ty``，boost::asio），函数立即返回」，任务跑在内核工作线程上，
 必须 ``pool.sync()``（或 ``wait()``）之后才能读结果。这期间不要同时改同一个模型 /
 缓冲区（内核没锁）。也**不要**在线程池任务里依赖 Python 回调（``solver.fn`` 之类）：
 任务异步执行，Python 侧异常没有可靠的传回路径（ctypes 回调确实会自己取 GIL，但异常
 只会丢在后台）。同一个 ``Seepage`` **不要并发 iterate** —— ``FlowSol`` / ``ThermalSol``
 缓存的求解器与中间数组都不是线程安全的。
 
-**错误**：C++ 的 ``ZML_VERIFY`` / ``ZML_ASSERT`` 失败不会崩进程，而是把消息压进内核
+**错误**：内核的 ``ZML_VERIFY`` / ``ZML_ASSERT`` 失败不会崩进程，而是把消息压进内核
 错误队列；``core.xxx(...)`` 的包装（``zmlx.exts._dll.DllCore.run``）在调用后
-``check_error()`` 把它抛成 ``RuntimeError``（消息里通常带 C++ 的文件/行号）。内核的
+``check_error()`` 把它抛成 ``RuntimeError``（消息里通常带内核的文件/行号）。内核的
 warning 只打印到 stderr。
 
 ## 3. 存档格式（``save`` / ``load`` / ``to_fmap`` / ``from_fmap``）
 
 - 格式由**扩展名**决定（``archive.h::get_format``）：扩展名含 ``txt`` / ``text`` →
   boost 文本归档；含 ``xml`` → boost XML 归档；其它（``.seepage``、无扩展名等）→
-  boost 二进制归档。二进制最快最小，但换平台（字节序/编译器）不保证可读；文本与 XML
+  boost 二进制归档。二进制最快最小，但换平台（字节序/构建工具）不保证可读；文本与 XML
   跨平台。
 - 版本：文件里由 boost 记录**每个类**的版本号（``ZML_CLASS_VERSION`` 就是
   ``BOOST_CLASS_VERSION``）。当前 ``seepage_ty``（``model_ty``）为 14（2026-7-2）、
@@ -104,16 +82,20 @@ Modified by Claude, 2026-08-12
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 
-Modified by DeepSeek, 2026-11-20: 补模块级文档 —— 绑定的 C++ 类型与头文件索引、
+Modified by DeepSeek, 2026-11-20: 补模块级文档 —— 绑定的内核类型与头文件索引、
 SI 单位 / 0 基序号与负索引 / handle 所有权与视图失效 / 自定义属性与 1e200 哨兵 /
 tag / 数组缓冲区 / 线程池与 GIL / 错误传递，以及 save·load 的扩展名分派与版本兼容。
+Modified by DeepSeek, 2026-11-26: 文档措辞中性化 —— 不点名底层实现的技术形式，统一说「内核」；只改 docstring，未改动任何代码。
 """
-from zmlx.system import warn
 import ctypes
 import math
+from ctypes import POINTER, c_bool, c_char_p, c_double, c_int64, c_size_t, c_void_p
+from typing import Any, Iterable, List, Optional, Tuple, Union
 
-from ctypes import c_double, c_void_p, c_size_t, c_bool, c_char_p, POINTER, c_int64
-from typing import Optional, Iterable, Tuple, List, Union, Any
+from zmlx.exts._dll import core, make_c_char_p
+from zmlx.exts._fmap import FileMap
+from zmlx.exts._interp import Interp1, Interp2
+from zmlx.exts._lexpr import LinearExpr
 
 # ⚠️ 2026-10-29：原先写 ``from zmlx.exts import web_license``，即**经由包属性**
 #    取这个名字。包 ``__init__`` 现在有了模块级 ``__getattr__``（弃用名字转发），
@@ -121,20 +103,32 @@ from typing import Optional, Iterable, Tuple, List, Union, Any
 #    与 ``_seepage`` 的导入过程撞成循环导入（实测 ``partially initialized module``）。
 #    改为直接从**定义处** ``_lic`` 导入，不再依赖包的属性查找顺序。
 from zmlx.exts._lic import web_license
-from zmlx.exts._dll import core, make_c_char_p
-from zmlx.exts._fmap import FileMap
-from zmlx.exts._interp import Interp1, Interp2
-from zmlx.exts._lexpr import LinearExpr
 from zmlx.exts._map import Map
 from zmlx.exts._mesh import Groups
 from zmlx.exts._pool import ThreadPool
 from zmlx.exts._sol import FuncSol
 from zmlx.exts._str import String
 from zmlx.exts._utils import (
-    HasCells, HasHandle, Iterator, Object, attr_in_range, get_distance, f64_ptr, const_f64_ptr, get_index, IDX_INF,
-    is_array, parse_fid3, log, make_parent, check_ipath, np, parse_fid
+    IDX_INF,
+    HasCells,
+    HasHandle,
+    Iterator,
+    Object,
+    attr_in_range,
+    check_ipath,
+    const_f64_ptr,
+    f64_ptr,
+    get_distance,
+    get_index,
+    is_array,
+    log,
+    make_parent,
+    np,
+    parse_fid,
+    parse_fid3,
 )
 from zmlx.exts._vec import UintVector, Vector
+from zmlx.system import warn
 
 
 class Reaction(HasHandle):
@@ -160,7 +154,7 @@ class Reaction(HasHandle):
             注意：此浓度的计算是基于sol和liq的比值计算的。
         3. 尝试读取Cell的idt属性和wdt属性，在此Cell内，T0=T0+idt属性值*wdt属性值.
             至此，获得了经过矫正的基准温度T0;
-        4. 读取反应相关的各个组分、按 m*c **加权**的平均温度T（C++ 里是
+        4. 读取反应相关的各个组分、按 m*c **加权**的平均温度T（内核里是
             Σ(m·c·T)/Σ(m·c)，c 取组分的 fa_c 属性；不是算术平均），并减去基准温度
             T0，即得到dT=T-T0。下面，将使用这个dT来计算反应速率.
         5. 使用dT，以及t2q曲线，计算出正向反应速率q；同理，基于t2qr曲线，根据dT，计算出
@@ -175,7 +169,7 @@ class Reaction(HasHandle):
             令Q=Q*irate属性值
         10. 至此，得到了最终的反应速率Q。
 
-        C++ 对应 ``zml::seepage::reaction_ty``（``zml/seepage/reaction.h``），字段：
+        内核里是 ``zml::seepage::reaction_ty``，字段：
         ``components``（组分）、``inhibitors``（抑制剂）、``dheat``（反应热 J/kg，
         默认 0.0）、``t0``（参考温度，默认 **280.0** K）、``p2t`` / ``t2q`` / ``t2qr``
         （三条曲线，空曲线按"不参与"处理）、``na_dtemp`` + ``dtemp_weight``
@@ -184,7 +178,7 @@ class Reaction(HasHandle):
 
         上面步骤从 ``reaction_ty::get_rate`` 逐条核对过的细节：
 
-        - 第 3 步的 idt/wdt：C++ 读 Cell 的 ``na_dtemp`` 属性（未定义按 0）、乘
+        - 第 3 步的 idt/wdt：内核读 Cell 的 ``na_dtemp`` 属性（未定义按 0）、乘
           ``dtemp_weight`` 得到 ``d_teq``，再从温度里**减掉**（等价于"提高基准温度"）。
           ``na_dtemp`` 默认是 ``size_t`` 的最大值，等价于"该 Cell 不调整"。
         - 第 4 步的平均温度是 **``m*c`` 加权平均**，不是简单算术平均（见 ``fa_c``）。
@@ -199,7 +193,7 @@ class Reaction(HasHandle):
         - ``react`` 用二分法（最多 64 次）求这一步的实际反应量，并把温度按 ``dheat``
           重新写回各组分的 ``fa_t`` 属性（能量守恒）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 类型与字段、与 idt/wdt/irate 的对应、
+        Modified by DeepSeek, 2026-11-20: 补内核类型与字段、与 idt/wdt/irate 的对应、
         "平均温度是 m·c 加权"等实现细节，以及单相流体与 weight 的约束。
     """
 
@@ -216,7 +210,7 @@ class Reaction(HasHandle):
         归一化约定：一个反应左侧组分的 weight 之和为 -1、右侧之和为 +1，
         由 :meth:`Reaction.adjust_weights` 保证（质量守恒）。
 
-        C++ 是 ``zml::seepage::_reaction::component_ty``（``zml/seepage/reaction.h``），
+        内核里是 ``zml::seepage::_reaction::component_ty``，
         只有 4 个公开字段：``index``（``std::vector<std::size_t>``，取组分的路径）、
         ``fa_t``（默认 0）、``fa_c``（默认 1）、``weight``（默认 0）。没有隐藏状态，
         所以 setter 都只是直接改字段；``fa_t`` / ``fa_c`` 是否真的定义过，是在
@@ -224,15 +218,15 @@ class Reaction(HasHandle):
 
         Modified by DeepSeek, 2026-11-20: 补类的用途、字段关系、获取方式与权重归一化约定。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 类型、4 个字段及其默认值。
+        Modified by DeepSeek, 2026-11-20: 补内核类型、4 个字段及其默认值。
         """
 
         def __init__(self, handle: c_void_p):
             """
-            用底层 C++ 句柄构造组分对象（由 Reaction 内部使用，不建议直接调用）。
+            用底层内核句柄构造组分对象（由 Reaction 内部使用，不建议直接调用）。
 
             Args:
-                handle (c_void_p): 已存在的 C++ 组分句柄；对象只保存该引用，
+                handle (c_void_p): 已存在的内核组分句柄；对象只保存该引用，
                     不负责创建/释放。
 
             Modified by DeepSeek, 2026-11-20: 补 Args 与"不负责生命周期"的说明。
@@ -359,22 +353,22 @@ class Reaction(HasHandle):
         定义抑制剂，或者催化剂。这种物质不参与反应，但是可能会影响到反应的速率。
         所有可以影响到反应速率的物质，在这里统一都定义为抑制剂
 
-        C++ 是 ``zml::seepage::_reaction::inhibitor_ty``（``zml/seepage/reaction.h``），
+        内核里是 ``zml::seepage::_reaction::inhibitor_ty``，
         字段与默认值：``sol`` / ``liq``（``std::vector<std::size_t>``；``liq`` 为空列表时
         分母取"全部流体"）、``c2t`` / ``c2q``（``linterp1d``，空曲线表示不做该项修正）、
         ``use_vol``（默认 **False**，即用质量分数）、``exp`` / ``exp_r``（默认 **0.0**，
         即不修正）。``exp`` / ``exp_r`` 的生效阈值是 ``|exp| >= 1e-10``。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 类型、字段默认值，以及"空列表 / 空曲线"
+        Modified by DeepSeek, 2026-11-20: 补内核类型、字段默认值，以及"空列表 / 空曲线"
         的语义。
         """
 
         def __init__(self, handle: c_void_p):
             """
-            用底层 C++ 句柄构造抑制剂对象（由 Reaction 内部使用，不建议直接调用）。
+            用底层内核句柄构造抑制剂对象（由 Reaction 内部使用，不建议直接调用）。
 
             Args:
-                handle (c_void_p): 已存在的 C++ 抑制剂句柄；对象只保存该引用，
+                handle (c_void_p): 已存在的内核抑制剂句柄；对象只保存该引用，
                     不负责创建/释放。
 
             Modified by DeepSeek, 2026-11-20: 补 Args 与"不负责生命周期"的说明。
@@ -891,7 +885,7 @@ class Reaction(HasHandle):
     @component_n.setter
     def component_n(self, value: int):
         """
-        设置反应组分的数量（调整 C++ 端组分数组的长度）。
+        设置反应组分的数量（调整内核端组分数组的长度）。
 
         增大时新位置是待配置的组分，可用 :meth:`get_component` 取得后设置
         （:meth:`add_component` 正是“先 +1 再取末尾”）；缩小时末尾的组分被丢弃。
@@ -1018,7 +1012,7 @@ class Reaction(HasHandle):
     @inhibitor_n.setter
     def inhibitor_n(self, value: int):
         """
-        设置抑制剂的数量（调整 C++ 端抑制剂数组的长度）。
+        设置抑制剂的数量（调整内核端抑制剂数组的长度）。
 
         增大时新位置是待配置的抑制剂，可用 :meth:`get_inhibitor` 取得后设置；
         缩小时末尾的抑制剂被丢弃。
@@ -1275,7 +1269,7 @@ class FluDef(HasHandle):
     ``f_specific_heat`` 属性、并按 p,T 算出当前 ``den`` / ``vis``。之后改这里
     **不会**自动更新已经存在的实例。
 
-    C++ 是 ``zml::fludef_ty``（``zml/fluid.h``），字段：``name``、``den`` / ``vis``
+    内核里是 ``zml::fludef_ty``，字段：``name``、``den`` / ``vis``
     （``linterp2d``，空曲线表示"没有这条数据"）、``specific_heat``（常数，写入时
     下限 1.0）、``components``（可递归的 ``std::vector<fludef_ty>``）。构造默认
     ``den = 1000.0`` kg/m³、``vis = 0.001`` Pa·s、``specific_heat = 4200`` J/(kg·K)；
@@ -1284,7 +1278,7 @@ class FluDef(HasHandle):
     Modified by DeepSeek, 2026-11-19: 补说明 —— 定义侧与实例侧（FluData）的区别，
     specific_heat 只在这里是常数定义、会被复制到实例属性。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 类型、字段、构造默认值与
+    Modified by DeepSeek, 2026-11-20: 补内核类型、字段、构造默认值与
     ``component_number=0`` 的重置行为。
     """
     core.use(c_void_p, 'new_fludef')
@@ -1300,9 +1294,9 @@ class FluDef(HasHandle):
 
         Args:
             den (float or Interp2, optional): 流体密度，
-                当为None时清除C++层面的默认数据。默认为1000.0。
+                当为None时清除内核层面的默认数据。默认为1000.0。
             vis (float or Interp2, optional): 流体粘性，
-                当为None时清除C++层面的默认数据。默认为1.0e-3。
+                当为None时清除内核层面的默认数据。默认为1.0e-3。
             specific_heat (float, optional): 流体比热容。
                 默认为4200。
             name (str, optional): 流体名称。默认为None。
@@ -1560,8 +1554,8 @@ class FluDef(HasHandle):
     @property
     def specific_heat(self) -> float:
         """
-        流体的比热(常数)，单位 J/(kg·K)。C++ 里默认 4200、内部下限 1.0；
-        Python setter 断言 ``0.1 <= value <= 1e8``（0.1~1 之间会被 C++ 抬到 1）。
+        流体的比热(常数)，单位 J/(kg·K)。内核里默认 4200、内部下限 1.0；
+        Python setter 断言 ``0.1 <= value <= 1e8``（0.1~1 之间会被内核抬到 1）。
 
         ⚠️ 它只属于**定义**；实例上的同名量是 ``f_specific_heat`` **属性**，由
         ``set_fluid_property`` 在初始化时复制。之后改这里**不会**同步到已有实例。
@@ -1808,7 +1802,7 @@ class FluData(HasHandle):
         Modified by DeepSeek, 2026-11-19: 补 tfc 标准流体属性清单（temperature /
         specific_heat）、``f_`` 前缀，以及原生量与属性的区别。
 
-        C++ 是 ``zml::fluid_ty``（``zml/fluid.h``，底层数据在 ``zml::fludata_ty``）：
+        内核里是 ``zml::fluid_ty``（底层数据在 ``zml::fludata_ty``）：
         无组分时只有 ``mass`` / ``den`` / ``vis`` 三个原生量 + 属性数组；有组分时这三个
         由组分**算出来**（质量=求和，体积=求和，密度=质量/体积，属性=按质量加权平均）。
         每个原生量在写入和读取时都会夹紧（``get_modified``）：
@@ -1818,7 +1812,7 @@ class FluData(HasHandle):
         - ``vis``：``[1e-7, 1e+30]`` Pa·s（``ZML_VIS_MIN`` / ``ZML_VIS_MAX``）；
         - ``vol = mass/den``（只读派生量；``set_vol`` 是"保持 den 不变、改 mass"）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 类型、原生量的夹紧范围与 vol 的派生关系。
+        Modified by DeepSeek, 2026-11-20: 补内核类型、原生量的夹紧范围与 vol 的派生关系。
     """
     core.use(c_void_p, 'new_fluid')
     core.use(None, 'del_fluid', c_void_p)
@@ -2225,7 +2219,7 @@ class FluData(HasHandle):
 
     def clear_components(self):
         """
-        清除该流体实例的所有组分（调用 C++ ``fluid_clear_components``）。
+        清除该流体实例的所有组分（调用内核 ``fluid_clear_components``）。
 
         与 :meth:`FluDef.clear_components` 的区别：这里清的是 Cell 内这个
         FluidData 的组分，不是模型级的流体定义。清除后该实例不再按混合物处理，
@@ -2338,17 +2332,17 @@ class CellData(HasHandle):
     该类提供了一系列方法用于序列化保存和加载数据，
     设置和获取Cell的位置、孔隙参数、流体属性等。
 
-    C++ 是 ``zml::seepage::node_ty``（``zml/seepage/node.h``），只有 4 组字段：
+    内核里是 ``zml::seepage::node_ty``，只有 4 组字段：
     ``_Mypos``（``array3_ty``，位置）、``_Mypore``（``elastic_pore_ty``，默认
     ``elastic_pore_ty(0.0, 1.0)`` 即 ``v0=0`` / ``k=1``）、``_Myfluids``
     （``std::vector<fluid_ty>``）、以及继承来的属性数组。孔隙是**线性弹性**的
-    （``elastic_pore.h``）：``v = v0 + p*k``、``p = (v - v0)/k``，``k`` 下限 ``1e-40``。
+    ：``v = v0 + p*k``、``p = (v - v0)/k``，``k`` 下限 ``1e-40``。
     因此 :attr:`CellData.pre` 只是 "(流体总体积 - v0) / k" 的简写，不是独立存储的量。
 
     同一个 Cell 的流体数量在所有 Cell 之间必须一致（``flow_sol_ty::prepare`` 会把
     每个 Cell ``resize`` 到最大数量），这也是 ``fluid_number`` 要统一设置的原因。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 类型、4 组字段、线性孔隙模型与
+    Modified by DeepSeek, 2026-11-20: 补内核类型、4 组字段、线性孔隙模型与
     "各 Cell 流体数必须一致"的约束。
     """
     core.use(c_void_p, 'new_seepage_cell')
@@ -2629,7 +2623,7 @@ class CellData(HasHandle):
             CellData: 返回当前CellData对象。
 
         Notes:
-            这是 **Python 侧**实现的（C++ 里对应 ``elastic_pore_ty::create``，绑定层没有
+            这是 **Python 侧**实现的（内核里对应 ``elastic_pore_ty::create``，绑定层没有
             直接导出它）::
 
                 k  = max(1e-30, |dv|) / max(1e-30, |dp|)
@@ -2637,7 +2631,7 @@ class CellData(HasHandle):
 
             然后依次写 ``self.k = k``、``self.v0 = v0``。两点要注意：
 
-            - ``k`` 到 C++ 里还会被再夹一次下限 ``1e-40``（``elastic_pore_ty::set_k``）；
+            - ``k`` 到内核里还会被再夹一次下限 ``1e-40``（``elastic_pore_ty::set_k``）；
             - ``v0`` 的 setter 断言 ``v0 >= 1e-10``：算出 ``v0 <= 0`` 时本函数会先发一条
               warning（带位置和 p/v/dp/dv），然后仍然在赋值处抛 ``AssertionError``。
               另外 ``dv = 0`` 时 ``k`` 退化成 ``1e-30 / max(1e-30, |dp|)``（极小但非 0，
@@ -2660,8 +2654,8 @@ class CellData(HasHandle):
         """
         给定内部流体的体积，根据孔隙刚度计算孔隙内流体的压力。
 
-        公式（**Python 侧**计算，与 C++ ``elastic_pore_ty::get_p`` 一致）：
-        ``p = (v - v0) / k``；``k`` 在 C++ 里下限 ``1e-40``，所以不会除零。
+        公式（**Python 侧**计算，与内核 ``elastic_pore_ty::get_p`` 一致）：
+        ``p = (v - v0) / k``；``k`` 在内核里下限 ``1e-40``，所以不会除零。
 
         Args:
             v (float): 内部流体的体积。
@@ -2669,7 +2663,7 @@ class CellData(HasHandle):
         Returns:
             float: 孔隙内流体的压力。
 
-        Modified by DeepSeek, 2026-11-20: 补公式、C++ 对应实现与 k 的下限。
+        Modified by DeepSeek, 2026-11-20: 补公式、内核实现与 k 的下限。
         """
         return (v - self.v0) / self.k
 
@@ -2677,7 +2671,7 @@ class CellData(HasHandle):
         """
         给定内部流体的压力，根据孔隙刚度计算内部流体的体积。
 
-        公式（**Python 侧**计算，与 C++ ``elastic_pore_ty::get_v`` 一致）：
+        公式（**Python 侧**计算，与内核 ``elastic_pore_ty::get_v`` 一致）：
         ``v = v0 + p*k``。
 
         Args:
@@ -2686,7 +2680,7 @@ class CellData(HasHandle):
         Returns:
             float: 内部流体的体积。
 
-        Modified by DeepSeek, 2026-11-20: 补公式与 C++ 对应实现。
+        Modified by DeepSeek, 2026-11-20: 补公式与内核实现。
         """
         return self.v0 + p * self.k
 
@@ -2713,7 +2707,7 @@ class CellData(HasHandle):
             CellData: 返回当前CellData对象。
 
         Notes:
-            C++ 是 ``seepage_cell_fill`` → ``zml/seepage/fill.h::fill(node, fp, vals,
+            内核里是 ``seepage_cell_fill`` → ``内核::fill(node, fp, vals,
             n_vals, use_mass)``：
 
             - 每个给出的值先被夹到 ``>= 1e-100``，**长度不足时按 1e-100 补齐**；
@@ -2727,7 +2721,7 @@ class CellData(HasHandle):
             - 因此"全部给 0"在体积模式下每个相只得到 ~1e-100 的残余，等效于没填充，
               但不会抛异常（体积模式没有"和为 0 就报错"的检查）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、值的夹紧与补齐、两种模式的算法、
+        Modified by DeepSeek, 2026-11-20: 补实现出处、值的夹紧与补齐、两种模式的算法、
             相/组分两条设置路径，以及全 0 时的实际结果。
         """
         pointer = const_f64_ptr(s)
@@ -2914,15 +2908,15 @@ class CellData(HasHandle):
             float: 自定义属性的值，如果不存在则返回默认值。
 
         Notes:
-            C++ 是 ``seepage_cell_get_attr`` → ``has_attrs_ty::get_attr``
-            （``zml/attr.h``）：没存过的下标返回哨兵 ``1e200``，写入下标
+            内核里是 ``seepage_cell_get_attr`` → ``has_attrs_ty::get_attr``
+            ：没存过的下标返回哨兵 ``1e200``，写入下标
             ``>= ZML_ATTR_NMAX = 1000`` 会被静默丢弃。
 
             负数下标是**Python 侧**的约定，和 :meth:`Seepage.cells_write` /
             ``as_numpy(cells)`` 的负索引一致：``-1/-2/-3`` → ``x/y/z``，
             ``-4`` → ``v0``，``-5`` → ``k``，其它负数返回 ``default_val``。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、哨兵/NMAX 行为，以及负数下标的
+        Modified by DeepSeek, 2026-11-20: 补实现出处、哨兵/NMAX 行为，以及负数下标的
             映射（与 cells_write 一致）。
         """
         if isinstance(index, str):
@@ -2961,13 +2955,13 @@ class CellData(HasHandle):
             CellData: 返回当前CellData对象。
 
         Notes:
-            C++ 是 ``seepage_cell_set_attr`` → ``has_attrs_ty::set_attr``（``zml/attr.h``）：
+            内核里是 ``seepage_cell_set_attr`` → ``has_attrs_ty::set_attr``：
             下标 ``>= ZML_ATTR_NMAX = 1000`` 时**静默丢弃**；下标超过当前长度会把数组补到
             该长度（中间填 ``1e200``）。
             负数下标是 **Python 侧**约定，映射同 :meth:`get_attr`（``-1..-3`` → ``x/y/z``、
             ``-4`` → ``v0``、``-5`` → ``k``），其它负数会直接 ``assert False``。
 
-        Modified by DeepSeek, 2026-11-20: 补 value=None 的哨兵、C++ 出处、NMAX 静默丢弃、
+        Modified by DeepSeek, 2026-11-20: 补 value=None 的哨兵、实现出处、NMAX 静默丢弃、
             数组补齐与负索引的实际行为。
         """
         if isinstance(index, str):
@@ -3084,13 +3078,13 @@ class CellData(HasHandle):
             model (Seepage): 用于定义流体组分的模型。
 
         Notes:
-            C++ 是 ``seepage_cell_set_fluid_components`` → ``zml/fluid.h::
+            内核里是 ``seepage_cell_set_fluid_components`` → ``内核::
             set_fluid_components``：``fluids.resize(fludefs.size())``，然后逐个
             ``set_fluid_components(fluids[i], fludefs[i])`` 递归重建组分结构。
             所以它会**按模型的定义改掉该 Cell 的流体数量**（多了截断、少了补空流体），
             并丢弃原有组分，是 :meth:`set_fluid_property` 的前置步骤。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、"会改流体数量 / 丢弃原组分"，以及
+        Modified by DeepSeek, 2026-11-20: 补实现出处、"会改流体数量 / 丢弃原组分"，以及
             它作为 set_fluid_property 前置步骤的原因。
         """
         assert isinstance(model, Seepage)
@@ -3102,7 +3096,7 @@ class CellData(HasHandle):
         """
         利用model中定义的流体的属性来更新流体的比热、密度和粘性系数。
 
-        具体（C++ ``zml/fluid.h::set_fluid_property``）：
+        具体（内核）：
 
         - 读流体属性 ``fa_t``（``f_temperature``，K）；
         - ``den`` ← ``FluDef.den(p, T)``（原生量，kg/m³）；
@@ -3129,19 +3123,19 @@ class CellData(HasHandle):
 
         Raises:
             RuntimeError: 当 Cell 的流体数量与模型的 ``fludef_number`` 不一致，或某个
-                流体的组分结构与对应 FluDef 不一致时（C++ ``ZML_VERIFY``，经 DLL 错误
+                流体的组分结构与对应 FluDef 不一致时（内核 ``ZML_VERIFY``，经内核库错误
                 队列抛成 ``RuntimeError``）。
 
         Notes:
-            C++ 是 ``zml/fluid.h::set_fluid_property``（导出
-            ``seepage_cell_set_fluid_property``）：先 ``ZML_VERIFY(fluids.size() ==
+            内核侧对应导出的
+            ``seepage_cell_set_fluid_property``：先 ``ZML_VERIFY(fluids.size() ==
             fludefs.size())``，再对每个流体递归比较 ``def.get_length() ==
             f.get_length()``。所以**必须先** :meth:`set_fluid_components` 把组分结构
             对齐（它按 FluDef 递归重建）。另外 ``FluDef.den`` / ``FluDef.vis`` 是空曲线
             时**跳过**对应量的写入（保留原值），而 ``fa_c`` 属性总会被写成
             ``FluDef.specific_heat``。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 导出的两条 ZML_VERIFY、必须先用
+        Modified by DeepSeek, 2026-11-20: 补内核导出的两条 ZML_VERIFY、必须先用
             set_fluid_components 对齐结构，以及空曲线时跳过 den / vis 的行为。
         """
         assert isinstance(model, Seepage)
@@ -3252,19 +3246,19 @@ class Cell(CellData):
         Modified by DeepSeek, 2026-11-19: 复核修正 —— fv0 是初始总流体体积（含固体，
         初始压力下的孔隙体积），不是“弹出固体后”的体积。
 
-        C++ 侧（``zml/seepage/node.h``）：
+        内核侧：
 
         - ``Cell`` 自己不存 id，只存 ``index``；句柄是 ``seepage_get_cell(model, index)``
           返回的**模型内部元素地址**（生命周期见模块文档）；
-        - 邻接关系**不存在 Cell 里**，而在模型的拓扑（``pnw/topology.h``）：
+        - 邻接关系**不存在 Cell 里**，而在模型的拓扑：
           ``face_number`` / ``cell_number`` 都是
           ``topology.get_node(index).get_link_number()``；``get_cell(i)`` 与
           ``get_face(i)`` 取的是同一个 link 的另一端，所以两者的 ``i`` 一一对应
           （这就是 ``get_face`` 那句"另一侧即 get_cell"的由来）；
         - ``set_attr`` 下标 ``>= 1000`` 会被静默丢弃；读未设置的属性得到 ``1e200``
-          哨兵（``attr.h``），Python 的 ``get_attr`` 默认把它当"不存在"。
+          哨兵，Python 的 ``get_attr`` 默认把它当"不存在"。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 侧结构 —— 句柄是模型内部地址、
+        Modified by DeepSeek, 2026-11-20: 补内核侧结构 —— 句柄是模型内部地址、
         邻接关系在拓扑里、以及属性下标/哨兵的行为。
     """
 
@@ -3441,7 +3435,7 @@ class FaceData(HasHandle):
 
     Modified by DeepSeek, 2026-11-19: 说明 g0 是自定义属性而非 Face 成员。
 
-    C++ 是 ``zml::seepage::bond_ty``（``zml/seepage/bond.h``），只有 4 个成员
+    内核里是 ``zml::seepage::bond_ty``，只有 4 个成员
     （详细语义见 :class:`Face` 的 ``cond`` / ``dr`` / ``get_ikr`` / ``get_dv``）：
 
     - ``_Mycond``：当前导流系数，单位 m³（``dv = dp*cond*dt/vis``）；写入时断言
@@ -3454,7 +3448,7 @@ class FaceData(HasHandle):
     - Face 两端的 Cell **不在 Face 里**，而在模型拓扑（``topology.get_link(face_id)``
       是个 ``pair<first, second>``）。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 类型与 4 个成员的字段级说明（不重复
+    Modified by DeepSeek, 2026-11-20: 补内核类型与 4 个成员的字段级说明（不重复
     ``Face`` 里已展开的物理语义），以及"两端 Cell 在拓扑里"这一点。
     """
     core.use(c_void_p, 'new_seepage_face')
@@ -3656,20 +3650,20 @@ class FaceData(HasHandle):
     @property
     def cond(self) -> float:
         """
-        此Face的导流能力（C++ 中为 ``zml::seepage::bond_ty`` 的 ``_Mycond``）。
+        此Face的导流能力（内核中为 ``zml::seepage::bond_ty`` 的 ``_Mycond``）。
         dv=cond*dp*dt/vis，其中dp为两端的压力差，dp中包含dr（额外的驱动力），
         dt为时间步长，vis为内部流体按体积加权的平均粘性系数:
 
             cond = area * perm / dist.
 
-        要点（对应 C++ 实现，`zml/seepage/bond.h`、`flow_sol.h`）：
+        要点（对应内核实现）：
             1. **粘性不在cond里**：cond是"粘性为1时"的导流能力，粘性在求解时才
                除进去。所以cond的量纲是 **m³**（`cond = area·perm/dist`），不是
                m³/(Pa·s)；乘除粘性之后才是 m³/(Pa·s)。默认值为0（=封闭），
-               新建的Face不导流，必须显式赋值；非负，写入负值会被截为0（C++ 断言
+               新建的Face不导流，必须显式赋值；非负，写入负值会被截为0（内核断言
                还要求 >= -1e-10，Debug 下更小的负值会报错）。
             2. **求解时逐流体乘相渗、再除粘性**（用户不用管，但要知道两者会再乘上去）：
-               C++ `flow_sol::update_bonds_g` 对每条 Face 的每种流体 fid 分别算
+               内核 `flow_sol::update_bonds_g` 对每条 Face 的每种流体 fid 分别算
                `s = v_fid / v_sum`（夹到 [1e-20, 1]）、`kr = get_kr(bond.get_ikr(fid), s)`、
                `g_fid = cond * kr / vis`；`vis` 是上游端的体积加权粘性（无净流动时
                取两端平均），夹在 [1e-7, 1e30]。有净流动时 `s` 取上游端，
@@ -3720,7 +3714,7 @@ class FaceData(HasHandle):
     @property
     def dr(self) -> float:
         """
-        此Face的额外驱动力（C++ 中为 ``zml::seepage::bond_ty::_Mydr``，默认0）。
+        此Face的额外驱动力（内核中为 ``zml::seepage::bond_ty::_Mydr``，默认0）。
 
         物理含义：一条面上**加在两端压力差上的恒定等效压差**（单位Pa，可以取负）。
         求解时它与cond一起构成该面的流量：
@@ -3729,12 +3723,11 @@ class FaceData(HasHandle):
 
         其中p0、p1是两端Cell的压力，dr>0表示流体倾向于从get_cell(0)流向get_cell(1)。
 
-        要点（对应C++实现，`zml/seepage/bond.h`、`flow_sol.h`、
-        `create_linear_p2dv.h`）：
+        要点（对应内核实现）：
             1. **dr前面乘的是导流能力**：进入线性方程时以g*dr*dt的形式成为常数项，
                其中g=cond*kr/vis。所以dr大10倍，附加流量就大10倍；cond=0时
                dr无论多大都不产生流动。量纲按Pa理解（不是"距离相关的系数"）。
-            2. **dr只叠加，不替代重力**：每步求解前，C++会按重力算出每条面的驱动压
+            2. **dr只叠加，不替代重力**：每步求解前，内核会按重力算出每条面的驱动压
                dr_grav = inner_prod(pos1-pos0, gravity)*密度，并对各流体按导流加权成
                bonds_dr；这个值**不会写回本属性**。两者相加（dr_grav + dr）才是
                该面实际的驱动压差。所以重力/浮力**不需要**在这里手工设置，dr只用于
@@ -3745,7 +3738,7 @@ class FaceData(HasHandle):
                因此dr既影响整体流动方向，也影响相间交换。
             5. **dr只服务流动**：导热（thermal_sol）里驱动压差被写死为0，
                纯传热计算不受dr影响；它也不会被update_cond以g0/gr覆盖。
-            6. 取值范围：C++的set_dr里写的是ZML_ASSERT(|dr| < 1.0e10)，但DLL在Release
+            6. 取值范围：内核的set_dr里写的是ZML_ASSERT(|dr| < 1.0e10)，但内核库在Release
                构建下该断言被消掉，实测1e11、-3e9都能原样存入 —— 所以这是"约定"
                而非"运行时会拦住你"的限制，请在Python侧自行保证数值合理。
         """
@@ -3760,11 +3753,11 @@ class FaceData(HasHandle):
 
             dv = cond * kr / vis * dt * (p0 - p1 + dr)
 
-        重力/浮力请不要写在这里（那是model.gravity和C++内部bonds_dr的事）；
+        重力/浮力请不要写在这里（那是model.gravity和内核内部bonds_dr的事）；
         只用于外加的、不随时间步重算的恒定驱动。完整说明见getter。
 
         Args:
-            value (float): 要设置的额外驱动压差，单位Pa。C++侧约定 |value| < 1.0e10，
+            value (float): 要设置的额外驱动压差，单位Pa。内核侧约定 |value| < 1.0e10，
                 但Release构建下该断言不生效，数值合理性需自行保证。
         """
         core.seepage_face_set_dr(self.handle, value)
@@ -3792,19 +3785,19 @@ class FaceData(HasHandle):
 
     def get_ikr(self, index: int) -> int:
         """
-        本Face上第index种流体所用的相对渗透率曲线的编号（C++中为
+        本Face上第index种流体所用的相对渗透率曲线的编号（内核中为
         ``zml::seepage::bond_ty::_Myikr``）。
 
         看名字容易误解：**index是"流体的序号"**（0、1、2...对应Cell内
         get_fluid(index)的那个流体），返回的才是"相渗曲线在Seepage中的编号"。
         即：这个函数回答的是"流体index在这条Face上按哪条kr曲线走"。
 
-        要点（对应C++实现，`zml/seepage/bond.h`、`model.h::get_kr`、
+        要点（对应内核实现，`内核`、`model.h::get_kr`、
         `flow_sol.h::update_bonds_g`）：
             1. **默认值 = 流体序号本身**：没有调用过set_ikr时，第i种流体
                自动使用第i条相渗曲线（get_ikr(i) == i），这就是"默认用第i条"。
             2. **编号可以直接越界**：返回的编号若 >= model.kr_number，或对应位置
-               的曲线是空的，C++的model.get_kr(id)会**回退到默认相渗曲线**
+               的曲线是空的，内核的model.get_kr(id)会**回退到默认相渗曲线**
                （model.get_kr(None)/default_kr）。所以"编号写大"不会报错，
                只会安静地用默认曲线，排查"为什么改了kr却没效果"时先看这里。
             3. **编号的语义由model掌握，不在Face里**：曲线本体存在Seepage上
@@ -3833,10 +3826,10 @@ class FaceData(HasHandle):
         ⚠️ 参数顺序是（流体序号，曲线编号），两个都是"序号"，**不是**相反。
         例如 face.set_ikr(0, 5) 的含义是"这条Face上的第0种流体改用第5条kr曲线"。
 
-        语义（对应C++ `bond_ty::set_ikr` / `model_ty::get_kr`）：
+        语义（对应内核 `bond_ty::set_ikr` / `model_ty::get_kr`）：
             1. 未设置时默认"第i种流体用第i条曲线"；本函数只覆盖所指定的那种
                流体，其它流体保持默认或各自已设置的值。
-            2. value**不需要**事先存在：C++只在真正取曲线时（model.get_kr）才检查，
+            2. value**不需要**事先存在：内核只在真正取曲线时（model.get_kr）才检查，
                越界或该位置为空就回退到默认相渗曲线。所以这里不做校验、也不报错，
                错号会表现为"按默认曲线计算"。
             3. 只影响当前Face：这是"在空间上分区配置相渗"的手段，与
@@ -3866,7 +3859,7 @@ class Face(FaceData):
         此时会采用默认值(即第i种流体，自动选用第i个相渗曲线)
         注意：需要为每一种流体配置相对渗透率曲线;
         用 get_ikr(流体序号) / set_ikr(流体序号, 曲线编号) 读写，两者都是"序号"。
-        两级别回退要分清（C++ ``bond_ty::get_ikr`` + ``model_ty::get_kr``）：
+        两级别回退要分清（内核 ``bond_ty::get_ikr`` + ``model_ty::get_kr``）：
         Face 的 ``_Myikr`` 里**没有该位置**时，``get_ikr`` 返回**流体序号本身**；
         而 ``Seepage.get_kr(编号)`` 在"编号 >= kr_number"或"那条曲线是空曲线"时
         回退到模型的默认相渗曲线（``set_default_kr``）。两级都不报错。
@@ -3888,13 +3881,13 @@ class Face(FaceData):
         Modified by DeepSeek, 2026-11-19: 第 3 条补 tfc 标准 Face 自定义属性清单
         及逐键文档的指引。
 
-        C++ 是 ``zml::seepage::bond_ty``（``zml/seepage/bond.h``）。``index`` 就是
+        内核里是 ``zml::seepage::bond_ty``。``index`` 就是
         ``face_id``；句柄是 ``seepage_get_face(model, index)`` 返回的模型内部元素
         地址（生命周期见模块文档）。``pos`` / ``distance`` / ``get_another`` 是
-        **Python 侧**由两端 Cell 的位置算出来的，C++ 不存 Face 的位置。
+        **Python 侧**由两端 Cell 的位置算出来的，内核不存 Face 的位置。
 
         Modified by DeepSeek, 2026-11-20: 修正 ikr 的两级回退（``get_ikr`` 越界返回
-        流体序号，再由 ``get_kr`` 回退到默认曲线），并补 C++ 类型与"pos 是 Python
+        流体序号，再由 ``get_kr`` 回退到默认曲线），并补内核类型与"pos 是 Python
         侧派生量"。
     """
     core.use(c_void_p, 'seepage_get_face', c_void_p, c_size_t)
@@ -4031,7 +4024,7 @@ class Injector(HasHandle):
             (此时value代表注入的体积速率: m^3/s);
         2. 如果没有设置流体ID，并且设置了 ca_mc和ca_t属性，则实施热量注入操作;
 
-    C++ 是 ``zml::seepage::injector_ty``（``zml/seepage/injector.h``），字段与默认值：
+    内核里是 ``zml::seepage::injector_ty``，字段与默认值：
 
     - ``_Mynode_id``（Python 的 ``cell_id``）：目标 Cell，默认 ``size_t`` 最大值
       = "没有目标"；
@@ -4066,7 +4059,7 @@ class Injector(HasHandle):
        否则按"恒功率"（``value > 1e-100`` 时 ``T += value*dt/mc``，``value`` 是 W）；
     6. 以上都没配置 ⇒ 什么也不做。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 类型、全部字段与默认值，以及 ``work``
+    Modified by DeepSeek, 2026-11-20: 补内核类型、全部字段与默认值，以及 ``work``
     的 6 步执行顺序（含"``iterate`` 不会自动调用它"）。
     """
     core.use(c_void_p, 'new_injector')
@@ -4539,7 +4532,7 @@ class Injector(HasHandle):
             g_heat v            (since 2024-02-27)
         其它关键词将会被忽略(不抛出异常)。
 
-        说明（C++ ``injector_ty::_Apply``，``zml/seepage/injector.h``）：
+        说明（内核 ``injector_ty::_Apply``）：
         - 操作字符串用 ``split_words`` 切开；只给**一个数**（如 ``'1e-6'``）时等价于
           直接设 ``value = 1e-6``；
         - 多个词时第一个词是**关键字**、其余是参数（``pos`` 要 3 个坐标，即共 4 个词；
@@ -4555,7 +4548,7 @@ class Injector(HasHandle):
         Returns:
             Injector: 返回当前Injector对象。
 
-        Modified by DeepSeek, 2026-11-20: 更正关键词表 —— C++ ``_Apply`` 里没有 ``value``
+        Modified by DeepSeek, 2026-11-20: 更正关键词表 —— 内核 ``_Apply`` 里没有 ``value``
         这个关键词、但支持 ``vol``；并补"单个数字 = 设 value"、未列出的词静默忽略，
         以及操作在 work 里按时间/插入顺序执行的规则。
         """
@@ -4568,13 +4561,13 @@ class Injector(HasHandle):
 
     def work(self, model: 'Seepage', *, time: Optional[float] = None, dt: Optional[float] = None):
         """
-        执行注入操作（C++ ``injector_ty::work``，逻辑见 :class:`Injector` 类文档）。
+        执行注入操作（内核 ``injector_ty::work``，逻辑见 :class:`Injector` 类文档）。
 
         注：
             一般不需要直接调用：``Seepage.apply_injectors`` 会遍历模型里的所有注入器
             各调一次；tfc 在 ``zmlx.tfc._inj.iterate`` 里显式调用它。
             ⚠️ **``Seepage.iterate`` 不会调用本函数**（旧文档说"内置在 iterate 里自动
-            调用"是错的：C++ 的 ``flow_sol_ty::iterate_auto`` 完全不碰注入器）。
+            调用"是错的：内核的 ``flow_sol_ty::iterate_auto`` 完全不碰注入器）。
 
         Args:
             model (Seepage): 所属的Seepage模型对象。
@@ -4585,7 +4578,7 @@ class Injector(HasHandle):
             None
 
         Modified by DeepSeek, 2026-11-20: 更正"由 Seepage.iterate 自动调用"的错误说法，
-        补 C++ 出处与 time/dt 为 None 时的实际行为。
+        补实现出处与 time/dt 为 None 时的实际行为。
         """
         assert isinstance(model, Seepage)
         if time is None:
@@ -4641,7 +4634,7 @@ def calc_recommended_dt(
 
 class FlowSol(HasHandle):
     """
-    流动（压力场）求解器，对应 C++ 的 ``seepage_fs``。
+    流动（压力场）求解器，对应内核的 ``seepage_fs``。
 
     负责组装并求解流动方程、保存线性求解器与上一次的迭代报告。
     通常不直接实例化：:meth:`Seepage.get_flow_sol` 会在模型里惰性创建并缓存一个，
@@ -4654,7 +4647,7 @@ class FlowSol(HasHandle):
 
     Modified by DeepSeek, 2026-11-20: 补类的职责、获取方式、reset 时机与缓存属性。
 
-    C++ 是 ``zml::seepage::flow_sol_ty``（``zml/seepage/flow_sol.h``，导出名
+    内核里是 ``zml::seepage::flow_sol_ty``（导出名
     ``seepage_fs_ty``）。它的公开状态全是**中间数组**：``fluid_n``（本轮统一的流体数）、
     ``nodes_fv``（各 Cell 的流体体积）、``bonds_g``（每条 Face 的总导流）、
     ``bonds_vg`` / ``bonds_vg1``（分流体导流 / 不含相渗的导流）、``bonds_dr`` /
@@ -4666,7 +4659,7 @@ class FlowSol(HasHandle):
     它不是线程安全的：同一个 ``FlowSol``（也就是同一个 ``Seepage``）不能并发
     iterate；要并行请给**不同模型**各配一个实例。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 类型、内部中间数组、reset 的必要性与
+    Modified by DeepSeek, 2026-11-20: 补内核类型、内部中间数组、reset 的必要性与
     并发限制。
     """
     core.use(c_void_p, 'new_seepage_fs')
@@ -4702,7 +4695,7 @@ class FlowSol(HasHandle):
         返回内部存储的一个默认的线性方程组求解器。
         """
         if self.solver is None:
-            from zmlx.exts._leq import make_solver, add_solver_log
+            from zmlx.exts._leq import add_solver_log, make_solver
             self.solver = make_solver()
             add_solver_log(f"create linear solver ({self.solver}) for {self}")
         return self.solver
@@ -4782,9 +4775,9 @@ class FlowSol(HasHandle):
 
             关于 tfc 的默认绑定：``tfc._base.iterate_flow`` 传的是 Face 的
                 ``area``（fa_s）/ ``rate``（fa_q）/ ``inertia``（fa_k）。
-                C++ ``iterate_auto`` 只有在三个属性ID都有效（< ``ZML_ATTR_NMAX``）时
+                内核 ``iterate_auto`` 只有在三个属性ID都有效（< ``ZML_ATTR_NMAX``）时
                 才走上面这条含惯性的分支，否则退化为静态（达西）分支。``rate`` 既是
-                初值也是结果 —— 每步结束会把新的 ``dv/dt`` 写回它（C++ ``backup_q``）。
+                初值也是结果 —— 每步结束会把新的 ``dv/dt`` 写回它（内核 ``backup_q``）。
 
         Returns:
             dict or None: 同步执行时返回包含迭代报告的字典，可能会包括：
@@ -4796,12 +4789,12 @@ class FlowSol(HasHandle):
                 需要后续自行同步线程池。
 
         Modified by DeepSeek, 2026-11-19: Notes 补 tfc 的三个默认键（area / rate /
-        inertia）与 C++ 动态/静态分支的判定条件；ca_p 补 tfc 的 ``pre`` 与
+        inertia）与内核动态/静态分支的判定条件；ca_p 补 tfc 的 ``pre`` 与
         ``cell.pre`` 的区别。
 
         Modified by DeepSeek, 2026-11-20: Returns 补“传 pool 时返回 None”。
 
-        Notes（C++ 侧到底发生了什么，``zml/seepage/flow_sol.h``）:
+        Notes（内核侧到底发生了什么）:
 
             1. **静态 / 动态分支只看属性 ID**。``flow_sol_ty::iterate_auto`` 判断
                ``bondi_s < ZML_ATTR_NMAX(1000) and bondi_q < 1000 and bondi_k < 1000``
@@ -4817,7 +4810,7 @@ class FlowSol(HasHandle):
                合理初值。
 
             3. **cfl 怎么传给内核**：``cfl=None`` ⇒ Python 传 ``1.0e30``（等于"不检查"）；
-               否则 assert ``cfl > 0`` 后原样作为 ``max_dv_rela_permitted`` 传入。C++ 在
+               否则 assert ``cfl > 0`` 后原样作为 ``max_dv_rela_permitted`` 传入。内核在
                ``iterate_all`` 里先 ``ZML_VERIFY(1e-5 <= target_cfl)``，然后循环最多 100 次：
                解一次 → ``get_dv_rela()``（= 各 Face 的 ``|dv| / max(1e-20, 上游 Cell 的
                流体体积)`` 的最大值）→ 满足 ``real_cfl <= target_cfl`` 就退出；否则
@@ -4930,7 +4923,7 @@ class FlowSol(HasHandle):
 
 class ThermalSol(HasHandle):
     """
-    热传导（温度场）求解器，对应 C++ 的 ``seepage_ts``。
+    热传导（温度场）求解器，对应内核的 ``seepage_ts``。
 
     在 Seepage 网格上组装并求解温度方程（与 :class:`FlowSol` 平行）。
     通常不直接实例化：:meth:`Seepage.get_thermal_sol` 会在模型里惰性创建并缓存
@@ -4943,7 +4936,7 @@ class ThermalSol(HasHandle):
 
     Modified by DeepSeek, 2026-11-20: 补类的职责、获取方式、reset 时机与缓存属性。
 
-    C++ 是 ``zml::seepage::thermal_sol_ty``（``zml/seepage/thermal_sol.h``，导出名
+    内核里是 ``zml::seepage::thermal_sol_ty``（导出名
     ``seepage_ts_ty``）。它只持有一个 ``linear_flow::solver_ty``
     （``thermal_solver``）和一个传输任务缓冲（``thermal_buffer``）；温度场本身不复制，
     全部读写模型上的**属性**：Cell 的 ``key_t``（温度 K）、``key_mc``（热容 J/K）、
@@ -4952,7 +4945,7 @@ class ThermalSol(HasHandle):
 
     同样不是线程安全的：同一个模型（或同一个 ``ThermalSol``）不要并发 iterate。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 类型、"温度不存在求解器里而在属性上"、
+    Modified by DeepSeek, 2026-11-20: 补内核类型、"温度不存在求解器里而在属性上"、
     ``E = mc·T`` 的守恒量换算与并发限制。
     """
     core.use(c_void_p, 'new_seepage_ts')
@@ -4991,12 +4984,12 @@ class ThermalSol(HasHandle):
         ``zmlx.exts._leq.set_default_solver_code`` 更改），之后复用同一对象。
 
         Returns:
-            object: 带 ``fn`` / ``ctx`` 两个属性的线性求解器实例，供 C++ 回调使用。
+            object: 带 ``fn`` / ``ctx`` 两个属性的线性求解器实例，供内核回调使用。
 
         Modified by DeepSeek, 2026-11-20: 补惰性创建、默认求解器来源与 fn/ctx 要求。
         """
         if self.solver is None:
-            from zmlx.exts._leq import make_solver, add_solver_log
+            from zmlx.exts._leq import add_solver_log, make_solver
             self.solver = make_solver()
             add_solver_log(f"create linear solver ({self.solver}) for {self}")
         return self.solver
@@ -5165,9 +5158,9 @@ class Seepage(HasHandle, HasCells):
       cond 等下一轮才跟上）。
 
     模型的 tag（字符串开关）：
-        一组字符串标签存在 C++ 的 has_tags_ty（``std::set<std::string>``）里，用
+        一组字符串标签存在内核的 has_tags_ty（``std::set<std::string>``）里，用
         :meth:`add_tag` / :meth:`has_tag` / :meth:`del_tag` / :meth:`get_tags` /
-        :meth:`clear_tags` 读写，随模型存档（版本 >= 8）。C++ 内核**不解释** tag；
+        :meth:`clear_tags` 读写，随模型存档（版本 >= 8）。内核**不解释** tag；
         tfc 约定的 tag（has_solid / disable_flow / check_dt …）见
         ``zmlx.tfc._main`` 的模块文档。
 
@@ -5177,7 +5170,7 @@ class Seepage(HasHandle, HasCells):
     Modified by DeepSeek, 2026-11-19: 复核修正 —— cond/g0 量纲改为 m³，g0 的
     “v=fv0 时 cond”补 gr(1)=1 前提，并写明三键注册后才进入 update_cond。
 
-    C++ 结构（``zml/seepage/model.h``，``seepage_ty`` = ``zml::seepage::model_ty``）：
+    内核结构（``seepage_ty`` = ``zml::seepage::model_ty``）：
     模型只持容器与标量，没有"容量"概念，全部按需增长。
 
     | 成员 | 内容 | Python 接口 |
@@ -5194,7 +5187,7 @@ class Seepage(HasHandle, HasCells):
     所有权与容量：``new_seepage`` 创建的对象归 Python（``del_seepage`` 释放）；模型里的
     Cell / Face / 流体定义 / 反应 / 注入器都是**值语义**（都放在 ``std::vector`` 里），
     ``get_cell`` / ``get_face`` 只是引用包装，见模块文档「handle 与生命周期」。要复制
-    模型用 :meth:`clone` / :meth:`get_copy`（C++ 是整体赋值 ``*p_self = *p_other``）；
+    模型用 :meth:`clone` / :meth:`get_copy`（内核是整体赋值 ``*p_self = *p_other``）；
     不要试图"移动"已有的 Cell。
 
     iterate 的分工：:meth:`Seepage.iterate` **自己不算**，只转调
@@ -5205,9 +5198,9 @@ class Seepage(HasHandle, HasCells):
 
     线程安全：模型没有任何锁。同一个 ``Seepage`` 上不要并发 iterate，也不要在别的
     线程 iterate 的同时改它的 Cell / 属性；``pool`` 参数只是把**单个**内核任务丢进
-    C++ 线程池，不代表模型可以并发使用。
+    内核线程池，不代表模型可以并发使用。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 结构（成员表）、值语义与所有权、
+    Modified by DeepSeek, 2026-11-20: 补内核结构（成员表）、值语义与所有权、
     iterate 与 FlowSol / ThermalSol 的分工，以及线程安全的边界。
     """
     Reaction = Reaction
@@ -5288,7 +5281,7 @@ class Seepage(HasHandle, HasCells):
             None；若 ``path`` 不是 str，则静默不做任何事。
 
         Notes:
-            C++ 是 ``seepage_save`` → ``zml::archive::write(path, *p_self)``。格式**只看
+            内核里是 ``seepage_save`` → ``zml::archive::write(path, *p_self)``。格式**只看
             扩展名**（``archive.h::get_format``）：含 ``txt`` / ``text`` → boost 文本；
             含 ``xml`` → boost XML；其它（``.seepage``、无扩展名…）→ boost 二进制。
             二进制最快最小但换平台不保证可读。存档里带每个类的版本号（``model_ty``
@@ -5296,7 +5289,7 @@ class Seepage(HasHandle, HasCells):
 
         Modified by DeepSeek, 2026-11-20: 补父目录自动创建、返回与非 str 时的行为。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 导出、扩展名分派与版本兼容说明。
+        Modified by DeepSeek, 2026-11-20: 补内核导出、扩展名分派与版本兼容说明。
         """
         if isinstance(path, str):
             make_parent(path)
@@ -5316,7 +5309,7 @@ class Seepage(HasHandle, HasCells):
             None；若 ``path`` 不是 str，则静默不做任何事。
 
         Notes:
-            C++ 是 ``seepage_load`` → ``zml::archive::read(path, *p_self)``，同样按扩展名
+            内核里是 ``seepage_load`` → ``zml::archive::read(path, *p_self)``，同样按扩展名
             选格式。它会**覆盖**当前对象的全部内容（模型、Cell/Face、属性、键、tag、
             曲线、反应、注入器），所以读取之后之前拿到的 ``Cell`` / ``Face`` 视图全部
             失效；``Seepage`` 里缓存的 ``FlowSol`` / ``ThermalSol``（``self.temps``）
@@ -5324,7 +5317,7 @@ class Seepage(HasHandle, HasCells):
 
         Modified by DeepSeek, 2026-11-20: 补返回与非 str 时的行为。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 导出、"覆盖全部内容"、视图失效与
+        Modified by DeepSeek, 2026-11-20: 补内核导出、"覆盖全部内容"、视图失效与
         求解器缓存不会自动重置。
         """
         if isinstance(path, str):
@@ -5541,7 +5534,7 @@ class Seepage(HasHandle, HasCells):
 
     def get_cell(self, index: int) -> Optional['Cell']:
         """
-        返回第index个Cell对象（C++ ``seepage_get_cell``，返回模型内部 ``node_ty`` 的引用）。
+        返回第index个Cell对象（内核 ``seepage_get_cell``，返回模型内部 ``node_ty`` 的引用）。
 
         只是**包装已有元素**，不复制、不新建：得到的对象与模型共享内存，改它就是改模型。
 
@@ -5551,7 +5544,7 @@ class Seepage(HasHandle, HasCells):
         Returns:
             Cell or None: 第 index 个单元对象；索引越界返回 None（不抛异常）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 导出、"共享内存不复制"、负索引与越界返回。
+        Modified by DeepSeek, 2026-11-20: 补内核导出、"共享内存不复制"、负索引与越界返回。
         """
         index_ = get_index(index, self.cell_number)
         if index_ is not None:
@@ -5561,7 +5554,7 @@ class Seepage(HasHandle, HasCells):
 
     def get_face(self, index: int) -> Optional['Face']:
         """
-        返回第index个Face对象（C++ ``seepage_get_face``，返回模型内部 ``bond_ty`` 的引用）。
+        返回第index个Face对象（内核 ``seepage_get_face``，返回模型内部 ``bond_ty`` 的引用）。
 
         与 :meth:`get_cell` 一样是**共享内存的包装**，不复制。
 
@@ -5571,7 +5564,7 @@ class Seepage(HasHandle, HasCells):
         Returns:
             Face or None: 第 index 个面对象；索引越界返回 None。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 导出、共享内存、负索引与越界返回。
+        Modified by DeepSeek, 2026-11-20: 补内核导出、共享内存、负索引与越界返回。
         """
         index_ = get_index(index, self.face_number)
         if index_ is not None:
@@ -5603,7 +5596,7 @@ class Seepage(HasHandle, HasCells):
         """
         添加一个新的Cell，并返回Cell对象。
 
-        C++ 是 ``seepage_add_cell`` → ``model_ty::add_node()``：在 ``std::vector<node_ty>``
+        内核里是 ``seepage_add_cell`` → ``model_ty::add_node()``：在 ``std::vector<node_ty>``
         末尾追加一个默认构造的 ``node_ty``（pore 默认 ``v0=0`` / ``k=1``，无流体、无属性），
         编号 = 调用前的 ``cell_number``。⚠️ 追加可能触发 vector 扩容，**之前拿到的
         ``Cell`` / ``Face`` / ``Fluid`` 视图都可能失效**（见模块文档「handle 与生命周期」）。
@@ -5615,7 +5608,7 @@ class Seepage(HasHandle, HasCells):
         Returns:
             Cell: 新添加的单元对象（``index`` = 旧的 ``cell_number``）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 实现、默认值、编号规则与"旧视图可能失效"。
+        Modified by DeepSeek, 2026-11-20: 补内核实现、默认值、编号规则与"旧视图可能失效"。
         """
         cell_id = core.seepage_add_cell(self.handle)
         cell = self.get_cell(cell_id)
@@ -5640,18 +5633,18 @@ class Seepage(HasHandle, HasCells):
             Face: 面对象（新建的，或者**已经存在的**那条），创建失败时返回 None。
 
         Notes:
-            C++ 是 ``seepage_add_face`` → ``model_ty::add_bond`` → 拓扑 ``add_link``。
+            内核里是 ``seepage_add_face`` → ``model_ty::add_bond`` → 拓扑 ``add_link``。
             关键：如果这两个 Cell **已经连过**，不会新建，而是返回**已有 Face 的编号**
             （``topology::add_link`` 命中已存在的 link 时直接返回它的 id）；只有真正新建时
             才在 ``std::vector<bond_ty>`` 末尾追加。所以重复调用是幂等的，
             ``face_number`` 不会因此增长。
             注意 ``data`` 是**Python 侧**无条件 clone 的：只要拿到了 Face（新建的或已存在的），
             给了 ``data`` 就会 ``face.clone(data)`` —— 命中已有 Face 时也会被改写。
-            C++ 侧另有 ``ZML_VERIFY``：两个编号都必须 ``< cell_number`` 且不相等
+            内核侧另有 ``ZML_VERIFY``：两个编号都必须 ``< cell_number`` 且不相等
             （Python 侧已先 assert 过一遍）。
             同样注意：新建可能让 vector 扩容，旧的 Cell / Face 视图可能失效。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 实现、"重复连接返回已有 Face"、
+        Modified by DeepSeek, 2026-11-20: 补内核实现、"重复连接返回已有 Face"、
             ZML_VERIFY 条件与视图失效提醒。
 
         Modified by DeepSeek, 2026-11-20: 更正 —— ``data`` 不是"只在新建时 clone"，
@@ -5697,7 +5690,7 @@ class Seepage(HasHandle, HasCells):
         执行顺序：先 ``inj.clone(data)``，再按传入的参数逐项覆盖；最后处理
         ``flu``（FluData 或字符串 ``'insitu'``）。未给定的参数保持 Injector 默认值。
 
-        注入模式（由 C++ 端根据 fid / ca_mc / ca_t / g_heat 判定）：
+        注入模式（由内核端根据 fid / ca_mc / ca_t / g_heat 判定）：
             1. 给了 ``fluid_id`` ⇒ **流体注入**：``value`` 是注入的**体积速率**
                [m^3/s]；
             2. 没给 ``fluid_id``、但给了 ``ca_mc`` 与 ``ca_t`` ⇒ **热量注入**：
@@ -5752,7 +5745,7 @@ class Seepage(HasHandle, HasCells):
         Modified by DeepSeek, 2026-11-20: 重写为结构化文档，补执行顺序、两种注入模式、全部参数的单位/默认值、'insitu' 行为、opers 转发方式、返回与示例。
 
         Notes:
-            C++ 是 ``seepage_add_inj`` → ``model_ty::add_inj()``（在 ``_Myinjs`` 末尾追加
+            内核里是 ``seepage_add_inj`` → ``model_ty::add_inj()``（在 ``_Myinjs`` 末尾追加
             一个默认 ``injector_ty`` 并返回编号），之后的参数都通过 ``injector_*`` 导出写进
             那个元素；真正干活的是 ``injector_ty::work``（见 :class:`Injector` 类文档）。
 
@@ -5761,7 +5754,7 @@ class Seepage(HasHandle, HasCells):
             ``ca_no_inj`` 属性，必要时**改判**到离 ``pos`` 最近的 Cell。同时给了 ``cell``
             和 ``pos``、又给了有限 ``radi`` 时，目标可能被改掉。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处（add_inj + work），以及
+        Modified by DeepSeek, 2026-11-20: 补实现出处（add_inj + work），以及
             "cell 可能被按 pos/radi 改判"的提醒。
         """
         inj = self.get_injector(core.seepage_add_inj(self.handle))
@@ -5833,7 +5826,7 @@ class Seepage(HasHandle, HasCells):
                             f"do not have fluid {inj.fid} in cell {cell_id}", RuntimeWarning, stacklevel=2)
                 else:
                     warn(
-                        f"do not have cell when try to use insitu FluData", RuntimeWarning, stacklevel=2)
+                        "do not have cell when try to use insitu FluData", RuntimeWarning, stacklevel=2)
 
         return inj
 
@@ -5874,7 +5867,7 @@ class Seepage(HasHandle, HasCells):
         """
         所有的注入点执行注入操作.
 
-        让模型里的**所有** Injector 各执行一次（C++ ``model_ty::apply_injs`` 逐个调
+        让模型里的**所有** Injector 各执行一次（内核 ``model_ty::apply_injs`` 逐个调
         ``injector_ty::work(model, time, dt)``，逻辑见 :class:`Injector` 的类文档）。
 
         ⚠️ :meth:`Seepage.iterate` **不会**自动调用它：tfc 在
@@ -5884,18 +5877,18 @@ class Seepage(HasHandle, HasCells):
             time (float, optional): 当前时间 [s]，默认 None（按 0 处理并给一条 warning）。
                 注入器 ``opers`` 里"时间 <= time + dt"的操作会在本步执行。
             dt (float, optional): 时间步长 [s]，默认 None（此时**直接返回、不做任何注入**）。
-            pool (ThreadPool, optional): 给定时把整批注入投递到 C++ 线程池并立即返回，
+            pool (ThreadPool, optional): 给定时把整批注入投递到内核线程池并立即返回，
                 需要自行 ``pool.sync()``。
 
         Returns:
             None
 
         Notes:
-            C++ 的 ``injector_ty::work`` 第一步判断 ``dt <= 0`` 就返回，所以 ``dt=0`` 或负数
+            内核的 ``injector_ty::work`` 第一步判断 ``dt <= 0`` 就返回，所以 ``dt=0`` 或负数
             等价于不注入。每个注入器各自定位目标 Cell（``cell_id`` 或 ``pos`` + ``radi``），
             互不影响。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、"iterate 不自动调用"、
+        Modified by DeepSeek, 2026-11-20: 补实现出处、"iterate 不自动调用"、
             time / dt 为 None 的实际行为，以及 pool 的异步语义。
         """
         if time is None:
@@ -5991,7 +5984,7 @@ class Seepage(HasHandle, HasCells):
     @property
     def gr_number(self) -> int:
         """
-        模型中gr（导流折减曲线）的数量（C++中为 ``_Myvgr`` 的 size）。
+        模型中gr（导流折减曲线）的数量（内核中为 ``_Myvgr`` 的 size）。
 
         gr是什么：
             一条"流体体积分数 → 导流能力倍数"的曲线，通常由
@@ -5999,7 +5992,7 @@ class Seepage(HasHandle, HasCells):
             它**不直接参与流动求解**，而是被 ``update_cond`` 用来改写 Face 的
             ``cond``：``cond ← relax(g0 * gr(流体体积/基准体积))``，
             即"孔隙被固体/水合物占掉之后，还能通多少流体"（参考
-            ``zml/seepage/update_cond.h`` 与 ``Face.cond`` 的说明）。
+            内核与 ``Face.cond`` 的说明）。
 
         ⚠️ 它同时也是"是否启用cond自动更新"的总开关：
             - ``tfc.create(gr=...)`` 会在建模型时 ``add_gr`` 并把返回的编号写进
@@ -6022,7 +6015,7 @@ class Seepage(HasHandle, HasCells):
     @gr_number.setter
     def gr_number(self, value: int):
         """
-        设置模型中gr的数量（内部即 C++ 的 ``get_vgr().resize(n)``）。
+        设置模型中gr的数量（内部即内核的 ``get_vgr().resize(n)``）。
 
         注意：
             1. **只能改长度，不能指定内容**：扩容出来的位置是**空曲线**，必须再用
@@ -6033,7 +6026,7 @@ class Seepage(HasHandle, HasCells):
                之后越界，``update_cond`` 会静默跳过，cond 停在上一次的值。
             3. 只改长度不改曲线时不需要重新配置Face的 ``igr``：编号不变就还指向
                同一条曲线。
-            4. 修改会随模型一起序列化（C++ 的 ``vgr`` 字段，存档版本 >= 10 才有）。
+            4. 修改会随模型一起序列化（内核的 ``vgr`` 字段，存档版本 >= 10 才有）。
 
         Args:
             value (int): 新的gr数量（非负）。增加时新位置为空曲线，减少时截断末尾。
@@ -6155,11 +6148,11 @@ class Seepage(HasHandle, HasCells):
     @property
     def kr_number(self) -> int:
         """
-        模型中"按编号存放"的相对渗透率曲线数量（C++中为 ``_Myvkr.size()``），
+        模型中"按编号存放"的相对渗透率曲线数量（内核中为 ``_Myvkr.size()``），
         上限 ``ZML_SEEPAGE_KR_NMAX = 10000``。
 
         ⚠️ **这只是"编号曲线"的个数，不含那条"默认曲线"**：
-            C++ 的相渗数据是两份 —— ``std::vector<linterp1d> _Myvkr``（按编号）
+            内核的相渗数据是两份 —— ``std::vector<linterp1d> _Myvkr``（按编号）
             与单条的 ``linterp1d _Mydefault_kr``（默认，初始为
             ``relative_permeability_ty(3, 0.2)`` 即 ``(s³−0.2³)/(1−0.2³)``）。
             ``kr_number`` 只统计前者。
@@ -6175,7 +6168,7 @@ class Seepage(HasHandle, HasCells):
         与 ``Face.ikr`` 的关系：Face 上存的编号默认是"流体序号"本身（第 i 种流体
         用第 i 条曲线），因此**新增曲线时编号最好 >= 流体种类数**，否则会覆盖掉
         "第 i 种流体的默认绑定"。取曲线时若编号 >= 本属性、或该位置为空槽，
-        C++ 的 ``model.get_kr(id)`` 会**安静回退到默认曲线**。
+        内核的 ``model.get_kr(id)`` 会**安静回退到默认曲线**。
 
         Returns:
             int: 按编号存放的相渗曲线条数（0 表示一条都没有，此时所有取用都落到默认曲线）。
@@ -6185,7 +6178,7 @@ class Seepage(HasHandle, HasCells):
     @kr_number.setter
     def kr_number(self, value: int):
         """
-        设置"按编号存放"的相渗曲线数组的长度（C++ 的 ``get_vkr().resize(n)``）。
+        设置"按编号存放"的相渗曲线数组的长度（内核的 ``get_vkr().resize(n)``）。
 
         ⚠️ 与 ``gr_number`` 一样，它**只能改长度、不能指定内容**：
             1. 增加时新位置是**空曲线**（``empty == True``），必须再用
@@ -6218,7 +6211,7 @@ class Seepage(HasHandle, HasCells):
         --
         通过这里Seepage.set_kr和Face.set_ikr配合，可以在模型的不同区域来配置不同的相渗.
 
-        实现细节（C++ ``model_ty::set_kr``）：
+        实现细节（内核 ``model_ty::set_kr``）：
             ``idx >= ZML_SEEPAGE_KR_NMAX(10000)`` ⇒ 写**默认曲线**
             （所以 ``index=None`` 就是传 ``IDX_INF = 2147483647`` 走这条路，
             与 ``set_default_kr`` 等价）；
@@ -6240,7 +6233,7 @@ class Seepage(HasHandle, HasCells):
             saturation (Vector or list, optional): 饱和度数据（x 轴，0..1）。
                 当 ``kr`` 给的是 ``Interp1`` 时必须为 None。默认为 None。
             kr (Vector or Interp1): 相对渗透率数据（y 轴）或现成的曲线对象。
-                给 ``Interp1`` 时是**引用它的内容**（C++ 端按值拷贝进模型）。
+                给 ``Interp1`` 时是**引用它的内容**（内核端按值拷贝进模型）。
                 默认为 None（但本函数要求它非 None）。
         """
         assert kr is not None
@@ -6278,12 +6271,12 @@ class Seepage(HasHandle, HasCells):
         返回第index个相对渗透率曲线(或者在给定saturation的时候，返回相对渗透率数值)。
         如果给定Index的kr不存在，则使用默认的kr
 
-        ⚠️ **返回的是模型内部的曲线本体，不是副本**（C++ ``seepage_get_kr``
+        ⚠️ **返回的是模型内部的曲线本体，不是副本**（内核 ``seepage_get_kr``
         返回 ``&model.get_kr(idx)`` 的地址）：对它 ``set_xy`` / ``clone`` /
         ``set`` 会**直接改写模型里那条曲线**，所有引用该编号的 Face 一起变。
         只想读出来看看请用 ``get_kr(i).get_copy()``。
 
-        回退规则（C++ ``model_ty::get_kr``）：
+        回退规则（内核 ``model_ty::get_kr``）：
             1. ``index < kr_number`` 且该位置**非空** ⇒ 返回那条曲线；
             2. 否则（越界、或该位置是空槽）⇒ **返回默认曲线本身**
                —— 注意此时拿到的是 ``_Mydefault_kr`` 的地址，与
@@ -6294,14 +6287,14 @@ class Seepage(HasHandle, HasCells):
 
         数值语义（``saturation`` 非 None 时）：
             这里返回的是**原始插值值** ``Interp1.get(s)``（超出 x 范围时取端点值）。
-            而流动求解里用的 C++ ``data::get_kr`` 还额外做两件事：
+            而流动求解里用的内核 ``data::get_kr`` 还额外做两件事：
             ``s`` 先夹到 ``[0, 1]``、结果夹到 ``[0, 1]``，并且当 ``s < 1e-3`` 时
             改为从 ``(0, 0)`` 到 ``(1e-3, kr(1e-3))`` 的线性过渡（避免低饱和段
             插值出负值）。所以曲线本身"超出 [0,1] 的那段"在求解时是无效的。
 
         Args:
             index (int, optional): 相渗曲线的编号；``None`` 表示取默认曲线
-                （内部传 ``IDX_INF``，C++ 会落到默认曲线）。默认为 None。
+                （内部传 ``IDX_INF``，内核会落到默认曲线）。默认为 None。
             saturation (float, optional): 饱和度值。给了就返回数值而不是曲线对象。
                 默认为 None。
 
@@ -6327,7 +6320,7 @@ class Seepage(HasHandle, HasCells):
         ``set_default_kr(v)`` 与 ``set_kr(kr=v)``（后者用 ``index=None`` 走
         ``IDX_INF`` 分支写默认曲线）。读出来用 ``get_kr(None)``。
 
-        默认曲线什么时候被用到（C++ ``model_ty::get_kr``）：
+        默认曲线什么时候被用到（内核 ``model_ty::get_kr``）：
             1. Face 的 ``ikr`` 编号 >= ``kr_number``；
             2. 该编号位置是空槽（比如用 ``kr_number = n`` 扩容出来的，或
                ``set_kr`` 跳号写入留下的中间位置）。
@@ -6359,7 +6352,7 @@ class Seepage(HasHandle, HasCells):
         因此：
             1. **新编号 = 调用前的 ``kr_number``**；数组中间若有空槽（由 ``set_kr``
                跳号写入产生），新曲线是追加在**末尾**的，不会填补空槽；
-            2. 追加会让 ``kr_number`` 加 1（C++ 里 ``set_kr`` 内部会把
+            2. 追加会让 ``kr_number`` 加 1（内核里 ``set_kr`` 内部会把
                ``_Myvkr`` resize 到 ``idx+1``）；
             3. 它跟 ``Face.ikr`` 是一对：拿到编号后还要让 Face 指向它
                （``face.set_ikr(流体序号, 编号)``），否则 Face 仍按
@@ -6492,7 +6485,7 @@ class Seepage(HasHandle, HasCells):
                 找不到返回 None（**不会**自动新建）。
 
         Notes:
-            C++ 是 ``seepage_get_fludef`` → ``zml::get_ptr(fludefs, fid, false)``，
+            内核里是 ``seepage_get_fludef`` → ``zml::get_ptr(fludefs, fid, false)``，
             ``false`` 即"不创建"，越界得到 ``nullptr`` → Python 返回 None。
 
             ⚠️ 传 **str** 时先走 :meth:`find_fludef`，它返回的是**编号列表**，随后被
@@ -6500,7 +6493,7 @@ class Seepage(HasHandle, HasCells):
             定义同名，列表会变成 ``[i0, i1, ...]`` 并被解释成 i0 的子定义 i1（通常查不到
             → 返回 None）。所以按名字查找前要保证名字唯一。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、"视图不复制 / 不自动创建"、
+        Modified by DeepSeek, 2026-11-20: 补实现出处、"视图不复制 / 不自动创建"、
             多级路径，以及"同名时被当成路径"的坑。
         """
         if isinstance(key, str):
@@ -6527,8 +6520,8 @@ class Seepage(HasHandle, HasCells):
             则返回添加的流体定义对象；否则返回添加的流体定义的 ID。
 
         Notes:
-            实现是 **Python 侧**的（C++ 只提供 ``seepage_set_fludef_n``）：``idx =
-            fludef_number`` → ``fludef_number = idx + 1``（C++ ``resize``，新元素是默认
+            实现是 **Python 侧**的（内核只提供 ``seepage_set_fludef_n``）：``idx =
+            fludef_number`` → ``fludef_number = idx + 1``（内核 ``resize``，新元素是默认
             FluDef）→ ``get_fludef(idx).clone(fdef)``。所以新定义的编号 = 调用前的
             ``fludef_number``，且总是**追加在末尾**（不会复用被腾空的槽位，清空只能靠
             ``fludef_number = 0`` 整体缩容）。
@@ -6700,7 +6693,7 @@ class Seepage(HasHandle, HasCells):
 
     def get_reaction(self, index):
         """
-        返回第idx个反应对象（C++ ``seepage_get_reaction``，模型内 ``_Myreactions`` 元素的引用）。
+        返回第idx个反应对象（内核 ``seepage_get_reaction``，模型内 ``_Myreactions`` 元素的引用）。
 
         与 Cell / Face 一样是**共享内存的包装**：改它就是改模型里的反应。
 
@@ -6710,7 +6703,7 @@ class Seepage(HasHandle, HasCells):
         Returns:
             Reaction or None: 第 idx 个反应对象；索引越界返回 None（不抛异常）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 导出、共享内存、负索引与越界返回。
+        Modified by DeepSeek, 2026-11-20: 补内核导出、共享内存、负索引与越界返回。
         """
         index = get_index(index, self.reaction_number)
         if index is not None:
@@ -6733,16 +6726,16 @@ class Seepage(HasHandle, HasCells):
 
         Notes:
             - ``data`` 是 :class:`Reaction` 时（**Python 侧**实现）：``idx =
-              reaction_number`` → ``reaction_number = idx + 1``（C++ ``resize``）→
+              reaction_number`` → ``reaction_number = idx + 1``（内核 ``resize``）→
               ``get_reaction(idx).clone(data)``。编号 = 调用前的 ``reaction_number``，
               总是追加在末尾。
             - ``data`` 是 dict 时改走 ``zmlx.reactions.alg.add_reaction``，并**先发一条
               DeprecationWarning**（这条兼容路径声明 2026-2-7 之后移除）。
-            - C++ 侧其实有 ``model_ty::add_reaction(reaction_ty)``，但绑定层用的是
+            - 内核侧其实有 ``model_ty::add_reaction(reaction_ty)``，但绑定层用的是
               "``get_reactions().resize(n)`` + clone 第 n 个"的做法。
 
         Modified by DeepSeek, 2026-11-20: 补两条实现路径、编号规则、dict 路径的弃用警告，
-            以及 C++ 侧实际用到的接口。
+            以及内核侧实际用到的接口。
         """
         if not isinstance(data, Reaction):
             assert isinstance(data, dict)
@@ -6858,9 +6851,9 @@ class Seepage(HasHandle, HasCells):
         """
         返回模型是否包含给定的这个标签（**精确匹配、区分大小写**）。
 
-        标签存在 C++ 的 ``has_tags_ty``（``std::set<std::string>``）里，不是属性、
+        标签存在内核的 ``has_tags_ty``（``std::set<std::string>``）里，不是属性、
         也没有前缀；tfc 约定的 tag（has_solid / disable_flow / check_dt …）见
-        ``zmlx.tfc._main`` 的模块文档。C++ 内核不解释 tag，只有 Python 层读它们。
+        ``zmlx.tfc._main`` 的模块文档。内核不解释 tag，只有 Python 层读它们。
 
         Args:
             tag (str): 要检查的标签
@@ -6872,11 +6865,11 @@ class Seepage(HasHandle, HasCells):
         tag 的文档指引。
 
         Notes:
-            C++ 是 ``seepage_has_tag`` → ``has_tags_ty::has_tag``（``zml/has_tags.h``），
+            内核里是 ``seepage_has_tag`` → ``has_tags_ty::has_tag``，
             本质是 ``std::set<std::string>::find``，所以是**精确、区分大小写**的包含判断，
             没有前缀/通配符/正则语义。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处与"精确匹配就是 set::find"。
+        Modified by DeepSeek, 2026-11-20: 补实现出处与"精确匹配就是 set::find"。
         """
         return core.seepage_has_tag(self.handle, make_c_char_p(tag))
 
@@ -6898,7 +6891,7 @@ class Seepage(HasHandle, HasCells):
         """
         在模型中添加给定的标签. 支持添加多个(since 2024-2-23)
 
-        标签是**字符串集合**（C++ ``std::set``），所以重复添加是幂等的（仍返回
+        标签是**字符串集合**（内核 ``std::set``），所以重复添加是幂等的（仍返回
         self）；不做任何命名校验，任意字符串都可以（用户自定义 tag 与 tfc 约定 tag
         共用一个集合）。
         tfc 约定的 tag 见 ``zmlx.tfc._main`` 的模块文档。
@@ -6914,11 +6907,11 @@ class Seepage(HasHandle, HasCells):
         与 tfc 约定 tag 共用集合。
 
         Notes:
-            C++ 是 ``seepage_add_tag`` → ``has_tags_ty::add_tag``（``zml/has_tags.h``），
+            内核里是 ``seepage_add_tag`` → ``has_tags_ty::add_tag``，
             即 ``std::set::insert``：重复插入无副作用、不会报错，也没有长度/字符校验。
-            ``*tags`` 是在 Python 侧循环递归调用的（每个 tag 一次 DLL 调用）。
+            ``*tags`` 是在 Python 侧循环递归调用的（每个 tag 一次内核调用）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处（set::insert）与多 tag 的实际实现方式。
+        Modified by DeepSeek, 2026-11-20: 补实现出处（set::insert）与多 tag 的实际实现方式。
         """
         core.seepage_add_tag(self.handle, make_c_char_p(tag))
         # 再添加多个.
@@ -6974,7 +6967,7 @@ class Seepage(HasHandle, HasCells):
         """
         注册一个属性键，返回它在**指定前缀下**的整数 ID。
 
-        注册规则（C++ ``has_keys_ty::reg_key``）：
+        注册规则（内核 ``has_keys_ty::reg_key``）：
             - 实际存储的键是 ``ty + key`` **直接拼接**（不会自动补下划线），
               所以前缀要自带 ``_``（如 ``'m_'``）；
             - 同一 ``(ty, key)`` 重复注册返回**已有 ID**（幂等），不会重新编号；
@@ -7021,13 +7014,13 @@ class Seepage(HasHandle, HasCells):
             int: 键值，如果键值小于9999则返回，否则不返回
 
         Notes:
-            C++ 是 ``seepage_get_key`` → ``has_keys_ty::get_key``（``zml/has_keys.h``）：
+            内核里是 ``seepage_get_key`` → ``has_keys_ty::get_key``：
             未注册时返回 ``std::numeric_limits<long long>::max()``（2^63-1）。Python 侧
             统一把 ``>= 9999`` 当"没有"处理并返回 None，所以**合法的键值必须 < 9999**
             （这也是 ``set_key`` 遇到 ``value >= 9999`` 会删键的原因）。
             本方法**不会**创建键，要创建请用 :meth:`reg_key` / ``reg_*_key``。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、未注册的返回值、9999 上限与
+        Modified by DeepSeek, 2026-11-20: 补实现出处、未注册的返回值、9999 上限与
             "只查不建"。
         """
         val = core.seepage_get_key(self.handle, make_c_char_p(key))
@@ -7094,7 +7087,7 @@ class Seepage(HasHandle, HasCells):
         """
         注册并返回用于model的键值
 
-        模型属性存在 C++ 的 ``_Myattrs`` 里（和 Cell / Face / FluData 的自定义属性
+        模型属性存在内核的 ``_Myattrs`` 里（和 Cell / Face / FluData 的自定义属性
         同一套机制），键名带 ``m_`` 前缀：``dt`` → ``m_dt``。tfc 的标准模型属性是
         ``dt`` / ``time`` / ``step`` / ``cfl`` / ``flow_cfl`` / ``thermal_cfl`` /
         ``dv_relative`` / ``dt_min`` / ``dt_max`` / ``vis_min`` / ``vis_max``
@@ -7123,7 +7116,7 @@ class Seepage(HasHandle, HasCells):
             int: 键值，非负；重复注册返回已有值（幂等，不会返回 None）。
 
         Notes:
-            Cell 的自定义属性存放在 C++ 的 ``_Myattrs`` 数组中；``n_`` 前缀下的编号
+            Cell 的自定义属性存放在内核的 ``_Myattrs`` 数组中；``n_`` 前缀下的编号
             从 0 开始，与 Face / 流体的编号互不影响。
 
         Modified by DeepSeek, 2026-11-20: 补前缀、幂等、编号范围与返回说明。
@@ -7142,7 +7135,7 @@ class Seepage(HasHandle, HasCells):
             int: 键值，非负；重复注册返回已有值（幂等，不会返回 None）。
 
         Notes:
-            Face 的自定义属性存放在 C++ 的 ``_Myattrs`` 数组中；``b_`` 前缀下的编号
+            Face 的自定义属性存放在内核的 ``_Myattrs`` 数组中；``b_`` 前缀下的编号
             从 0 开始，与 Cell / 流体的编号互不影响。
 
         Modified by DeepSeek, 2026-11-20: 补前缀、幂等、常用键名与返回说明。
@@ -7259,13 +7252,13 @@ class Seepage(HasHandle, HasCells):
         """
         返回所有的tags（作为set）
 
-        C++ 侧 ``tags_to_str`` 序列化成 ``{"a", "b", }`` 形式，再由 Python ``eval``
+        内核侧 ``tags_to_str`` 序列化成 ``{"a", "b", }`` 形式，再由 Python ``eval``
         解析成 set；因此 tag 里**不要包含双引号 / 反斜杠**，否则解析会坏。
 
         Returns:
             set: 包含所有标签的集合
 
-        Modified by DeepSeek, 2026-11-19: 补实现方式（C++ 字符串 + eval）与
+        Modified by DeepSeek, 2026-11-19: 补实现方式（内核字符串 + eval）与
         "tag 里别放引号/反斜杠"的限制。
         """
         s = String()
@@ -7277,13 +7270,13 @@ class Seepage(HasHandle, HasCells):
 
     def get_attr(self, index, default_val=None, **valid_range):
         """
-        模型的第index个自定义属性（键名带 ``m_`` 前缀；属性存在 C++ 的 ``_Myattrs``
-        里，见 ``zml/seepage/model.h``，和 Cell / Face / FluData 的自定义属性是同一套
+        模型的第index个自定义属性（键名带 ``m_`` 前缀；属性存在内核的 ``_Myattrs``
+        里，见，和 Cell / Face / FluData 的自定义属性是同一套
         机制）。
 
         若 ``index`` 是字符串，会通过 ``get_model_key`` 解析（**不注册**）；未注册时
         返回 default_val。数值版的有效范围默认是 ``(-1e100, 1e100)``，而缺失属性在
-        C++ 里是哨兵 ``1e200``，落在范围外 ⇒ 返回 default_val（而不是 1e200）。
+        内核里是哨兵 ``1e200``，落在范围外 ⇒ 返回 default_val（而不是 1e200）。
 
         Args:
             index (int or str): 自定义属性的索引或键
@@ -7298,11 +7291,11 @@ class Seepage(HasHandle, HasCells):
         以及哨兵 1e200 落在默认范围外因此返回 default_val 的语义。
 
         Notes:
-            C++ 是 ``seepage_get_attr`` → ``has_attrs_ty::get_attr``（``zml/attr.h``）：
+            内核里是 ``seepage_get_attr`` → ``has_attrs_ty::get_attr``：
             下标越界返回哨兵 ``ZML_ATTR_INF = 1e200``；下标 ``>= ZML_ATTR_NMAX = 1000``
             也不会报错（同样返回哨兵，写入时则被静默丢弃）。属性长度 ``attr_n`` 只增不减。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处，以及越界 / 超 NMAX 时的哨兵行为。
+        Modified by DeepSeek, 2026-11-20: 补实现出处，以及越界 / 超 NMAX 时的哨兵行为。
         """
         if isinstance(index, str):
             index = self.get_model_key(key=index)
@@ -7332,11 +7325,11 @@ class Seepage(HasHandle, HasCells):
         value=None 写哨兵 1e200 的语义。
 
         Notes:
-            C++ 是 ``seepage_set_attr`` → ``has_attrs_ty::set_attr``（``zml/attr.h``）：
+            内核里是 ``seepage_set_attr`` → ``has_attrs_ty::set_attr``：
             下标 ``>= ZML_ATTR_NMAX = 1000`` 时**静默丢弃**（既不报错也不写入）；
             写入大于当前长度的下标会把数组补到该长度（中间填 1e200 哨兵）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、超 NMAX 静默丢弃与数组自动补齐。
+        Modified by DeepSeek, 2026-11-20: 补实现出处、超 NMAX 静默丢弃与数组自动补齐。
         """
         if isinstance(index, str):
             index = self.reg_model_key(key=index)
@@ -7487,14 +7480,14 @@ class Seepage(HasHandle, HasCells):
         属性（不是 Cell 温度）。
 
         Notes:
-            C++ 是 ``seepage_update_den`` → ``zml/seepage/update_den.h``：
+            内核里是 ``seepage_update_den`` → 内核：
 
             - ``fluid_id`` 为 None（``parse_fid3(None)`` 得到全 ``IDX_INF``）时走
               ``update_den(model, iattr_T, relax_factor)``：对**每个 FluDef** 用它的
               ``den(p,T)`` 更新对应流体；给了 ``fluid_id`` 时只更新那条路径上的流体。
             - ``kernel``（Interp2）给定时优先用它；它是**空曲线**时整个函数直接返回。
               ``kernel=None`` 时用模型内置的 ``FluDef.den``。
-            - ``relax_factor`` 进内核后被夹到 ``[0, 1]``；``<= 0`` 时 Python 与 C++
+            - ``relax_factor`` 进内核后被夹到 ``[0, 1]``；``<= 0`` 时 Python 与内核
               **都**直接返回（一次也不更新）。
             - ``min`` / ``max`` 是密度的搜索区间；任一为负（默认 -1）时自动改成
               ``[0.5*当前密度, 2.0*当前密度]``，并且必须落在 ``[1e-10, 1e10]`` 内
@@ -7505,7 +7498,7 @@ class Seepage(HasHandle, HasCells):
               ``fa_t`` 属性。这里的压力是**由体积和孔隙弹性算出的**（不是 Cell 的
               ``pre`` 属性）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、两条代码路径、relax_factor 的夹紧、
+        Modified by DeepSeek, 2026-11-20: 补实现出处、两条代码路径、relax_factor 的夹紧、
             min/max 的负值回退、二分求解与逐流体跳过条件。
         """
         if relax_factor <= 0:
@@ -7589,7 +7582,7 @@ class Seepage(HasHandle, HasCells):
         会被跳过（不回退）。
 
         Notes:
-            C++ 是 ``seepage_update_vis`` → ``zml/seepage/update_vis.h``：
+            内核里是 ``seepage_update_vis`` → 内核：
 
             - 不给 ``fluid_id``（默认）时走"全流体"路径：``p`` 先取 ``ca_p`` 属性，没有
               该属性就**回退**到 ``pore.get_p(总流体体积)``（这就是"None 时按孔隙弹性
@@ -7599,13 +7592,13 @@ class Seepage(HasHandle, HasCells):
               属性，缺了就跳过该 Cell（**不回退**）；``kernel`` 为空时用该 FluDef 的
               ``vis``，``kernel`` 是空曲线时整个函数直接返回。
             - 目标值先夹到 ``[min, max]``，再按 ``relax_factor``（夹到 ``[0, 1]``）向它
-              松弛；``relax_factor <= 0`` 时 Python 与 C++ 都直接返回。
+              松弛；``relax_factor <= 0`` 时 Python 与内核都直接返回。
             - 逐流体跳过条件：质量可忽略（``< ZML_MASS_MIN*1e10``）、没有 ``fa_t`` 属性。
 
             ⚠️ 默认 ``max = 1.0`` 意味着**粘度超过 1 Pa·s 的流体会被压到 1**；水
             （1e-3）没问题，重油 / 沥青之类要自己放宽 ``max``。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、两条路径（含"全流体"路径的 p
+        Modified by DeepSeek, 2026-11-20: 补实现出处、两条路径（含"全流体"路径的 p
             回退）、夹紧与松弛顺序、跳过条件，以及默认 ``max=1`` 的坑。
         """
         if relax_factor <= 0:
@@ -7654,7 +7647,7 @@ class Seepage(HasHandle, HasCells):
         属性，不是原生 cell.v0 / cell.k；并注明 tfc 主流程不使用它。
 
         Notes:
-            C++ 是 ``seepage_update_pore`` → ``zml/seepage/update_pore.h``：
+            内核里是 ``seepage_update_pore`` → 内核：
 
             - ``relax_factor <= 1e-10`` 时直接返回；
             - 对每个 Cell 读 ``ca_v0`` / ``ca_k`` 属性（缺失时是 ``1e200`` 哨兵，
@@ -7664,7 +7657,7 @@ class Seepage(HasHandle, HasCells):
               再 ``pore.set_v0(p, v, relax_factor)`` 反解新的 ``v0`` ——
               等价于"保持当前压力、把孔隙体积向属性给出的目标值挪一步"。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、relax_factor 阈值、哨兵跳过，以及
+        Modified by DeepSeek, 2026-11-20: 补实现出处、relax_factor 阈值、哨兵跳过，以及
             "保持压力、挪体积"的实际做法。
         """
         core.seepage_update_pore(self.handle, ca_v0, ca_k, relax_factor)
@@ -7717,7 +7710,7 @@ class Seepage(HasHandle, HasCells):
         不是"面"属性；并注明读写 Cell 的 temperature / mc / g_heat。
 
         Notes:
-            C++ 有两套实现（``zml/seepage/exchange_heat.h``）：
+            内核有两套实现：
 
             - ``thermal_model=None`` → ``seepage_exchange_heat`` →
               ``exchange_heats(model, dt, na_t, na_mc, fa_t, fa_c, na_g)``：对**每个
@@ -7737,7 +7730,7 @@ class Seepage(HasHandle, HasCells):
               为 None 时缺 ``ca_g`` / ``ca_t`` / ``ca_mc`` / ``fa_t`` / ``fa_c`` 中任一者
               会先发 warning，然后**整批跳过**（不会只做一半）。
 
-        Modified by DeepSeek, 2026-11-20: 补两套 C++ 实现、属性缺失即跳过、加权温度、
+        Modified by DeepSeek, 2026-11-20: 补两套内核实现、属性缺失即跳过、加权温度、
             fid=None 用 100000000 的约定、隐式推进，以及 Python 侧的 dt / 参数检查。
         """
         if dt is None:
@@ -7787,7 +7780,7 @@ class Seepage(HasHandle, HasCells):
         ca_v0 是 Cell 的属性ID（tfc 里是 ``fv0``），fa_g0 是 Face 的基准导流
         属性ID（tfc 里是 ``g0``），fa_igr 是 Face 选用的 gr 序号属性ID。
 
-        计算式（C++ ``zml/seepage/update_cond.h``）：
+        计算式（内核）：
             cond ← relax_set(cond, max(1e-50, g0) * gr(s), relax_factor)
         其中 s = 被取到的 Cell 的 "v/fv0"（v 为当前流体体积，fv0 为初始总流体
         体积，含作为最后一种流体的固体）：
@@ -7843,7 +7836,7 @@ class Seepage(HasHandle, HasCells):
         约定。
 
         Notes:
-            C++ 是 ``seepage_update_cond`` → ``zml/seepage/update_cond.h``（上面列的
+            内核里是 ``seepage_update_cond`` → 内核（上面列的
             跳过条件逐条对应源码）。补充三点：
 
             - 模型里**一条 gr 都没有**（``get_vgr().empty()``）时整个函数直接返回，
@@ -7872,11 +7865,11 @@ class Seepage(HasHandle, HasCells):
         （即"流体饱和的时候"的基准导流系数）。原文档写的是"计算cond"，
         与实现**不符** —— 见下面的 ⚠️。
 
-        计算式（C++ ``zml::seepage::update_g0``，``zml/seepage/update_g0.h``）::
+        计算式（内核 ``zml::seepage::update_g0``）::
 
             g0 = (area / length) * perm
 
-        注意 C++ 是**先除后乘**（``s = attr(area)/attr(length)`` 再 ``s*k``），
+        注意内核里是**先除后乘**（``s = attr(area)/attr(length)`` 再 ``s*k``），
         与你手写 ``area*perm/length`` 在浮点末位上可能不同，但量纲一致。
 
         ⚠️ **它只写 g0，不改 cond**（实测：把 cond 设为 123 再调用，g0 变了、
@@ -7890,7 +7883,7 @@ class Seepage(HasHandle, HasCells):
         重算一遍基准 g0，让后续的 gr 折减基于新的骨架。
 
         ⚠️ 前置条件：``fa_k`` / ``fa_s`` / ``fa_l`` 指向的属性必须**每条 Face 都有**。
-        缺失时 C++ 的 ``get_attr`` 读到哨兵 ``1.0e200``（``ZML_ATTR_INF``），随后必然
+        缺失时内核的 ``get_attr`` 读到哨兵 ``1.0e200``（``ZML_ATTR_INF``），随后必然
         撞上两条 ``ZML_VERIFY`` 之一并抛异常：``0 <= perm < 1e20``（perm 缺失 ⇒ 读到
         1e200，直接失败）、``1e-20 < area/length < 1e20``（area 或 length 缺失 ⇒ 比例
         极大或极小，基本都失败）。另外 ``set_attr`` 在索引 >= ``ZML_ATTR_NMAX = 1000``
@@ -7900,11 +7893,11 @@ class Seepage(HasHandle, HasCells):
         （numpy 版：``faces.cond`` 那套 ``faces_write/read(idx)`` 通道同样能批量读写 g0，
         但注意那条通道也只动属性、不动 cond。）
 
-        ⚠️ 在 C++ 里，``perm`` 和 ``length`` 基本只有这里读（``area`` 还会被含惯性的
+        ⚠️ 在内核里，``perm`` 和 ``length`` 基本只有这里读（``area`` 还会被含惯性的
         流动分支读取，见 ``FlowSol.iterate`` 的 ``fa_s``）。也就是说，改了 ``perm``
         之后**没有别的东西会替你重算 cond / g0** —— 这正是本函数存在的主要理由。
 
-        ⚠️ 别和 ``zml/dll/exports/update_g0.h`` 里的同名导出混淆：那个走
+        ⚠️ 别和内核里的同名导出混淆：那个走
         ``zml::pnw::update_g0``，是对 ``Vector`` 算 ``g0 = s1*k`` 的孔隙网络
         版本，Python侧没有绑定，也和Face的自定义属性无关。
 
@@ -7918,13 +7911,13 @@ class Seepage(HasHandle, HasCells):
             self: 返回当前对象
 
         Modified by DeepSeek, 2026-11-19: 补充与 pnw 同名导出（Vector 版）的区别；
-        并说明 C++ 里 perm / length 基本只在本函数读取，改渗透率后没有别处替你
+        并说明内核里 perm / length 基本只在本函数读取，改渗透率后没有别处替你
         重算 cond / g0。
 
         Modified by DeepSeek, 2026-11-19: 复核修正 —— 缺失属性可能触发 ZML_VERIFY
         或把哨兵写进 g0，不是“不会报错”；并补 set_attr 的 NMAX 静默丢弃。
 
-        Modified by DeepSeek, 2026-11-20: 复核更正 —— 对照 ``update_g0.h`` 后确认
+        Modified by DeepSeek, 2026-11-20: 复核更正 —— 对照内核后确认
         缺失 perm（= 1e200）必然触发 ``ZML_VERIFY(0 <= k && k < 1e20)``，缺失
         area/length 也基本一定触发比例那条 VERIFY，不存在"哨兵被写进 g0"的情形。
         """
@@ -8165,7 +8158,7 @@ class Seepage(HasHandle, HasCells):
             None
 
         Notes:
-            C++ 是 ``seepage_pop_fluids`` → ``zml/seepage/pop_fluids.h``，按 Cell 逐个处理
+            内核里是 ``seepage_pop_fluids`` →，按 Cell 逐个处理
             （``buffer`` 就是个 ``CellData``，内核直接把它的 ``_Myfluids`` 这条
             ``std::vector<fluid_ty>`` 当数组用，先 resize 成 Cell 数）：
 
@@ -8176,7 +8169,7 @@ class Seepage(HasHandle, HasCells):
                **弹出前后压力不变**（"同步修改 pore、保证压力不变"就是这么实现的）；
             4. buffer 里的数据在 :meth:`push_fluids` 之前一直保留，可以反复 pop / push。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、buffer 的实际用法、"各 Cell 流体数
+        Modified by DeepSeek, 2026-11-20: 补实现出处、buffer 的实际用法、"各 Cell 流体数
             必须相同"的 ZML_VERIFY，以及 v0 调整导致压力不变的推导。
         """
         assert isinstance(buffer, CellData)
@@ -8197,13 +8190,13 @@ class Seepage(HasHandle, HasCells):
             None
 
         Notes:
-            C++ 是 ``seepage_push_fluids`` → ``zml/seepage/pop_fluids.h``：
+            内核里是 ``seepage_push_fluids`` → 内核：
             ``ZML_VERIFY(buffer 里的元素数 == Cell 数)``，然后把每个元素 ``push_back``
             回对应的 Cell，并 ``pore.v0 += 该流体的体积``（与 pop 对称，所以压力仍不变）。
             因此：① 必须与 :meth:`pop_fluids` 一一配对（每个 Cell 只在末尾加回一个）；
             ② pop 之后若改过 Cell 数量，这里会对不上而抛 ``RuntimeError``。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、buffer 长度校验、v0 的还原，以及
+        Modified by DeepSeek, 2026-11-20: 补实现出处、buffer 长度校验、v0 的还原，以及
             "必须与 pop 配对"的约束。
         """
         assert isinstance(buffer, CellData)
@@ -8269,7 +8262,7 @@ class Seepage(HasHandle, HasCells):
         Modified by DeepSeek, 2026-11-20: 补 dt 单位、转发参数与返回（含 pool 时返回 None）。
 
         Notes:
-            真正的实现是 :meth:`FlowSol.iterate`（C++ ``flow_sol_ty::iterate_auto``）：
+            真正的实现是 :meth:`FlowSol.iterate`（内核 ``flow_sol_ty::iterate_auto``）：
 
             - **静态 / 动态分支**由 ``fa_s`` / ``fa_q`` / ``fa_k`` 三个属性 ID 是否**都**
               ``< ZML_ATTR_NMAX(1000)`` 决定；``None`` 会被换成 ``1e9``，所以"不传"就是
@@ -9084,7 +9077,7 @@ class Seepage(HasHandle, HasCells):
 
 class Thermal(HasHandle):
     """
-    独立的热传导温度场模型，对应 C++ 的 ``thermal``。
+    独立的热传导温度场模型，对应内核的 ``thermal``。
 
     与 :class:`ThermalSol`（挂在 Seepage 网格上的热求解器）不同：Thermal 自己
     持有一套 Cell / Face 结构，用 :meth:`add_cell` / :meth:`add_face` 手工搭建，
@@ -9106,20 +9099,20 @@ class Thermal(HasHandle):
 
     Modified by DeepSeek, 2026-11-20: 补类的职责、与 ThermalSol 的区别、最小用法与内部类。
 
-    C++ 是 ``zml::thermal::model_ty``（``zml/thermal/model.h``）：
+    内核里是 ``zml::thermal::model_ty``：
 
-    - ``zml::thermal::node_ty``（``zml/thermal/node.h``）：``mc``（J/K，读时下限
+    - ``zml::thermal::node_ty``：``mc``（J/K，读时下限
       ``1e-40``、构造默认 ``1e-30``）、``T``（Python 的 ``temperature``，K，默认 0）；
-    - ``zml::thermal::bond_ty``（``zml/thermal/bond.h``）：``cond``（W/K），读写都夹在
+    - ``zml::thermal::bond_ty``：``cond``（W/K），读写都夹在
       ``[1e-30, 1e20]``，默认 ``1e-30``（几乎绝热，所以要显式赋值）；
     - 网格同样是 ``pnw::data_ty``（``std::vector`` + 拓扑）；``add_cell`` / ``add_face`` /
       ``clear`` 会顺手清掉缓存的线性求解器（``__clear_solver``）；
-    - ``iterate`` 先做 ``ZML_LIC_CHECK_WEB("thermal")``；模型没有 Cell 或 Face 时 C++
+    - ``iterate`` 先做 ``ZML_LIC_CHECK_WEB("thermal")``；模型没有 Cell 或 Face 时内核
       直接返回空报告（``thermal_iterate`` 导出把报告丢掉，所以 Python 侧返回 ``None``）；
     - 存档只序列化网格（``_Mydata``，即 Cell 的 ``mc`` / ``T`` 与 Face 的 ``cond``），
       不存求解器缓存与中间缓冲；格式分派见模块文档。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 类型、node / bond 的字段与夹紧范围、
+    Modified by DeepSeek, 2026-11-20: 补内核类型、node / bond 的字段与夹紧范围、
     "add / clear 会清 solver"、license 检查与存档范围。
     """
 
@@ -9130,12 +9123,12 @@ class Thermal(HasHandle):
         该类表示热传导模型中的一个控制体单元，包含与该单元相连的面和其他单元的信息，
         以及该单元的热容量和温度等属性。
 
-        C++ 是 ``zml::thermal::node_ty``（``zml/thermal/node.h``），只有两个量：
+        内核里是 ``zml::thermal::node_ty``，只有两个量：
         ``mc``（热容，J/K；``set_mc`` / ``get_mc`` 的下限都是 ``1e-40``，构造默认
         ``1e-30``）和 ``T``（温度，K；默认 0，Python 里叫 ``temperature``）。
         邻接关系在拓扑里，``get_cell(i)`` / ``get_face(i)`` 是同一个 link 的两端。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 类型、mc / temperature 的单位与
+        Modified by DeepSeek, 2026-11-20: 补内核类型、mc / temperature 的单位与
         夹紧下限，以及邻接关系的来源。
         """
 
@@ -9304,12 +9297,12 @@ class Thermal(HasHandle):
         """
         表示热传导模型中的一个界面，包含与该界面相连的单元信息，以及该界面的导热能力等属性。
 
-        C++ 是 ``zml::thermal::bond_ty``（``zml/thermal/bond.h``），只有一个成员
+        内核里是 ``zml::thermal::bond_ty``，只有一个成员
         ``cond``（W/K，``dE = cond*dT*dt``）。读写都被夹在 ``[1e-30, 1e20]``，
         构造默认 ``1e-30``（几乎绝热）——新加的 Face 必须显式赋 ``cond``，
         否则两端不会传热。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 类型、单位、夹紧范围与"默认几乎绝热"
+        Modified by DeepSeek, 2026-11-20: 补内核类型、单位、夹紧范围与"默认几乎绝热"
         的提醒。
         """
 

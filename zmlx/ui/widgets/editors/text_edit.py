@@ -6,7 +6,7 @@ Modified by Claude, 2026-08-12
 Modified by DeepSeek, 2026-10-22: ``set_data`` 屏蔽信号 —— 只有用户改才发 ``sig_changed``
 """
 
-from zmlx.algs.numpy_algs import text_to_numpy, numpy_to_text
+from zmlx.algs.numpy_algs import numpy_to_text, text_to_numpy
 from zmlx.ui.pyqt import QtCore, QtWidgets
 
 

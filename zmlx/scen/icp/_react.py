@@ -1,5 +1,4 @@
-from zmlx.reactions import decomposition
-from zmlx.reactions import vapor
+from zmlx.reactions import decomposition, vapor
 from zmlx.reactions.inh import add_inh
 
 

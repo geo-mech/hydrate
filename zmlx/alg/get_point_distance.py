@@ -3,8 +3,8 @@
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
 
-from zmlx.system import warn
 from zmlx.geometries.base import point_distance as get_point_distance
+from zmlx.system import warn
 
 __all__ = ['get_point_distance']
 

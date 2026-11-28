@@ -40,7 +40,7 @@ class CoreParallelEdit(QtWidgets.QCheckBox):
         super().__init__(parent)
         self.setText(self.TEXT)
         self.setToolTip(
-            '在C++层面，是否对for循环进行并行化. 任务比较大的时候，并行有益. '
+            '是否对 for 循环做多线程并行（多核）. 任务比较大的时候，并行有益. '
             '但是，在任务比较小的时候，并行可能会导致性能下降.'
         )
         self.setChecked(_parallel_enabled())

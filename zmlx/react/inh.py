@@ -23,7 +23,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.react.inh`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.reactions.inh``；本转发层将于 **2027-10-16** 删除。',
@@ -31,8 +30,10 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.reactions.inh import *  # noqa: F401,F403
-from zmlx.reactions.inh import (  # noqa: F401
-    add_inh,
-    create_inh
-)
+from zmlx.reactions.inh import add_inh, create_inh
+
+__all__ = [
+    "add_inh",
+    "create_inh",
+    "warn",
+]

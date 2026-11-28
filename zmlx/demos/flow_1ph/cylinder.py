@@ -21,7 +21,7 @@
 # 流体: 水（密度1000 kg/m^3，粘度 1e-3 Pa.s）
 # 边界压力: 左侧 3MPa，右侧 1MPa
 
-from zmlx import *
+from zmlx import create_cube, fig, get_distance, gui, h2o, linspace, np, tfc
 
 #: 计算区域的固定几何：x ∈ [0, :data:`DOMAIN_LX`]，y ∈ [0, :data:`DOMAIN_LY`]，
 #: z 方向厚度 :data:`DOMAIN_LZ`（二维问题，厚度固定为 1 m）。

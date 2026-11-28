@@ -34,7 +34,6 @@ Modified by DeepSeek, 2026-10-22: 目标一度改为 ``zmlx.scen.editors``，同
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.ui.widget.seepage`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.ui.widgets.editors.seepage_edit``（``SeepageEdit`` / ``FludefEdit`` 等）；'
@@ -43,10 +42,11 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.ui.widgets.seepage import *  # noqa: F401,F403
+# 本模块是转发层：这里 import 进来的类都是给 `from zmlx.ui.widget.seepage import X` 用的，
+# 在本文件里当然「没被使用」——用 __all__ 声明它们是再导出，而不是删掉。
 from zmlx.ui.widgets.seepage import (  # noqa: F401
-    FludefEdit,
     FloatFieldEdit,
+    FludefEdit,
     IntFieldEdit,
     SeepageEdit,
     SeepageFormEdit,
@@ -56,6 +56,20 @@ from zmlx.ui.widgets.seepage import (  # noqa: F401
     SeepageTabEdit,
     TextFieldEdit,
 )
+
+__all__ = [
+    "FludefEdit",
+    "FloatFieldEdit",
+    "IntFieldEdit",
+    "SeepageEdit",
+    "SeepageFormEdit",
+    "SeepageInterp1Edit",
+    "SeepageKrEdit",
+    "SeepageSummary",
+    "SeepageTabEdit",
+    "TextFieldEdit",
+]
+
 
 # ---- 旧类名兼容（2026-10-22 ``SeepageXxxEdit`` → ``XxxFieldEdit``）----
 # ⚠️ 不能用 ``from zmlx.ui.widgets.seepage import *`` 拿到它们：旧名不在 ``__all__`` 里

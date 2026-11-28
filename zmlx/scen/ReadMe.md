@@ -111,7 +111,7 @@ model = hydrate.create(
     porosity=get_fai, temperature=get_t,
     p=get_p, s=get_s, perm=get_k,
     heat_cond=heat_cond,
-    prods=[{'index': 0, 'p': [3e6, 3e6]}],
+    prods=[{'index': 0, 't': [0, 1e20], 'p': [3e6, 3e6]}],   # index/t/p 三个都要给
     dt_max=24*3600, cfl=0.1
 )
 hydrate.solve(model, time_forward=365*24*3600)

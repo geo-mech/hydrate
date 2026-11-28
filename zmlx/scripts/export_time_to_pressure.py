@@ -7,7 +7,7 @@
 Modified by Claude, 2026-08-12
 """
 
-from zmlx import *  # 需要首先确保zmlx可用
+from zmlx import Seepage, np, os, seepage
 
 
 def main():

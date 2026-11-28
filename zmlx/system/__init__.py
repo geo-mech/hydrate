@@ -11,13 +11,13 @@ Modified by Claude, 2026-08-12
 
 from zmlx.system._app_data import app_data, get_user_data_dir
 from zmlx.system._deprecated import deprecated
-from zmlx.system._fsys import make_parent, make_dirs
+from zmlx.system._fsys import make_dirs, make_parent
 from zmlx.system._hash import get_hash
 from zmlx.system._heatless import is_headless
 from zmlx.system._log import log
 from zmlx.system._mail import sendmail
 from zmlx.system._once import execute_once, first_execute
-from zmlx.system._os import in_linux, in_windows, in_macos
+from zmlx.system._os import in_linux, in_macos, in_windows
 from zmlx.system._self_path import SelfPath
 from zmlx.system._text import read_text, write_text
 from zmlx.system._warn import warn

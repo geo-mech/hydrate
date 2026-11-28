@@ -2,8 +2,12 @@
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
+from zmlx.geometries.rect_3d_intersection import print_enable
 from zmlx.system import warn
-from zmlx.geometries.rect_3d_intersection import *
+
+__all__ = [
+    "print_enable",
+]
 
 _keep = [print_enable]
 

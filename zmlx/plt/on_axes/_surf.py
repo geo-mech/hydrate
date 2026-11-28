@@ -24,8 +24,8 @@ def add_surf(ax, x, y, z, c, *, alpha=None, clim=None, cmap=None, cbar=None,
     Returns:
         曲面对象
     """
-    import matplotlib.pyplot as plt
     import matplotlib
+    import matplotlib.pyplot as plt
 
     if clim is None:
         clim = c.min(), c.max()

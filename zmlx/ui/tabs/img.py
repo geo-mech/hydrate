@@ -200,8 +200,9 @@ class ImageView(QtWidgets.QGraphicsView):
 
 
 def test():
-    from zmlx.data import get_path
     import sys
+
+    from zmlx.data import get_path
     app = QtWidgets.QApplication(sys.argv)
     w = ImageView()
     w.set_image(get_path('igg.png'))

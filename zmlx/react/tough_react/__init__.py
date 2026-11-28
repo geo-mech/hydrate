@@ -12,7 +12,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.react.tough_react`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.reactions.tough_react``；本转发层将于 **2027-10-16** 删除。',

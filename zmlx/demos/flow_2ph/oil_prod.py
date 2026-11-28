@@ -22,7 +22,7 @@
 #   5. 上下边界取极大体积热容（denc）以使边界温度保持在初值
 #   6. 使用 mask 过滤掉井筒区域（y>5）再显示结果
 
-from zmlx import *
+from zmlx import FluDef, Tensor3, create_cube, from_file, gui, join_paths, linspace, np, os, tfc
 
 
 def create_oil(t_min=274, t_max=423, p_min=2.0e6, p_max=99.0e6, name=None):
@@ -169,7 +169,7 @@ def show(model, jx, jz):
         jx: 水平方向网格单元数量
         jz: 垂直方向网格单元数量
     """
-    from zmlx.fig import contourf, axes2, plt_show, suptitle, tight_layout, auto_layout
+    from zmlx.fig import auto_layout, axes2, contourf, plt_show, suptitle, tight_layout
 
     # 使用mask过滤掉井筒区域（y>5），只显示储层区域
     mask = tfc.get_y(model) < 5

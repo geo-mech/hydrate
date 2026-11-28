@@ -920,7 +920,7 @@ class _NumberField(_Field):
             hi = _Spec.INT32_MAX if hi is None else int(hi)
             if not (_Spec.INT32_MIN <= lo <= _Spec.INT32_MAX
                     and _Spec.INT32_MIN <= hi <= _Spec.INT32_MAX):
-                # QIntValidator 的参数是 C++ int：超出 32 位会 OverflowError，
+                # QIntValidator 的参数是内核 int：超出 32 位会 OverflowError，
                 # 而这种「大整数」正是 line 样式存在的理由 —— 不装校验器即可
                 return None
             return QtGui.QIntValidator(lo, hi, self)

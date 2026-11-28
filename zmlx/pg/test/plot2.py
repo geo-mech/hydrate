@@ -9,7 +9,18 @@ try:
 except ImportError:
     np = None
 
-from zmlx.pg.plot2 import *
+from zmlx.pg.plot2 import (
+    add_item,
+    enable_auto_range,
+    gui,
+    pg,
+    plot,
+    set_axis_items,
+    set_label,
+    set_log_mode,
+    show_axis,
+    show_grid,
+)
 
 
 def test1():

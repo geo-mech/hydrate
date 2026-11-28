@@ -33,29 +33,29 @@
     from zmlx.fluids.rkt._plot import plot_contours
     plot_contours("H2O", h2o_density, h2o_specific_heat)
 
-C++ 对应
+实现说明
 --------
-    **内核无对应实现** —— C++ 侧不认识 Reaktoro / Supcrt98，``zml/data/`` 里只有
-    水与甲烷两条 Sanchez et al. (2018) 关联式（``h2o.h`` / ``ch4.h``）。
+    **内核无对应实现** —— 内核侧不认识 Reaktoro / Supcrt98，内核里只有
+    水与甲烷两条 Sanchez et al. (2018) 关联式（内核）。
 
     本子包只提供 ``fn(P, T)`` 形式的物性函数（返回 float），**不是** ``FluDef``，
     而且没有粘度（Reaktoro 不提供输运属性）。要让内核用上这里的结果，必须先采样成
     p-T 表建 ``FluDef``（``den`` / ``vis`` 是 ``linterp2d``、``specific_heat`` 是
-    常数），内核只消费 ``zml/fluid.h`` 里 ``fludef_ty`` 的这三项。
+    常数），内核只消费内核里 ``fludef_ty`` 的这三项。
 
     依赖第三方库 ``Reaktoro``：未安装时本子包 ``import`` 即抛
     ``ModuleNotFoundError``（带安装提示）。
 
-Modified by DeepSeek, 2026-11-20: 补「C++ 对应」小节（内核无对应实现、需先采样成
+Modified by DeepSeek, 2026-11-20: 补「实现说明」小节（内核无对应实现、需先采样成
 FluDef、Reaktoro 不提供粘度且是外部依赖），原有流体清单与引擎对比保留。
 """
 
 try:
+    from zmlx.fluids.rkt._ch4 import ch4_density, ch4_specific_heat
     from zmlx.fluids.rkt._co2 import co2_density, co2_specific_heat
     from zmlx.fluids.rkt._h2 import h2_density, h2_specific_heat
     from zmlx.fluids.rkt._h2o import h2o_density, h2o_specific_heat
     from zmlx.fluids.rkt._he import he_density, he_specific_heat
-    from zmlx.fluids.rkt._ch4 import ch4_density, ch4_specific_heat
     from zmlx.fluids.rkt._n2 import n2_density, n2_specific_heat
     from zmlx.fluids.rkt._o2 import o2_density, o2_specific_heat
 except ModuleNotFoundError as e:

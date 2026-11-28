@@ -14,6 +14,7 @@
 import math
 
 import numpy as np
+
 import zmlx.tfc as tfc
 from zmlx import (
     Dfn2,
@@ -25,10 +26,9 @@ from zmlx import (
 from zmlx.exts import get_pos_range
 from zmlx.scen.geothermal_helium.helium.fluid import create
 from zmlx.scen.geothermal_helium.helium.fracture.show import show_xy
-from zmlx.seepage_meshes import create_xy, add_cell_face
+from zmlx.seepage_meshes import add_cell_face, create_xy
 from zmlx.tfc._step import add_setting as add_step_setting
 from zmlx.ui import gui
-
 
 # ------------------------- 基本参数 -------------------------
 

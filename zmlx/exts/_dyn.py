@@ -1,47 +1,33 @@
-"""动态系统绑定（SpringSys/DynSys）.
+"""动态系统绑定（DynSys / SpringSys / FemAlg）.
 
-本模块有三层内容，全部是 ``zml.dll`` 的薄封装：
+本模块把内核库的动力学部分包成纯 Python API：
 
-- :class:`DynSys`：自由度级的线性动力学求解器（C++ ``dyn_sys::model_ty``）。
-- :class:`SpringSys`：质点-弹簧-阻尼器模型（C++ ``spring_sys::model_ty<3>``），负责把
-  弹簧力组装成 :class:`DynSys` 的线性问题并回写状态。
-- :class:`FemAlg`：用 ``Mesh3`` 组装二维平面 ``DynSys`` 的有限元工具（C++
-  ``fem_alg_create2`` / ``fem_alg_add_strain2``）。
+- :class:`DynSys`：**自由度级**的线性动力学求解器。只认「位置 pos、速度 vel、
+  质量 mass、一条力与位置的线性关系 p2f」，每步解一次线性方程组。它是本模块的
+  核心，数学与用法见类文档。
+- :class:`SpringSys`：质点-弹簧-阻尼器模型，把弹簧力组装成 :class:`DynSys` 的
+  p2f，并在每步之后回写节点状态。
+- :class:`FemAlg`：用 ``Mesh3`` 组装二维平面 ``DynSys`` 的有限元工具。
 
-C++ 对应（内核只读，定义在仓库根的 ``zml/`` 下）:
-    DynSys
-        ``zml/dyn_sys/model.h`` 的 ``model_ty``（pos / vel / mass / p2f 四个数组）、
-        ``force2pos.h``（力 → 位移的线性关系 ``x = k f + c``）、
-        ``pos2force.h`` / ``linear_expr.h``（位移 → 力的线性表达式
-        ``f = Σ K_ij x_j + b_i``）、``linear_problem.h``（组装稀疏线性方程组并调用求解器）、
-        ``update_vel.h``（速度更新）、``compute_pos.h``（单自由度位置公式）、
-        ``partition.h``（按耦合关系分组）、``create2.h`` / ``add_strain2.h``（二维 FEM 组装）。
-    SpringSys
-        ``zml/spring_sys/model.h`` 的 ``model_ty``、``node.h`` / ``virtual_node.h`` /
-        ``spring.h`` / ``damper.h``（四类元件）、``create_spring_force.h``（弹簧力线性化）、
-        ``iterate.h``（export / update / apply_dampers / modify_pos）、
-        ``apply_k_reduction.h``、``get_spring_tension.h``、``get_spring_len.h``、
-        ``get_virtual_pos.h``；阻尼衰减公式在 ``zml/slowdown.h``。
-    DLL 导出
-        ``zml/dll/exports/dynsys.h``（``dynsys_*``）、``zml/dll/exports/springsys.h``
-        （``springsys_*``）、``zml/dll/exports/fem_alg.h``（``fem_alg_*``）。
+⚠️ **实现是内核（内核库），源码不随 pip 包发布。** 下面写的是「你能
+观察到的全部行为」：读这些文档就够了，不需要（也拿不到）内核源码。
 
 物理 / 算法模型:
     :class:`DynSys` 是**自由度（DOF）级**的线性动力学模型：每个自由度存一个位置 ``pos``、
     一个速度 ``vel``、一个质量 ``mass``，以及一条「受力 = 位置的线性函数」的表达式
     （``p2f``，:class:`~zmlx.exts._lexpr.LinearExpr`）::
 
-        f_i = Σ_j K_ij x_j + b_i                     （p2f 的 vik + c）
+        f_i = c_i + Σ_j K_ij · x_j                  （p2f 的常数项 + 系数）
 
     配合 ``x = 0.5·dt²/m · f + (x0 + v0·dt)`` 消去 f，得到关于新位置 x 的线性方程组::
 
-        (1/k - K_ii)·x_i - Σ_{j≠i} K_ij·x_j = c_i/k + b_i ,  k = 0.5·dt²/m
+        (1/k - K_ii)·x_i - Σ_{j≠i} K_ij·x_j = (x0_i + v0_i·dt)/k + c_i,  k = 0.5·dt²/m
 
-    **积分格式（以 C++ 为准，不是显式）**: 位置是**隐式**的 —— 力与未来时刻的位置联立求解
-    （每个时间步**一次**线性求解，``zml/dyn_sys/linear_problem.h`` 的 ``solve_pos``），
-    因此线性刚度不会带来稳定性步长限制；速度更新是**半隐式**的 —— 用**新位置**下的力做
-    ``v += f·dt/m``（``zml/dyn_sys/update_vel.h``）。代码里没有子步、没有迭代收敛判据，
-    每次 :meth:`DynSys.iterate` 就是一个时间步。
+    **积分格式（隐式位置 + 半隐式速度）**: 位置是**隐式**的 —— 力与 dt 之后的位置
+    联立求解（每个时间步**一次**线性求解），因此线性刚度不会带来稳定性步长限制；
+    速度更新是**半隐式**的 —— 用**新位置**下的力做 ``v += f·dt/m``。代价是格式自带
+    一阶数值阻尼（高频振荡会被抹掉，长时波传播的幅值会衰减）。没有子步、没有迭代
+    收敛判据，每次 :meth:`DynSys.iterate` 就是一个时间步。
 
     :class:`SpringSys` 把「质点 + 弹簧 + 阻尼器」离散成上面的 DOF 系统：实际 Node 有质量/
     位置/速度/外力，VirtualNode 是若干实节点位置的**线性组合**（不参与求解、不增加未知量），
@@ -60,121 +46,166 @@ C++ 对应（内核只读，定义在仓库根的 ``zml/`` 下）:
     - :class:`DynSys` 的 DOF 就是 0 基连续整数，``size`` 即 DOF 个数；没有维度信息。
     - :class:`SpringSys` 与 ``FemAlg.create2`` 用 **``node_id * 3 + dim``**（3 维）/
       **``node_id * 2 + dim``**（``create2`` 的二维）映射到 DOF，``dim`` = 0/1/2 对应
-      x/y/z（``zml/spring_sys/iterate.h``、``zml/dyn_sys/create2.h``）。
+      x/y/z。
     - Python 侧读接口用 :func:`zmlx.exts._utils.get_index` 归一化：支持负索引，越界时
       **读返回 None、写静默忽略**。
 
 数据所有权与生命周期:
-    :class:`DynSys` / :class:`SpringSys` 拥有内核对象（``new_*`` / ``del_*``，对象销毁时
-    由 :class:`~zmlx.exts._utils.HasHandle` ``delete``；传入 ``handle`` 包装的除外）。
-    ``Node`` / ``VirtualNode`` / ``Spring`` / ``Damper`` 只保存 ``model`` + ``index``，不是
-    内核对象的拥有者。⚠️ :meth:`DynSys.get_p2f` 返回的 :class:`~zmlx.exts._lexpr.LinearExpr`
-    内部指向模型 ``std::vector<pos2force_ty>`` 的元素（``&get_p2f(idx)``），**不拥有**它：
-    改 :attr:`DynSys.size`（resize 会重新分配）或销毁 DynSys 之后该对象失效。
+    :class:`DynSys` / :class:`SpringSys` 拥有底层对象，析构时自动释放（传入 ``handle``
+    包装的除外）。``Node`` / ``VirtualNode`` / ``Spring`` / ``Damper`` 只保存 ``model`` +
+    ``index``，不拥有内核对象。⚠️ :meth:`DynSys.get_p2f` 返回的
+    :class:`~zmlx.exts._lexpr.LinearExpr` 是模型内部数组元素的**视图**，**不拥有**它：
+    改 :attr:`DynSys.size`（会重新分配）或销毁 DynSys 之后该对象失效。
 
 线程安全:
     - 同一个 :class:`DynSys` / :class:`SpringSys` **不能并发调用**：``iterate`` 会复用实例
-      内部的临时数组（``rows/cols/vals/x/b/f2p``），``export_*`` / ``update_*`` 也直接读写
-      模型状态；C++ 内部用 ``parallel_for`` 并行，但前提是调用方保证没有别的线程在改同一
-      对象。
+      内部的临时数组，``export_*`` / ``update_*`` 也直接读写模型状态；内核内部虽然会
+      多线程并行，但前提是调用方保证没有别的线程在改同一个对象。
     - 一个 :class:`SpringSys` 与它配套的 :class:`DynSys` 应在同一线程内成对使用。
     - 线性求解器实例本身也**不可共享**（见 ``zmlx/exts/_sol.py`` 的线程安全说明）。
 
 异常:
-    内核的 ``ZML_VERIFY`` / ``ZML_CATCH`` 不向 C 抛异常，而是把消息压入内核错误队列；
-    ``core.use`` 包装的调用返回后 ``check_error()`` 抛 ``RuntimeError``（``_dll.py``）。
-    因此 C++ 里的 ``return -1`` 之类的错误码在 Python 侧通常表现为 ``RuntimeError``。
-
-已知缺陷（Python 侧，本文件未修代码）:
-    - :meth:`DynSys.read_pos` / :meth:`read_vel` / :meth:`read_mass` /
-      :meth:`read_p2f_c` 调的是 ``core.seepage_cells_read``（``Seepage`` 的 4 参数导出），
-      而不是各自声明的 ``dynsys_read_*``；正常调用会因参数个数不符抛 ``TypeError``。
-    - :attr:`SpringSys.Damper.nodes` 的 setter 用 ``value[0].handle`` 做校验，但
-      :class:`SpringSys.Node` 没有 ``handle`` 属性，默认（未加 ``-O``）会抛
-      ``AttributeError``。
+    内核错误（参数非法、求解器内部异常、文件打不开）不会向 C 抛异常，而是压进内核错误
+    队列，由 ``core.use`` 的包装在调用返回后转成 :class:`RuntimeError`（文本带内核错误
+    信息）。所以**不要靠返回值判错**：:meth:`DynSys.iterate` 的返回值当前恒为 -1，
+    求解失败时同样不抛异常（见该方法的 Returns / Note）。
 
 Modified by Claude, 2026-08-12
 
-Modified by DeepSeek, 2026-11-20: 补模块文档 —— 三层结构与 C++ 出处、DynSys 的线性方程与
-**隐式位置 / 半隐式速度**积分格式、各物理量单位、自由度索引与 ``node_id*3+dim`` 映射、
-视图对象与 ``get_p2f`` 返回的 LinearExpr 的所有权/失效条件、实例级线程安全、内核错误转
-``RuntimeError``，以及两个 Python 侧已知缺陷（``read_*`` 走错导出、``Damper.nodes`` 断言）。
+Modified by DeepSeek, 2026-11-20: 补模块文档 —— 三层结构、积分格式、各物理量单位、自由度
+索引与 ``node_id*3+dim`` 映射、视图对象的所有权/失效条件、实例级线程安全、内核错误转
+``RuntimeError``，以及两个 Python 侧已知缺陷。
+
+Modified by DeepSeek, 2026-11-25: 面向 pip 用户重写 —— 删掉开头的「内核源文件对照表」
+（源码不随包发布，对用户是噪音），换成自包含的行为描述与「读文档即可」的说明；积分格式
+一段去掉内核文件名，补「一阶数值阻尼」的代价；两处 Python 侧缺陷（``read_*`` 的转发、
+``Damper.nodes`` 的校验）已在本日修正。
 """
 import ctypes
-from ctypes import c_void_p, c_char_p, c_double, c_size_t, c_int
-from typing import Optional, Iterable
+from ctypes import c_char_p, c_double, c_int, c_size_t, c_void_p
+from typing import Iterable, Optional
 
 from zmlx.exts._dll import core, make_c_char_p
 from zmlx.exts._fmap import FileMap
 from zmlx.exts._lexpr import LinearExpr
 from zmlx.exts._mesh import Mesh3
-from zmlx.exts._sol import ConjugateGradientSolver, FuncSol
+from zmlx.exts._sol import FuncSol
 from zmlx.exts._utils import (
-    HasHandle, Iterator, Object, attr_in_range, f64_ptr, const_f64_ptr, get_index, log, make_parent, check_ipath
+    HasHandle,
+    Iterator,
+    Object,
+    attr_in_range,
+    check_ipath,
+    f64_ptr,
+    get_index,
+    log,
+    make_parent,
 )
 from zmlx.exts._vec import Vector
 
 
 class DynSys(HasHandle):
     """
-    质量-弹性动力学系统。用以实现固体计算的模型。对于任何固体的变形及运动问题，
-    都可以归结为两个概念，即质量和弹性。对于任何一个自由度，
-    都可以定义“质量”和“位置”。
+    质量-弹性动力学系统（自由度级）.
 
-    由于整个体系是线性的，因此，某个自由度的“受力”一定是一个或者多个自由度“位置”的线性函数，即
-        f = ax + b                                                       (1)
-    其中f代表各个自由度的“受力”，x代表各个自由度的“位置”，f和x均为N阶向量，
-    其中N为自由度的数量。
-    a是一个N*N的稀疏矩阵，b为一个长度为N的常向量。
+    把固体（或质点-弹簧网络）离散成 N 个自由度：每个自由度存位置 ``pos``、速度
+    ``vel``、质量 ``mass``，以及一条「受力 = 位置的线性函数」的表达式 ``p2f``::
 
-    同时，在给定时间步长dt之后，一个自由度在dt之后的“位置”，也是dt之后“受力”的线性函数。
-    根据牛顿第二定律，有
-        x=x0 + v0*dt + 0.5*(f/m)*dt*dt                                   (2)
-    整理可得:
-        x = cf + d                                                       (3)
-    其中 c=0.5*dt*dt/m, d=x0 + v0*dt. 其中m为各个自由度的质量，
-    x0为上一次更新之后的各个自由度的位置, v0为各个自由度的速度. 其中
-    m, x0, v0均为长度为N的向量.
+        f_i = c_i + Σ_j K_ij · x_j                                        (1)
 
-    以上方程(1)和(3)构成了以向量x和向量f为未知量的N阶的线性方程组，
-    求解之后，即可得到t0+dt时刻之后，整个体系各个自由度的“位置”向量x和
-    “受力”向量f，并进一步得到各个自由度的速度v.
+    一次 :meth:`iterate` 推进 ``dt``：先由力给出 dt 之后的位置（牛顿第二定律的一次
+    离散），再代入 (1) 消掉 f，得到关于**新位置 x** 的线性方程组::
 
-    以上步骤完成一次迭代。
+        x_i = k_i·f_i + (x0_i + v0_i·dt),   k_i = 0.5·dt²/max(m_i, 1e-100)  (2)
+        (2M/dt² + K)·x = 2M/dt²·(x0 + v0·dt) + c                          (3)
 
-    C++ 对应 ``zml/dyn_sys/model.h`` 的 ``dyn_sys::model_ty``；每一次
-    :meth:`iterate` 就是它的一次 ``iterate(dt, solver)``。上面的式 (2) 对应
-    ``zml/dyn_sys/force2pos.h`` 的 ``k = 0.5·dt²/m``、``c = x0 + v0·dt``；式 (1) 对应
-    ``pos2force.h``（即 ``linear_expr``）里的 ``f_i = Σ K_ij·x_j + b_i``；两式联立后
-    ``zml/dyn_sys/linear_problem.h`` 组装并求解::
+    解出 x 之后，速度用**新位置下的力**再更新一次（半隐式）::
 
-        (1/k - K_ii)·x_i - Σ_{j≠i} K_ij·x_j = c_i/k + b_i
+        v_i += f_i(x_new)·dt / max(m_i, 1e-20)                            (4)
 
-    求解成功后，速度用**新位置**算出的力更新：``v += f·dt / max(m, 1e-20)``
-    （``zml/dyn_sys/update_vel.h``）—— 所以位置是隐式的、速度是半隐式的。
+    (3) 的左端矩阵是**对称**的（M 对角、K 对称），所以可以用共轭梯度类求解器。前提
+    是 p2f 的系数也对称，并且弹性项的系数写成**负**（力是 ``-K·x``，这样 (3) 才变成
+    ``2M/dt² + K``、正定）。内核**不检查**对称性 —— 用非对称的力还配 CG，结果没有
+    意义。
 
-    数据成员（每个 DOF 一套）:
-        - :attr:`size`：DOF 个数，即 ``pos`` / ``vel`` / ``mass`` / ``p2f`` 四个数组的长度。
-        - :meth:`get_pos` / :meth:`set_pos`：位置（m）。
-        - :meth:`get_vel` / :meth:`set_vel`：速度（m/s）。
-        - :meth:`get_mass` / :meth:`set_mass`：质量（kg）。
-        - :meth:`get_p2f`：位移 → 力的线性表达式（``f = Σ K_ij x_j + c``），**即刚度矩阵
-          的行**；修改它就会改变线性问题。
-        - :meth:`get_lexpr_value`：在当前 ``pos`` 下求任意线性表达式的值。
+    四条关键性质（动手之前务必知道）:
+        1. **位置隐式、速度半隐式**：线性刚度不限制 dt（无条件稳定），代价是格式
+           自带一阶数值阻尼 —— 高频振荡被抹掉，长时波传播的幅值会衰减。
+        2. **p2f 是「当前构型下的切线」，不是物理定律**。:meth:`iterate` **不会**
+           重建它；刚度 / 自然长度 / 外力变了要自己改 p2f（:class:`SpringSys` 由
+           :meth:`SpringSys.export_p2f` 负责）；几何变形大了，切线会过期，需要重新
+           组装，否则算的不是当前构型。
+        3. **dt 同时是「物理时间」和「松弛参数」**。dt 小 → 惯性主导（波传播）；
+           dt 很大 → ``2M/dt²`` 消失，(3) 退化成静力平衡 ``K·x = -c``（网格松弛
+           就是这么用的）。所以「走多久」和「松到什么程度」是同一个旋钮。
+           ⚠️ 稳定 ≠ 准确：dt 越大数值阻尼越强，波形会被抹平；算波时一般要
+           ``dt ≲ 最小周期 / 20``。
+        4. **mass 是「约束强度」**。mass 极大 → 该自由度的 ``k → 0``，近似保持
+           ``x0 + v0·dt``，这是最省事的「软固定」。要精确固定，就在组装 p2f 时把该
+           自由度从耦合里摘掉、只留单位对角项（p2f 归调用方，内核不做消元）。
+
+    它**不**做的事（都归调用方）：建网格、算单元刚度、加阻尼、做非线性迭代、控制
+    时间循环、判断收敛、校验系数对称性、处理边界条件。
+
+    最短用法::
+
+        from zmlx.exts import ConjugateGradientSolver, DynSys
+
+        n = 100
+        model = DynSys()
+        model.size = n                      # ① 先定自由度个数
+        for i in range(n):
+            model.set_mass(i, 1.0)          # ② 质量必须设（默认是 0）
+            model.set_pos(i, 0.0)
+            model.set_vel(i, 0.0)
+            p2f = model.get_p2f(i)          # ③ 组装「力 = 位置的线性函数」
+            p2f.add(i, -2.0)                #    弹性项系数取负（力是 -K·x）
+            if i > 0:
+                p2f.add(i - 1, 1.0)
+            if i + 1 < n:
+                p2f.add(i + 1, 1.0)
+        model.set_mass(0, 1.0e10)           # ④ 固定左端 = 大质量
+        model.set_pos(n - 1, 1.0)           # ⑤ 右端给一个初始扰动
+        model.iterate(dt=0.2, solver=ConjugateGradientSolver())
+
+    用之前自查:
+        - 每个自由度的 ``mass > 0``（``size`` 新建出来的都是 0）；
+        - 每个自由度至少有一条 p2f（否则它不受任何弹性约束，会按当前速度一直飞出去）；
+        - ``dt > 0``；
+        - 固定边界有两种做法，内核都不管、由组装者完成：**大质量**（软约束，
+          最简单，见 ``vibration1d.py``）或**组装时消元**（把该自由度从耦合里摘掉、
+          只留单位对角项，精确且保持对称，见 ``zmlx/demos/mech/truss_2d.py``）；
+        - 用 CG 时 p2f 的系数矩阵必须对称。
+
+    数据成员（每个自由度一套）:
+        - :attr:`size`：自由度个数，即 ``pos`` / ``vel`` / ``mass`` / ``p2f`` 的长度。
+        - :meth:`get_pos` / :meth:`set_pos`：位置 x。
+        - :meth:`get_vel` / :meth:`set_vel`：速度 v。
+        - :meth:`get_mass` / :meth:`set_mass`：质量 m。
+        - :meth:`get_p2f`：力表达式 ``f_i = c_i + Σ_j K_ij·x_j``，即刚度矩阵的第 i 行
+          （符号见上）；改它就是改线性问题。
+        - :meth:`get_lexpr_value`：在**当前** ``pos`` 下求任意线性表达式的值。
 
     Note:
-        - ⚠️ :meth:`set_size`（resize）**不会**初始化质量：``std::vector<double>`` 扩容出的
-          新元素是 **0**。质量 0 在 ``force2pos`` 里被 ``max(1e-100, mass)`` 兜住，会得到
-          极大的 ``k``，结果没有物理意义 —— 迭代前必须给每个 DOF 设质量。
-        - ``dt`` 必须 > 0：C++ 不做校验，``dt = 0`` 时 ``k = 0``，``1/k`` 会变成 ``inf``。
-        - 没有内置阻尼：需要耗散时自己改速度（``DynSys`` 层没有 ``apply_dampers``，
+        - ⚠️ :attr:`size` 的 setter（resize）**不会**初始化质量：新元素是 0。
+        - ``dt`` 必须 > 0；``dt = 0`` 会让 ``1/k`` 变成 ``inf``。
+        - ``pos`` 的物理含义由组装者定义：:class:`SpringSys` 里是**绝对坐标**，
+          ``zmlx.fem.create_dyn`` 里是**相对初始构型的位移**；内核只把它当成「力所
+          依赖的那个变量」，不做区分 —— 读结果时按组装方式解释。
+        - 没有内置阻尼：要耗散自己改速度（``DynSys`` 层没有 ``apply_dampers``，
           那是 :class:`SpringSys` 的功能）。
-        - 没有收敛判据：每次 :meth:`iterate` 就是一个时间步，步数由调用方控制。
-        - 单位由组装者保证（本层是纯数学层，内核不做换算）。
+        - 每次 :meth:`iterate` 就是一个时间步：没有子步、没有收敛判据。
+        - 单位由组装者保证（本层是纯数学层，不做换算；``SpringSys`` / ``zmlx.fem``
+          都用 SI）。
+        - 同一个实例不要多线程并发使用。
 
-    Modified by DeepSeek, 2026-11-20: 在原方程说明之后补 C++ 出处与联立后的线性方程组、
+    Modified by DeepSeek, 2026-11-20: 在原方程说明之后补联立后的线性方程组、
     隐式位置/半隐式速度的结论、四个数据成员、质量默认 0 / dt > 0 / 无阻尼 / 无收敛判据等
     使用约束（原有段落保留）。
+
+    Modified by DeepSeek, 2026-11-25: 面向 pip 用户重写 —— 原「实现说明 + 文件路径」整段
+    换成自包含的方程组与「四条关键性质」（隐式位置/半隐式速度、p2f 是切线、dt 是动力↔静力
+    旋钮、mass 是约束强度），并补对称性与 CG 前提、最短用法、用前自查，以及「它不做什么」。
     """
     core.use(c_void_p, 'new_dynsys')
     core.use(None, 'del_dynsys', c_void_p)
@@ -184,21 +215,25 @@ class DynSys(HasHandle):
         初始化动力学系统。
 
         Args:
-            path (str, optional): 序列化文件路径，若存在则从文件加载
-            handle: 已存在的底层对象句柄
+            path (str, optional): 序列化文件路径（**必须已存在**），给出时先 :meth:`load`
+            handle: 已存在的底层对象句柄；给出则只包装、不接管所有权
 
         Raises:
             AssertionError: 指定了 ``path`` 但文件不存在（``check_ipath`` 用的是 assert，
                 不是 ``FileNotFoundError``）；或 ``handle`` 为假值。
 
         Note:
-            ``handle`` 为 None 时调用 ``new_dynsys`` 新建空系统（``size = 0``）；提供
-            ``handle`` 时只包装、不接管所有权。给了 ``path`` 时调用 :meth:`load`。
-            ``self.solver`` 初始为 None，第一次 :meth:`iterate` 时才由 :meth:`get_sol`
-            惰性创建。
+            ``handle`` 为 None 时**新建**一个空系统（``size == 0``，什么都不能算，先
+            设 :attr:`size` 和各自由度的 :meth:`get_p2f` 系数）；提供 ``handle`` 时只
+            包装、不接管所有权。给了 ``path`` 时先 :meth:`load`，即 ``size`` / 状态都
+            来自文件。``self.solver`` 初始为 None，第一次 :meth:`iterate` 时才由
+            :meth:`get_sol` 惰性创建。
 
         Modified by DeepSeek, 2026-11-20: 纠正异常类型（FileNotFoundError → AssertionError），
         并补 new_dynsys / solver 惰性创建。
+
+        Modified by DeepSeek, 2026-11-25: 去掉内核函数名，改成「新建空系统 = size 0」的
+        可观察描述，并说明给 ``path`` 时状态全部来自文件。
         """
         super().__init__(handle, core.new_dynsys, core.del_dynsys)
         if handle is None:
@@ -228,7 +263,7 @@ class DynSys(HasHandle):
         Modified by DeepSeek, 2026-11-20: 补 docstring（此前无），说明惰性创建、缓存与不可共享。
         """
         if self.solver is None:
-            from zmlx.exts._leq import make_solver, add_solver_log
+            from zmlx.exts._leq import add_solver_log, make_solver
             self.solver = make_solver()
             add_solver_log(f"create linear solver ({self.solver}) for {self}")
         return self.solver
@@ -254,20 +289,24 @@ class DynSys(HasHandle):
 
     def save(self, path: str):
         """
-        序列化保存系统状态到文件。
+        序列化保存系统状态到文件（位置、速度、质量、全部 p2f）。
+
+        存的字段：``pos`` / ``vel`` / ``mas`` / ``p2f``（p2f 存「项表 + 常数项」），
+        所以 :meth:`load` 回来是一个**完整可继续算**的系统，不只是可视化快照。
 
         Args:
-            path (str): 文件保存路径，支持格式：
-                - .txt: 跨平台文本格式（不可读）
-                - .xml: 可读XML格式（体积大）
-                - 其他: 高效二进制格式（平台相关）
+            path (str): 文件保存路径。格式由路径**子串**判定（不是严格后缀）：
+                - 含 ``txt`` / ``text``：跨平台文本格式（基本不可读）；
+                - 含 ``xml``：XML 格式（可读，体积最大、最慢）；
+                - 其它：二进制格式（最快最小，但 Windows 与 Linux 之间不能互读）。
 
         Note:
-            自动创建父目录，会覆盖已存在的文件。格式由 C++ ``archive::write`` 按扩展名
-            选择（``zml/archive.h``，导出 ``dynsys_save``）；序列化内容包括 ``pos`` /
-            ``vel`` / ``mas`` / ``p2f``（``zml/dyn_sys/model.h`` 的 ``serialize``）。
+            自动创建父目录，会**覆盖**已存在文件。``path`` 不是 ``str`` 时静默跳过。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、格式选择与序列化字段。
+        Modified by DeepSeek, 2026-11-20: 补格式选择与序列化字段。
+
+        Modified by DeepSeek, 2026-11-25: 面向用户重写 —— 格式判定改成「子串匹配」的
+        可观察规则，说明存的是完整可续算的状态（不只是快照），去掉内核函数名。
         """
         if isinstance(path, str):
             make_parent(path)
@@ -277,23 +316,28 @@ class DynSys(HasHandle):
 
     def load(self, path: str):
         """
-        从文件加载系统状态。
+        从文件加载系统状态（**整对象替换**）。
 
         Args:
-            path (str): 序列化文件路径
+            path (str): :meth:`save` 写出的文件路径；读的格式必须与写时一致
+                （规则同 :meth:`save`：含 ``txt``/``text`` → 文本，含 ``xml`` →
+                XML，其它 → 二进制）。
 
         Raises:
-            AssertionError: 路径不是字符串，或 ``os.path.isfile`` 为假（``check_ipath``
-                用的是 assert）。
-            RuntimeError: 内核读文件失败（``ZML_CATCH`` 把消息压入错误队列后由
-                ``check_error`` 抛出）。
+            AssertionError: ``path`` 不是字符串，或文件不存在（``check_ipath`` 用的是
+                ``assert``，不是 ``FileNotFoundError``）。
+            RuntimeError: 文件打不开 / 内容不是该格式。
 
         Note:
-            非字符串路径会被静默忽略；加载会**整体替换** ``pos`` / ``vel`` / ``mas`` /
-            ``p2f``，因此 `size` 也随之变成文件里的大小。
+            加载会**整体替换** ``pos`` / ``vel`` / ``mass`` / ``p2f``，``size`` 也随之
+            变成文件里的大小；之后再 :meth:`iterate` 前要自己确认 ``mass`` 和 p2f 是
+            你要的（它们都来自文件）。
 
         Modified by DeepSeek, 2026-11-20: 纠正异常类型（原写 ValueError/RuntimeError），
         并补“非字符串静默忽略”和 size 被替换。
+
+        Modified by DeepSeek, 2026-11-25: 去掉内核函数名，补「读的格式必须与写时一致」
+        与「加载后 mass/p2f 都来自文件」的提醒。
         """
         if isinstance(path, str):
             check_ipath(path, self)
@@ -304,13 +348,16 @@ class DynSys(HasHandle):
 
     def to_fmap(self, fmt: str = 'binary') -> FileMap:
         """
-        序列化到文件映射对象。
+        序列化到内存里的 :class:`~zmlx.exts._fmap.FileMap`（**不写磁盘**）。
 
         Args:
-            fmt (str): 序列化格式，可选 'text', 'xml', 'binary'
+            fmt (str): ``'text'`` / ``'txt'`` / ``'xml'`` / ``'binary'``（白名单，
+                传其它值抛 ``RuntimeError``）。
 
         Returns:
-            FileMap: 包含序列化数据的文件映射
+            FileMap: 新建的、句柄归调用方的文件映射。
+
+        Modified by DeepSeek, 2026-11-25: 补 fmt 白名单与「不落盘」。
         """
         fmap = FileMap()
         core.dynsys_write_fmap(
@@ -319,20 +366,19 @@ class DynSys(HasHandle):
 
     def from_fmap(self, fmap: FileMap, fmt: str = 'binary'):
         """
-        从文件映射加载数据。
+        从 :class:`~zmlx.exts._fmap.FileMap` 加载（**整对象替换**，``fmap`` 不被修改）。
 
         Args:
-            fmap (FileMap): 包含序列化数据的文件映射
-            fmt (str): 数据格式，需与写入时一致
+            fmap (FileMap): :meth:`to_fmap` 或 :attr:`fmap` 的产物。
+            fmt (str): 必须与写入时一致，取值同 :meth:`to_fmap`。
 
         Raises:
-            AssertionError: 当fmap参数类型错误时抛出
+            AssertionError: ``fmap`` 不是 :class:`~zmlx.exts._fmap.FileMap`。
+            RuntimeError: ``fmt`` 非法或内容解析失败。
 
-        Note:
-            ``fmt`` 直接透传给 C++ ``archive::read_filemap``（``text`` / ``xml`` /
-            ``binary``），必须与 :meth:`to_fmap` 时一致；导出函数是 ``dynsys_read_fmap``。
+        Modified by DeepSeek, 2026-11-20: 纠正异常类型（TypeError → AssertionError）。
 
-        Modified by DeepSeek, 2026-11-20: 纠正异常类型（TypeError → AssertionError），补 C++ 出处。
+        Modified by DeepSeek, 2026-11-25: 去掉内核函数名，补「fmap 不被修改」「整对象替换」。
         """
         assert isinstance(fmap, FileMap)
         core.dynsys_read_fmap(self.handle, fmap.handle, make_c_char_p(fmt))
@@ -340,65 +386,87 @@ class DynSys(HasHandle):
     @property
     def fmap(self) -> FileMap:
         """
-        文件映射属性（二进制格式序列化）。
+        以 :class:`~zmlx.exts._fmap.FileMap` 为载体的序列化视图（固定 ``binary``）。
 
-        Getter返回FileMap对象，Setter从FileMap加载数据
+        - 读：等价于 ``self.to_fmap(fmt='binary')``（每次新建一个 FileMap）；
+        - 写：等价于 ``self.from_fmap(value, fmt='binary')``（整对象替换）。
+
+        Modified by DeepSeek, 2026-11-25: 补读写语义与「固定 binary」。
         """
         return self.to_fmap(fmt='binary')
 
     @fmap.setter
     def fmap(self, value: FileMap):
+        """从 ``FileMap`` 载入（等价于 ``from_fmap(value, 'binary')``）。"""
         self.from_fmap(value, fmt='binary')
 
     core.use(c_int, 'dynsys_iterate', c_void_p, c_double, FuncSol, c_void_p)
 
     def iterate(self, dt: float, solver = None) -> int:
         """
-        执行单次时间步长迭代。
+        执行一个时间步：隐式解出新位置，再用新位置下的力更新速度。
 
-        对应 C++ ``zml/dyn_sys/model.h`` 的 ``model_ty::iterate(dt, sol)``（导出
-        ``dynsys_iterate``）。一次调用的完整过程：
+        数值上就是解一次线性方程组（未知量是 dt 之后的位置 x）::
 
-        1. 用当前 ``pos`` / ``vel`` / ``mass`` 为每个 DOF 建立
-           ``x = k·f + c``（``k = 0.5·dt²/max(1e-100, m)``，``c = x0 + v0·dt``）。
-        2. 组装 ``(1/k - K_ii)·x_i - Σ_{j≠i} K_ij·x_j = c_i/k + b_i`` 的 COO 三元组，
-           以当前 ``pos`` 作为初值调用线性求解器（``with_guess = True``）。
-        3. 求解成功（``code == 0``）才把解写回 ``pos``；随后**无条件**用（新的）位置算出的
-           力更新速度：``v += f·dt / max(m, 1e-20)``；``dt <= 1e-100`` 时跳过速度更新。
+            (2M/dt² + K)·x = 2M/dt²·(x0 + v0·dt) + c
+
+        ``M`` 是 ``mass`` 构成的对角阵；``K`` / ``c`` 来自各自由度的 p2f
+        （``f_i = c_i + Σ_j K_ij·x_j``，弹性项的系数要写成负的物理刚度，见类文档）。
+        矩阵以稀疏三元组交给 ``solver``，初值取当前 ``pos``；解出来后覆盖 ``pos``，
+        再用**新位置**算出的力做一次 ``v += f·dt/m``。
 
         Args:
-            dt (float): 时间步长（秒），必须 > 0（C++ 不校验；dt = 0 会使 ``1/k`` 变成 inf）。
-            solver: 线性方程组求解器实例。None 时用 :meth:`get_sol` 的默认求解器；
-                非 None 时要求有 ``fn`` / ``ctx`` 属性（见 ``zmlx/exts/_sol.py``）。
+            dt (float): 时间步长（s），必须 > 0。**dt 越大越接近静力平衡**：dt → ∞ 时
+                惯性项 ``2M/dt²`` 消失，方程退化成 ``K·x = -c``。
+            solver: 线性求解器，``None`` 时用 :meth:`get_sol` 缓存的默认实例。要求有
+                ``fn`` / ``ctx`` 属性（见 ``zmlx/exts/_sol.py`` 的 ``FuncSol``）；一次
+                求解一个 ``size`` 阶稀疏系统。
 
         Returns:
-            int: 迭代状态码（0表示成功）；非 0 是求解器返回的失败码（位置**没有**被更新，
-            但速度仍会按旧位置下的力更新一次）。C++ 侧捕获到异常时本该返回 -1，但异常消息
-            会先进入内核错误队列，Python 侧通常表现为 ``RuntimeError``。
+            int: ⚠️ **当前版本恒为 -1**（导出层没有把求解器的返回码带出来），**不要**
+            用它判断成败。判断是否解出来只能看结果：成功时 ``pos`` 会变，失败时
+            ``pos`` 保持原值（但速度仍会更新一次，见 Note）。
 
         Raises:
-            RuntimeError: 内核错误队列非空（``ZML_VERIFY`` 失败、求解器内部异常等）。
-            AttributeError: ``solver`` 既不是 None 又没有 ``fn`` / ``ctx``。
+            RuntimeError: 内核错误（参数非法、求解器内部抛异常等），文本带内核错误信息。
+            AttributeError: ``solver`` 不是 ``None`` 却又没有 ``fn`` / ``ctx``。
 
         Note:
-            - 每个 DOF 的 ``mass`` 必须事先设置：默认是 0，``force2pos`` 会用 1e-100 兜底，
-              得到没有物理意义的大刚度。
-            - ``p2f`` 是「当前位置下的线性化」，C++ 不会在 ``iterate`` 里重建它；刚度变化后
-              需要调用方自己更新（:class:`SpringSys` 由 :meth:`SpringSys.export_p2f` 负责）。
-            - 没有收敛判据，也不做子步。
-            - 与求解器的接口（C++ 签名见 ``zml/linear_eqs/c_solver.h``）：
-              ``dynsys_iterate(handle, dt, c_solve_fn fn, void* ctx)``，本方法把
-              ``solver.fn`` / ``solver.ctx`` 原样传入；``fn`` 的签名是
-              ``(ctx, n, nnz, rows, cols, vals, x, b, with_guess) -> int``，返回 0 表示成功
-              （详见 ``zmlx/exts/_sol.py`` 的 ``FuncSol``）。
-            - 本层**没有**边界条件概念：要固定某个 DOF，惯用做法是把它（或对应节点的）
-              ``mass`` 设得极大 —— ``k = 0.5·dt²/m → 0``，该 DOF 近似保持
-              ``x = x0 + v0·dt``；约束是“软”的，不是精确消元。
+            - **求解失败不会抛异常**：位置不更新，但速度会按旧位置下的力更新一次，状态
+              不自洽。长时间循环里建议隔一段时间检查有没有发散（NaN / 量级爆炸）。
+            - ``p2f`` 不会在这里重建：刚度、自然长度、外力变了要自己改（见类文档
+              第 2 条）；:class:`SpringSys` 由 :meth:`SpringSys.export_p2f` 负责。
+            - 没有子步、没有收敛判据、没有自适应步长 —— 步数和 dt 都由调用方决定。
+            - 要固定某个自由度：把它的 ``mass`` 设大（软约束，例如 1e10），或在组装
+              p2f 时把它从耦合里摘掉、只留单位对角项（精确，见 ``zmlx/demos/mech/truss_2d.py``）。
+            - 同一个实例不能并发调用（内部复用临时数组）。
+            - 常见症状：``pos`` 完全不动 → 求解失败或 ``mass`` 是 0；``pos`` 指数
+              发散 → 弹性系数符号写反（应按 ``-K`` 写）或 dt 取得太大、刚度太大。
 
-        Modified by DeepSeek, 2026-11-20: 按 C++ ``model.h`` / ``linear_problem.h`` /
-        ``update_vel.h`` 补三步流程、隐式位置 + 半隐式速度、返回码与失败时“位置不更新但速度
-        更新”、solver 的 fn/ctx 要求、dt>0 与 mass 必须预设，以及 fn 的 C 签名与“无边界
-        条件概念（用大质量近似固定）”（原仅 4 行）。
+        Example:
+            两个自由度、中间一根弹簧，0 号固定，1 号初始被拉开 1::
+
+                from zmlx.exts import ConjugateGradientSolver, DynSys
+
+                m = DynSys()
+                m.size = 2
+                m.set_mass(0, 1.0e10)                  # 固定 0 号 = 大质量
+                m.set_mass(1, 1.0)
+                m.set_pos(0, 0.0)
+                m.set_pos(1, 1.0)                      # 初始拉伸
+                m.set_vel(0, 0.0)
+                m.set_vel(1, 0.0)
+                m.get_p2f(0).add(0, -1.0).add(1, 1.0)  # f0 = -x0 + x1
+                m.get_p2f(1).add(0, 1.0).add(1, -1.0)  # f1 = x0 - x1
+                m.iterate(dt=0.1, solver=ConjugateGradientSolver())
+
+        Modified by DeepSeek, 2026-11-20: 补三步流程、隐式位置 + 半隐式速度、返回码语义、
+        solver 的 fn/ctx 要求、dt>0 与 mass 必须预设，以及「无边界条件概念（用大质量近似
+        固定）」（原仅 4 行）。
+
+        Modified by DeepSeek, 2026-11-25: 面向用户重写 —— 改用消元后的 (2M/dt²+K)x=b 形式；
+        把返回值改成实测结论「恒为 -1，别用它判断成败」；补「求解失败不抛异常、但速度会更新」
+        的后果；去掉内核文件/函数名；新增一个可直接跑的 Example。
         """
         if solver is None:
             solver = self.get_sol()
@@ -408,16 +476,14 @@ class DynSys(HasHandle):
 
     def get_size(self) -> int:
         """
-        系统的自由度数量
+        自由度个数（只读；改大小用 :meth:`set_size` / :attr:`size`）。
 
         Returns:
-            int: DOF 个数，等于 ``pos`` / ``vel`` / ``mass`` / ``p2f`` 四个数组的长度。
+            int: 自由度个数，等于 ``pos`` / ``vel`` / ``mass`` / ``p2f`` 四个数组的长度。
 
-        Note:
-            对应 C++ ``model_ty::size()``（导出 ``dynsys_size``）；只读 —— 改大小请用
-            :meth:`set_size` / :attr:`size`。
+        Modified by DeepSeek, 2026-11-20: 补返回值与四个数组。
 
-        Modified by DeepSeek, 2026-11-20: 补返回值、四个数组与对应 C++ 方法。
+        Modified by DeepSeek, 2026-11-25: 去掉 ABI / 内核方法名，改成一句读接口说明。
         """
         return core.dynsys_size(self.handle)
 
@@ -425,44 +491,55 @@ class DynSys(HasHandle):
 
     def set_size(self, value: int):
         """
-        系统的自由度数量
+        设置自由度个数（**只扩容/截断，不初始化内容**）。
+
+        同时调整 ``pos`` / ``vel`` / ``mass`` / ``p2f`` 四个数组：已有元素保留，新增
+        元素**全部为 0**（质量也是 0），缩小时直接截断。所以**扩容后必须逐个
+        :meth:`set_mass`**，否则质量 0 会被兜成极大的 ``k``，结果没有物理意义。
 
         Args:
-            value (int): 新的 DOF 个数（>= 0）。
+            value (int): 新的自由度个数（>= 0）。
 
         Note:
-            C++ ``resize`` 会同时 resize ``pos`` / ``vel`` / ``mass`` / ``p2f``：
-            已有元素保留，新增元素**清零**（质量也是 0，迭代前必须设置），
-            缩小时直接截断。导出函数是 ``dynsys_resize``。
+            改尺寸会让之前通过 :meth:`get_p2f` 拿到的 :class:`~zmlx.exts._lexpr.LinearExpr`
+            视图**失效**（内部数组重新分配），之后再用是未定义行为 —— 改完尺寸请重新取。
 
         Modified by DeepSeek, 2026-11-20: 补 resize 语义（保留前缀、新增为 0、质量也清零）。
+
+        Modified by DeepSeek, 2026-11-25: 去掉内核函数名，补「扩容后必须设质量」与
+        「旧 p2f 视图失效」。
         """
         core.dynsys_resize(self.handle, value)
 
     @property
     def size(self) -> int:
         """
-        系统的自由度数量（读写属性）。
+        自由度个数（读写属性）。
 
         Returns:
-            int: DOF 个数。
+            int: 自由度个数，即 ``pos`` / ``vel`` / ``mass`` / ``p2f`` 的长度。
 
         Note:
-            读走 ``dynsys_size``，写走 ``dynsys_resize``（语义见 :meth:`set_size`）。
+            写等价于 :meth:`set_size`：只调整数组长度，不初始化内容（新增的 ``mass``
+            是 0，迭代前必须设置）。
 
         Modified by DeepSeek, 2026-11-20: 补返回值与读写对应的两个导出。
+
+        Modified by DeepSeek, 2026-11-25: 去掉 ABI 细节，写明「写 = resize、不初始化」。
         """
         return self.get_size()
 
     @size.setter
     def size(self, value: int):
         """
-        系统的自由度数量
+        设置自由度个数（等价于 :meth:`set_size`，语义见那里）。
 
         Args:
-            value (int): 新的 DOF 个数；resize 后新增元素为 0（含 mass）。
+            value (int): 新的自由度个数；新增元素的 ``pos`` / ``vel`` / ``mass`` 都是 0。
 
         Modified by DeepSeek, 2026-11-20: 补 Args 与 resize 语义。
+
+        Modified by DeepSeek, 2026-11-25: 指向 :meth:`set_size`，避免两处描述漂移。
         """
         self.set_size(value)
 
@@ -480,10 +557,11 @@ class DynSys(HasHandle):
 
         Note:
             索引经 :func:`~zmlx.exts._utils.get_index` 归一化：支持负索引，越界返回
-            ``None``。单位由组装者约定（``SpringSys`` / ``FemAlg`` 都是 m）。对应导出
-            ``dynsys_get_pos``。
+            ``None``。单位由组装者约定（``SpringSys`` / ``FemAlg`` 都是 m）。
 
-        Modified by DeepSeek, 2026-11-20: 补负索引/越界规则、单位与 C++ 出处。
+        Modified by DeepSeek, 2026-11-20: 补负索引/越界规则与单位。
+
+        Modified by DeepSeek, 2026-11-25: 去掉「对应导出」。
         """
         index = get_index(index, self.size)
         if index is not None:
@@ -503,9 +581,11 @@ class DynSys(HasHandle):
 
         Note:
             支持负索引；越界或 ``index is None`` 时**静默忽略**（不抛异常）。单位 m
-            （``SpringSys`` / ``FemAlg`` 的约定）。对应导出 ``dynsys_set_pos``。
+            （``SpringSys`` / ``FemAlg`` 的约定）。
 
         Modified by DeepSeek, 2026-11-20: 补负索引/越界静默忽略与单位。
+
+        Modified by DeepSeek, 2026-11-25: 去掉「对应导出」。
         """
         idx_ = get_index(index, self.size)
         if idx_ is not None:
@@ -515,9 +595,10 @@ class DynSys(HasHandle):
 
     def write_pos(self, pointer):
         """
-        批量写入pos
+        把全部自由度的一维位置拷进缓冲区（**模型 → 指针**）。
 
-        方向：**模型 → 指针**（``dynsys_write_pos``，C++ 内部 ``parallel_for``）。
+        方向与 :meth:`read_pos` 相反；名字里的 write 指的是「写进你的缓冲区」。
+        画图 / 存盘前一次性取全部数据用它，比逐个 :meth:`get_pos` 快得多。
 
         Args:
             pointer: 输出缓冲区，通常是长度 >= :attr:`size` 的 ``float64`` numpy 数组
@@ -527,6 +608,8 @@ class DynSys(HasHandle):
             ``pointer[k] = pos[k]``，长度不够会越界写，请自行保证。单位 m。
 
         Modified by DeepSeek, 2026-11-20: 补数据方向、缓冲区类型/长度要求与单位。
+
+        Modified by DeepSeek, 2026-11-25: 明确方向语义，补「批量取数比逐个 get_pos 快」。
         """
         core.dynsys_write_pos(self.handle, f64_ptr(pointer))
 
@@ -534,23 +617,25 @@ class DynSys(HasHandle):
 
     def read_pos(self, pointer):
         """
-        批量读取pos
+        用缓冲区的一维数据整体覆盖全部自由度的位置（**指针 → 模型**）。
 
-        方向：**指针 → 模型**（把 ``pointer[k]`` 写进第 k 个 DOF 的 ``pos``）。
+        方向与 :meth:`write_pos` 相反：``pos[k] = pointer[k]``。适合从文件 / 其它模型
+        一次性恢复初始状态。
 
         Args:
-            pointer: 输入缓冲区（``const_f64_ptr`` 能转换的数组 / ``Vector`` /
-                ``POINTER(c_double)``），长度须 >= :attr:`size`。
+            pointer: 输入缓冲区（``f64_ptr`` 能转换的 ``float64`` numpy 数组 /
+                ``Vector`` / ``POINTER(c_double)``），长度须 >= :attr:`size`。
 
-        Raises:
-            TypeError: ⚠️ 当前实现调用的是 ``core.seepage_cells_read``（``Seepage`` 的
-                4 参数导出），而不是 C++ 的 ``dynsys_read_pos``，正常调用会因参数个数不符
-                直接失败。这是 Python 侧的转发错误，待修（本文件只补文档、不改代码）。
+        Note:
+            长度不足会越界读，请自行保证。单位 m。只改 ``pos``，不动 ``vel`` / ``mass``。
 
-        Modified by DeepSeek, 2026-11-20: 补数据方向、缓冲区要求，并标注实际调用的导出
-        与 C++ 对应关系不一致（read_pos → 应为 dynsys_read_pos）。
+        Modified by DeepSeek, 2026-11-20: 补数据方向与缓冲区要求。
+
+        Modified by DeepSeek, 2026-11-25: 修正转发 —— 原先误调 ``core.seepage_cells_read``
+        （``Seepage`` 的 4 参数导出），任何调用都抛 ``TypeError``；改为正确的
+        ``dynsys_read_pos``，并补「只改 pos」。
         """
-        core.seepage_cells_read(self.handle, const_f64_ptr(pointer))
+        core.dynsys_read_pos(self.handle, f64_ptr(pointer))
 
     core.use(c_double, 'dynsys_get_vel', c_void_p, c_size_t)
 
@@ -565,10 +650,11 @@ class DynSys(HasHandle):
             float: 当前速度值
 
         Note:
-            支持负索引，越界返回 ``None``。单位 m/s（由组装者约定）。对应导出
-            ``dynsys_get_vel``。
+            支持负索引，越界返回 ``None``。单位 m/s（由组装者约定）。
 
-        Modified by DeepSeek, 2026-11-20: 补负索引/越界、单位与 C++ 出处。
+        Modified by DeepSeek, 2026-11-20: 补负索引/越界与单位。
+
+        Modified by DeepSeek, 2026-11-25: 去掉「对应导出」。
         """
         index = get_index(index, self.size)
         if index is not None:
@@ -587,9 +673,11 @@ class DynSys(HasHandle):
             value (float): 新速度值
 
         Note:
-            支持负索引；越界静默忽略。单位 m/s。对应导出 ``dynsys_set_vel``。
+            支持负索引；越界静默忽略。单位 m/s。
 
         Modified by DeepSeek, 2026-11-20: 补负索引/越界静默忽略与单位。
+
+        Modified by DeepSeek, 2026-11-25: 去掉「对应导出」。
         """
         index = get_index(index, self.size)
         if index is not None:
@@ -599,9 +687,7 @@ class DynSys(HasHandle):
 
     def write_vel(self, pointer):
         """
-        批量写入vel
-
-        方向：**模型 → 指针**（``dynsys_write_vel``）。
+        把全部自由度的一维速度拷进缓冲区（**模型 → 指针**）。
 
         Args:
             pointer: 输出缓冲区，长度须 >= :attr:`size`（``f64_ptr`` 能转换的类型）。
@@ -610,6 +696,8 @@ class DynSys(HasHandle):
             ``pointer[k] = vel[k]``；单位 m/s。
 
         Modified by DeepSeek, 2026-11-20: 补数据方向、缓冲区长度与单位。
+
+        Modified by DeepSeek, 2026-11-25: 明确方向语义。
         """
         core.dynsys_write_vel(self.handle, f64_ptr(pointer))
 
@@ -617,21 +705,21 @@ class DynSys(HasHandle):
 
     def read_vel(self, pointer):
         """
-        批量读取vel
-
-        方向：**指针 → 模型**（把 ``pointer[k]`` 写进第 k 个 DOF 的 ``vel``）。
+        用缓冲区的一维数据整体覆盖全部自由度的速度（**指针 → 模型**）。
 
         Args:
-            pointer: 输入缓冲区（``const_f64_ptr`` 能转换的数组 / ``Vector`` /
+            pointer: 输入缓冲区（``f64_ptr`` 能转换的 ``float64`` 数组 / ``Vector`` /
                 ``POINTER(c_double)``），长度须 >= :attr:`size`。
 
-        Raises:
-            TypeError: ⚠️ 当前实现调用的是 ``core.seepage_cells_read``，而不是 C++ 的
-                ``dynsys_read_vel``，正常调用会因参数个数不符失败（Python 侧转发错误）。
+        Note:
+            只改 ``vel``，不动 ``pos`` / ``mass``；单位 m/s。
 
-        Modified by DeepSeek, 2026-11-20: 补数据方向、缓冲区要求，并标注导出名写错。
+        Modified by DeepSeek, 2026-11-20: 补数据方向与缓冲区要求。
+
+        Modified by DeepSeek, 2026-11-25: 修正转发 —— 原先误调 ``core.seepage_cells_read``，
+        任何调用都抛 ``TypeError``；改为 ``dynsys_read_vel``。
         """
-        core.seepage_cells_read(self.handle, const_f64_ptr(pointer))
+        core.dynsys_read_vel(self.handle, f64_ptr(pointer))
 
     core.use(c_double, 'dynsys_get_mass', c_void_p, c_size_t)
 
@@ -646,11 +734,12 @@ class DynSys(HasHandle):
             float: 质量值
 
         Note:
-            支持负索引，越界返回 ``None``；单位 kg。新建 / resize 出的 DOF 质量是 **0**
-            （``std::vector<double>`` 的默认值），迭代前必须设置。对应导出
-            ``dynsys_get_mass``。
+            支持负索引，越界返回 ``None``；单位 kg。新建 / :meth:`set_size` 出来的
+            自由度质量是 **0**，迭代前必须设置。
 
-        Modified by DeepSeek, 2026-11-20: 补负索引/越界、单位、默认 0 与 C++ 出处。
+        Modified by DeepSeek, 2026-11-20: 补负索引/越界、单位与默认 0。
+
+        Modified by DeepSeek, 2026-11-25: 去掉 ABI 细节与 ``std::vector`` 措辞。
         """
         index = get_index(index, self.size)
         if index is not None:
@@ -669,11 +758,16 @@ class DynSys(HasHandle):
             value (float): 新质量值
 
         Note:
-            支持负索引；越界静默忽略。单位 kg。本方法**不做**夹取（C++ 直接 ``at(idx) =
-            value``）；迭代时 ``force2pos`` 用 ``max(1e-100, m)``、``update_vel`` 用
-            ``max(1e-20, m)`` 兜底，所以 0 或负数不会除零，但结果没有物理意义。
+            支持负索引；越界静默忽略。单位 kg。本方法**不做**夹取：0 或负数也能写进去，
+            迭代时内部只把 0 兜成 ``max(1e-100, m)`` / ``max(1e-20, m)``，避免除零，
+            但结果没有物理意义。**mass 越大该自由度越"难动"**，极大值（如 1e10）是
+            常用的「软固定」；要精确固定，可在组装 p2f 时消元（见
+            ``zmlx/demos/mech/truss_2d.py``）。
 
         Modified by DeepSeek, 2026-11-20: 补负索引/越界、单位与两处兜底 max 的取值。
+
+        Modified by DeepSeek, 2026-11-25: 去掉内核函数名，补「mass 越大越难动 / 大质量
+        就是固定」的用法结论。
         """
         index = get_index(index, self.size)
         if index is not None:
@@ -688,9 +782,7 @@ class DynSys(HasHandle):
 
     def write_mass(self, pointer):
         """
-        批量写入mass
-
-        方向：**模型 → 指针**（``dynsys_write_mass``）。
+        把全部自由度的质量拷进缓冲区（**模型 → 指针**）。
 
         Args:
             pointer: 输出缓冲区，长度须 >= :attr:`size`（``f64_ptr`` 能转换的类型）。
@@ -699,6 +791,8 @@ class DynSys(HasHandle):
             ``pointer[k] = mass[k]``；单位 kg。
 
         Modified by DeepSeek, 2026-11-20: 补数据方向、缓冲区长度与单位。
+
+        Modified by DeepSeek, 2026-11-25: 明确方向语义。
         """
         core.dynsys_write_mass(self.handle, f64_ptr(pointer))
 
@@ -706,45 +800,72 @@ class DynSys(HasHandle):
 
     def read_mass(self, pointer):
         """
-        批量读取mass
-
-        方向：**指针 → 模型**（把 ``pointer[k]`` 写进第 k 个 DOF 的 ``mass``）。
+        用缓冲区的一维数据整体覆盖全部自由度的质量（**指针 → 模型**）。
 
         Args:
-            pointer: 输入缓冲区（``const_f64_ptr`` 能转换的数组 / ``Vector`` /
-                ``POINTER(c_double)``），长度须 >= :attr:`size`。单位 kg。
+            pointer: 输入缓冲区（``f64_ptr`` 能转换的 ``float64`` 数组 / ``Vector`` /
+                ``POINTER(c_double)``），长度须 >= :attr:`size`。
 
-        Raises:
-            TypeError: ⚠️ 当前实现调用的是 ``core.seepage_cells_read``，而不是 C++ 的
-                ``dynsys_read_mass``，正常调用会因参数个数不符失败（Python 侧转发错误）。
+        Note:
+            只改 ``mass``，不动 ``pos`` / ``vel``；单位 kg。批量设质量比逐个
+            :meth:`set_mass` 快（例如按节点属性生成质量数组后一次写入）。
 
-        Modified by DeepSeek, 2026-11-20: 补数据方向、单位，并标注导出名写错。
+        Modified by DeepSeek, 2026-11-20: 补数据方向与单位。
+
+        Modified by DeepSeek, 2026-11-25: 修正转发 —— 原先误调 ``core.seepage_cells_read``，
+        任何调用都抛 ``TypeError``；改为 ``dynsys_read_mass``，并补批量设置的用法。
         """
-        core.seepage_cells_read(self.handle, const_f64_ptr(pointer))
+        core.dynsys_read_mass(self.handle, f64_ptr(pointer))
 
     core.use(c_void_p, 'dynsys_get_p2f', c_void_p, c_size_t)
 
     def get_p2f(self, index) -> Optional[LinearExpr]:
         """
-        获取位置到受力的线性关系表达式。
+        取第 ``index`` 个自由度的「受力 = 位置的线性函数」表达式（刚度矩阵的一行）。
+
+        表达式是::
+
+            f_i = c + Σ_k K_ik · x_k
+
+        :attr:`LinearExpr.c` 是常数项（外力 / 预应力 / 初应力），``self[k]`` 是
+        ``(变量序号, 系数)``。**改它就是改线性问题**，下一次 :meth:`iterate` 生效：
+
+        - 弹性刚度：系数取**负**（力是 ``-K·x``），例如 ``add(j, -k_ij)``；
+        - 外力：写进 :attr:`LinearExpr.c`（``c = f`` 覆盖，``c += f`` 累加）；
+        - 加完可以调 :meth:`LinearExpr.merge` 合并同类项（可选，只为压缩/去重）。
 
         Args:
-            index (int): 自由度索引（0 <= idx < size）
+            index (int): 自由度索引，支持负索引；越界返回 ``None``。
 
         Returns:
-            LinearExpr: 描述受力与位置关系的线性表达式
+            LinearExpr | None: 内部表达式的**视图**（不拥有内核对象）；越界为 ``None``。
 
         Note:
-            - 表达式形如 ``f_i = c + Σ_k K_ik·x_k``（``p2f`` 的 ``c`` + ``vik``），即刚度矩阵
-              的第 i 行；写它等于改线性问题（``relax1.py`` 就是这么施加内力的）。
-            - 返回的是**内核对象视图**：``dynsys_get_p2f`` 返回
-              ``&model_ty::get_p2f(idx)``，本方法用 ``LinearExpr(handle=...)`` 包装，
-              **不拥有**它、不会 ``delete``。改 :attr:`size`（resize）或销毁 DynSys 后，
-              已取得的 ``LinearExpr`` 失效。
-            - 支持负索引；越界返回 ``None``。
+            - ⚠️ 视图的生命周期跟着 DynSys：改变 :attr:`size`（内部数组重新分配）或
+              销毁 DynSys 之后，之前拿到的对象就**失效**了，再用是未定义行为。
+            - 同一个自由度反复取会得到不同的 Python 包装，但指向同一行 —— 改哪个都行。
+            - 符号写反（按 ``+K`` 写）会得到负刚度，通常表现为发散或 ``pos`` 不动。
+            - 这里没有「矩阵」概念：你加的只是「这一行的项」，内核在 :meth:`iterate`
+              时才把它展开成稀疏矩阵。
+
+        Example:
+            一维链的中心差分刚度 + 节点外力（片段：``i`` / ``n`` / ``f_ext`` 由调用方
+            给出）::
+
+                p2f = model.get_p2f(i)
+                p2f.c = f_ext                     # 常数项 = 外力
+                p2f.add(i, -2.0)                  # 弹性项系数取负
+                if i > 0:
+                    p2f.add(i - 1, 1.0)
+                if i + 1 < n:
+                    p2f.add(i + 1, 1.0)
+                p2f.merge()                       # 可选：合并重复项
 
         Modified by DeepSeek, 2026-11-20: 补 ``f_i = c + ΣK_ik x_k`` 的含义、视图语义与失效
         条件、负索引/越界（原仅一句）。
+
+        Modified by DeepSeek, 2026-11-25: 面向用户重写 —— 补「弹性项取负」的符号约定、
+        「外力写 c」的约定、可选的 merge、视图失效的准确原因，以及一个组装示例。
         """
         index = get_index(index, self.size)
         if index is not None:
@@ -760,17 +881,17 @@ class DynSys(HasHandle):
 
     def write_p2f_c(self, pointer):
         """
-        批量写入p2f的常数项
+        把全部自由度 p2f 的常数项 ``c`` 拷进缓冲区（**模型 → 指针**）。
 
-        方向：**模型 → 指针**（``dynsys_write_p2f_c``）：``pointer[k] = p2f[k].c``。
+        ``pointer[k] = p2f[k].c``。``c`` 就是力表达式 ``f_i = c + Σ K_ij·x_j`` 里的
+        常数部分（外力 / 预应力），单位 N。
 
         Args:
             pointer: 输出缓冲区，长度须 >= :attr:`size`。
 
-        Note:
-            ``p2f`` 的 ``c`` 就是力表达式里的 ``b_i``（单位 N）。
-
         Modified by DeepSeek, 2026-11-20: 补数据方向、``c`` 的含义与单位。
+
+        Modified by DeepSeek, 2026-11-25: 明确方向与 ``c`` 的物理含义。
         """
         core.dynsys_write_p2f_c(self.handle, f64_ptr(pointer))
 
@@ -778,45 +899,55 @@ class DynSys(HasHandle):
 
     def read_p2f_c(self, pointer):
         """
-        批量读取p2f的常数项
+        用缓冲区的一维数据整体覆盖全部自由度 p2f 的常数项 ``c``（**指针 → 模型**）。
 
-        方向：**指针 → 模型**（把 ``pointer[k]`` 写进第 k 个 DOF 的 ``p2f`` 常数项
-        ``c``，即 ``f_i`` 表达式里的 ``b_i``）。
+        只改 ``c``（力表达式里的常数项 / 外力），**不改**线性项的系数 —— 用它批量
+        加载外力最方便。
 
         Args:
-            pointer: 输入缓冲区（``const_f64_ptr`` 能转换的数组 / ``Vector`` /
-                ``POINTER(c_double)``），长度须 >= :attr:`size`。单位 N。
+            pointer: 输入缓冲区（``f64_ptr`` 能转换的 ``float64`` 数组 / ``Vector`` /
+                ``POINTER(c_double)``），长度须 >= :attr:`size`。
 
-        Raises:
-            TypeError: ⚠️ 当前实现调用的是 ``core.seepage_cells_read``，而不是 C++ 的
-                ``dynsys_read_p2f_c``，正常调用会因参数个数不符失败（Python 侧转发错误）。
+        Note:
+            单位 N。长度不足会越界读。
 
-        Modified by DeepSeek, 2026-11-20: 补数据方向、``c`` 的含义与单位，并标注导出名写错。
+        Modified by DeepSeek, 2026-11-20: 补数据方向、``c`` 的含义与单位。
+
+        Modified by DeepSeek, 2026-11-25: 修正转发 —— 原先误调 ``core.seepage_cells_read``，
+        任何调用都抛 ``TypeError``；改为 ``dynsys_read_p2f_c``，并注明「只改 c、不改系数」。
         """
-        core.seepage_cells_read(self.handle, const_f64_ptr(pointer))
+        core.dynsys_read_p2f_c(self.handle, f64_ptr(pointer))
 
     core.use(c_double, 'dynsys_get_lexpr_value', c_void_p, c_void_p)
 
     def get_lexpr_value(self, lexpr: LinearExpr) -> float:
         """
-        计算线性表达式在当前状态的取值。
+        计算任意线性表达式在**当前** ``pos`` 下的取值。
+
+        即 ``lexpr.c + Σ lexpr[k].weight * pos[lexpr[k].index]``。典型用途：把
+        :meth:`get_p2f` 的行代入当前位移，得到当前受力（残差 / 应力估算）；或求
+        :class:`SpringSys` 虚拟节点的位置表达式。
 
         Args:
-            lexpr (LinearExpr): 需要计算的线性表达式
+            lexpr (LinearExpr): 要计算的表达式。**不必**是本模型的 p2f，但里面的
+                变量序号必须落在 ``[0, size)``，否则内核越界报错（``RuntimeError``）。
 
         Returns:
-            float: 表达式的当前计算值
+            float: 表达式的值（单位随表达式：力 / 位置 / …）。
+
+        Raises:
+            AssertionError: ``lexpr`` 不是 :class:`~zmlx.exts._lexpr.LinearExpr`。
+            RuntimeError: 表达式里的序号越界（内核断言）。
 
         Example:
-            用于计算应力、应变等派生量
+            当前受力残差::
 
-        Note:
-            对应 C++ ``get_lexpr_value(lexpr)``：把表达式里的每个自变量下标 ``idx`` 代成
-            ``pos[idx]``（即 :meth:`get_pos`），所以表达式里的下标必须位于 ``[0, size)``，
-            否则 C++ 触发越界断言。表达式不必是本模型的 ``p2f``，但通常用
-            ``SpringSys.virtual_x/y/z`` 或 ``DynSys.get_p2f`` 构造。
+                f = model.get_lexpr_value(model.get_p2f(i))
 
         Modified by DeepSeek, 2026-11-20: 补“代入当前 pos”、下标范围要求与构造来源。
+
+        Modified by DeepSeek, 2026-11-25: 面向用户重写 —— 写出展开式、补 Raises、
+        把「用于计算应力/应变」的笼统描述换成「代入当前位移求受力」的具体例子。
         """
         assert isinstance(lexpr, LinearExpr)
         return core.dynsys_get_lexpr_value(self.handle, lexpr.handle)
@@ -824,12 +955,12 @@ class DynSys(HasHandle):
 
 class SpringSys(HasHandle):
     """
-    质点弹簧系统模拟器，用于测试弹性体变形。
+    质点-弹簧-阻尼器系统（固定三维）.
 
-    C++ 对应 ``zml/spring_sys/model.h`` 的 ``spring_sys::model_ty<3>``（DLL 导出里固定
-    3 维，见 ``zml/dll/exports/springsys.h``）；各类元件在 ``zml/spring_sys/node.h`` /
-    ``virtual_node.h`` / ``spring.h`` / ``damper.h``，组装与推进在
-    ``zml/spring_sys/iterate.h``。
+    它是 :class:`DynSys` 的「组装器」：把弹簧力线性化成 p2f、把节点状态导出成自由度
+    状态、推进之后再回写，并额外处理阻尼；数值内核仍然是 :class:`DynSys` 那一次线性
+    求解。所以「怎么固定边界、dt 怎么选、p2f 什么时候重建」这些规则与 DynSys 相同，
+    见 :class:`DynSys` 的类文档。
 
     Note:
         系统由以下组件构成：
@@ -840,7 +971,7 @@ class SpringSys(HasHandle):
 
     建模要点:
         - 实际 Node 的 DOF 编号是 ``node_id * 3 + dim``（dim = 0/1/2 → x/y/z），一个节点
-          贡献 3 个自由度（``zml/spring_sys/iterate.h`` 的 ``get_dof``）。
+          贡献 3 个自由度。
         - VirtualNode 的位置是 3 条 :class:`~zmlx.exts._lexpr.LinearExpr`（x/y/z），
           用实节点 DOF 的线性组合表示；**不参与求解**，加多少个都不增加未知量。
         - Spring 只能连两个 VirtualNode（连实 Node 时 Python 会先各建一个 VirtualNode），
@@ -852,23 +983,23 @@ class SpringSys(HasHandle):
         ``tension`` N；Damper ``vis`` N·s/m；``dt`` s。
 
     边界条件（沿用 demo 的做法，不是内核开关）:
-        - **固定某点**：把该 Node 的 ``mass`` 设成很大的值（demo 用 ``1e10``；C++ 注释也
-          建议「设很大的质量来固定位置」，``set_mass`` 上限 1e100）。
+        - **固定某点**：把该 Node 的 ``mass`` 设成很大的值（demo 用 ``1e10``；
+          ``set_mass`` 的上限是 1e100）。mass 越大越难动，就是「软固定」。
         - **约束某一维坐标**：:meth:`modify_pos`（把该维位置截断到 ``[left, right]``，
           ``left == right`` 就是固定该维）。
         - **整体阻尼**：``modify_vel``（乘一个 [0,1] 的系数）或加 Damper；
           :meth:`apply_dampers` 是沿阻尼器连线方向对相对速度做解析衰减。
 
     内核默认值:
-        Node：``pos/vel/force = 0``、``mass = 1e-50``（``node_ty`` 空构造）；
+        Node：``pos/vel/force = 0``、``mass = 1e-50``（空构造）；
         Spring：``len0 = k = 0``、link 无效；Damper：``vis = 0``、link 为 ``(0, 0)``；
-        自定义属性槽的有效标记是 ``ZML_ATTR_INF = 1e200``、最多 ``ZML_ATTR_NMAX = 1000`` 个
-        （``zml/attr.h``）。``k <= 0`` 的弹簧不产生力（``create_spring_force`` 直接返回空）。
+        自定义属性槽的「无效」标记是 ``1e200``（``ZML_ATTR_INF``），最多 1000 个槽
+        （``ZML_ATTR_NMAX``）。``k <= 0`` 的弹簧不产生力。
 
     数据所有权与生命周期:
-        :class:`SpringSys` 拥有内核 ``model_ty<3>``（``new_springsys`` / ``del_springsys``）。
-        ``Node`` / ``VirtualNode`` / ``Spring`` / ``Damper`` 只存 ``model`` + ``index``；
-        没有 ``clear`` 的 Python 绑定，删除元件请自行重建模型。
+        :class:`SpringSys` 拥有底层模型对象。``Node`` / ``VirtualNode`` / ``Spring`` /
+        ``Damper`` 只存 ``model`` + ``index``；没有 ``clear`` 的 Python 绑定，删除元件
+        请自行重建模型。
 
     线程安全:
         同一实例不能并发调用（``iterate`` / ``export_*`` / ``update_*`` 都直接读写模型）；
@@ -876,10 +1007,15 @@ class SpringSys(HasHandle):
 
     迭代:
         :meth:`iterate` 不返回状态码（内部 ``dynsys.iterate`` 的返回值被丢弃），也不做收敛
-        判断；每次调用推进一个 ``dt``。
+        判断；每次调用推进一个 ``dt``。⚠️ 它**只在 size 变化时重建 p2f**（见
+        :meth:`iterate` 的 Note），改了弹簧 ``k`` / ``len0`` / 节点外力后要自己调
+        :meth:`export_p2f`。
 
-    Modified by DeepSeek, 2026-11-20: 在原“组件构成”之后补 C++ 出处、DOF 映射、单位、
+    Modified by DeepSeek, 2026-11-20: 在原“组件构成”之后补实现出处、DOF 映射、单位、
     边界条件做法、内核默认值、所有权、线程安全与 iterate 的返回语义。
+
+    Modified by DeepSeek, 2026-11-25: 开头改成「DynSys 的组装器」的定位，删掉对未随包
+    发布的内核文件的引用；把 iterate 的「p2f 只在 size 变化时重建」这一关键限制提上来。
     """
 
     class Node(Object):
@@ -887,7 +1023,7 @@ class SpringSys(HasHandle):
         具有质量、位置、速度属性的节点。是弹簧系统的基本概念，
         建模时需要将实体离散为一个个的node，将质量集中到这些node上。
 
-        C++ 对应 ``zml/spring_sys/node.h`` 的 ``node_ty<3>``。每个 Node 存 ``pos`` /
+        内核里是 ``node_ty<3>``。每个 Node 存 ``pos`` /
         ``vel`` / ``force`` 三个三维向量（``list`` / ``tuple`` 形式读写）和一个集中质量
         ``mass``；一个 Node 在 DynSys 里占 3 个 DOF（``index*3 + dim``）。
 
@@ -900,10 +1036,10 @@ class SpringSys(HasHandle):
 
         Note:
             与 :class:`DynSys` 的 DOF 不同，这里的 ``index`` 是**节点**编号（不是 DOF 编号）；
-            负索引虽能通过 Python 的 ``index < node_number`` 检查，但 C++ 会按极大的
+            负索引虽能通过 Python 的 ``index < node_number`` 检查，但内核会按极大的
             ``size_t`` 取元素并触发断言，请不要用负数。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、字段、DOF 映射与负索引风险。
+        Modified by DeepSeek, 2026-11-20: 补实现出处、字段、DOF 映射与负索引风险。
         """
 
         def __init__(self, model, index):
@@ -929,9 +1065,9 @@ class SpringSys(HasHandle):
                 list[float]: 三维坐标列表 [x, y, z]
 
             Note:
-                对应导出 ``springsys_get_node_pos``（逐维读 ``node_ty::get_pos(dim)``）。
+                逐维读内核里的节点位置（``get_pos(dim)``）。
 
-            Modified by DeepSeek, 2026-11-20: 补 C++ 出处。
+            Modified by DeepSeek, 2026-11-20: 补实现出处。
             """
             return [
                 core.springsys_get_node_pos(self.model.handle, self.index, i)
@@ -950,7 +1086,7 @@ class SpringSys(HasHandle):
 
             Note:
                 内核 ``node_ty::set_pos`` 还要求每个分量有限且 ``|v| < 1e20``，否则触发内核
-                断言（``zml/spring_sys/node.h``）。
+                断言。
 
             Modified by DeepSeek, 2026-11-20: 补内核的有限性 / 1e20 上限。
             """
@@ -975,10 +1111,9 @@ class SpringSys(HasHandle):
                 tuple[float, float, float]: (vx, vy, vz)。
 
             Note:
-                与 :attr:`pos` 不同，这里返回的是 **tuple**（getter 用三个标量拼成）；对应
-                导出 ``springsys_get_node_vel``。
+                与 :attr:`pos` 不同，这里返回的是 **tuple**（getter 用三个标量拼成）。
 
-            Modified by DeepSeek, 2026-11-20: 补 Returns 类型（tuple）与 C++ 出处。
+            Modified by DeepSeek, 2026-11-20: 补 Returns 类型（tuple）与 实现出处。
             """
             return (
                 core.springsys_get_node_vel(self.model.handle, self.index, 0),
@@ -1023,8 +1158,7 @@ class SpringSys(HasHandle):
 
             Note:
                 这个力是**外力**：:meth:`SpringSys.export_p2f` 会把它写进 ``p2f`` 的常数项
-                ``c``（``dynsys.get_p2f(i).set_c(node.get_force(dim))``），弹簧力另加。对应
-                导出 ``springsys_get_node_force``。
+                ``c``（``dynsys.get_p2f(i).set_c(node.get_force(dim))``），弹簧力另加。
 
             Modified by DeepSeek, 2026-11-20: 补 Returns 类型与“外力 → p2f 常数项”的关系。
             """
@@ -1071,7 +1205,7 @@ class SpringSys(HasHandle):
 
             Note:
                 内核初值 ``1e-50``；``set_mass`` 会把值夹到 ``[1e-50, 1e100]``
-                （``zml/spring_sys/node.h``）。“把质量设很大”是固定该节点的惯用做法。
+。“把质量设很大”是固定该节点的惯用做法。
 
             Modified by DeepSeek, 2026-11-20: 补初值、[1e-50, 1e100] 夹取与固定边界的用法。
             """
@@ -1100,10 +1234,10 @@ class SpringSys(HasHandle):
         虚拟节点的位置不会作为未知量参与到迭代中，因此增加虚拟节点的数量，
         不会明显降低计算的速度。
 
-        C++ 对应 ``zml/spring_sys/model.h`` 里的
+        内核里的
         ``virtual_node_ty = std::array<dyn_sys::linear_expr_ty, dimension>``，即 3 条线性
         表达式（x/y/z）；表达式的自变量是实节点的 **DOF** 编号 ``node_id*3 + dim``，常数项
-        是坐标（``zml/spring_sys/virtual_node.h`` 的 ``create_virtual_node``）。
+        是坐标。
 
         Args:
             model (SpringSys): 所属弹簧系统实例
@@ -1117,7 +1251,7 @@ class SpringSys(HasHandle):
             虚拟节点的位置由 :attr:`pos` **实时**按当前实节点位置求值（``get_virtual_pos``），
             没有自己的状态；只是弹簧力线性化的中间量。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 表示（3 条 linear_expr）与“无状态、实时求值”。
+        Modified by DeepSeek, 2026-11-20: 补内核表示（3 条 linear_expr）与“无状态、实时求值”。
         """
 
         def __init__(self, model, index):
@@ -1142,11 +1276,11 @@ class SpringSys(HasHandle):
                 LinearExpr: 对应维度的线性表达式
 
             Note:
-                返回的是**副本**（新建 ``LinearExpr`` 后由 C++
+                返回的是**副本**（新建 ``LinearExpr`` 后由内核
                 ``springsys_get_virtual_node`` 赋值过来），改它不会改模型；要改请用
                 ``virtual_node[idim] = ...``。``idim`` 超出 0..2 会触发内核 ``at()`` 断言。
 
-            Modified by DeepSeek, 2026-11-20: 补“返回副本”、越界行为与 C++ 导出。
+            Modified by DeepSeek, 2026-11-20: 补“返回副本”、越界行为与内核导出。
             """
             lexpr = LinearExpr()
             core.springsys_get_virtual_node(
@@ -1169,11 +1303,11 @@ class SpringSys(HasHandle):
                 AssertionError: 当lexpr类型错误时抛出
 
             Note:
-                C++ ``set_virtual_node`` 存完后会对该表达式做 ``merge_and_remove_idle``：
-                合并同类项、丢掉 ``|系数| <= 1e-50`` 的项（``zml/dyn_sys/linear_expr.h``）。
+                内核 ``set_virtual_node`` 存完后会对该表达式做 ``merge_and_remove_idle``：
+                合并同类项、丢掉 ``|系数| <= 1e-50`` 的项。
                 表达式的自变量应使用实节点 DOF 下标 ``node_id*3 + dim``。
 
-            Modified by DeepSeek, 2026-11-20: 补 C++ 的 merge / 1e-50 裁剪与自变量下标约定。
+            Modified by DeepSeek, 2026-11-20: 补内核的 merge / 1e-50 裁剪与自变量下标约定。
             """
             assert isinstance(lexpr, LinearExpr)
             core.springsys_set_virtual_node(
@@ -1224,11 +1358,9 @@ class SpringSys(HasHandle):
             Note:
                 该位置根据关联的实际节点实时计算得出
 
-                对应导出 ``springsys_get_virtual_node_pos`` → C++
-                ``get_virtual_pos``：``c + Σ 系数·node[pos][dim]``，即把表达式代入当前实节点
-                位置（``zml/spring_sys/get_virtual_pos.h``）。
+                实现是 ``c + Σ 系数·node[pos][dim]``，即把表达式代入当前实节点位置。
 
-            Modified by DeepSeek, 2026-11-20: 补“取当前实节点位置代入表达式”的 C++ 出处。
+            Modified by DeepSeek, 2026-11-20: 补“取当前实节点位置代入表达式”的 实现出处。
             """
             return [
                 core.springsys_get_virtual_node_pos(
@@ -1252,13 +1384,13 @@ class SpringSys(HasHandle):
             - 只能连接VirtualNode，连接Node时会自动创建对应VirtualNode
             - 同一对虚拟节点可添加多个不同参数的弹簧
 
-        C++ 对应 ``zml/spring_sys/spring.h`` 的 ``spring_ty``：一条 ``link_ty``（两个虚拟节点
+        内核里是 ``spring_ty``：一条 ``link_ty``（两个虚拟节点
         编号）、自然长度 ``len0``、刚度 ``k`` 和一组自定义属性。内核初值 ``len0 = k = 0``、
         ``link`` 为 ``(size_t_max, size_t_max)``（即无效）。张力公式是
         ``tension = k * (len - len0)``（``get_tension``），力由
         ``create_spring_force`` 在当前状态线性化后写进 ``p2f``。
 
-        Modified by DeepSeek, 2026-11-20: 在原 Note 之后补 C++ 出处、字段初值与张力公式。
+        Modified by DeepSeek, 2026-11-20: 在原 Note 之后补实现出处、字段初值与张力公式。
         """
 
         def __init__(self, model, index):
@@ -1283,7 +1415,7 @@ class SpringSys(HasHandle):
                 float: 当前自然长度值，单位：米
 
             Note:
-                C++ ``set_len0`` 把值夹到 ``[0, 1e20]``（``zml/spring_sys/spring.h``）。
+                内核 ``set_len0`` 把值夹到 ``[0, 1e20]``。
                 改 ``len0`` 后要重新 :meth:`SpringSys.export_p2f` 才会改变线性问题。
 
             Modified by DeepSeek, 2026-11-20: 补 [0, 1e20] 夹取与“需重新 export_p2f”。
@@ -1322,7 +1454,7 @@ class SpringSys(HasHandle):
             Note:
                 正值表示拉力，负值表示压力
 
-                实现是 ``k * (当前长度 - len0)``（``zml/spring_sys/get_spring_tension.h``）；
+                实现是 ``k * (当前长度 - len0)``；
                 “当前长度”用两个 VirtualNode 的表达式代入**当前**实节点位置求得
                 （``get_spring_len``）。若 ``link`` 或 ``k`` 无效，结果没有意义。
 
@@ -1345,7 +1477,7 @@ class SpringSys(HasHandle):
                 float: 当前弹性系数，单位：牛/米（N/m）
 
             Note:
-                C++ ``set_k`` 把值夹到 ``[0, 1e20]``；``k <= 1e-50`` 的弹簧在
+                内核 ``set_k`` 把值夹到 ``[0, 1e20]``；``k <= 1e-50`` 的弹簧在
                 ``create_spring_force`` 里**不产生力**（直接返回空），改完 ``k`` 需重新
                 :meth:`SpringSys.export_p2f`。
 
@@ -1389,11 +1521,11 @@ class SpringSys(HasHandle):
             Note:
                 设置时若传入Node对象，会自动转换为对应位置的VirtualNode
 
-                - C++ 用 ``link.first != link.second`` 判断“是否已连接”
+                - 内核用 ``link.first != link.second`` 判断“是否已连接”
                   （``springsys_get_spring_link_n``）：新建弹簧的 link 是
                   ``(size_t_max, size_t_max)``，两端相等，所以返回 ``(None, None)``。
                 - setter 要求两个都是**本模型**的 VirtualNode 且索引不同（否则 assert）；
-                  C++ 还会校验编号 < ``virtual_node_number``。
+                  内核还会校验编号 < ``virtual_node_number``。
 
             Modified by DeepSeek, 2026-11-20: 补“未连接时返回 (None, None)”的判定依据与 setter 校验。
             """
@@ -1466,7 +1598,7 @@ class SpringSys(HasHandle):
                 float: 属性值或default_val（当值超出有效范围时）
 
             Note:
-                - 内核属性槽的“未设置”标记是 ``ZML_ATTR_INF = 1e200``（``zml/attr.h``），
+                - 内核属性槽的“未设置”标记是 ``ZML_ATTR_INF = 1e200``，
                   未设置的槽读出来就是 1e200，一般会落在 ``valid_range`` 之外，于是返回
                   ``default_val``。
                 - ``valid_range`` 由 :func:`zmlx.exts._utils.attr_in_range` 处理：缺省范围是
@@ -1534,14 +1666,14 @@ class SpringSys(HasHandle):
             - 只能连接实际节点(Node)，连接VirtualNode会导致断言失败
             - 阻尼力方向与节点相对速度方向相反
 
-              C++ 对应 ``zml/spring_sys/damper.h`` 的 ``damper_ty``：一条 ``link_ty``（两个
+              内核里是 ``damper_ty``：一条 ``link_ty``（两个
               实节点编号）+ 一个粘性系数 ``vis``（N·s/m，内核夹到 ``[0, 1e20]``，初值 0）。
               ⚠️ 它**不修改** ``Node.force``：:meth:`SpringSys.apply_dampers` 沿两节点连线
-              方向对速度做解析衰减（``zml/spring_sys/iterate.h`` + ``zml/slowdown.h``），
+              方向对速度做解析衰减（+ 内核），
               只改速度分量。
 
         Modified by DeepSeek, 2026-11-20: 纠正“施加粘性阻力”的实现方式 —— 实际作用于速度
-        而非 node.force；补 C++ 出处、vis 单位与夹取范围（原 Note 末条保留原意）。
+        而非 node.force；补实现出处、vis 单位与夹取范围（原 Note 末条保留原意）。
         """
 
         def __init__(self, model, index):
@@ -1570,7 +1702,7 @@ class SpringSys(HasHandle):
                 无效时返回(None, None)
 
             Note:
-                C++ 用 ``link.first != link.second`` 判断“是否已连接”
+                内核用 ``link.first != link.second`` 判断“是否已连接”
                 （``springsys_get_damper_link_n``）；新建阻尼器的 link 是 ``(0, 0)``，两端
                 相等，所以返回 ``(None, None)``（不是 ``(Node(0), Node(0))``）。
 
@@ -1596,23 +1728,19 @@ class SpringSys(HasHandle):
                 value (tuple[Node, Node]): 包含两个Node实例的元组
 
             Raises:
-                AssertionError: 当节点类型错误、属于不同系统或索引相同时抛出
-                AttributeError: ⚠️ 当前实现用 ``value[0].handle`` 做“属于同一模型”的校验，
-                    但 :class:`SpringSys.Node` 没有 ``handle`` 属性；默认（未加 ``-O``）调用
-                    会先抛 ``AttributeError``。这是 Python 侧的缺陷（正确写法应比较
-                    ``value[0].model.handle``）。
+                AssertionError: 当节点类型错误、属于不同系统或索引相同时抛出。
 
             Note:
-                C++ ``set_damper_link`` 还会校验两个编号 < ``node_number`` 且不相等。
+                内核 ``set_damper_link`` 还会校验两个编号 < ``node_number`` 且不相等。
 
-            Modified by DeepSeek, 2026-11-20: 补 AttributeError 缺陷（Node 无 handle）、
-            C++ 的编号校验。
+            Modified by DeepSeek, 2026-11-25: 修正校验 —— 原先用 ``Node.handle``
+            （Node 没有该属性，必抛 ``AttributeError``），改为比较 ``Node.model``。
             """
             assert len(value) == 2
             assert isinstance(value[0], SpringSys.Node)
             assert isinstance(value[1], SpringSys.Node)
-            assert value[0].handle == self.model.handle
-            assert value[1].handle == self.model.handle
+            assert value[0].model is self.model
+            assert value[1].model is self.model
             assert value[0].index != value[1].index
             core.springsys_set_damper_link(
                 self.model.handle, self.index, value[0].index, value[1].index)
@@ -1631,7 +1759,7 @@ class SpringSys(HasHandle):
                 float: 阻尼系数值，单位 N·s/m（即 N/(m/s)）
 
             Note:
-                内核初值 0；``set_vis`` 夹到 ``[0, 1e20]``（``zml/spring_sys/damper.h``）。
+                内核初值 0；``set_vis`` 夹到 ``[0, 1e20]``。
 
             Modified by DeepSeek, 2026-11-20: 补单位、初值与夹取范围。
             """
@@ -1708,7 +1836,7 @@ class SpringSys(HasHandle):
         Note:
             实节点走 ``LinearExpr.create(node.index * 3 + 0)``，即「第 ``node.index`` 个节点
             的 x 自由度」这个自变量；虚拟节点直接返回其 x 表达式。DOF 编号规则见
-            ``zml/spring_sys/iterate.h`` 的 ``get_dof``。
+            ``get_dof``。
 
         Modified by DeepSeek, 2026-11-20: 补 DOF 编号 node*3+0 的由来与虚拟节点的直通行为。
         """
@@ -1778,11 +1906,11 @@ class SpringSys(HasHandle):
         Note:
             自动创建父目录，二进制格式在Windows/Linux之间不兼容
 
-            C++ 侧是 ``archive::write(path, *p_self)``（导出 ``springsys_save``），序列化
+            内核侧是 ``archive::write(path, *p_self)``，序列化
             ``nodes`` / ``virtual_nodes`` / ``springs`` / ``dampers`` / ``attrs``
-            （``zml/spring_sys/model.h``）；非字符串路径静默忽略。
+            ；非字符串路径静默忽略。
 
-        Modified by DeepSeek, 2026-11-20: 补序列化字段与 C++ 出处、非字符串静默忽略。
+        Modified by DeepSeek, 2026-11-20: 补序列化字段与 实现出处、非字符串静默忽略。
         """
         if isinstance(path, str):
             assert isinstance(path, str)
@@ -1807,9 +1935,9 @@ class SpringSys(HasHandle):
             加载前会验证文件路径有效性
 
             加载会整体替换当前的节点 / 虚拟节点 / 弹簧 / 阻尼器 / 自定义属性；非字符串
-            路径静默忽略。导出函数是 ``springsys_load``。
+            路径静默忽略。
 
-        Modified by DeepSeek, 2026-11-20: 补 Raises（原无）、整体替换语义与 C++ 导出名。
+        Modified by DeepSeek, 2026-11-20: 补 Raises（原无）、整体替换语义与内核导出名。
         """
         if isinstance(path, str):
             check_ipath(path, self)
@@ -1829,8 +1957,8 @@ class SpringSys(HasHandle):
             文件格式为每行包含一个节点的x,y,z坐标，空格分隔
 
             ⚠️ 实际是 **制表符**（``\\t``）分隔，不是空格；每个节点一行，共
-            ``node_number`` 行，坐标保留 C++ ``to_string`` 的默认精度
-            （``zml/dll/exports/springsys.h`` 的 ``springsys_print_node_pos``）。
+            ``node_number`` 行，坐标保留内核 ``to_string`` 的默认精度
+。
 
         Modified by DeepSeek, 2026-11-20: 纠正“空格分隔”为制表符分隔，并补行数与精度说明。
         """
@@ -1852,7 +1980,7 @@ class SpringSys(HasHandle):
             2、更新DynSys (借助给定的solver)
             3、从DynSys读取数据，更新弹簧各个Node的位置和速度
 
-            具体（对应 ``zml/spring_sys/iterate.h``）：
+            具体（对应内核）：
 
             1. ``dynsys.size != node_number * 3`` 时先 ``dynsys.size = node_number * 3``
                并调用 :meth:`export_p2f` 重建刚度表达式；**size 相等时不会重建** ——
@@ -1875,7 +2003,7 @@ class SpringSys(HasHandle):
               ``force`` / 边界（``modify_pos``、大质量）配置好。
             - 一个 ``dynsys`` 只能配一个 SpringSys（size 必须等于 ``3*node_number``）。
 
-        Modified by DeepSeek, 2026-11-20: 把原来 3 行步骤展开为 5 步 C++ 流程，并强调
+        Modified by DeepSeek, 2026-11-20: 把原来 3 行步骤展开为 5 步内核流程，并强调
         “p2f 只在 size 变化时重建”、Returns 为 None、异常与配套约束（原有 3 步保留）。
         """
         assert isinstance(dynsys, DynSys)
@@ -2086,8 +2214,8 @@ class SpringSys(HasHandle):
 
         Note:
             未给的参数保留内核默认值：pos / vel / force = 0、**mass = 1e-50**
-            （``zml/spring_sys/node.h`` 的空构造）。``mass`` 会被夹到 ``[1e-50, 1e100]``；
-            pos / vel / force 每个分量要求有限且 ``|v| < 1e20``，否则 C++ 断言失败。
+            （的空构造）。``mass`` 会被夹到 ``[1e-50, 1e100]``；
+            pos / vel / force 每个分量要求有限且 ``|v| < 1e20``，否则内核断言失败。
             编号 = 添加前的 :attr:`node_number`。
 
         Modified by DeepSeek, 2026-11-20: 补默认值（尤其 mass = 1e-50）、夹取/上限与编号规则。
@@ -2218,9 +2346,6 @@ class SpringSys(HasHandle):
 
         Raises:
             AssertionError: 当节点类型不符合要求时抛出
-            AttributeError: ⚠️ 给 ``nodes`` 时，``Damper.nodes`` 的 setter 当前会访问不存在的
-                ``Node.handle``，默认（未加 ``-O``）会抛 ``AttributeError``（见
-                :attr:`Damper.nodes` 的说明）。
 
         Note:
             必须连接实际节点(Node)，连接虚拟节点会导致断言失败
@@ -2252,8 +2377,8 @@ class SpringSys(HasHandle):
         Note:
             将所有实际节点的速度向量乘以该系数，用于模拟能量耗散
 
-            C++ ``springsys_modify_vel`` 先用 ``get_modified(scale, 0, 1)`` **夹到 [0, 1]**
-            （``zml/get_modified.h``），再对每个节点 ``vel *= scale``；所以传 >1 不会加速，
+            内核 ``springsys_modify_vel`` 先用 ``get_modified(scale, 0, 1)`` **夹到 [0, 1]**
+            再对每个节点 ``vel *= scale``；所以传 >1 不会加速，
             传负数会变成 0。``scale = 1`` 是无操作。
 
         Modified by DeepSeek, 2026-11-20: 补 [0,1] 夹取、逐节点乘速度与 scale=1 的无操作语义。
@@ -2278,8 +2403,8 @@ class SpringSys(HasHandle):
         Note:
             返回向量长度等于节点数量，坐标单位：米
 
-            C++ 会先 ``clear()`` 再逐个 ``push_back``，所以传入的 Vector 里原有内容会被
-            丢弃、长度变成 :attr:`node_number`（``zml/dll/exports/springsys.h``）。
+            内核会先 ``clear()`` 再逐个 ``push_back``，所以传入的 Vector 里原有内容会被
+            丢弃、长度变成 :attr:`node_number`。
 
         Modified by DeepSeek, 2026-11-20: 补传入 Vector 会被 clear/重填、长度与单位。
         """
@@ -2308,7 +2433,7 @@ class SpringSys(HasHandle):
         Note:
             向量索引与弹簧索引一一对应
 
-            C++ 会把 Vector resize 到 :attr:`spring_number` 再逐个求值；长度用两个
+            内核会把 Vector resize 到 :attr:`spring_number` 再逐个求值；长度用两个
             VirtualNode 的表达式代入**当前**节点位置计算（``get_spring_len``）。
 
         Modified by DeepSeek, 2026-11-20: 补 resize 语义与“按当前节点位置求值”。
@@ -2332,7 +2457,7 @@ class SpringSys(HasHandle):
             Vector: 包含所有弹簧刚度系数的向量，单位：牛/米
 
         Note:
-            C++ 把 Vector resize 到 :attr:`spring_number` 后逐个拷贝 ``spring.k``。
+            内核把 Vector resize 到 :attr:`spring_number` 后逐个拷贝 ``spring.k``。
 
         Modified by DeepSeek, 2026-11-20: 补 resize 语义与取值来源。
         """
@@ -2354,8 +2479,8 @@ class SpringSys(HasHandle):
         Note:
             向量索引必须与弹簧索引严格对应
 
-            ⚠️ C++ 只遍历 ``min(弹簧数, 向量长度)`` 个，并且**只接受 > 0 的值**：
-            ``k[i] <= 0`` 的弹簧保持原刚度（``zml/spring_sys/model.h`` 的 ``set_k``）。
+            ⚠️ 内核只遍历 ``min(弹簧数, 向量长度)`` 个，并且**只接受 > 0 的值**：
+            ``k[i] <= 0`` 的弹簧保持原刚度。
             改完之后要重新 :meth:`export_p2f`。
 
         Modified by DeepSeek, 2026-11-20: 补 min(count) 截断、非正值被忽略与需重新导出。
@@ -2379,7 +2504,7 @@ class SpringSys(HasHandle):
         Note:
             向量索引与弹簧索引一一对应
 
-            C++ 把 Vector resize 到 :attr:`spring_number` 后逐个拷贝 ``spring.len0``。
+            内核把 Vector resize 到 :attr:`spring_number` 后逐个拷贝 ``spring.len0``。
 
         Modified by DeepSeek, 2026-11-20: 补 resize 语义与取值来源。
         """
@@ -2401,8 +2526,8 @@ class SpringSys(HasHandle):
         Note:
             向量索引必须与弹簧索引严格对应
 
-            ⚠️ C++ 只遍历 ``min(弹簧数, 向量长度)`` 个，并且**只接受 > 0 的值**：
-            ``len0[i] <= 0`` 的弹簧保持原长度（``zml/spring_sys/model.h`` 的 ``set_len0``）。
+            ⚠️ 内核只遍历 ``min(弹簧数, 向量长度)`` 个，并且**只接受 > 0 的值**：
+            ``len0[i] <= 0`` 的弹簧保持原长度。
             单根弹簧的 setter 则允许 0（会夹到 ``[0, 1e20]``）。
 
         Modified by DeepSeek, 2026-11-20: 补 min(count) 截断、非正值被忽略与单根 setter 的差异。
@@ -2426,8 +2551,8 @@ class SpringSys(HasHandle):
         Note:
             当弹簧张力超过该属性值时，刚度将调整为原值的1%
 
-            - ⚠️ C++ 实际是 ``k *= 0.00001``，即折减为原值的 **1e-5**（0.001%），不是 1%
-              （``zml/spring_sys/apply_k_reduction.h``）。
+            - ⚠️ 内核实际是 ``k *= 0.00001``，即折减为原值的 **1e-5**（0.001%），不是 1%
+。
             - 阈值来自 ``spring.get_attr(sa_tmax)``：若 ``<= 0`` 或 ``>= 1e30``（含未设置的
               1e200）则跳过该弹簧；张力用 ``k*(当前长度-len0)`` 计算，且只对**张力为正**
               超过阈值的情况折减。
@@ -2453,8 +2578,8 @@ class SpringSys(HasHandle):
             - 新长度 = 原长度 × 调整系数
             - 超出范围的调整系数会被自动忽略
 
-            ⚠️ C++ 的判据是**严格不等号** ``0.5 < times < 2.0``（端点不生效），且未设置
-            （=1e200）的槽也会被忽略（``zml/spring_sys/model.h`` 的 ``adjust_len0``）。
+            ⚠️ 内核的判据是**严格不等号** ``0.5 < times < 2.0``（端点不生效），且未设置
+            （=1e200）的槽也会被忽略。
             调整后需重新 :meth:`export_p2f`。
 
         Modified by DeepSeek, 2026-11-20: 纠正区间端点的开闭（严格不等号），补未设置槽与
@@ -2479,8 +2604,8 @@ class SpringSys(HasHandle):
             - 节点速度（单位：米/秒）
             应在每个时间步开始时调用
 
-            DOF 映射是 ``idx = node_id*3 + dim``；C++ 要求
-            ``dynsys.size() == node_number*3``，否则触发内核断言（``zml/spring_sys/iterate.h``）。
+            DOF 映射是 ``idx = node_id*3 + dim``；内核要求
+            ``dynsys.size() == node_number*3``，否则触发内核断言。
             本方法**不**改 ``p2f``，刚度表达式的重建由 :meth:`export_p2f` 负责。
 
         Modified by DeepSeek, 2026-11-20: 补 DOF 映射、size 必须等于 3*node_number 与
@@ -2503,7 +2628,7 @@ class SpringSys(HasHandle):
             - 更新动态系统的系数矩阵P和力向量F
             - 应在每个时间步开始前调用以确保矩阵最新
 
-            实际做法（C++ ``spring_sys::export_p2f``）：先对每个 DOF 把 ``p2f`` 清空
+            实际做法（内核 ``spring_sys::export_p2f``）：先对每个 DOF 把 ``p2f`` 清空
             （``reset(0)``）然后 ``c = node.force[dim]``，再把每根弹簧的力在当前状态下
             线性化（``create_spring_force``）后**累加**到相关 DOF 的表达式里，最后
             ``merge_and_remove_idle``。所以：
@@ -2514,7 +2639,7 @@ class SpringSys(HasHandle):
             - ``dynsys.size`` 必须等于 ``node_number*3``；
             - ``k <= 1e-50`` 的弹簧不产生力（表达式为空）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 的实际组装过程（reset → 外力 → 逐弹簧线性化
+        Modified by DeepSeek, 2026-11-20: 补内核的实际组装过程（reset → 外力 → 逐弹簧线性化
         累加 → merge）、哪些改动需要重调、size 要求与 k<=1e-50 的跳过（原 3 条保留）。
         """
         core.springsys_export_p2f(self.handle, dynsys.handle)
@@ -2533,7 +2658,7 @@ class SpringSys(HasHandle):
             - 将动态系统中存储的位置和速度同步到所有实际节点
             - 应在每个时间步迭代完成后调用
 
-            DOF 映射 ``idx = node_id*3 + dim``；C++ 要求
+            DOF 映射 ``idx = node_id*3 + dim``；内核要求
             ``dynsys.size() == node_number*3``，否则触发内核断言。只回写 pos / vel，
             不改 ``mass`` / ``force``。
 
@@ -2556,8 +2681,8 @@ class SpringSys(HasHandle):
             - 阻尼力公式：F = vis * (v2 - v1)
             - 会直接修改节点的受力状态
 
-            ⚠️ C++ 的实际实现**不修改** ``node.force``，而是直接在**速度**上做耗散
-            （``zml/spring_sys/iterate.h`` 的 ``apply_dampers`` + ``zml/slowdown.h``）：
+            ⚠️ 内核的实际实现**不修改** ``node.force``，而是直接在**速度**上做耗散
+            （的 ``apply_dampers`` + 内核）：
 
             1. 取两节点连线方向 ``dir = unit(pos1 - pos0)``；
             2. 把速度投影到 ``dir`` 上得到 ``v0`` / ``v1``，令 ``f = (v1 - v0)·vis``；
@@ -2570,7 +2695,7 @@ class SpringSys(HasHandle):
             ``vis > 1e-20`` 且 link 有效时生效（``dt`` 参与衰减）。不设置 ``node.force``。
 
         Modified by DeepSeek, 2026-11-20: 纠正“修改节点受力状态”的说法 —— 实际修改速度；
-        补 C++ 出处与四步实现（原 3 条保留）。
+        补实现出处与四步实现（原 3 条保留）。
         """
         core.springsys_apply_dampers(self.handle, dt)
 
@@ -2593,8 +2718,8 @@ class SpringSys(HasHandle):
             - 默认边界值为±1e100（近似无约束）
 
             - ``left`` / ``right`` 都为 None 时本方法**直接返回**，不调用内核。
-            - C++ ``spring_sys::modify_pos`` 在 ``left > right`` 时会先交换两者；``idim >=
-              3`` 时直接返回（不报错）（``zml/spring_sys/iterate.h``）。
+            - 内核 ``spring_sys::modify_pos`` 在 ``left > right`` 时会先交换两者；``idim >=
+              3`` 时直接返回（不报错）。
             - 只改位置、不改速度，也不改质量；固定边界更常用“大质量”或本方法。
 
         Modified by DeepSeek, 2026-11-20: 补双 None 直接返回、left>right 交换、idim>=3 忽略
@@ -2611,8 +2736,8 @@ class SpringSys(HasHandle):
 
 class FemAlg:
     """
-    二维有限元组装的静态工具类（C++ ``zml/dyn_sys/create2.h`` / ``add_strain2.h``，
-    DLL 导出 ``zml/dll/exports/fem_alg.h``）。
+    二维有限元组装的静态工具类（内核，
+    内核库）。
 
     它把 ``Mesh3`` 的每个节点离散成 **2 个 DOF**（x、y 位移），用逐面的单元刚度矩阵组装出
     一个 :class:`DynSys`，供线弹性静力 / 动力计算使用（``zmlx/fem/`` 与 ``zmlx/demos/mech``
@@ -2622,7 +2747,7 @@ class FemAlg:
         本类只有静态方法，没有实例状态；``model`` 的单位仍是 SI（m、kg、s、N）。
 
     Modified by DeepSeek, 2026-11-20: 补类文档（此前无），说明二维 2-DOF 离散、与
-    ``zml/fem`` / ``zml/demos/mech`` 的关系与 C++ 出处。
+    内核的关系与 实现出处。
     """
 
     core.use(None, 'fem_alg_create2',
@@ -2644,7 +2769,7 @@ class FemAlg:
             动力学系统对象
 
         Note:
-            对应 C++ ``dyn_sys::create2``（导出 ``fem_alg_create2``）：
+            对应内核 ``dyn_sys::create2``：
 
             - ``model.size = mesh.node_number * 2``，DOF 编号 ``node_id*2 + dim``；
             - 初始 ``pos`` 取网格节点坐标、``vel = 0``；
@@ -2654,7 +2779,7 @@ class FemAlg:
               在 ``face_stiffs`` 里占用的长度，``dof = 面节点数*2``，要求
               ``dof*dof <= layer``；常数项写成 ``c -= k * 当前坐标``，使当前位形对应零应变；
             - 每个面都要有合法的 ``den``（``0 < den < 1e30``）与 ``h``（``0 <= h <= 1e10``），
-              否则 C++ 断言失败。
+              否则内核断言失败。
 
             ``face_stiffs`` 是 :class:`~zmlx.exts._vec.Vector`（``double`` 数组），长度必须
             是 ``face_n`` 的整数倍。返回的 :class:`DynSys` 可直接
@@ -2692,7 +2817,7 @@ class FemAlg:
                 ``length`` 不是 ``face_n`` 的整数倍等）。
 
         Note:
-            对应 C++ ``dyn_sys::add_strain2``（导出 ``fem_alg_add_strain2``）：对每个 Face
+            对应内核 ``dyn_sys::add_strain2``：对每个 Face
             取应变 ``strain``，令位移 ``vp = [x*strain, y*strain]``（用网格节点原始坐标），
             算出内力 ``vf = K·vp``，再把 ``vf`` **加到** ``p2f`` 的常数项 ``c`` 上。因此可以
             反复调用以叠加不同的应变工况，不改变刚度系数、只改右端项。

@@ -23,7 +23,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.fluid.kerogen`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.fluids.kerogen``；本转发层将于 **2027-10-16** 删除。',
@@ -31,9 +30,11 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.fluids.kerogen import *  # noqa: F401,F403
-from zmlx.fluids.kerogen import (  # noqa: F401
-    create,
-    create_flu,
-    create_flu_v0
-)
+from zmlx.fluids.kerogen import create, create_flu, create_flu_v0
+
+__all__ = [
+    "create",
+    "create_flu",
+    "create_flu_v0",
+    "warn",
+]

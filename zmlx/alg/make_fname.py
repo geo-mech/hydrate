@@ -2,8 +2,8 @@
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
+from zmlx.alg.fsys import make_fname
 from zmlx.system import warn
-from zmlx.alg.fsys import *
 
 __all__ = ['make_fname']
 

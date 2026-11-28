@@ -1,4 +1,20 @@
-from zmlx import *
+from zmlx import (
+    SaveManager,
+    TherFlowConfig,
+    create_ch4,
+    create_cube,
+    create_h2o,
+    get_distance,
+    get_gui_iter,
+    gui,
+    information,
+    join_paths,
+    make_fname,
+    np,
+    opath,
+    time2str,
+    tricontourf,
+)
 
 
 def create():

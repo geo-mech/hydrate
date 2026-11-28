@@ -1,10 +1,10 @@
-# zmlx.exts — C++ 核心绑定层
+# zmlx.exts — 内核绑定层
 
 ## 概述
 
-`zmlx.exts` 是 `zmlx` 的 **C++ 扩展绑定层**，通过 `ctypes` 封装 `zml.dll`（Windows）或 `zml.so`（Linux）中导出的 C++ 函数和类。本模块是 zmlx 所有功能的基石——上层的渗流、传热、化学、力学计算全部依赖于此。
+`zmlx.exts` 是 `zmlx` 的**内核绑定层**：通过 `ctypes` 把内核导出的函数和类包成 Python 对象。本模块是 zmlx 所有功能的基石——上层的渗流、传热、化学、力学计算全部依赖于此。
 
-**核心理念**：一个 DLL 导出函数对应一个 Python 函数。`exts` 中不定义任何复杂操作，仅提供透明的、最小的接口封装。所有操作细节在 Python 层面应可见，以保证可维护性。
+**核心理念**：一个内核导出对应一个 Python 函数。`exts` 中不定义任何复杂操作，仅提供透明的、最小的接口封装。所有操作细节在 Python 层面应可见，以保证可维护性。
 
 **作者**：张召彬 <zhangzhaobin@mail.iggcas.ac.cn>，中国科学院地质与地球物理研究所。
 
@@ -25,7 +25,11 @@
 
 ### `DynSys` — 动力学系统
 - 位置：`_dyn.py`
-- 描述：弹簧-质点-阻尼器动力学系统，用于固体变形和应力波传播模拟。基于稀疏矩阵和共轭梯度求解。
+- 描述：**自由度级**的线性动力学求解器：每个自由度只存「位置 / 速度 / 质量 / 一条
+  『力 = 位置的线性函数』（p2f）」，每次 `iterate(dt)` 解一次稀疏线性方程组，推进一个
+  时间步（隐式位置 + 半隐式速度）。它不含网格、材料、边界与阻尼；弹簧系统
+  （`SpringSys`）、二维 FEM（`FemAlg`）都只是它的「组装器」。dt 越大越接近静力平衡，
+  mass 极大是「软固定」。完整数学与用法见 `_dyn.DynSys` 的类文档。
 
 ### `Dfn2` / `Lattice3` / `FractureNetwork` — 裂缝网络
 - 位置：`_frac.py`
@@ -75,10 +79,10 @@
 | `LinearExpr` | `_lexpr.py` | 线性表达式求值器 |
 | `ConjugateGradientSolver` 等 | `_sol.py` | 线性求解器（Eigen 后端）。另有 `SparseLUSolver` / `SimplicialLDLTSolver` / `BiCGSTABSolver` / `ICCGSolver` / `ILUBiCGSTABSolver` |
 | `HasKeys` | `_hk.py` | 动态键-值属性存储（被 Cell/Face 用于用户定义属性） |
-| `ThreadPool` | `_pool.py` | C++ 线程池封装，支持并行任务提交 |
+| `ThreadPool` | `_pool.py` | 内核线程池封装，支持并行任务提交 |
 | `Timer` / `clock` | `_timer.py` | 性能计时和函数计时装饰器 |
 | `FileMap` | `_fmap.py` | 文件夹→单文件映射（无压缩） |
-| `String` | `_str.py` | C++ 字符串封装 |
+| `String` | `_str.py` | 内核字符串封装 |
 
 ---
 
@@ -87,11 +91,11 @@
 ### 信息与登录
 | 函数 | 描述 |
 |------|------|
-| `about()` | 返回模块版本、编译器信息和登录状态 |
+| `about()` | 返回模块版本、构建信息和登录状态 |
 | `reg(code)` | 登录或查询机器序列号 |
-| `set_srand(seed)` / `get_rand()` | C++ 随机数生成器控制 |
-| `get_time_compile()` | 返回 C++ 库编译时间戳 |
-| `test_loop(count, parallel)` | 测试 C++ 循环性能 |
+| `set_srand(seed)` / `get_rand()` | 内核随机数生成器控制 |
+| `get_time_compile()` | 返回内核库构建时间戳 |
+| `test_loop(count, parallel)` | 测试内核循环性能 |
 | `feedback(text, subject)` | 向作者发送诊断信息 |
 
 ### 文件与字符串
@@ -100,13 +104,13 @@
 | `confuse_file(ipath, opath, password, is_encrypt)` | 文件混淆加密/解密 |
 | `contain_chinese(string)` | 检查字符串是否含中文字符 |
 | `get_average_perm(p0, p1, get_perm)` | 计算两点间平均渗透率（串联效应） |
-| `run(fn)` | 在 DLL 内存检查上下文中执行函数 |
+| `run(fn)` | 在错误检查上下文中执行函数 |
 
 ---
 
 ## 登录与许可
 
-本软件的 C++ 核心需要登录后方可使用。
+本软件的内核需要登录后方可使用。
 
 - 学术用途：免费，联系作者获取登录信息
 - 商业用途：需联系作者
@@ -126,7 +130,7 @@
 ## 与其他模块的关系
 
 ```
-zmlx/exts/          ← C++ DLL 绑定层（本模块）
+zmlx/exts/          ← 内核绑定层（本模块）
     ↓
 zmlx/tfc/           ← TFC 耦合引擎（基于 Seepage 构建）
 zmlx/fluids/         ← 流体属性（基于 FluDef）
@@ -137,4 +141,4 @@ zmlx/geometries/      ← 几何计算（基于 Dfn2 等）
 zmlx/algs/          ← 通用算法（独立）
 ```
 
-**重要**：`exts` 是唯一与 C++ DLL 直接交互的模块。上层的所有物理、化学、可视化模块均通过本模块间接调用 C++ 功能。
+**重要**：`exts` 是唯一直接调用内核的模块。上层的所有物理、化学、可视化模块均通过本模块间接调用内核功能。

@@ -7,13 +7,13 @@
 
     | 控制台：运行中             |                ← console_state 借用（外部脚本仍可写）
 
-点击显示「关于」页面。悬停提示里带着**内核编译时间**（例如 ``Oct 21 2026``）。
+点击显示「关于」页面。悬停提示里带着**内核构建时间**（例如 ``Oct 21 2026``）。
 
-⚠️ **2026-10-26：显示内容由「版本: <内核编译时间>」改为「版本: <zmlx 版本号>」** ——
-编译时间是**内核 DLL** 的构建时间，普通用户看不出「我现在装的是哪一版」；
+⚠️ **2026-10-26：显示内容由「版本: <内核构建时间>」改为「版本: <zmlx 版本号>」** ——
+构建时间是**内核库** 的构建时间，普通用户看不出「我现在装的是哪一版」；
 ``zmlx.__version__`` 才是这个包对外声明的版本号（``projects/zml/AGENTS.md``：
 它是 ``pyproject.toml`` 的影子）。**前缀「版本: 」沿用原格式**（用户定的），
-中间**没有** 'v'。编译时间没丢：「关于」页的「DLL版本」一行仍有它，悬停提示里也写了。
+中间**没有** 'v'。构建时间没丢：「关于」页的「内核库版本」一行仍有它，悬停提示里也写了。
 
 ⚠️⚠️ **2026-10-26：控件由 ``QPushButton`` 改为 ``QToolButton``**，并且**去掉了所有
 尺寸相关策略**（不重写 ``sizeHint`` / ``minimumSizeHint``、不设 ``setStyleSheet`` 的
@@ -50,7 +50,7 @@ padding、不手动锁宽高）—— 由 Qt 自己想多大就多大：
 
 Created by DeepSeek, 2026-10-08: 从 system_state_label.py 拆出
 Modified by DeepSeek, 2026-10-26: 状态显示职责已移交 ``RunStateLight``，本控件只属于版本号
-Modified by DeepSeek, 2026-10-26: 显示文字由「版本: <编译时间>」改为「版本: <zmlx 版本号>」
+Modified by DeepSeek, 2026-10-26: 显示文字由「版本: <构建时间>」改为「版本: <zmlx 版本号>」
 Modified by DeepSeek, 2026-10-26: 改 ``QToolButton``，删除全部尺寸策略（紧凑交给控件默认行为）
 """
 
@@ -76,21 +76,21 @@ class VersionButton(QtWidgets.QToolButton):
     def __init__(self, parent=None):
         super(VersionButton, self).__init__(parent)
 
-        # ⚠️ 2026-10-26：显示文字由「版本: <内核编译时间>」改为「版本: <zmlx 版本号>」
-        #    （例如 ``版本: 1.9.7``）。理由：编译时间是**内核 DLL** 的构建时间，普通用户
+        # ⚠️ 2026-10-26：显示文字由「版本: <内核构建时间>」改为「版本: <zmlx 版本号>」
+        #    （例如 ``版本: 1.9.7``）。理由：构建时间是**内核库** 的构建时间，普通用户
         #    看不出「我现在装的是哪一版」；而 ``zmlx.__version__`` 正是这个包对外声明的
         #    版本号（见 projects/zml/AGENTS.md：它是 ``pyproject.toml`` 的影子，重启后
         #    一眼能对上）。
         #    ⚠️ 格式**沿用原来的「版本: 」前缀**（用户 2026-10-26 定的）：状态的是一种说法、
         #       版本是另一种，前缀让这一格一眼可辨；去掉了 'v' 前缀（与原格式一致）。
-        #    ⚠️ 编译时间**没有丢**：它仍在「关于」页的「DLL版本」一行里，悬停提示里也写了。
+        #    ⚠️ 构建时间**没有丢**：它仍在「关于」页的「内核库版本」一行里，悬停提示里也写了。
         try:
             from zmlx import __version__ as pkg_version
             self.version_text = f'版本: {pkg_version}'
         except Exception:
             self.version_text = '版本: ?'
         try:
-            # ⚠️ ``split(',')[0]`` 在**空串**上会得到 ``''`` 而不是报错；DLL 没加载成时
+            # ⚠️ ``split(',')[0]`` 在**空串**上会得到 ``''`` 而不是报错；内核库没加载成时
             #    ``core.time_compile`` 就是空串，所以「取到了空串」也要当成没有。
             text = str(core.time_compile or '').split(',')[0].strip()
             self.compile_text = text if len(text) > 0 else 'ERROR'
@@ -136,10 +136,10 @@ class VersionButton(QtWidgets.QToolButton):
         ⚠️ 后缀**只进显示文本**，见模块文档。
         """
         text = self._version_text or self.default_text
-        # ⚠️ 编译时间**可能取不到**（DLL 没加载成，例如单元测试 / 精简环境）—— 那时
-        #    ``compile_text`` 是 'ERROR'，提示里就只说版本号，不要写出「编译于 ERROR」。
+        # ⚠️ 构建时间**可能取不到**（内核库没加载成，例如单元测试 / 精简环境）—— 那时
+        #    ``compile_text`` 是 'ERROR'，提示里就只说版本号，不要写出「构建于 ERROR」。
         if self.compile_text and self.compile_text != 'ERROR':
-            tip = f'zmlx {self.version_text}（内核编译于 {self.compile_text}）；' \
+            tip = f'zmlx {self.version_text}（内核构建于 {self.compile_text}）；' \
                   f'点击显示程序内核的详细内容（关于）'
         else:
             tip = f'zmlx {self.version_text}；点击显示程序内核的详细内容（关于）'
@@ -194,7 +194,7 @@ def test_1():
     # 直接列出当前会显示什么，方便肉眼确认形如「版本: 1.9.5」
     layout.addWidget(QtWidgets.QLabel(
         f'默认文字：{btn.default_text}　｜　悬停：{btn.toolTip()}\n'
-        f'内核编译时间：{btn.compile_text}（只在「关于」页与悬停提示里）'))
+        f'内核构建时间：{btn.compile_text}（只在「关于」页与悬停提示里）'))
 
     row = QtWidgets.QHBoxLayout()
     for text in ('（默认）', '控制台：运行中', '控制台：已暂停'):

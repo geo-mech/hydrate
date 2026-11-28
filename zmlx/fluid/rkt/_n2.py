@@ -23,7 +23,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.fluid.rkt._n2`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.fluids.rkt._n2``；本转发层将于 **2027-10-16** 删除。',
@@ -31,8 +30,10 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.fluids.rkt._n2 import *  # noqa: F401,F403
-from zmlx.fluids.rkt._n2 import (  # noqa: F401
-    n2_density,
-    n2_specific_heat
-)
+from zmlx.fluids.rkt._n2 import n2_density, n2_specific_heat
+
+__all__ = [
+    "n2_density",
+    "n2_specific_heat",
+    "warn",
+]

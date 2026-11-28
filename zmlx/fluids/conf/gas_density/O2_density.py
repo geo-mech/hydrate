@@ -11,9 +11,6 @@ Modified by Claude, 2026-08-12
 def den_O2(P, T):
     M = 0.031999
     R = 8.314472
-    Tc = 154.58
-    Pc = 5043000
-    w = 0.022
 
     den = (P * M) / (R * T)
 

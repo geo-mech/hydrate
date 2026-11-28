@@ -14,17 +14,17 @@ import sys
 from datetime import datetime
 
 from zmlx.algs.fsys import time_string
-from zmlx.system import app_data, write_text, read_text
+from zmlx.system import app_data, read_text, write_text
 from zmlx.ui.alg import create_action
 from zmlx.ui.gui_buffer import gui
-from zmlx.ui.pyqt import is_pyqt6, QtCore, QtGui, QtWidgets
+from zmlx.ui.pyqt import QtCore, QtGui, QtWidgets, is_pyqt6
 from zmlx.ui.settings import get_default_code
 
 try:  # 尝试基于QsciScintilla实现Python编辑器
     if is_pyqt6:
-        from PyQt6.Qsci import QsciScintilla, QsciLexerPython
+        from PyQt6.Qsci import QsciLexerPython, QsciScintilla
     else:
-        from PyQt5.Qsci import QsciScintilla, QsciLexerPython
+        from PyQt5.Qsci import QsciLexerPython, QsciScintilla
 
 
     class _PythonEdit(QsciScintilla):
@@ -507,7 +507,7 @@ class CodeEdit(_PythonEdit):
         fpath, _ = QtWidgets.QFileDialog.getSaveFileName(
             self, '导出代码',
             '',
-            f'Python File(*.py)')
+            'Python File(*.py)')
         if len(fpath) > 0:
             write_text(path=fpath, text=self.get_text(), encoding='utf-8')
 

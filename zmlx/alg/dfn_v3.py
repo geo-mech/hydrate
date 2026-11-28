@@ -2,8 +2,16 @@
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
+from zmlx.geometries.dfn_v3 import (
+    create_demo,
+    create_fractures,
+    create_links,
+    from_segs,
+    remove_small,
+    save_c14,
+    to_rc3,
+)
 from zmlx.system import warn
-from zmlx.geometries.dfn_v3 import *
 
 __all__ = ['from_segs', 'create_fractures', 'remove_small', 'create_links',
            'save_c14',

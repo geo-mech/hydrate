@@ -1,7 +1,18 @@
 # ** desc = '流体在毛管力驱动下的流动(添加了沉降效果)'
 # ** highlight = '#999999'
 
-from zmlx import *
+from zmlx import (
+    FluDef,
+    Seepage,
+    as_numpy,
+    capillary,
+    create_cube,
+    gui,
+    np,
+    point_distance,
+    tfc,
+    tricontourf,
+)
 
 mud = """0.007698294	1930020.672
 0.0441305	4270730.329

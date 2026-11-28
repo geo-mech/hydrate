@@ -3,7 +3,12 @@
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
 from zmlx.system import warn
-from zmlx.tfc.config import *
+from zmlx.tfc.config import SeepageTher, TherFlowConfig
+
+__all__ = [
+    "SeepageTher",
+    "TherFlowConfig",
+]
 
 _keep = [TherFlowConfig, SeepageTher]
 

@@ -14,7 +14,7 @@
 #   2. 自定义初始饱和度函数 get_s 实现水平方向非均匀分布
 #   3. 其他参数与 gravity.py 保持一致
 
-from zmlx import *
+from zmlx import gui, tfc
 
 
 def main(jx=30, jz=100,
@@ -77,7 +77,7 @@ def main(jx=30, jz=100,
         else:
             return {'ch4': s_left, 'h2o': 1.0 - s_left}
 
-    from zmlx.demos.flow_2ph.gravity import show, create
+    from zmlx.demos.flow_2ph.gravity import create, show
 
     model = create(jx, jz, s=get_s, length=length, height=height,
                    porosity=porosity, perm=perm, p_init=p_init,

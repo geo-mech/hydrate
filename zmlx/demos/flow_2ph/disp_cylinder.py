@@ -17,7 +17,19 @@
 #   4. 关闭密度更新、粘度更新、热传导和热交换以简化计算
 #   5. 通过 tfc.solve 自动求解流动过程
 
-from zmlx import *
+from zmlx import (
+    AutoFigLayout,
+    FluDef,
+    Seepage,
+    SeepageMesh,
+    add_contourf,
+    create_cylinder,
+    gui,
+    linspace,
+    plot,
+    tfc,
+    time2str,
+)
 
 
 def create(jx: int, jy: int, s=None,

@@ -14,7 +14,7 @@ grad_t（地温梯度，单位K/m）、free_h（海底附近禁止生成水合�
 反映直井注入速率更高的特点。
 """
 
-from zmlx import *
+from zmlx import Seepage, create_kr, create_krf, diffusion, gui, hydrate, opath
 
 
 def create(
@@ -280,14 +280,86 @@ def solve(model, *args, extra_plot=None, **kwargs):
     hydrate.solve(model, *args, extra_plot=x, **kwargs)
 
 
-def main():
+def main(
+        mass_rate=500.0 / (3600.0 * 24.0),
+        years_inj=1.0 / 12.0,
+        years_max=1.0,
+        depth_inj=30.0,
+        p_seabed=10e6,
+        t_seabed=275.0,
+        perm=1.0e-15,
+        free_h=3.0,
+        co2_temp=280.0,
+        grad_t=0.0443,
+        heat_cond=2.0,
+        cfl=0.1,
+        logger=print):
     """
-    co2_cylinder.py的主入口函数。
+    co2_cylinder.py 的主入口函数：创建柱坐标 CO2 注入模型并求解。
 
-    使用默认参数创建柱坐标CO2注入模型，执行求解并将结果保存到
-    opath('hydrate', 'co2_cylinder')目录下。
+    使用给定的参数创建柱坐标系（r-z 轴对称）模型，执行求解并将结果保存到
+    opath('hydrate', 'co2_cylinder') 目录下。
+
+    Args:
+        mass_rate: CO2 注入质量速率，kg/s。
+        years_inj: 注入持续时间，年。
+        years_max: 最长模拟时间，年。
+        depth_inj: 注入点深度（正值），m。
+        p_seabed: 海底压力，Pa。
+        t_seabed: 海底温度，K。
+        perm: 地层渗透率，m²。
+        free_h: 海底以下禁止生成水合物的区域高度，m。
+        co2_temp: 注入 CO2 的温度，K。
+        grad_t: 地温梯度，K/m。
+        heat_cond: 热传导系数，W/(m·K)。
+        cfl: CFL 数。
+        logger: 打印函数，传 None 则不打印。
+
+    Raises:
+        ValueError: 任一参数越界。
+
+    Modified by DeepSeek, 2026-11-26: 把 create() 的可调参数提到签名里，
+        供示例中心的参数界面使用；默认值与改前逐项一致（原 main 无参数，
+        固定调用 create() 的默认值）。
     """
-    model = create()
+    # ── 参数校验（不靠 assert：-O 会把它去掉）──────────────────────
+    if mass_rate <= 0:
+        raise ValueError(f'注入质量速率必须为正，实际 {mass_rate}')
+    if years_inj <= 0 or years_max < years_inj:
+        raise ValueError(f'时间不合法，实际 years_inj={years_inj}, years_max={years_max}')
+    if not 20.0 <= depth_inj <= 500.0:
+        raise ValueError(f'注入深度必须在 [20, 500] m，实际 {depth_inj}')
+    if not 2e6 <= p_seabed <= 30e6:
+        raise ValueError(f'海底压力必须在 [2e6, 30e6] Pa，实际 {p_seabed}')
+    if not 273.0 <= t_seabed <= 300.0:
+        raise ValueError(f'海底温度必须在 [273, 300] K，实际 {t_seabed}')
+    if perm <= 0:
+        raise ValueError(f'渗透率必须为正，实际 {perm}')
+    if not 0.0 <= free_h <= 30.0:
+        raise ValueError(f'free_h 必须在 [0, 30] m，实际 {free_h}')
+    if not 200.0 <= co2_temp <= 373.0:
+        raise ValueError(f'CO2 温度必须在 [200, 373] K，实际 {co2_temp}')
+    if grad_t < 0 or heat_cond <= 0 or cfl <= 0:
+        raise ValueError('地温梯度 / 热传导系数 / CFL 数不合法')
+
+    model = create(
+        mass_rate=mass_rate,
+        years_inj=years_inj,
+        years_max=years_max,
+        depth_inj=depth_inj,
+        p_seabed=p_seabed,
+        t_seabed=t_seabed,
+        perm=perm,
+        free_h=free_h,
+        co2_temp=co2_temp,
+        grad_t=grad_t,
+        heat_cond=heat_cond,
+        cfl=cfl,
+    )
+    if logger is not None:
+        logger(f'直井注入 {mass_rate * 3600 * 24:.3g} kg/d，'
+               f'{years_inj * 12:g} 个月；井深 {depth_inj:g} m，'
+               f'海底 {p_seabed / 1e6:g} MPa / {t_seabed:g} K。')
     solve(
         model,
         folder=opath('hydrate', 'co2_cylinder')

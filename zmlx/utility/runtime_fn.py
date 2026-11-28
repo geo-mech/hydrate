@@ -23,7 +23,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.utility.runtime_fn`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.utils.runtime_fn``；本转发层将于 **2027-10-16** 删除。',
@@ -31,4 +30,9 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.utils.runtime_fn import *  # noqa: F401,F403
+from zmlx.utils.runtime_fn import RuntimeFunc
+
+__all__ = [
+    "RuntimeFunc",
+    "warn",
+]

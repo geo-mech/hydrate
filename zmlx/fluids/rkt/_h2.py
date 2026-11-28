@@ -72,7 +72,7 @@ def h2_specific_heat(P, T):
 
 
 if __name__ == "__main__":
-    from zmlx.ui import gui
     from zmlx.fluids.rkt._plot import plot_contours
+    from zmlx.ui import gui
     gui.execute(lambda: plot_contours("H2", h2_density, h2_specific_heat),
                 close_after_done=False)

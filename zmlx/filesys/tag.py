@@ -2,8 +2,8 @@
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
+from zmlx.algs.fsys import has_tag, is_time_string, print_tag, time_string
 from zmlx.system import warn
-from zmlx.algs.fsys import *
 
 __all__ = ['print_tag', 'time_string', 'is_time_string', 'has_tag']
 

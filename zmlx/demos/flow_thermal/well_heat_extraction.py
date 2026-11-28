@@ -38,7 +38,7 @@ import math
 
 import numpy as np
 
-from zmlx import *
+from zmlx import create_cube, gui, h2o, linspace, plot, point_distance, tfc
 
 #: 井单元体积热容的放大倍数（当作恒温储热体）.
 WELL_HEAT_CAPACITY_BOOST = 1.0e6

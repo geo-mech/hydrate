@@ -7,9 +7,9 @@
 ⚠️ 顶层代码在**导入时**就会执行（要读当前工作目录下的 ``reaction data/aqueous.txt``），
 只适合直接运行，不适合被 import。
 
-**C++ 对应**：本脚本只做**数据解析 + 拟合 + 画图**，没有调用 ``zmlx.reactions.alg``，
+**实现说明**：本脚本只做**数据解析 + 拟合 + 画图**，没有调用 ``zmlx.reactions.alg``，
 因此不会进入内核；算出的 ``k`` / ``k_r`` 要自己写成 ``t2q`` / ``t2qr`` 才会被
-``reaction_ty`` 消费。C++ 侧不认识 ``aqueous.txt``、``log₁₀K`` 或 Arrhenius 拟合，
+``reaction_ty`` 消费。内核侧不认识 ``aqueous.txt``、``log₁₀K`` 或 Arrhenius 拟合，
 它只会对 Python 给的曲线做线性插值。
 
 Modified by Claude, 2026-08-12
@@ -18,11 +18,11 @@ Modified by DeepSeek, 2026-11-20: 补脚本说明（数据来源、导入即执�
     extract_reaction_blocks / match_all_reactions / arrhenius_fit / plot_results /
     compute_reverse_k 的 Args、Returns 与单位。
 
-Modified by DeepSeek, 2026-11-20: 补「C++ 对应」—— 纯拟合脚本，结果需自己写成
+Modified by DeepSeek, 2026-11-20: 补「实现说明」—— 纯拟合脚本，结果需自己写成
     t2q/t2qr 才进内核。
 """
 import warnings
-from typing import List, Dict
+from typing import Dict, List
 
 import matplotlib.pyplot as plt
 import numpy as np

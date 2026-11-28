@@ -1,5 +1,5 @@
 """测试 tfc.get_cells_along_seg 在 2D mesh 上的行为."""
-from zmlx import SeepageMesh, create_cube, linspace, tfc
+from zmlx import create_cube, linspace, tfc
 
 
 def main():
@@ -44,7 +44,7 @@ def main():
         c0 = mesh.get_cell(ids3[idx])
         c1 = mesh.get_cell(ids3[idx + 1])
         face = mesh.get_face(cell_0=c0, cell_1=c1)
-        status = f'Face found' if face is not None else 'NO FACE'
+        status = 'Face found' if face is not None else 'NO FACE'
         print(f'  {ids3[idx]} -> {ids3[idx+1]}: {status}')
 
     print('\n所有测试通过!')

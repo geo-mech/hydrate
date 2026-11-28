@@ -1,20 +1,20 @@
 """矩阵运算绑定.
 
-⚠️ 本模块**没有**矩阵乘法、求逆、解方程之类数值运算：C++ 的
-``zml::matrix_ty``（``zml/matrix.h``）只是一个**容器** —— 提供 resize / reshape /
-fill / 下标读写 / 遍历，没有 ``operator*``、没有 ``inverse()``、没有 solve；DLL
-导出（``zml/dll/exports/mat2.h`` / ``mat3.h`` / ``ts3mat3.h``）也只有
+⚠️ 本模块**没有**矩阵乘法、求逆、解方程之类数值运算：内核的
+``zml::matrix_ty``只是一个**容器** —— 提供 resize / reshape /
+fill / 下标读写 / 遍历，没有 ``operator*``、没有 ``inverse()``、没有 solve；内核库
+导出（/ 内核）也只有
 new/del/save/load/fmap/resize/size/get/set/clone/fill（外加 ts3mat3 的插值）。
 "矩阵运算"是历史叫法，请按"稠密多维数组容器"理解。要算乘法/求逆请用 numpy；内核
 里与线性方程有关的是 :mod:`zmlx.exts._sol` 那套 Eigen 稀疏求解器
-（``zml/linear_eqs``），但它们吃的是 ``rows/cols/vals`` 三元组，**不作用于**这里
+但它们吃的是 ``rows/cols/vals`` 三元组，**不作用于**这里
 的 ``matrix_ty``。
 
-C++ 对应（``zml/dll/exports/``）：
+实现说明：
 
-- :class:`Matrix2` ↔ ``mat2.h``：``mat2_ty = zml::matrix_ty<double, 2>``
-- :class:`Matrix3` ↔ ``mat3.h``：``mat3_ty = zml::matrix_ty<double, 3>``
-- :class:`Tensor3Matrix3` ↔ ``ts3mat3.h``：
+- :class:`Matrix2` ↔ 内核：``mat2_ty = zml::matrix_ty<double, 2>``
+- :class:`Matrix3` ↔ 内核：``mat3_ty = zml::matrix_ty<double, 3>``
+- :class:`Tensor3Matrix3` ↔ 内核：
   ``ts3mat3_ty = zml::matrix_ty<zml::tensor3_ty, 3>``
 
 数据布局：``matrix_ty`` 内部是**一个** ``std::vector<_Ty>`` 加两个
@@ -49,26 +49,26 @@ C++ 对应（``zml/dll/exports/``）：
 
 Modified by Claude, 2026-08-12
 
-Modified by DeepSeek, 2026-11-20: 补"C++ 只有容器、没有乘法/求逆/求解"的说明、三个
-C++ 类型对应、``std::vector`` + size/offset 的行主序布局、``Matrix3`` 与
+Modified by DeepSeek, 2026-11-20: 补"内核只有容器、没有乘法/求逆/求解"的说明、三个
+内核类型对应、``std::vector`` + size/offset 的行主序布局、``Matrix3`` 与
 ``Tensor3Matrix3`` 的区别、索引规则、单位、所有权（含 Tensor3 视图悬空）、线程安全
 与异常。
 """
-from ctypes import c_void_p, c_char_p, c_size_t, c_double, c_bool
+from ctypes import c_bool, c_char_p, c_double, c_size_t, c_void_p
 
 from zmlx.exts._dll import core, make_c_char_p
 from zmlx.exts._fmap import FileMap
 from zmlx.exts._tensor import Tensor3
-from zmlx.exts._utils import HasHandle, get_index, make_parent, check_ipath
+from zmlx.exts._utils import HasHandle, check_ipath, get_index, make_parent
 
 
 class Matrix2(HasHandle):
-    """映射 C++ 类：zml::matrix_ty<double, 2>。
+    """映射内核类：zml::matrix_ty<double, 2>。
 
     该类用于管理二维矩阵，支持初始化、序列化、元素访问、填充等操作。
 
-    C++ 类型：``mat2_ty = zml::matrix_ty<double, 2>``（``zml/matrix.h`` /
-    ``zml/dll/exports/mat2.h``）。布局是**行主序**（C 顺序）的一维
+    内核类型：``mat2_ty = zml::matrix_ty<double, 2>``（/
+    内核）。布局是**行主序**（C 顺序）的一维
     ``std::vector<double>``：``pos = i0 * size_1 + i1``，``i1``（第二个下标）变化最
     快。:attr:`size_0` 是第一维（行）数、:attr:`size_1` 是第二维（列）数 —— 但内核
     并不要求"行列"这个几何含义，它只是二维下标。
@@ -77,10 +77,10 @@ class Matrix2(HasHandle):
     清零）；用 ``size=`` 或 :meth:`resize` 才有存储。它**不是** ``numpy.ndarray``：
     没有 numpy 互操作、没有切片、也没有矩阵乘法（见模块文档）。
 
-    清空：C++ 有 ``matrix_ty::clear()`` 但**没有导出**，用 ``m.resize((0, 0))``
+    清空：内核有 ``matrix_ty::clear()`` 但**没有导出**，用 ``m.resize((0, 0))``
     （任一维传 0 就会走内核的 clear 分支）。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 类型、行主序与 ``pos`` 公式、size_0/1 的
+    Modified by DeepSeek, 2026-11-20: 补内核类型、行主序与 ``pos`` 公式、size_0/1 的
     含义（不强制行列几何）、默认空矩阵、"不是 ndarray（无 numpy 互操作/切片/
     乘法）"，以及"clear 未导出、用 resize 传 0 清空"。
     """
@@ -146,7 +146,7 @@ class Matrix2(HasHandle):
             ``matrix_ty::serialize`` 里的两项：``size`` 和 ``data``（一维、行主序的
             缓冲区）。格式只由扩展名决定（小写后含 ``txt``/``text`` → text，含
             ``xml`` → xml，其余 binary）；Python 侧先 ``make_parent`` 建父目录，
-            同名文件被覆盖；C++ 用 ``boost::nowide::ofstream``（UTF-8 路径可用）。
+            同名文件被覆盖；内核用 ``boost::nowide::ofstream``（UTF-8 路径可用）。
 
         Modified by DeepSeek, 2026-11-20: 补序列化内容（size + 行主序 data）、格式判定、
         父目录/覆盖、UTF-8 路径。
@@ -200,7 +200,7 @@ class Matrix2(HasHandle):
             FileMap: 包含序列化数据的 FileMap 对象。
 
         Raises:
-            RuntimeError: ``fmt`` 不是内核允许的四个值之一（C++ 侧
+            RuntimeError: ``fmt`` 不是内核允许的四个值之一（内核侧
                 ``zml::archive::write_filemap`` 开头就
                 ``ZML_VERIFY(fmt == "text" || "txt" || "xml" || "binary")``）。
 
@@ -294,12 +294,12 @@ class Matrix2(HasHandle):
             内核 ``mat2_resize`` → ``matrix_ty::resize``：**丢弃原有数据**（注释原文
             就是 "the data will be discarded"），重新按新尺寸分配一维缓冲区，新元素
             值初始化为 ``0.0``；任一维是 0 时直接 ``clear()``，矩阵变空
-            （``size == (0, 0)``）。C++ 侧的 ``reshape``（保留数据、只改形状）**没有**
+            （``size == (0, 0)``）。内核侧的 ``reshape``（保留数据、只改形状）**没有**
             导出，本模块也没有包装。尺寸参数在内核是 ``std::size_t``，负值会被 ctypes
             回绕成极大值。
 
         Modified by DeepSeek, 2026-11-20: 补"丢弃数据、新元素为 0、任一维为 0 即清空"、
-        C++ 的 reshape 未被导出，以及无符号参数。
+        内核的 reshape 未被导出，以及无符号参数。
         """
         assert len(value) == 2
         core.mat2_resize(self.handle, value[0], value[1])
@@ -465,12 +465,12 @@ class Matrix2(HasHandle):
 
 
 class Matrix3(HasHandle):
-    """映射 C++ 类：zml::matrix_ty<double, 3>。
+    """映射内核类：zml::matrix_ty<double, 3>。
 
     该类用于管理三维浮点矩阵，支持初始化、序列化、元素访问、填充等操作。
 
-    C++ 类型：``mat3_ty = zml::matrix_ty<double, 3>``（``zml/matrix.h`` /
-    ``zml/dll/exports/mat3.h``）。这是**三维下标、标量元素**的稠密数组，不是 3×3
+    内核类型：``mat3_ty = zml::matrix_ty<double, 3>``（/
+    内核）。这是**三维下标、标量元素**的稠密数组，不是 3×3
     张量 —— 元素为 3×3 对称张量的是 :class:`Tensor3Matrix3`，单个张量是
     :class:`zmlx.exts._tensor.Tensor3`。
     布局是行主序（C 顺序）的一维 ``std::vector<double>``：
@@ -478,7 +478,7 @@ class Matrix3(HasHandle):
     新建对象是**空矩阵**（``size == (0, 0, 0)``），要先 :meth:`resize` / ``size=``
     才有存储。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 类型、行主序 ``pos`` 公式、默认空矩阵，
+    Modified by DeepSeek, 2026-11-20: 补内核类型、行主序 ``pos`` 公式、默认空矩阵，
     并区分 ``Matrix3``（标量元素）/ ``Tensor3Matrix3`` / ``Tensor3``。
     """
     core.use(c_void_p, 'new_mat3')
@@ -541,7 +541,7 @@ class Matrix3(HasHandle):
             ``matrix_ty::serialize`` 里的两项：``size`` 和 ``data``（一维、行主序的
             缓冲区）。格式只由扩展名决定（小写后含 ``txt``/``text`` → text，含
             ``xml`` → xml，其余 binary）；Python 侧先 ``make_parent`` 建父目录，
-            同名文件被覆盖；C++ 用 ``boost::nowide::ofstream``（UTF-8 路径可用）。
+            同名文件被覆盖；内核用 ``boost::nowide::ofstream``（UTF-8 路径可用）。
 
         Modified by DeepSeek, 2026-11-20: 补序列化内容（size + 行主序 data）、格式判定、
         父目录/覆盖、UTF-8 路径。
@@ -594,7 +594,7 @@ class Matrix3(HasHandle):
             FileMap: 包含序列化数据的 FileMap 对象。
 
         Raises:
-            RuntimeError: ``fmt`` 不是内核允许的四个值之一（C++ 侧
+            RuntimeError: ``fmt`` 不是内核允许的四个值之一（内核侧
                 ``zml::archive::write_filemap`` 开头就
                 ``ZML_VERIFY(fmt == "text" || "txt" || "xml" || "binary")``）。
 
@@ -696,11 +696,11 @@ class Matrix3(HasHandle):
         Note:
             内核 ``mat3_resize`` → ``matrix_ty::resize``：**丢弃原有数据**，按新尺寸
             重新分配一维缓冲区（新元素 0.0）；任一维为 0 时直接 ``clear()``
-            （``size == (0, 0, 0)``）。C++ 的 ``reshape``（保数据改形状）没有导出。
+            （``size == (0, 0, 0)``）。内核的 ``reshape``（保数据改形状）没有导出。
             尺寸参数是 ``std::size_t``，负值会被 ctypes 回绕。
 
         Modified by DeepSeek, 2026-11-20: 补"丢弃数据、新元素为 0、任一维为 0 即
-        清空"、C++ reshape 未导出，以及无符号参数。
+        清空"、内核 reshape 未导出，以及无符号参数。
         """
         assert len(value) == 3
         core.mat3_resize(self.handle, value[0], value[1], value[2])
@@ -851,14 +851,14 @@ class Matrix3(HasHandle):
 
 
 class Tensor3Matrix3(HasHandle):
-    """映射 C++ 类：zml::matrix_ty<zml::tensor3_ty, 3>。
+    """映射内核类：zml::matrix_ty<zml::tensor3_ty, 3>。
 
     该类用于管理三维张量矩阵，支持初始化、序列化、元素访问及插值等操作。
 
-    C++ 类型：``ts3mat3_ty = zml::matrix_ty<zml::tensor3_ty, 3>``（``zml/matrix.h`` /
-    ``zml/dll/exports/ts3mat3.h``）。它是"三维下标、元素为 3×3 对称张量"的数组：
+    内核类型：``ts3mat3_ty = zml::matrix_ty<zml::tensor3_ty, 3>``（/
+    内核）。它是"三维下标、元素为 3×3 对称张量"的数组：
     每个元素是 ``zml::tensor_ty<3>``，内部只存 6 个 ``double``（``xx, yy, zz, xy,
-    yz, zx``；对称分量共用同一个槽位 —— ``zml/tensor.h`` 的 ``get_index(i, j)``
+    yz, zx``；对称分量共用同一个槽位 —— ``get_index(i, j)``
     在 ``i == j`` 时返回 ``i``，否则返回 ``i + j + 2``，所以 ``yx/xz/zy`` 分别
     与 ``xy/zx/yz`` 是同一个值）。布局与 :class:`Matrix3` 同样是**行主序**一整块
     缓冲区，只是元素宽度是 6 个 double 而不是 1 个。
@@ -870,7 +870,7 @@ class Tensor3Matrix3(HasHandle):
     注意：内核**没有** ``ts3mat3_set`` 导出，所以本类也没有 ``set`` —— 要改元素只能
     通过 :meth:`get` 拿到那个张量引用再改它的分量（见 :meth:`get` 的 Notes）。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 类型、元素是 6 个 double 的对称张量、
+    Modified by DeepSeek, 2026-11-20: 补内核类型、元素是 6 个 double 的对称张量、
     行主序与元素宽度、与 ``Matrix3`` / ``Tensor3`` 的区别，以及"内核无 set、只能改
     引用"。
     """
@@ -950,7 +950,7 @@ class Tensor3Matrix3(HasHandle):
             FileMap: 包含序列化数据的 FileMap 对象。
 
         Raises:
-            RuntimeError: ``fmt`` 不是内核允许的四个值之一（C++ 侧
+            RuntimeError: ``fmt`` 不是内核允许的四个值之一（内核侧
                 ``zml::archive::write_filemap`` 开头就
                 ``ZML_VERIFY(fmt == "text" || "txt" || "xml" || "binary")``）。
 
@@ -1178,7 +1178,7 @@ class Tensor3Matrix3(HasHandle):
             需要保证输入参数均为三元组格式。
 
             内核 ``ts3mat3_interp`` → ``zml::linear_interp(matrix_ty<tensor3_ty, 3>,
-            left0..2, step0..2, pos0..2)``（``zml/linterp.h``）：把 ``left`` 当作
+            left0..2, step0..2, pos0..2)``：把 ``left`` 当作
             网格起点、``step`` 当作**均匀**步长，先按 ``(pos - left) / step`` 求下标
             区间，再在相邻区间之间做多线性插值（网格内部就是 2×2×2 的三线性，每个
             分量各自线性插值；某一维落在端点或该维 size 为 1 时，该维退化为取单点）。

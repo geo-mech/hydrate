@@ -13,6 +13,6 @@ Modified by DeepSeek, 2026-11-20: 补模块文档 —— 作用、在 iterate �
 """
 
 
-from zmlx.tfc.subdomain._model import create_group, is_group, create, iterate
+from zmlx.tfc.subdomain._model import create, create_group, is_group, iterate
 from zmlx.tfc.subdomain._split import split
 from zmlx.tfc.subdomain._virtual_groups import create_virtual_groups

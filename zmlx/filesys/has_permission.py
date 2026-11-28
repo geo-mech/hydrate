@@ -2,8 +2,8 @@
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
-from zmlx.system import warn
 from zmlx.algs.fsys import has_permission
+from zmlx.system import warn
 
 __all__ = ['has_permission']
 

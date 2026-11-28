@@ -2,9 +2,8 @@
 
 Modified by Claude, 2026-08-12
 """
-from zmlx.geometries.point import get_angle, get_norm
-from zmlx.geometries.point import point_distance
-from zmlx.geometries.segment import get_seg_angle, get_center, seg_intersection, seg_point_distance
+from zmlx.geometries.point import get_angle, get_norm, point_distance
+from zmlx.geometries.segment import get_center, get_seg_angle, seg_intersection, seg_point_distance
 from zmlx.geometries.triangle import get_area as triangle_area
 
 _keep = [triangle_area, point_distance, seg_point_distance, get_angle, get_norm,

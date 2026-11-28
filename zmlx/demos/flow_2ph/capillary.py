@@ -16,7 +16,19 @@
 #   4. 通过 capillary.iterate 单独进行毛管平衡迭代（不包含渗流计算）
 #   5. 毛管压力数据格式：第一列为Gas饱和度，第二列为Gas压力-Water压力（即毛管压力Pc）
 
-from zmlx import *
+from zmlx import (
+    FluDef,
+    Seepage,
+    capillary,
+    create_cube,
+    gui,
+    item,
+    linspace,
+    np,
+    plot2d,
+    point_distance,
+    tfc,
+)
 
 # 毛管压力曲线数据
 # 第一列，Gas的饱和度  第二列, Gas压力-Water压力 (即毛管压力Pc，单位Pa)
@@ -190,9 +202,10 @@ def create(jx, jy, get_idx=None, get_s=None,
         Seepage: 渗流模型对象，包含网格、流体定义、毛管压力设置等
     """
     if get_idx is None:
-        get_idx = lambda x, y, z: globals()['get_idx'](x, y, z)
+        # 就地遮蔽同名参数，再通过 globals() 调回模块级同名函数（不是递归）
+        get_idx = lambda x, y, z: globals()['get_idx'](x, y, z)  # noqa: E731
     if get_s is None:
-        get_s = lambda x, y, z: globals()['get_s'](x, y, z)
+        get_s = lambda x, y, z: globals()['get_s'](x, y, z)  # noqa: E731
 
     # 定义两种流体：gas 和 water
     fludefs = [FluDef(den=gas_den, vis=gas_vis, name='gas'),
@@ -386,8 +399,11 @@ def main(jx=100, jy=100,
     jx, jy = int(jx), int(jy)
     step_max, show_every = int(step_max), int(show_every)
 
-    idx_func = lambda x, y, z: get_idx(x, y, z, radius_mud)
-    s_func = lambda x, y, z: get_s(x, y, z, radius_gas, gas_x, s_gas)
+    def idx_func(x, y, z):
+        return get_idx(x, y, z, radius_mud)
+
+    def s_func(x, y, z):
+        return get_s(x, y, z, radius_gas, gas_x, s_gas)
 
     model = create(jx, jy, get_idx=idx_func, get_s=s_func,
                    porosity=porosity, pore_modulus=pore_modulus,

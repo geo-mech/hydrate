@@ -8,9 +8,10 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 
 
+from zmlx.algs.fsys import *  # noqa: F401,F403
+from zmlx.algs.fsys import print_tag
 from zmlx.system import warn
-from zmlx.algs.fsys import *
 
 __keep = [print_tag]
-warn(f'The <zmlx.filesys> will be removed after 2026-4-15, please use zmlx.algs.fsys instead',
+warn('The <zmlx.filesys> will be removed after 2026-4-15, please use zmlx.algs.fsys instead',
               DeprecationWarning, stacklevel=2)

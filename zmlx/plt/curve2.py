@@ -7,8 +7,8 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 
 
-from zmlx.system import warn
 from zmlx.plt.on_ui import show_xy as plot_xy
+from zmlx.system import warn
 
 warn(
     'The module zmlx.plt.curve2 已弃用（remove after 2027-5-23）：'

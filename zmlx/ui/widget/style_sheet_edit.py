@@ -35,7 +35,6 @@ Modified by DeepSeek, 2026-10-22: 目标改为 ``zmlx.ui.plugins.style_sheet_men
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.ui.widgets.style_sheet_edit`` 已弃用（2026-10-16）：控件 ``StyleSheetEdit`` 已随插件搬到 '
     '``zmlx.ui.plugins.style_sheet_menu``；本转发层将于 **2027-10-16** 删除。'
@@ -44,10 +43,17 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.ui.plugins.style_sheet_menu import *  # noqa: F401,F403
-from zmlx.ui.plugins.style_sheet_menu import (  # noqa: F401
+from zmlx.ui.plugins.style_sheet_menu import (
     StyleSheetEdit,
-    _ColorButton,
-    _Qss,
-    _StyleTextEdit
+    setup_ui,
+    show_style_sheet,
+    test_1,
 )
+
+__all__ = [
+    "StyleSheetEdit",
+    "setup_ui",
+    "show_style_sheet",
+    "test_1",
+    "warn",
+]

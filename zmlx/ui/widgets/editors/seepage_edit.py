@@ -43,8 +43,7 @@ from zmlx.exts import FluDef, Interp1, Seepage
 from zmlx.tfc import seepage
 from zmlx.ui.alg import h_spacer
 from zmlx.ui.pyqt import QtCore, QtWidgets
-from zmlx.ui.widgets.editors.field_edit import (
-    FloatFieldEdit, IntFieldEdit, TextFieldEdit)
+from zmlx.ui.widgets.editors.field_edit import FloatFieldEdit, IntFieldEdit, TextFieldEdit
 from zmlx.ui.widgets.editors.interp_edit import Interp1Edit, Interp2Edit
 
 
@@ -400,7 +399,7 @@ def test_1():
     app = QtWidgets.QApplication(sys.argv)
     window = QtWidgets.QTabWidget()
 
-    # ⚠️ 模型对象可能**建不出来**（``zmlx.exts`` 只在装了 zml-dll 的环境里可用），
+    # ⚠️ 模型对象可能**建不出来**（``zmlx.exts`` 只在装了内核库的环境里可用），
     #    那时就开一个空编辑器 —— 自测的目的是「控件能不能构造、布局对不对」，不是别的。
     try:
         seepage_data, fludef_data = Seepage(), FluDef()

@@ -6,8 +6,9 @@ Modified by Claude, 2026-08-12
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
+from webbrowser import open, open_new, open_new_tab
+
 from zmlx.system import warn
-from webbrowser import open_new_tab, open, open_new
 
 __all__ = ['open_new_tab', 'open', 'open_new']
 

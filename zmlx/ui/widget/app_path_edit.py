@@ -27,7 +27,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.ui.widgets.app_path_edit`` 已弃用（2026-10-16）：控件 ``AppPathEdit`` 已迁至 '
     '``zmlx.ui.plugins.viewers``；本转发层将于 **2027-10-16** 删除。'
@@ -36,7 +35,27 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.ui.plugins.viewers import *  # noqa: F401,F403
-from zmlx.ui.plugins.viewers import (  # noqa: F401
-    AppPathEdit
+from zmlx.ui.plugins.viewers import (
+    AppPathEdit,
+    CwdView,
+    TabDetailView,
+    TimerView,
+    setup_ui,
+    show_file_finder,
+    show_tab_details,
+    show_timer,
+    view_cwd,
 )
+
+__all__ = [
+    "AppPathEdit",
+    "CwdView",
+    "TabDetailView",
+    "TimerView",
+    "setup_ui",
+    "show_file_finder",
+    "show_tab_details",
+    "show_timer",
+    "view_cwd",
+    "warn",
+]

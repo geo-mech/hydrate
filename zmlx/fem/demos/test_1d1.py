@@ -1,7 +1,8 @@
 # '平面应变CST单元应变验证（加密网格）：悬臂梁(L=4,H=1)，左侧固定，右上角y负方向力'
 
-from zmlx.fem.xy import FemModel, Mesh3, FaceType
 import numpy as np
+
+from zmlx.fem.xy import FaceType, FemModel, Mesh3
 
 
 def create_mesh():
@@ -113,7 +114,7 @@ def _show(model: FemModel):
         x_fem = np.array([n.pos[0] for n in top_nodes])
         dy_fem = np.array([dy[n.index] for n in top_nodes])
 
-        L, H = 4.0, 1.0
+        L, _H = 4.0, 1.0
         E_eff = 1.0 / (1 - 0.2 ** 2)
         I = 1.0 / 12
         F = -0.001

@@ -6,7 +6,7 @@
 #   右图：3D线框（plot_wireframe），使用matplotlib提供的测试数据
 # 展示两种常见三维可视化方式：曲面图和线框图，并添加颜色条。
 
-from zmlx import *
+from zmlx import np, plot
 
 
 def on_figure(fig):

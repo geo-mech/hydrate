@@ -1,26 +1,26 @@
-"""计时器绑定 —— C++ ``cputime_log`` 的 Python 外壳 + :func:`clock` 装饰器.
+"""计时器绑定 —— 内核 ``cputime_log`` 的 Python 外壳 + :func:`clock` 装饰器.
 
-C++ 对应：
+实现说明：
 
-- ``zml/cputime_log.h``：``cputime_log_ty`` = ``std::map<std::string,
+- 内核：``cputime_log_ty`` = ``std::map<std::string,
   std::pair<std::size_t, double>>``（键 → ``(调用次数, 累计秒数)``）**外加
   一把 ``std::mutex``**；全局实例在 ``ZML_APP_STATES.cpu_log``；
-- ``zml/timer.h`` / ``zml/timer_ty.h``：``ZML_TIME`` 区域计时宏与
+- 内核：``ZML_TIME`` 区域计时宏与
   ``timer_ty``（``boost::timer::cpu_timer``，无 boost 时退化到 ``std::clock``）；
-- ``zml/dll/exports/core.h``：``timer_summary`` / ``timer_reset`` /
-  ``timer_log`` / ``timer_enabled`` / ``timer_enable`` 五个 C 导出。
+- 内核：``timer_summary`` / ``timer_reset`` /
+  ``timer_log`` / ``timer_enabled`` / ``timer_enable`` 五个内核导出。
 
 启用状态**没有单独的 bool**，而是用「表是否为空」表示：
 ``timer_enable(true)`` 在表为空时插入哨兵键 ``"enable"`` → ``(1, 0.0)``；
 ``timer_enable(false)`` **清空整张表**；``timer_enabled()`` 返回「表非空」。
 因此：
 
-- 停用时 ``timer_log`` **什么都不记**（C++ ``cputime_log`` 里
+- 停用时 ``timer_log`` **什么都不记**（内核 ``cputime_log`` 里
   ``if (!log.empty())`` 才写）；
 - 停用时 ``timer_reset`` 也是空操作（``cputime_reset`` 只在表非空时清空并
   重新插入 ``enable``）；
 - ``timer_summary()`` 返回一段形如
-  ``{"enable": [1, 0], "foo": [3, 0.123], }`` 的**字符串**（C++ 用
+  ``{"enable": [1, 0], "foo": [3, 0.123], }`` 的**字符串**（内核用
   ``ostringstream`` 拼的、近似 Python 字面量的文本）；
   :attr:`Timer.key2nt` 用 ``eval`` 解析它。
 
@@ -38,7 +38,7 @@ Python 侧
 
 线程安全
 --------
-- C++ 侧每次读写 ``cpu_log`` 都加 ``std::mutex``，多个线程 ``timer_log``
+- 内核侧每次读写 ``cpu_log`` 都加 ``std::mutex``，多个线程 ``timer_log``
   是安全的；
 - Python 侧的 ``Timer.__key2t`` 是**普通 dict、没有锁**：同一个 key 的
   ``beg`` / ``end`` 不要跨线程并发（后一次 ``beg`` 会覆盖前一次的起点，
@@ -48,13 +48,13 @@ Python 侧
 Modified by Claude, 2026-08-12
 
 Modified by DeepSeek, 2026-11-20: 补模块级文档 —— 计时表结构、enable 哨兵键
-与停用/清空语义、summary 的字符串格式与 eval 解析、clock 的默认键、C++ 与
+与停用/清空语义、summary 的字符串格式与 eval 解析、clock 的默认键、内核与
 Python 两侧线程安全的差别。
 """
 import functools
 import timeit
-from ctypes import c_char_p, c_double, c_bool
-from typing import Callable, Dict, Tuple, Optional
+from ctypes import c_bool, c_char_p, c_double
+from typing import Callable, Dict, Optional, Tuple
 
 from zmlx.exts._dll import DllCore, core, make_c_char_p
 
@@ -64,7 +64,7 @@ class Timer:
 
     两个数据来源要分清：
 
-    - **内核**（C++ ``ZML_APP_STATES.cpu_log``）：全局的
+    - **内核**（内核 ``ZML_APP_STATES.cpu_log``）：全局的
       ``map<键, (次数, 累计秒数)>``，由 :meth:`log` 写入、:meth:`summary`
       读出，带锁、跨线程安全；
     - **Python**（``self.__key2t``）：只存「这个 key 的开始时刻」，由
@@ -74,7 +74,7 @@ class Timer:
     :func:`clock` 装饰器、以及手动 ``beg`` / ``end`` 配对。
 
     Attributes:
-        co (DllCore): 与底层 C++ 核心模块交互的接口实例（构造时会在它上面
+        co (DllCore): 与底层内核核心模块交互的接口实例（构造时会在它上面
             注册 ``timer_summary`` / ``timer_log`` / ``timer_reset`` /
             ``timer_enabled`` / ``timer_enable`` 五个导出）。
 
@@ -86,7 +86,7 @@ class Timer:
         """初始化计时器实例并注册内核的 5 个 ``timer_*`` 导出。
 
         Args:
-            co (DllCore): 必须为 DllCore 类型实例，用于底层 C++ 交互。
+            co (DllCore): 必须为 DllCore 类型实例，用于底层内核交互。
                 通常是模块级单例 ``_dll.core``。
 
         Raises:
@@ -153,13 +153,13 @@ class Timer:
     def summary(self) -> str:
         """读取内核的耗时统计摘要（原始字符串，未解析）。
 
-        来自 C++ ``timer_summary()``（``cputime_get_summary``）：把
+        来自内核 ``timer_summary()``（``cputime_get_summary``）：把
         ``cpu_log`` 整张表拼成 ``{"键": [次数, 累计秒数], ... }`` 的文本，
         停用时是 ``"{}"``。
 
         Returns:
             str: 上述格式的字符串；键 ``"enable"`` 是启用哨兵，值为
-            ``[1, 0]``（C++ 侧是 ``(1, 0.0)``，见模块文档）。
+            ``[1, 0]``（内核侧是 ``(1, 0.0)``，见模块文档）。
 
         Note:
             这是**文本**，不是 dict；要结构化数据用 :attr:`key2nt`。
@@ -178,12 +178,12 @@ class Timer:
             Dict[str, Tuple[int, float]]: 键 → ``(n 次调用, 总秒数)``。
             ⚠️ 值实际是 **list**（``[n, 秒数]``）而不是 tuple —— 源文本里
             写的就是方括号，``eval`` 不会转成 tuple；类型注解沿用历史写法。
-            计时器停用、解析失败或没有 DLL 时返回 ``{}``。
+            计时器停用、解析失败或没有内核库时返回 ``{}``。
 
         Note:
             - 会 ``pop('enable')`` 去掉启用哨兵，所以正常结果里只有真正
               记录过的键；
-            - 用 ``eval`` 解析 C++ 拼的文本：键里含引号 / 反斜杠等特殊字符
+            - 用 ``eval`` 解析内核拼的文本：键里含引号 / 反斜杠等特殊字符
               时会解析失败并**静默返回 ``{}``**（实现如此）；
             - 解析失败不抛异常（``try/except Exception``）。
 
@@ -200,7 +200,7 @@ class Timer:
     def log(self, name: str, seconds: float):
         """向内核追加一条耗时记录（同名的会累加）。
 
-        转发 C++ ``timer_log(key, seconds)``（``cputime_log``）：键不存在就
+        转发内核 ``timer_log(key, seconds)``（``cputime_log``）：键不存在就
         插入 ``(1, seconds)``，已存在则 ``次数 +1``、``总秒数 += seconds``。
 
         Args:
@@ -208,7 +208,7 @@ class Timer:
             seconds (float): 耗时秒数。
 
         Note:
-            - **停用时是空操作**：C++ 只在 ``cpu_log`` 非空（启用）时记录，
+            - **停用时是空操作**：内核只在 ``cpu_log`` 非空（启用）时记录，
               所以这里不报错、也不计数；
             - 名称里含引号等特殊字符不会影响写入，但会让
               :attr:`key2nt` 的 ``eval`` 解析失败（见 :meth:`summary`）。
@@ -252,7 +252,7 @@ class Timer:
             bool: 设置/查询之后内核报告的启用状态（``timer_enabled()``）。
 
         Note:
-            - DLL 未加载时 ``timer_enabled`` 不存在，调用会因
+            - 内核库未加载时 ``timer_enabled`` 不存在，调用会因
               ``None`` 不可调用而抛 ``TypeError``；
             - 想"停用但不丢统计"做不到：内核没有这个状态（停用即清空）。
 

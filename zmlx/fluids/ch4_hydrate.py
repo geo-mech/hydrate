@@ -10,12 +10,12 @@
 骨架密度”这一常用取值来理解 —— 要引用请自行补文献。
 
 ``vis = 1e30`` 是“不可流动”的约定写法，正好等于内核粘度上限 ``ZML_VIS_MAX``
-（``zml/fluid.h``）；内核 ``transport()`` 把 ``vis >= _VisMax`` 的组分当固体。
+；内核 ``transport()`` 把 ``vis >= _VisMax`` 的组分当固体。
 
-**C++ 对应**：**内核无对应实现**。``zml/data/`` 只有水和甲烷的关联式
-（``h2o.h`` / ``ch4.h``），没有水合物的密度/比热模型；当前内核也没有活跃的
-水合物物性导出（``zml/dll/exports/update_hyd.h`` 引用的
-``zml/alpha/hyd_base/`` 已不存在，Python 侧也没有绑定）。因此本模块的三个数
+**实现说明**：**内核无对应实现**。内核只有水和甲烷的关联式
+（内核），没有水合物的密度/比热模型；当前内核也没有活跃的
+水合物物性导出（引用的
+内核已不存在，Python 侧也没有绑定）。因此本模块的三个数
 就是水合物的全部“物理”，内核只通过 ``FluDef``（``fludef_ty``）的
 ``den`` / ``vis`` 表和 ``specific_heat`` 常数消费它。
 
@@ -28,12 +28,12 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 Modified by DeepSeek, 2026-11-20: 补相态/常数取值/比热版本说明。
 
 Modified by DeepSeek, 2026-11-20: 补数值来源（比热有出处、密度无出处）与
-C++ 无对应实现的说明，以及 ``vis=1e30`` 与内核 ``ZML_VIS_MAX`` 的关系。
+内核无对应实现的说明，以及 ``vis=1e30`` 与内核 ``ZML_VIS_MAX`` 的关系。
 """
 
 
+from zmlx.exts import FluDef, data_version
 from zmlx.system import warn
-from zmlx.exts import data_version, FluDef
 
 """
 甲烷水合物的比热随着温度和压力略有变化，但是变化的幅度很小，所以可以视为常数:
@@ -62,7 +62,7 @@ def create(name=None):
     Notes:
         三个数都以 ``float`` 传入 :class:`FluDef`，内部被包成常数插值场
         （``Interp2.create_const``）：任意 P、T 下返回同一值，域外也不报错。
-        ``vis=1.0e30`` 正好压在内核粘度上限 ``ZML_VIS_MAX`` 上（``zml/fluid.h``）。
+        ``vis=1.0e30`` 正好压在内核粘度上限 ``ZML_VIS_MAX`` 上。
 
     Modified by DeepSeek, 2026-11-20: 新增函数 docstring（原先没有），补 Args/Returns、
     常数取值与比热的版本条件。

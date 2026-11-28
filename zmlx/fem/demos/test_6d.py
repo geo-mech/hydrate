@@ -1,9 +1,9 @@
 #  'C3D4四面体单元应变验证：悬臂梁(L=4,H=1,W=0.5)，左侧固定，右上角y负方向力'
 
+import numpy as np
+
 from zmlx.exts import Mesh3
 from zmlx.fem.xyz import FemModel
-from zmlx.fem.elements.c3d4 import calc_strain
-import numpy as np
 
 
 def create_mesh():
@@ -82,8 +82,8 @@ def _create(mesh: Mesh3):
 
 def _surface_faces_3d(mesh, model, eps):
     """通过节点 Delaunay 三角剖分重建外表面面片"""
-    from scipy.spatial import Delaunay
     import matplotlib.pyplot as plt
+    from scipy.spatial import Delaunay
 
     dx, dy, dz = model.get_disp()
     pos = np.array([n.pos for n in mesh.nodes])
@@ -214,7 +214,7 @@ def _show(model: FemModel):
         x_fem = np.array([n.pos[0] for n in top_nodes])
         dy_fem = np.array([dy[n.index] for n in top_nodes])
 
-        L, H = 4.0, 1.0
+        L, _H = 4.0, 1.0
         I = 0.5 / 12
         F = -0.0001
         x_theory = np.linspace(0, L, 100)

@@ -41,8 +41,9 @@ Modified by DeepSeek, 2026-11-02: 界面重排 + 复制 / 清空 / 刷新变成�
 import os
 import time
 
-from zmlx.system import app_data, execute_once, get_hash, log as zml_log
 from zmlx.io.json_ex import read, write
+from zmlx.system import app_data, execute_once, get_hash
+from zmlx.system import log as zml_log
 from zmlx.ui import gui
 from zmlx.ui.alg import create_action
 from zmlx.ui.pyqt import QtCore, QtGui, QtWidgets
@@ -255,7 +256,7 @@ class MessageEdit(QtWidgets.QWidget):
         header = self.table.horizontalHeader()
         mode = QtWidgets.QHeaderView.ResizeMode
         # ⚠️ 序号 / 时间列**不能**用 ResizeToContents：它按「表头文字 + 最宽单元格」
-        #   算宽度，而表头 ``#`` 在 C++ 侧是宽字符、``时间`` 是中文 —— 实测被撑到
+        #   算宽度，而表头 ``#`` 在内核侧是宽字符、``时间`` 是中文 —— 实测被撑到
         #   200 px 以上（时间只有 19 个 ASCII 字符，宽出三四倍）。这两列内容长度固定，
         #   直接给固定宽度；消息列吃掉剩下的空间。
         header.setSectionResizeMode(self.COL_INDEX, mode.Fixed)
@@ -360,7 +361,7 @@ class MessageEdit(QtWidgets.QWidget):
 
         ⚠️ 第一次判断 ``self.table`` **在 try 里**：``resizeEvent`` 用
         ``QTimer.singleShot(0, self._fit_row_heights)`` 排了一次调用，控件在那之前
-        被销毁（关标签页或清空后自动收页）时，访问已删除的 C++ 对象会抛
+        被销毁（关标签页或清空后自动收页）时，访问已删除的内核对象会抛
         ``RuntimeError``。这类「迟到调用」开头必须带兜底，不能靠运气。
         """
         try:

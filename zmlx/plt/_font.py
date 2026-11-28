@@ -9,7 +9,7 @@ Modified by DeepSeek, 2026-11-02: 字体族名改读字体管理器缓存（.ttc
 
 import sys
 
-from zmlx.system import execute_once, in_windows, in_linux, in_macos
+from zmlx.system import execute_once, in_linux, in_macos, in_windows
 
 #: 进程内缓存：当前系统**实际存在**的候选中文字体名（按优先级）。
 _cjk_fonts = None

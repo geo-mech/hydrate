@@ -12,7 +12,6 @@ def ensure_hydrate_root():
 
 ensure_hydrate_root()
 
-from zmlx.tfc import iterate
 from zmlx.scen.mineralization_reactor import (
     MINERAL_COMPONENTS,
     Mineralization,
@@ -23,6 +22,7 @@ from zmlx.scen.mineralization_reactor import (
     show_xz,
     state_from_cell,
 )
+from zmlx.tfc import iterate
 
 
 def create_state_ini(scene, length, depth):

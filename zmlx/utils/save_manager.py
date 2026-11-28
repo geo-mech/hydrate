@@ -5,11 +5,10 @@ Modified by Claude, 2026-08-12
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
 
-from zmlx.system import warn
 import os
 
-
 from zmlx.algs.fsys import make_fname
+from zmlx.system import warn
 
 
 class SaveManager:
@@ -51,7 +50,7 @@ class SaveManager:
             self.dtime = lambda time: dtime
         self.get_time = get_time
         assert callable(
-            save), f'save should be a function that receive argument <path>'
+            save), 'save should be a function that receive argument <path>'
         self.save = save
         assert isinstance(ext, str) or ext is None
         self.ext = ext

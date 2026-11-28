@@ -13,7 +13,6 @@ Created by DeepSeek, 2026-10-30: 第一版（MVP，只含 ping / info / commands
 
 import json
 
-
 #: 解析错误
 PARSE_ERROR = -32700
 #: 不是合法请求

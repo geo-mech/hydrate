@@ -4,13 +4,12 @@ Modified by Claude, 2026-08-12
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
-from zmlx.system import warn
 import os
 import sys
 from io import StringIO
 
-
 from zmlx.exts import make_dirs, make_parent, np
+from zmlx.system import warn
 
 
 def load_txt(*args, **kwargs):
@@ -120,8 +119,8 @@ class TaskFolder:
     """
 
     def __init__(self, *names, **kwargs):
-        from zmlx.io.path import get_path
         from zmlx.algs.fsys import print_tag
+        from zmlx.io.path import get_path
         # 找到数据目录
         self.folder = get_path(*names, **kwargs)
 

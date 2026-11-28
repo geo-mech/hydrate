@@ -33,10 +33,10 @@
 :func:`zmlx.reactions.melt.create` → :func:`zmlx.reactions.endothermic.create` 取负，
 落到内核是 ``dheat = −2.26e6``（< 0）。
 
-**C++ 对应**：产出的 dict 只是一条通用 ``reaction_ty``（``zml/seepage/reaction.h``）：
+**实现说明**：产出的 dict 只是一条通用 ``reaction_ty``：
 ``components`` 两项（水 −1、蒸汽 +1）、``p2t``（= ``(vp, vt)``，Pa → K）、``t2q``、
 ``dheat``、``t0 = 373.15``。**Antoine 饱和蒸气压公式与汽化潜热在内核里没有对应实现**
-（C++ 不认识"水/蒸汽"，只线性插值 Python 给的 ``p2t``；越界压力被夹到端点温度）。
+（内核不认识"水/蒸汽"，只线性插值 Python 给的 ``p2t``；越界压力被夹到端点温度）。
 
 Modified by Claude, 2026-08-12
 
@@ -48,7 +48,7 @@ Modified by DeepSeek, 2026-11-20: 补模块说明（两个公开函数的用途�
 平衡温度，**K**）、y 是速率 **1/s**；``components`` 的 ``weight`` 是**质量权重**
 （左侧为负、右侧为正，同侧之和归一到 ±1）。
 
-Modified by DeepSeek, 2026-11-20: 补「C++ 对应」—— Antoine 曲线与汽化潜热只在 Python 侧，
+Modified by DeepSeek, 2026-11-20: 补「实现说明」—— Antoine 曲线与汽化潜热只在 Python 侧，
     内核里仅是一条 ``reaction_ty``（p2t/t2q/dheat/t0）；并补模块级参数单位约定。
 """
 
@@ -111,7 +111,7 @@ def create(vap, wat, fa_t=None, fa_c=None, temp_max=None):
         * 默认速率 ``rate=1.0``（1/s 每 K 偏移），即局部瞬时达到相平衡；
         * 落到内核是 ``reaction_ty``：``p2t`` = 上面的 ``(vp, vt)``（内核只线性插值，
           压力越界夹到端点温度）、``components`` 两项（水 −1、汽 +1）、
-          ``dheat = −2.26e6``（吸热）、``t0 = 373.15``。**Antoine 式本身 C++ 无对应**。
+          ``dheat = −2.26e6``（吸热）、``t0 = 373.15``。**Antoine 式本身内核无对应**。
 
     Modified by DeepSeek, 2026-11-20: 补 Args/Returns、Antoine 曲线、单位与速率。
 

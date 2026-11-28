@@ -233,13 +233,22 @@ from zmlx.exts import web_license
 from zmlx.system import execute_once, make_parent
 from zmlx.ui import gui
 from zmlx.ui.pyqt import QtCore, QtGui, QtWidgets
-from zmlx.ui.utils.lic_utils import (ADMIN_EMAIL, DETAIL_SEP, bound_info,
-                                     detail_of, find_field, format_elapsed,
-                                     is_admin_by_web_license, is_user_list,
-                                     is_user_list_detail, looks_like_email,
-                                     merge_emails, parse_user_list,
-                                     parse_user_list_detail,
-                                     wrap_text_to_width)
+from zmlx.ui.utils.lic_utils import (
+    ADMIN_EMAIL,
+    DETAIL_SEP,
+    bound_info,
+    detail_of,
+    find_field,
+    format_elapsed,
+    is_admin_by_web_license,
+    is_user_list,
+    is_user_list_detail,
+    looks_like_email,
+    merge_emails,
+    parse_user_list,
+    parse_user_list_detail,
+    wrap_text_to_width,
+)
 
 
 class _Protocol:
@@ -1709,25 +1718,15 @@ def show_user_admin():
     )
 
 
-import datetime
 import os
-import time
 
-from zmlx.exts import web_license
-from zmlx.system import make_parent
-from zmlx.ui.utils.lic_utils import (is_user_list, is_user_list_detail,
-                                     merge_emails, parse_user_list,
-                                     parse_user_list_detail,
-                                     wrap_text_to_width)
-from zmlx.ui.pyqt import QtCore, QtGui, QtWidgets
+from zmlx.ui.pyqt import QtCore, QtWidgets
 
 #: 成功记号：前 6 个字符、忽略大小写、**带那个冒号**。
 #:
 #: ⚠️ 与 ``users:`` **刻意分开**（``user_list`` 的记号）—— 两者只差前面那个词，
 #:    拿混了会把成功读成失败。判据见 :func:`parse_count_reply`。
 COUNT_TAG = 'Count:'
-
-DETAIL_SEP = ' | '
 
 #: ``Range:`` 段的标签 —— 横轴标签的**唯一**来源（不要自己按个数反推日期）。
 RANGE_TAG = 'Range:'
@@ -3283,8 +3282,7 @@ class CheckCountView(QtWidgets.QWidget):
             str: 已绑定的邮箱；取不到时返回空串。
         """
         try:
-            from zmlx.ui.utils.lic_utils import (
-                CHECK_FEATURE, bound_info, check_web)
+            from zmlx.ui.utils.lic_utils import CHECK_FEATURE, bound_info, check_web
 
             text, _ = check_web(CHECK_FEATURE, read_cache=True)
             return str(bound_info(text).get('email') or '').strip()
@@ -4036,7 +4034,7 @@ class _Marks:
 class _Parsers:
     """反馈答复的解析与格式化（**全是纯函数**，不联网、不碰界面）.
 
-    ★ 放在这里是为了**可离线单测**：喂一段文本、看结论，不需要 DLL、不需要网络。
+    ★ 放在这里是为了**可离线单测**：喂一段文本、看结论，不需要内核库、不需要网络。
 
     ★★ **判定与解析的实现就在这里**（而不在 ``zmlx.exts._lic``）：它们的唯一
     消费者是本控件，按项目「谁用谁实现」的分工收在这里。
@@ -5601,8 +5599,7 @@ class FeedbacksView(QtWidgets.QWidget):
             str: 已绑定的邮箱；取不到时返回空串。
         """
         try:
-            from zmlx.ui.utils.lic_utils import (
-                CHECK_FEATURE, bound_info, check_web)
+            from zmlx.ui.utils.lic_utils import CHECK_FEATURE, bound_info, check_web
 
             text, _ = check_web(CHECK_FEATURE, read_cache=True)
             return str(bound_info(text).get('email') or '').strip()
@@ -6260,8 +6257,8 @@ def test_feedbacks_1():
 
     ⚠️ 按 ``widget/AGENTS.md`` §4：这里**只造示例数据**，绝不改用户配置。
     """
-    import sys
     import os
+    import sys
 
     sys.path.insert(0, os.path.abspath(
         os.path.join(os.path.dirname(__file__), '..', '..', '..')))
@@ -6505,7 +6502,7 @@ def test_admin_2():
     import sys
 
     os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
-    app = QtWidgets.QApplication(sys.argv)
+    QtWidgets.QApplication(sys.argv)
 
     # ---- 1. user_list_detail 的解析 ----
     detail = ('UsersDetail: 3 | NamesLimited: 1 | '
@@ -6782,7 +6779,7 @@ def test_3():
 # 反馈记录页的离线自测（原 ``zmlx/ui/tabs/_test_feedbacks_view.py``）
 #
 # ⚠️ 2026-10-31 随控件一并并入本文件：断言**数据结构与显示文本**，不看像素、
-# 不联网、不需要 DLL。跑法：``python zmlx/ui/plugins/user_admin.py --self-test 4``。
+# 不联网、不需要内核库。跑法：``python zmlx/ui/plugins/user_admin.py --self-test 4``。
 # ======================================================================
 
 
@@ -6815,7 +6812,7 @@ def test_4():
     import base64
     import sys
 
-    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv)
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv)
 
     print('--- 记号判定（复数是列表、单数是单条，只差一个 s）---')
     listing = ('Feedbacks: 2 | Email: a@b.com | Date: 2026-09-28'
@@ -7140,8 +7137,8 @@ if __name__ == '__zml_plugin__':
 #    同名无妨；合进一个文件后后定义的会**覆盖**前面的，「直接运行本文件」就只会跑到
 #    最后那一份（2026-10-31 踩过，连带引出了 `_Worker` 类互相覆盖的 bug）。
 if __name__ == '__main__':
-    import sys
     import os
+    import sys
     os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
     if '--self-test' in sys.argv:
         if 'admin' in sys.argv:

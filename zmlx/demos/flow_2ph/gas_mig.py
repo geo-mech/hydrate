@@ -17,7 +17,19 @@
 #   6. 上下边界取极大体积热容（denc=1e20），使边界温度保持在初值
 #   7. 使用 NIST 物性参数（create_ch4, create_h2o）计算流体密度和粘度随温压的变化
 
-from zmlx import *
+from zmlx import (
+    AutoLayout,
+    add_contourf,
+    create_ch4,
+    create_cube,
+    create_h2o,
+    get_distance,
+    gui,
+    linspace,
+    np,
+    plot,
+    tfc,
+)
 
 
 def create(jx, jz,

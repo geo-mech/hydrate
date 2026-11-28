@@ -7,7 +7,7 @@ import random
 from zmlx.algs.base import clamp, linspace
 from zmlx.geometries.dfn2 import dfn2
 from zmlx.geometries.rect_3d import from_v3
-from zmlx.geometries.rect_v3 import intersected, get_area
+from zmlx.geometries.rect_v3 import get_area, intersected
 
 
 def from_segs(segs, z_min, z_max, heights):
@@ -247,8 +247,9 @@ def test_1():
 
     Modified by DeepSeek, 2026-11-20: 补缺失的 docstring。
     """
-    from zmlx.plt import show_rc3
     import random
+
+    from zmlx.plt import show_rc3
     rc3 = to_rc3(create_demo(heights=linspace(5, 10, 30)))
     color = []
     alpha = []

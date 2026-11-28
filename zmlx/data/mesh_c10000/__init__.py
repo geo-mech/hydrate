@@ -4,7 +4,7 @@ Modified by Claude, 2026-08-12
 """
 import os
 
-from zmlx.exts import read_text, Mesh3
+from zmlx.exts import Mesh3, read_text
 from zmlx.seepage_meshes.mesh3 import face_centered
 
 

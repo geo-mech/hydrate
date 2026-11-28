@@ -13,7 +13,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.fluid.co2`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.fluids.co2``；本转发层将于 **2027-10-16** 删除。',
@@ -22,7 +21,4 @@ warn(
 )
 
 from zmlx.fluids.co2 import *  # noqa: F401,F403
-from zmlx.fluids.co2 import (  # noqa: F401
-    create,
-    create_flu
-)
+from zmlx.fluids.co2 import create, create_flu  # noqa: F401

@@ -19,7 +19,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.utility.Len0Updater`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.utils.len0_updater``；本转发层将于 **2027-10-16** 删除。',
@@ -27,8 +26,6 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.utils.len0_updater import (  # noqa: F401
-    Len0Updater
-)
+from zmlx.utils.len0_updater import Len0Updater  # noqa: F401
 
 __all__ = ['Len0Updater']

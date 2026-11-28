@@ -28,8 +28,9 @@ def load_igg(vmin=0.0, vmax=1.0, xmin=0.0, xmax=1.0, ymin=0.0, ymax=1.0):
 
 
 def test():
-    from zmlx.ui import plot
     import numpy as np
+
+    from zmlx.ui import plot
     f = load_igg()
     x = np.linspace(0, 1, 100)
     y = np.linspace(0, 1, 100)

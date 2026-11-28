@@ -145,10 +145,10 @@ def main():
             log_lines.append(f"  stderr: {stderr.strip()[:2000]}")
 
         if code == 0:
-            log_lines.append(f"  result: OK")
+            log_lines.append("  result: OK")
             passed.append((rel, elapsed))
         elif code == -1:
-            log_lines.append(f"  result: TIMEOUT")
+            log_lines.append("  result: TIMEOUT")
             timeout_list.append((rel, elapsed))
         elif code == -2:
             log_lines.append(f"  result: ERROR - {stderr.strip()[:200]}")

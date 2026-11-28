@@ -24,7 +24,7 @@ def startfile(path):
 
     Modified by DeepSeek, 2026-11-20: 补 Args/Returns/Notes（原只有「打开文件」一句）。
     """
-    from zmlx.exts import in_linux, in_windows, in_macos
+    from zmlx.exts import in_linux, in_macos, in_windows
     if in_windows():
         os.startfile(path)
     elif in_linux():

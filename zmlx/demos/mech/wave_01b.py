@@ -11,7 +11,7 @@
 #   2. 高级API不需要显式创建ConjugateGradientSolver
 #   3. 初始条件的施加方式在两种API中相同
 
-from zmlx import *
+from zmlx import DynSys, Mesh3, gui, np, plot
 from zmlx.data import mesh_c10000 as data
 from zmlx.fem import xy
 from zmlx.plt import add_tricontourf

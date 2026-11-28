@@ -9,8 +9,8 @@ Modified by DeepSeek, 2026-11-02: add_to_figure/add_to_axes 先兜底设置中�
 （自行建 figure 时中文报 Glyph ... missing from font(s) DejaVu Sans）
 """
 
+from zmlx.plt import add_axes2, add_axes3, add_subplot, on_axes, plot_on_figure
 from zmlx.system import warn
-from zmlx.plt import on_axes, plot_on_figure, add_axes2, add_axes3, add_subplot
 
 
 def _ensure_chinese_font():
@@ -59,13 +59,11 @@ def _get_kernels():
 
 def _add_item(ax, ax_item, *, kernels=None, **default_opts):
     if len(ax_item) == 0:  # 没有给定选项
-        import warnings
         warn('没有给定项目的名称', stacklevel=2)
         return None
 
     name = ax_item[0]  # 项目的名字，可以是kernels中的函数，或者是Axes对象的方法的名字
     if not isinstance(name, str):
-        import warnings
         warn(f'name 不是字符串：{type(name)}', stacklevel=2)
         return None
 
@@ -98,7 +96,6 @@ def _add_item(ax, ax_item, *, kernels=None, **default_opts):
     if func is None:
         func = getattr(ax, name, None)  # 尝试从Axes对象中获取对应的方法
         if func is None:  # 没有对应的方法
-            import warnings
             warn(f'没有对应的添加函数或方法：{name}', stacklevel=2)
             return None
         else:
@@ -164,13 +161,11 @@ def add_to_figure(figure, *fig_items, **common_opts):
     _ensure_chinese_font()  # 标题里的中文，见 _ensure_chinese_font 的说明
     for a in fig_items:
         if len(a) == 0:  # 没有给定选项
-            import warnings
             warn('没有给定项目的名称', stacklevel=2)
             continue
 
         name = a[0]  # 项目的名字，可以是kernels中的函数，或者是Axes对象的方法的名字
         if not isinstance(name, str):
-            import warnings
             warn(f'name 不是字符串：{type(name)}', stacklevel=2)
             continue
 

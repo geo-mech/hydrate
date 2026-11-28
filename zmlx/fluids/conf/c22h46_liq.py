@@ -5,10 +5,10 @@ Modified by Claude, 2026-08-12
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
 
-from zmlx.system import warn
-from zmlx.exts import Interp2, FluDef
+from zmlx.exts import FluDef, Interp2
 from zmlx.fluids.conf.liqu_density.c22h46 import liq_den_c22h46
 from zmlx.fluids.conf.liqu_viscosity.c22h46 import liq_vis_c22h46
+from zmlx.system import warn
 
 
 def create(tmin=280, tmax=700, pmin=1.0e6, pmax=20.0e6, name=None):

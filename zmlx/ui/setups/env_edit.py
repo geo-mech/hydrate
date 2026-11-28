@@ -2390,7 +2390,7 @@ class _ConfigRow(QtWidgets.QWidget):
 
         ⚠️⚠️ **这里刻意不再 installEventFilter**（试过，把进程打崩）：在文字栏的
         ``Resize`` 事件里回调 ``_apply_responsive``，而后者会改 ``minimumWidth`` →
-        再触发一次 Resize → 形成 **Qt 事件级的死循环**。这种循环发生在 C++ 事件
+        再触发一次 Resize → 形成 **Qt 事件级的死循环**。这种循环发生在内核事件
         分发内部，Python 的重入标志根本挡不住（标志在两次**独立**事件之间已经是
         False），表现为进程栈溢出崩溃、连 traceback 都没有。
 
@@ -2456,7 +2456,7 @@ class _ConfigRow(QtWidgets.QWidget):
         ⚠️⚠️ **本方法只允许「切换说明的可见性」这一种副作用**。早先的版本还会
         在这里调 ``setMinimumWidth`` / ``updateGeometry``，那会让布局在 Resize
         事件内部再排一次、再发一次 Resize —— 形成 **Qt 事件级死循环**（发生在
-        C++ 事件分发里，Python 的重入标志挡不住），进程栈溢出崩溃、连 traceback
+        内核事件分发里，Python 的重入标志挡不住），进程栈溢出崩溃、连 traceback
         都没有：实测窗口拖到 520px 必崩。文字栏的宽度下限改由构造期一次性设定
         （:attr:`TEXT_MIN_WIDTH`），运行期不再摇摆。
         """

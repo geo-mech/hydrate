@@ -2,8 +2,12 @@
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
+from zmlx.exts._ip import ip_nodes_write
 from zmlx.system import warn
-from zmlx.exts._ip import *
+
+__all__ = [
+    "ip_nodes_write",
+]
 
 _keep = [ip_nodes_write]
 

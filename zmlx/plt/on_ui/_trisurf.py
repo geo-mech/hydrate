@@ -3,7 +3,7 @@
 Modified by Claude, 2026-08-12
 """
 from zmlx.plt.on_axes import add_trisurf
-from zmlx.plt.on_figure import plot_on_figure, add_axes3
+from zmlx.plt.on_figure import add_axes3, plot_on_figure
 
 
 def show_trisurf(*args, **kwargs):

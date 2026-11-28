@@ -1,8 +1,9 @@
 #  'Truss2杆单元理论验证：静定悬臂桁架(L=3,H=1)，节点法 + 虚功原理'
 
-from zmlx.fem.xy import FemModel, Mesh3, LinkType
-from zmlx.fem.elements.truss2 import calc_strain
 import numpy as np
+
+from zmlx.fem.elements.truss2 import calc_strain
+from zmlx.fem.xy import FemModel, LinkType, Mesh3
 
 # 模型参数
 Lx = 3.0      # 悬臂梁长度 (16跨)

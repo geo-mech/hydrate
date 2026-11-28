@@ -9,7 +9,6 @@ Modified by DeepSeek, 2026-10-22: 注册移到插件 ``zmlx/ui/plugins/editors.p
 
 from zmlx.ui.pyqt import QtCore, QtWidgets
 from zmlx.ui.widgets.editors.array_edit import ArrayEdit
-from zmlx.ui.widgets.plt import MatplotWidget
 
 
 class DataEdit(QtWidgets.QWidget):

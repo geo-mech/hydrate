@@ -10,11 +10,11 @@ Science Advances（doi 10.1126/sciadv.aao6588），见 :func:`create` 的 docstr
 早期版本这两个数是从甲烷水合物抄来的（919.7 / 2100），现已改掉。
 
 ``vis = 1e30`` 是“不可流动”的约定写法，正好等于内核粘度上限 ``ZML_VIS_MAX``
-（``zml/fluid.h``）；内核 ``transport()`` 把 ``vis >= _VisMax`` 的组分当固体。
+；内核 ``transport()`` 把 ``vis >= _VisMax`` 的组分当固体。
 
-**C++ 对应**：**内核无对应实现**。``zml/data/`` 只有水与甲烷的关联式
-（``h2o.h`` / ``ch4.h``），没有 CO₂ 或 CO₂ 水合物的物性；内核只通过 ``FluDef``
-（``zml/fluid.h`` 的 ``fludef_ty``）的 ``den`` / ``vis`` 表和 ``specific_heat``
+**实现说明**：**内核无对应实现**。内核只有水与甲烷的关联式
+（内核），没有 CO₂ 或 CO₂ 水合物的物性；内核只通过 ``FluDef``
+的 ``den`` / ``vis`` 表和 ``specific_heat``
 常数消费它。
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
@@ -22,12 +22,12 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 Modified by DeepSeek, 2026-11-20: 补相态与常数属性的默认取值。
 
 Modified by DeepSeek, 2026-11-20: 补数值来源（Science Advances aao6588）、
-C++ 无对应实现的说明与 ``vis=1e30`` 的内核含义。
+内核无对应实现的说明与 ``vis=1e30`` 的内核含义。
 """
 
 
-from zmlx.system import warn
 from zmlx.exts import FluDef
+from zmlx.system import warn
 
 
 def create(name=None, den=1112.0, specific_heat=2190.0):

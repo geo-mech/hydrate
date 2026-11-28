@@ -23,7 +23,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.kr.stone_model_I`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.krs.stone_model_I``；本转发层将于 **2027-10-16** 删除。',
@@ -31,9 +30,11 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.krs.stone_model_I import *  # noqa: F401,F403
 
-from zmlx.krs.stone_model_I import (  # noqa: F401
-    np,
-    stone_model_I,
-)
+from zmlx.krs.stone_model_I import np, stone_model_I
+
+__all__ = [
+    "np",
+    "stone_model_I",
+    "warn",
+]

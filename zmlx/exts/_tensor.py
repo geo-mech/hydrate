@@ -1,24 +1,24 @@
 """张量绑定（Tensor2/Tensor3）.
 
 本模块是内核二阶**对称**张量的 ctypes 绑定：``Tensor2`` ↔ ``zml::tensor2_ty``
-（``zml/tensor.h:19``），``Tensor3`` ↔ ``zml::tensor3_ty``（``zml/tensor.h:330``）；
-DLL 导出在 ``zml/dll/exports/tensor2.h`` / ``tensor3.h``。主值、旋转、投影这些数值运算
-都在 DLL 里；Python 侧只做索引映射，四则运算则是 Python 里逐分量算的（不调内核）。
+``Tensor3`` ↔ ``zml::tensor3_ty``；
+内核导出。主值、旋转、投影这些数值运算
+都在内核库里；Python 侧只做索引映射，四则运算则是 Python 里逐分量算的（不调内核）。
 
 数据布局（只存**独立分量**，对称性由索引映射保证）
 ------------------------------------------------
-``Tensor2`` 存 3 个 double ``[xx, yy, xy]``，索引映射见 ``zml/tensor.h:308``::
+``Tensor2`` 存 3 个 double ``[xx, yy, xy]``，索引映射见内核::
 
     (0,0) -> 0 (xx)    (1,1) -> 1 (yy)    (0,1)/(1,0) -> 2 (xy)
 
 ``Tensor3`` 存 6 个 double，**存储顺序**是 ``[xx, yy, zz, xy, xz, yz]``
-（索引映射见 ``zml/tensor.h:510``）::
+（索引映射见内核）::
 
     (0,0)->0  (1,1)->1  (2,2)->2
     (0,1)/(1,0)->3   (0,2)/(2,0)->4   (1,2)/(2,1)->5
 
-而 **Python/C++ 接口上的参数顺序**是 ``xx, yy, zz, xy, yz, zx`` —— 构造参数、
-``__str__``、``Tensor3Interp3`` 的分量序号都按这个序。两者并不冲突：C++ 构造函数把
+而 **Python/内核接口上的参数顺序**是 ``xx, yy, zz, xy, yz, zx`` —— 构造参数、
+``__str__``、``Tensor3Interp3`` 的分量序号都按这个序。两者并不冲突：内核构造函数把
 第 5 个参数（``yz``）写进 ``(1,2)`` = 存储 5、第 6 个（``zx``）写进 ``(2,0)`` = 存储 4，
 靠对称性 ``zx ≡ xz``、``yz ≡ zy`` 与存储顺序自洽（数值完全一致）。
 
@@ -51,35 +51,34 @@ DLL 导出在 ``zml/dll/exports/tensor2.h`` / ``tensor3.h``。主值、旋转、
 
 Modified by Claude, 2026-08-12
 
-Modified by DeepSeek, 2026-11-20: 模块文档补 C++ 出处、2D/3D 的存储顺序与索引映射、
+Modified by DeepSeek, 2026-11-20: 模块文档补实现出处、2D/3D 的存储顺序与索引映射、
     接口顺序 vs 存储顺序、坐标系/单位/剪分量约定、内核没有的派生量、所有权与异常通道。
 """
-from ctypes import c_double, c_void_p, c_char_p, c_size_t
-from typing import Tuple, Optional
+from ctypes import c_char_p, c_double, c_size_t, c_void_p
+from typing import Optional, Tuple
 
 from zmlx.exts._dll import core, make_c_char_p
 from zmlx.exts._fmap import FileMap
-from zmlx.exts._utils import HasHandle, get_index, make_parent, check_ipath
+from zmlx.exts._utils import HasHandle, check_ipath, get_index, make_parent
 
 
 class Tensor2(HasHandle):
-    """映射 C++ 类：``zml::tensor2_ty``（``zml/tensor.h:19``）。
+    """映射内核类：``zml::tensor2_ty``。
 
     二维二阶**对称**张量，3 个独立分量 ``xx, yy, xy``，内部存 ``[xx, yy, xy]``
     （``(0,1)`` 与 ``(1,0)`` 是同一个分量）。常用于 2D 应力/应变。
 
     * 主值：``max_principle_value`` / ``min_principle_value``（闭式特征值，
-      ``zml/tensor.h`` 的 ``get_max/min_principle_value``）；``principle_angle`` 是
+      ``get_max/min_principle_value``）；``principle_angle`` 是
       **最大**主值方向角（弧度，从 +x 逆时针，只在模 π 意义下唯一，**可能为负**）；
     * 由主值构造：``create(max, min, angle)`` / ``set_max_min_angle(max, min, angle)``，
-      内核实现是 ``Tensor2(max, min, 0).rotate(-angle)``（``zml/tensor.h:318``、
-      ``zml/dll/exports/tensor2.h:86``）；
+      内核实现是 ``Tensor2(max, min, 0).rotate(-angle)``；
     * 换系：``get_rotate(beta)`` 给出"坐标轴逆时针转 beta 后"的分量（等价于张量本身
-      顺时针转 beta，主方向角随之变成 ``angle - beta``），公式见 ``zml/tensor.h:280``；
+      顺时针转 beta，主方向角随之变成 ``angle - beta``），公式见内核；
     * 单位：应力 Pa / 应变无量纲（由使用者约定）；坐标系：单一右手直角系；
     * 没有行列式/逆/体积应变接口（见模块文档）；四则运算在 Python 侧逐分量完成。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 类型、分量布局、主值/主方向与 rotate 的
+    Modified by DeepSeek, 2026-11-20: 补内核类型、分量布局、主值/主方向与 rotate 的
         符号约定、单位与坐标系（原为一句泛述）。
     """
     core.use(c_void_p, 'new_tensor2')
@@ -97,7 +96,7 @@ class Tensor2(HasHandle):
 
         Note:
             顺序是「先按 ``path`` 读入，再逐个覆盖非 None 的分量」，所以显式给的分量
-            优先于文件内容；未给的分量保持文件里的值（新建时是 0，C++ 默认构造清零）。
+            优先于文件内容；未给的分量保持文件里的值（新建时是 0，内核默认构造清零）。
             ``handle`` 非 None 时要求其余参数全为 None（``assert``），且**不接管所有权**。
 
         Modified by DeepSeek, 2026-11-20: 补「path 先读、显式分量后覆盖」的顺序与
@@ -219,7 +218,7 @@ class Tensor2(HasHandle):
             AssertionError: 如果索引长度不为2。
 
         Note:
-            索引映射见 ``zml/tensor.h:308``：``(0,0)→xx``、``(1,1)→yy``、
+            索引映射见内核：``(0,0)→xx``、``(1,1)→yy``、
             ``(0,1)`` 与 ``(1,0)`` 都是 ``xy``（对称张量只存一个）。
             负索引按 Python 习惯从末尾数（``-1`` 即 ``1``），其它越界值返回 ``None``。
 
@@ -269,8 +268,7 @@ class Tensor2(HasHandle):
 
         Note:
             内核实现是 ``*p_self = create_tensor2(max, min, angle)``，即
-            ``Tensor2(max, min, 0).rotate(-angle)``（``zml/tensor.h:318``、
-            ``zml/dll/exports/tensor2.h:86``），于是
+            ``Tensor2(max, min, 0).rotate(-angle)``，于是
 
             ``xx = max*cos²θ + min*sin²θ``、``yy = max*sin²θ + min*cos²θ``、
             ``xy = (max - min)*sinθcosθ``；反过来 ``max_principle_value == max``、
@@ -333,7 +331,7 @@ class Tensor2(HasHandle):
         Note:
             等价于 ``t = Tensor2(); t.set_max_min_angle(max, min, angle)``，内核实现是
             ``create_tensor2`` = ``Tensor2(max, min, 0).rotate(-angle)``
-            （``zml/tensor.h:318``）。注意 Python 侧参数名 ``max`` / ``min`` 遮蔽了
+。注意 Python 侧参数名 ``max`` / ``min`` 遮蔽了
             内置函数，只是历史命名，语义就是"最大/最小主值"。
 
         Modified by DeepSeek, 2026-11-20: 补内核实现、与 set_max_min_angle 的等价性、
@@ -429,7 +427,7 @@ class Tensor2(HasHandle):
 
         Note:
             语义是"**坐标轴**逆时针转 angle 后的分量"（等价于张量本身顺时针转 angle），
-            因此主方向角变成 ``θ - angle``；公式见 ``zml/tensor.h:280`` 的
+            因此主方向角变成 ``θ - angle``；公式见内核的
             ``tensor2_ty::rotate``（出处：Crouch 1983, P24, 2.8.8）::
 
                 xx' = xx·cos²β + 2xy·sinβcosβ + yy·sin²β
@@ -458,7 +456,7 @@ class Tensor2(HasHandle):
             float: 最大主应力/应变值。
 
         Note:
-            闭式解（``zml/tensor.h`` 的 ``get_max_principle_value``）::
+            闭式解::
 
                 (xx + yy)/2 + sqrt( ((xx - yy)/2)² + xy² )
 
@@ -497,12 +495,12 @@ class Tensor2(HasHandle):
 
         Note:
             由 ``atan(2*xy/(xx-yy))/2`` 得到，若该方向不是最大方向则 ``+π/2``
-            （``zml/tensor.h:261`` 的 ``get_principle_angle``）。结果落在宽度为 π 的区间
+。结果落在宽度为 π 的区间
             （约 ``(-π/4, 3π/4]``），**可能为负**，与真实主方向角只在**模 π** 意义下
             等价：``create(3, 1, -0.5).principle_angle == -0.5``，而
             ``create(3, 1, -1.4).principle_angle == 1.7416...``（= -1.4 + π）。
             ``xx == yy`` 且 ``xy == 0``（各向同性）时返回 ``3π/4``（方向本身无意义）。
-            C++ 另有 ``get_principle_angles()`` 返回 (最大, 最小) 两个方向，**未绑定**。
+            内核另有 ``get_principle_angles()`` 返回 (最大, 最小) 两个方向，**未绑定**。
 
         Modified by DeepSeek, 2026-11-20: 补计算公式、取值区间（可能为负/模 π 等价）、
             各向同性的返回值与未绑定的 get_principle_angles。
@@ -511,20 +509,20 @@ class Tensor2(HasHandle):
 
 
 class Tensor3(HasHandle):
-    """映射 C++ 类：``zml::tensor3_ty``（``zml/tensor.h:330``）。
+    """映射内核类：``zml::tensor3_ty``。
 
     三维二阶**对称**张量，6 个独立分量。接口参数顺序是 ``xx, yy, zz, xy, yz, zx``
-    （与 C++ 构造函数、``__str__``、``Tensor3Interp3`` 的分量序号一致），内部**存储
+    （与内核构造函数、``__str__``、``Tensor3Interp3`` 的分量序号一致），内部**存储
     顺序**是 ``xx, yy, zz, xy, xz, yz`` —— 两套顺序靠对称性等价，索引表见模块文档。
 
     * 投影：``get_along(dir)`` = ``dir^T T dir``，``dir`` **会先被单位化**，可传 3 个
-      分量或一个三元素向量（``zml/dll/exports/tensor3.h:83``）；
+      分量或一个三元素向量；
     * 没有主值 / 特征值 / 行列式 / 逆 / ``dilatation`` 接口（内核未提供，见模块文档）；
     * 四则运算在 Python 侧逐分量新建对象，原对象不变；
     * 单位：应力 Pa / 应变无量纲（由使用者约定）；坐标系：单一右手直角系，换系用
       ``Coord3.view``（``R^T T R``）。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 类型、接口顺序 vs 存储顺序、get_along 的
+    Modified by DeepSeek, 2026-11-20: 补内核类型、接口顺序 vs 存储顺序、get_along 的
         单位化语义、内核未提供的派生量与单位（原为一句泛述）。
     """
     core.use(c_void_p, 'new_tensor3')
@@ -546,8 +544,8 @@ class Tensor3(HasHandle):
             handle: 已有的句柄。如果提供，则忽略其他参数。
 
         Note:
-            参数顺序 ``xx, yy, zz, xy, yz, zx`` 与 C++ 构造函数的 6 个参数一致
-            （``zml/tensor.h``），**不是**内部存储顺序（存储是 ``xx, yy, zz, xy, xz, yz``）；
+            参数顺序 ``xx, yy, zz, xy, yz, zx`` 与内核构造函数的 6 个参数一致
+            **不是**内部存储顺序（存储是 ``xx, yy, zz, xy, xz, yz``）；
             因为对称，``yz``/``zy``、``xz``/``zx`` 各是同一个分量，数值上无差别。
             顺序是「先按 ``path`` 读入，再逐个覆盖非 None 的分量」；``handle`` 非 None 时
             要求其余参数全为 None（``assert``，注意这里**不检查** ``path``）。
@@ -681,7 +679,7 @@ class Tensor3(HasHandle):
             AssertionError: 如果索引长度不为2。
 
         Note:
-            索引映射见 ``zml/tensor.h:510``：``(0,0)/(1,1)/(2,2)`` 是三个正分量；
+            索引映射见内核：``(0,0)/(1,1)/(2,2)`` 是三个正分量；
             ``(0,1)≡(1,0)``、``(0,2)≡(2,0)``、``(1,2)≡(2,1)`` 分别是 ``xy``、``xz``、
             ``yz``（对称，只存一个）。所以 ``t[2,0]`` 与 ``t[0,2]`` 是同一个数
             （对应属性名 ``zx`` 与 ``xz`` 也指同一分量）。负索引按 Python 习惯处理。
@@ -942,9 +940,9 @@ class Tensor3(HasHandle):
             方向**会先被单位化**（``array3_ty::unit()``：除以 ``max(1e-100, |dir|)``，
             所以零向量得到 0 向量 → 结果 0）。因此 ``get_along(1, 1, 0)`` 得到的是
             ``(xx + 2xy + yy) / 2``，**不是** ``xx + 2xy + yy``。
-            公式见 ``zml/tensor.h`` 的 ``tensor3_ty::get_along``：
+            公式见 ``tensor3_ty::get_along``：
             ``sum_i sum_j dir[i] * T(i,j) * dir[j]``。
-            注意 ``Tensor2`` **没有**对应方法（DLL 未导出 ``tensor2_get_along``）。
+            注意 ``Tensor2`` **没有**对应方法（内核未提供该接口）。
 
         Modified by DeepSeek, 2026-11-20: 补单位化语义（含零向量兜底）、公式、返回值含义
             与「Tensor2 无此方法」。

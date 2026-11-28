@@ -23,7 +23,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.react.alg`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.reactions.alg``；本转发层将于 **2027-10-16** 删除。',
@@ -31,10 +30,12 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.reactions.alg import *  # noqa: F401,F403
-from zmlx.reactions.alg import (  # noqa: F401
-    add_inhibitor,
-    add_reaction,
-    create_reaction,
-    load_reactions
-)
+from zmlx.reactions.alg import add_inhibitor, add_reaction, create_reaction, load_reactions
+
+__all__ = [
+    "add_inhibitor",
+    "add_reaction",
+    "create_reaction",
+    "load_reactions",
+    "warn",
+]

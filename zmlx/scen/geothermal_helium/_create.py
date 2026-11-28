@@ -1,8 +1,9 @@
 from zmlx.exts import Seepage
 from zmlx.scen.geothermal_helium._fluid import create_fludefs
 from zmlx.scen.geothermal_helium._react import create_reactions
-from zmlx.scen.geothermal_helium._sol import update_n2_sol, update_he_sol
-from zmlx.tfc import create as create_tfc, cell_keys
+from zmlx.scen.geothermal_helium._sol import update_he_sol, update_n2_sol
+from zmlx.tfc import cell_keys
+from zmlx.tfc import create as create_tfc
 
 
 def create(**opts) -> Seepage:

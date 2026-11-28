@@ -1,16 +1,16 @@
 """向量（Vector）绑定.
 
-C++ 对应（``zml/dll/exports/`` 下逐个导出，Python 侧一个类对一组导出）：
+内核里逐个导出（Python 侧一个类对一组导出）：
 
-- :class:`Vector` ↔ ``vf.h``：``vf_ty = std::vector<double>``
-- :class:`IntVector`（别名 ``Int64Vector``）↔ ``vi.h``：
+- :class:`Vector` ↔ 内核：``vf_ty = std::vector<double>``
+- :class:`IntVector`（别名 ``Int64Vector``）↔ 内核：
   ``vi_ty = std::vector<zml::llong_ty>``（``long long``）
-- :class:`UintVector` ↔ ``vui.h``：``vui_ty = std::vector<std::size_t>``
-- :class:`StrVector` ↔ ``vs.h``：``vs_ty = std::vector<std::string>``
-- :class:`PtrVector` ↔ ``vp.h``：``vp_ty = std::vector<void*>``
+- :class:`UintVector` ↔ 内核：``vui_ty = std::vector<std::size_t>``
+- :class:`StrVector` ↔ 内核：``vs_ty = std::vector<std::string>``
+- :class:`PtrVector` ↔ 内核：``vp_ty = std::vector<void*>``
 
 元素类型与 ctypes 声明一一对应：``double``→``c_double``、``long long``→
-``c_int64``、``size_t``→``c_size_t``。``zml/type.h`` 用 ``static_assert`` 保证
+``c_int64``、``size_t``→``c_size_t``。内核用 ``static_assert`` 保证
 ``llong_ty`` / ``size_t`` 都是 8 字节，所以这里用 ``c_int64`` / ``c_size_t`` 是
 对齐的，改动声明会直接读到错误的内存。
 
@@ -37,20 +37,20 @@ C++ 对应（``zml/dll/exports/`` 下逐个导出，Python 侧一个类对一组
 
 Modified by Claude, 2026-08-12
 
-Modified by DeepSeek, 2026-11-20: 补 C++ 头文件对应、连续缓冲区布局、索引/越界
+Modified by DeepSeek, 2026-11-20: 补内核头文件对应、连续缓冲区布局、索引/越界
 规则、所有权与释放、线程安全，以及内核错误转 ``RuntimeError`` 的路径。
 """
 import ctypes
-from ctypes import c_int64, c_char_p, c_size_t, c_void_p, c_double, POINTER
-from typing import Optional, List, Any
+from ctypes import POINTER, c_char_p, c_double, c_int64, c_size_t, c_void_p
+from typing import Any, List, Optional
 
 from zmlx.exts._dll import core, make_c_char_p
 from zmlx.exts._str import String
-from zmlx.exts._utils import HasHandle, make_parent, check_ipath, get_index, np, const_f64_ptr, f64_ptr
+from zmlx.exts._utils import HasHandle, check_ipath, const_f64_ptr, f64_ptr, get_index, make_parent, np
 
 
 class Vector(HasHandle):
-    """映射 C++ 类：std::vector<double>。
+    """映射内核类：std::vector<double>。
 
     该类用于管理动态数组，支持初始化、序列化、元素访问等操作。
 
@@ -63,7 +63,7 @@ class Vector(HasHandle):
     :meth:`set`、:meth:`read_numpy`、:meth:`load`）都可能让 ``std::vector``
     重新分配，从而使之前取得的指针悬空；内核对象被 ``delete`` 后同理。
 
-    清空：内核没有 ``vf_clear`` 导出（``vf.h`` 里只有 resize/size/get/set/read/
+    清空：内核没有 ``vf_clear`` 导出（内核里只有 resize/size/get/set/read/
     write/pointer/save/load），要清空请 ``v.size = 0``。
 
     Modified by DeepSeek, 2026-11-20: 补连续缓冲区布局、单位约定、``pointer`` 的
@@ -85,7 +85,7 @@ class Vector(HasHandle):
 
         Raises:
             AssertionError: 同时给了 ``handle`` 和 ``value``/``path``/``size``
-                （C++ 句柄已经代表一块数据，再传初始化参数是矛盾的）。
+                （内核句柄已经代表一块数据，再传初始化参数是矛盾的）。
 
         Note:
             参数优先级：``handle`` > ``value`` > ``path`` > ``size``，命中一个就
@@ -139,7 +139,7 @@ class Vector(HasHandle):
             格式由内核 ``zml::archive::get_format`` 只看**扩展名**（转小写后：
             含 ``txt``/``text`` → text，含 ``xml`` → xml，其余或无扩展名 →
             binary），所以上面的"扩展名部分"就是这个意思。Python 侧先
-            ``make_parent`` 建好父目录；文件已存在会被覆盖。C++ 用
+            ``make_parent`` 建好父目录；文件已存在会被覆盖。内核用
             ``boost::nowide::ofstream`` 打开（UTF-8 路径可用），打不开则内核
             记录错误 → ``RuntimeError``。
 
@@ -502,20 +502,20 @@ class Vector(HasHandle):
 
 
 class IntVector(HasHandle):
-    """映射 C++ 类：std::vector<long long>。
+    """映射内核类：std::vector<long long>。
 
     该类用于管理动态整数数组，支持初始化、序列化、元素访问等操作。
 
-    数据布局（C++：``vi_ty = std::vector<zml::llong_ty>``，见
-    ``zml/dll/exports/vi.h``）：一维连续缓冲区（内核 ``vi_pointer`` 返回
-    ``&front()``），元素是 ``long long``（``zml/type.h`` 的 ``llong_ty``，
+    数据布局（内核：``vi_ty = std::vector<zml::llong_ty>``，见
+    内核）：一维连续缓冲区（内核 ``vi_pointer`` 返回
+    ``&front()``），元素是 ``long long``（的 ``llong_ty``，
     ``static_assert`` 保证 8 字节），Python 侧按 ``c_int64`` 读写。没有维度信息，
     长度用 :attr:`size`；单位/量纲由调用方约定，内核不做转换。
 
     别名：``Int64Vector`` 就是本类（历史名字，见模块末尾的赋值），没有独立的
-    C++ 类型。
+    内核类型。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 头文件/元素宽度/连续布局/单位，以及
+    Modified by DeepSeek, 2026-11-20: 补内核头文件/元素宽度/连续布局/单位，以及
     ``Int64Vector`` 只是别名的说明。
     """
     core.use(c_void_p, 'new_vi')
@@ -712,23 +712,23 @@ class IntVector(HasHandle):
             return None
 
 
-# Int64Vector 是 IntVector 的历史别名：C++ 侧只有 std::vector<long long>
-# 一种类型（zml/dll/exports/vi.h 的 vi_ty），保留别名只为兼容既有代码。
+# Int64Vector 是 IntVector 的历史别名：内核侧只有 std::vector<long long>
+# 一种类型（内核的 vi_ty），保留别名只为兼容既有代码。
 Int64Vector = IntVector
 
 
 class UintVector(HasHandle):
-    """映射 C++ 类：std::vector<std::size_t>。
+    """映射内核类：std::vector<std::size_t>。
 
     该类用于管理动态无符号整数数组，支持初始化、序列化、元素访问等操作。
 
-    数据布局（C++：``vui_ty = std::vector<std::size_t>``，见
-    ``zml/dll/exports/vui.h``）：一维连续缓冲区（内核 ``vui_pointer`` 返回
-    ``&front()``），元素是 **64 位无符号**整数（``zml/type.h`` 用
+    数据布局（内核：``vui_ty = std::vector<std::size_t>``，见
+    内核）：一维连续缓冲区（内核 ``vui_pointer`` 返回
+    ``&front()``），元素是 **64 位无符号**整数（用
     ``static_assert`` 要求 ``sizeof(std::size_t) == 8``），Python 侧按 ``c_size_t``
     读写。常见用途是存序号/索引（如网格的 cell / face 编号），不是物理量。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 类型与头文件、64 位无符号与连续布局、
+    Modified by DeepSeek, 2026-11-20: 补内核类型与头文件、64 位无符号与连续布局、
     常见用途（存索引而非物理量）。
     """
     core.use(c_void_p, 'new_vui')
@@ -954,17 +954,17 @@ class UintVector(HasHandle):
 
 
 class StrVector(HasHandle):
-    """映射 C++ 类：std::vector<std::string>。
+    """映射内核类：std::vector<std::string>。
 
     该类用于管理动态字符串数组，支持初始化、元素访问等操作。
 
-    数据布局（C++：``vs_ty = std::vector<std::string>``，见
-    ``zml/dll/exports/vs.h``）：一维数组，元素是 ``std::string``（各自持有堆内存，
+    数据布局（内核：``vs_ty = std::vector<std::string>``，见
+    内核）：一维数组，元素是 ``std::string``（各自持有堆内存，
     不是连续字符块）。:attr:`size` 是**字符串个数**，不是字符数；单个字符串的长度
     见 :attr:`zmlx.exts._str.String.size`（那是 UTF-8 字节数）。
     字符串内容按 UTF-8 字节存储（Python 侧 ``make_c_char_p`` 用 UTF-8 编码）。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 类型与头文件、元素是独立 ``std::string``
+    Modified by DeepSeek, 2026-11-20: 补内核类型与头文件、元素是独立 ``std::string``
     （非连续字符块）、长度语义（个数 vs 字节数）与 UTF-8 编码。
     """
     core.use(c_void_p, 'new_vs')
@@ -1120,7 +1120,7 @@ class StrVector(HasHandle):
 
 
 class PtrVector(HasHandle):
-    """映射 C++ 类：std::vector<void*>。
+    """映射内核类：std::vector<void*>。
 
     该类用于管理动态指针数组，支持初始化、元素访问等操作。注意：PtrVector 仅存储句柄（handle），
     不保有数据，因此需要确保原始对象在使用期间不被销毁，否则可能导致内核读取时出现致命错误。
@@ -1128,13 +1128,13 @@ class PtrVector(HasHandle):
     Attributes:
         size: 指针数组的大小。
 
-    数据布局（C++：``vp_ty = std::vector<void*>``，见 ``zml/dll/exports/vp.h``）：
+    数据布局（内核：``vp_ty = std::vector<void*>``）：
     一维的**不透明指针**数组；resize 时新增槽位被填成 ``nullptr``（``vp_resize``
     传了第二个实参）。内核只搬指针、不 ``delete`` 被指向的对象 —— 生命周期完全由
     Python 侧或别的内核对象负责，这就是上面"原始对象不能被销毁"的原因。
     Python 里常用 :meth:`from_objects` 批量取 ``HasHandle`` 的 ``handle``。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 类型与头文件、resize 填空指针、内核
+    Modified by DeepSeek, 2026-11-20: 补内核类型与头文件、resize 填空指针、内核
     不接管被指向对象的所有权，以及 ``from_objects`` 的用途。
     """
     core.use(c_void_p, 'new_vp')

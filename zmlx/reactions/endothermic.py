@@ -6,16 +6,16 @@
 ``t2q`` / ``inhibitors``）。温度高于基准温度时正向（左 → 右）吸热，低于时逆向。
 
 反应类型与符号：**吸热（左 → 右）**。``heat`` 在这里是**吸收**的热量（J/kg，> 0），
-写进 dict 时取负（``data['heat'] = -heat``），因为 ``Reaction.heat`` / C++ ``dheat``
+写进 dict 时取负（``data['heat'] = -heat``），因为 ``Reaction.heat`` / 内核 ``dheat``
 约定的是「1 kg 反应**释放**的热量、正值放热」。可逆性由 ``l2r`` / ``r2l`` 实现 ——
 把 ``t2q`` 在不需要的方向上**置 0**（dT > 0 = 正向、dT < 0 = 逆向），内核没有方向
 开关，所以"不可逆"只是"另一侧的速率为 0"。
 
-**C++ 对应**：本模块产出的 dict 经 :func:`zmlx.reactions.alg.add_reaction` 变成
-``reaction_ty``（``zml/seepage/reaction.h``，导出在 ``zml/dll/exports/reaction.h``）：
+**实现说明**：本模块产出的 dict 经 :func:`zmlx.reactions.alg.add_reaction` 变成
+``reaction_ty``（导出）：
 ``components`` → ``components``（每项 index/weight/fa_t/fa_c）、``temp`` → ``t0``、
 ``heat`` → ``dheat``、``p2t`` → ``p2t``、``t2q`` → ``t2q``、``inhibitors`` →
-``inhibitors``。**这里没有任何 C++ 专属实现**：内核不认识"吸热"也不认识"可逆"，
+``inhibitors``。**这里没有任何内核专属实现**：内核不认识"吸热"也不认识"可逆"，
 它只按 ``dheat`` 的符号改温度、按 ``t2q``/``t2qr`` 的数值算速率（算法见
 :func:`zmlx.reactions.alg.add_reaction` 的 Notes）。
 
@@ -29,7 +29,7 @@ Modified by DeepSeek, 2026-11-20: 补模块说明（在 reactions 里的地基�
 平衡温度，**K**）、y 是速率 **1/s**；``components`` 的 ``weight`` 是**质量权重**
 （左侧为负、右侧为正，同侧之和归一到 ±1）。
 
-Modified by DeepSeek, 2026-11-20: 补「C++ 对应」—— dict 键到 ``reaction_ty`` 字段的映射，
+Modified by DeepSeek, 2026-11-20: 补「实现说明」—— dict 键到 ``reaction_ty`` 字段的映射，
     说明内核不认识"吸热/可逆"，只有 ``dheat`` 的符号与 ``t2q`` 的数值；并补模块级
     参数单位约定。
 """
@@ -82,11 +82,11 @@ def create(left, right, temp, heat, rate=None, fa_t=None, fa_c=None, l2r=True,
         或作为 ``tfc.create(reactions=[...])`` 的一项。
         ``heat`` 的符号在这里被翻转 —— ``Reaction.heat`` 约定正值为放热。
 
-        与 C++ ``reaction_ty`` 的逐项对应（算法见
+        与内核 ``reaction_ty`` 的逐项对应（算法见
         :func:`zmlx.reactions.alg.add_reaction` 的 Notes）：
 
         * ``components`` → ``component_ty``：``weight`` 在这里已被夹到
-          ``±[1e-5, 1]``，同侧之和不必等于 1 —— C++ ``adjust_weights`` 会把正、
+          ``±[1e-5, 1]``，同侧之和不必等于 1 —— 内核 ``adjust_weights`` 会把正、
           负两侧分别归一到 +1 / −1，``weight`` 只表达**比例**；
         * ``p2t`` → ``p2t``：不给时填 ``([0.01e6, 100e6], [temp, temp])``，因为是
           常数曲线，任何压力（越界被夹到端点）都得到 ``temp``，即"与压力无关"；
@@ -99,7 +99,7 @@ def create(left, right, temp, heat, rate=None, fa_t=None, fa_c=None, l2r=True,
 
     Modified by DeepSeek, 2026-11-20: 补 Args/Returns（返回 dict 的键）与符号约定。
 
-    Modified by DeepSeek, 2026-11-20: 补与 C++ 的逐项对应 —— weight 归一化、常数 p2t、
+    Modified by DeepSeek, 2026-11-20: 补与内核的逐项对应 —— weight 归一化、常数 p2t、
         t2q 覆盖 rate、t0 只作参考温度、无效 fa_t/fa_c 的兜底。
     """
     data = {}

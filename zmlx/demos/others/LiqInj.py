@@ -1,4 +1,4 @@
-from zmlx import *
+from zmlx import TherFlowConfig, create_cube, get_gui_iter, gui, np, time2str, tricontourf
 
 
 def create():

@@ -16,7 +16,7 @@
 #   4. 使用 NIST 物性参数（create_ch4, create_h2o）精确计算密度
 #   5. 最大时间步长设为1年，总模拟时长100年
 
-from zmlx import *
+from zmlx import add_axes2, add_contourf, create_ch4, create_cube, create_h2o, gui, np, plot, tfc
 
 
 def create(jx, jz, s=None,

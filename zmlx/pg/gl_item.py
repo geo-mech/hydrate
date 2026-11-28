@@ -4,9 +4,9 @@ Modified by Claude, 2026-08-12
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
-from zmlx.system import warn
 import pyqtgraph.opengl as gl
 
+from zmlx.system import warn
 
 Scatter = gl.GLScatterPlotItem
 Line = gl.GLLinePlotItem

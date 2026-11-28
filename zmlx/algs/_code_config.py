@@ -3,7 +3,7 @@
 Modified by Claude, 2026-08-12
 """
 
-from typing import List, Optional, Dict, Any
+from typing import Any, Dict, List, Optional
 
 from zmlx.algs._extract_comments import extract_comments
 

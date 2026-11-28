@@ -8,6 +8,7 @@ Modified by Claude, 2026-08-12
 
 
 from typing import Callable
+
 from zmlx.exts import Mesh3
 
 

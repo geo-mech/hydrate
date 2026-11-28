@@ -31,17 +31,17 @@
 另外，常压水蒸气不在表内：1 atm 会被夹到 1 MPa 的边界值。量级参考：1 MPa/300 K
 约 6.6 kg/m³，30 MPa/250 K 约 258 kg/m³。
 
-**C++ 对应**：**内核无对应实现**。``zml/data/`` 只有**液态**水的关联式
-（``h2o.h`` 的 ``get_h2o_density`` / ``get_h2o_viscosity``，Sanchez et al. 2018
-Eq. 1/17，另见别名 ``water.h``），没有水蒸气的 EOS 或数据表；``zml/dll/exports/
-h2o.h`` 导出的也只有这两个液态函数。气相水在本仓库里纯粹是 Python 侧的数据表，
-内核只通过 ``FluDef``（``zml/fluid.h`` 的 ``fludef_ty``）的 ``den`` / ``vis``
+**实现说明**：**内核无对应实现**。内核只有**液态**水的关联式
+（``get_h2o_density`` / ``get_h2o_viscosity``，Sanchez et al. 2018
+Eq. 1/17），没有水蒸气的 EOS 或数据表；内核也只导出这两个液态函数。
+气相水在本仓库里纯粹是 Python 侧的数据表，
+内核只通过 ``FluDef``的 ``den`` / ``vis``
 插值表和 ``specific_heat`` 常数消费它。
 
 Modified by Claude, 2026-08-12
 
 Modified by DeepSeek, 2026-11-20: 补相态、数据来源（NIST / IAPWS-95 / Huber
-2009）、表的采样窗口与实测有效域、域外夹取行为，以及 C++ 无对应实现的说明。
+2009）、表的采样窗口与实测有效域、域外夹取行为，以及内核无对应实现的说明。
 
 Modified by DeepSeek, 2026-11-20: 补“表值不是该 (P, T) 下的平衡态水”的实测对比
 （300 K/1 MPa：CoolProp 996.96 vs 本表 6.65 kg/m³；250 K 低于冰点），并写明该
@@ -49,7 +49,7 @@ Modified by DeepSeek, 2026-11-20: 补“表值不是该 (P, T) 下的平衡态�
 """
 import os
 
-from zmlx.exts import Interp2, FluDef
+from zmlx.exts import FluDef, Interp2
 
 
 def create(name=None):

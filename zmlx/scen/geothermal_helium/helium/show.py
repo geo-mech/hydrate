@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-from zmlx import tfc, Seepage, plt
+from zmlx import Seepage, plt, tfc
 
 
 def show_xy(model: Seepage):

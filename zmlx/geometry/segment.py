@@ -24,7 +24,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.geometry.segment`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.geometries.segment``；本转发层将于 **2027-10-16** 删除。',
@@ -32,11 +31,19 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.geometries.segment import *  # noqa: F401,F403
-from zmlx.geometries.segment import (  # noqa: F401
+from zmlx.geometries.segment import (
     get_center,
     get_seg_angle,
     seg_intersection,
     seg_point_distance,
-    test
+    test,
 )
+
+__all__ = [
+    "get_center",
+    "get_seg_angle",
+    "seg_intersection",
+    "seg_point_distance",
+    "test",
+    "warn",
+]

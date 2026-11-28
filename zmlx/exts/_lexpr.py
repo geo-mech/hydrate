@@ -1,29 +1,14 @@
 """线性表达式（LinearExpr）绑定.
 
-**C++ 出处**（源码在仓库根的 ``zml/``，不随 pip 包发布）：
+实现：内核（内核库，源码不随 pip 包发布）。``LinearExpr`` 对应内核里的
+``linear_expr<double, size_t, double>``；序列化格式与句柄约定由内核统一处理。
 
-=================================  ==========================================
-本模块                              C++ 侧
-=================================  ==========================================
-:class:`LinearExpr`                 ``zml/dyn_sys/linear_expr.h`` 的
-                                    ``linear_expr_ty = linear_expr<double,
-                                    std::size_t, double>``（模板本体在
-                                    ``zml/linear_expr.h``）
-``new_lexpr`` / ``del_lexpr``，      ``zml/dll/exports/lexpr.h`` 里的同名导出
-``lexpr_save`` / ``lexpr_load``，
-``lexpr_*`` 系列
-序列化格式（``.txt`` / ``.xml`` /   ``zml/archive.h``：``archive::write`` /
-二进制、以及 ``fmt=`` 参数）        ``archive::read`` / ``write_filemap`` /
-                                    ``read_filemap`` / ``get_format``
-句柄所有权                          ``zml/dll/handle.h``（``handle_ty = void*``）
-=================================  ==========================================
-
-**数据模型**：一个线性表达式就是 ``a·x + b`` —— ``b`` 是常数项（C++
+**数据模型**：一个线性表达式就是 ``a·x + b`` —— ``b`` 是常数项（内核
 ``_Myc``，Python 侧 :attr:`LinearExpr.c`），``a`` 是按**变量序号**寻址的
-系数表（C++ ``_Myvik`` ＝ ``std::vector<std::pair<std::size_t, double>>``；
+系数表（内核 ``_Myvik`` ＝ ``std::vector<std::pair<std::size_t, double>>``；
 Python 侧 :attr:`LinearExpr.length` 是它的长度，``self[i]`` 取第 ``i`` 项）。
 
-「变量」在 C++ 里**只有 ``std::size_t`` 序号**：没有名字、没有单位，内核
+「变量」在内核里**只有 ``std::size_t`` 序号**：没有名字、没有单位，内核
 **也不检查**序号是否越界。序号的语义（例如「第几个 Cell 的压力」）完全由
 使用方定义，本模块不做任何解释，也不做维度校验。
 
@@ -39,13 +24,13 @@ Python 侧 :attr:`LinearExpr.length` 是它的长度，``self[i]`` 取第 ``i`` 
 不给 ``handle`` 时自己 ``new_lexpr`` 并在 ``__del__`` 里 ``del_lexpr``；
 给了 ``handle`` 只是**借用**（不释放），必须在拥有者存活期间使用。
 
-**线程安全**：**没有**。C++ 侧每个对象就是一个裸 ``std::vector`` + ``double``，
+**线程安全**：**没有**。内核侧每个对象就是一个裸 ``std::vector`` + ``double``，
 无锁；同一个 :class:`LinearExpr` 不要并发读写，多线程请各持一份再合并。
 
 **异常与失败行为**：导出函数都用 ``ZML_TRY`` / ``ZML_CATCH`` 包住
-（``zml/try_catch.h``），C++ 异常压进内核错误队列，再由
+内核异常压进内核错误队列，再由
 :meth:`zmlx.exts._dll.DllCore.run` 转成 Python 的 ``RuntimeError``（文本里带
-内核的 ``文件:行号``）。**没有 DLL** 时所有导出退化为 ``_NullFunction``：
+内核的 ``文件:行号``）。**没有内核库** 时所有导出退化为 ``_NullFunction``：
 调用只发一条警告并返回 ``None`` —— 所以读取类方法会拿到 ``None`` 而不是
 0 / 空串。本模块**没有**自定义异常类型，能见到的只有 ``RuntimeError``
 （内核报错）、``AssertionError``（Python 侧 ``assert``）与 ``TypeError``
@@ -53,32 +38,30 @@ Python 侧 :attr:`LinearExpr.length` 是它的长度，``self[i]`` 取第 ``i`` 
 
 Modified by Claude, 2026-08-12
 
-Modified by DeepSeek, 2026-11-20: 补模块级文档 —— C++ 出处
-    （``dyn_sys/linear_expr.h`` / ``linear_expr.h`` / ``dll/exports/lexpr.h`` /
-    ``archive.h``）、``a·x + b`` 的数据模型与「序号无名字、无单位、不校验
+Modified by DeepSeek, 2026-11-20: 补模块级文档 —— ``a·x + b`` 的数据模型与「序号无名字、无单位、不校验
     越界」、``vik`` 不排序不合并的布局与序列化字段名、所有权 / 线程安全、
     以及异常只可能是 RuntimeError / AssertionError / TypeError。
 """
-from ctypes import c_void_p, c_char_p, c_double, c_size_t
-from typing import Optional, Tuple, Union, List
+from ctypes import c_char_p, c_double, c_size_t, c_void_p
+from typing import List, Optional, Tuple, Union
 
 from zmlx.exts._dll import core, make_c_char_p
 from zmlx.exts._fmap import FileMap
-from zmlx.exts._utils import HasHandle, get_index, make_parent, check_ipath
+from zmlx.exts._utils import HasHandle, check_ipath, get_index, make_parent
 
 
 class LinearExpr(HasHandle):
-    """线性表达式 ``a·x + b``（C++ ``zml::dyn_sys::linear_expr_ty``）。
+    """线性表达式 ``a·x + b``（内核 ``zml::dyn_sys::linear_expr_ty``）。
 
     「线性」指**对变量序号线性**：内核只保存「序号 -> 系数」的项表和一个
-    常数项，不对变量做任何求值 —— 真正的求值在使用方（C++
+    常数项，不对变量做任何求值 —— 真正的求值在使用方（内核
     ``linear_expr::get_value(get)``，Python 侧没有对应方法，调用方自己按
     ``self[i]`` 逐项累加即可）。
 
-    C++ 侧字段与序列化：
+    内核侧字段与序列化：
 
     =================  ==========================  ====================
-    含义                C++                         序列化字段名
+    含义                内核                         序列化字段名
     =================  ==========================  ====================
     项表（序号, 系数）  ``_Myvik``（``vik`` 存取器） ``"vik"``
     常数项              ``_Myc``（``get_c``/``set_c``）``"c"``
@@ -89,13 +72,13 @@ class LinearExpr(HasHandle):
     「不同变量的个数」。
 
     ⚠️ **两个对象相等 ≠ 内容相等**：:meth:`__eq__` 比的是**句柄**（是否是
-    同一个 C++ 对象）。要比较内容请自己逐项比。定义 ``__eq__`` 之后本类
+    同一个内核对象）。要比较内容请自己逐项比。定义 ``__eq__`` 之后本类
     变成**不可哈希**（``__hash__`` 被置为 ``None``），不能放进 ``set`` /
     作为 ``dict`` 键。
 
     单位：无。所有权 / 线程安全 / 异常行为见模块文档。
 
-    Modified by DeepSeek, 2026-11-20: 新增类文档 —— C++ 类型与字段、
+    Modified by DeepSeek, 2026-11-20: 新增类文档 —— 内核类型与字段、
         ``vik``/``c`` 的序列化名、项表不合并的语义、``==`` 是句柄比较
         （且因此不可哈希）。
     """
@@ -103,10 +86,10 @@ class LinearExpr(HasHandle):
     core.use(None, 'del_lexpr', c_void_p)
 
     def __init__(self, handle: Optional[c_void_p] = None):
-        """构造线性表达式对象（C++ ``new_lexpr``）。
+        """构造线性表达式对象（内核 ``new_lexpr``）。
 
         Args:
-            handle: 已有的 C++ 句柄。``None``（默认）表示**新建**一个空表达式
+            handle: 已有的内核句柄。``None``（默认）表示**新建**一个空表达式
                 （项表为空、常数项为 0，等价于 ``0``），由本对象负责释放；
                 给了句柄则只**借用**，本对象不释放它 —— 必须在拥有者存活期间
                 使用。
@@ -125,11 +108,11 @@ class LinearExpr(HasHandle):
         """
         将线性表达式序列化到指定路径。
 
-        C++ 侧是 ``lexpr_save`` → ``zml::archive::write(path, *p_self)``
-        （``zml/dll/exports/lexpr.h``、``zml/archive.h``）。
+        内核侧是 ``lexpr_save`` → ``zml::archive::write(path, *p_self)``
+。
 
         Args:
-            path (str): 文件保存路径，扩展名决定格式（判定见 C++
+            path (str): 文件保存路径，扩展名决定格式（判定见内核
                 ``archive::get_format``，是**子串**匹配而不是严格后缀）：
                 - 扩展名里**含** ``txt`` / ``text``: 文本格式（跨平台，Boost
                   文本归档，基本不可读）；
@@ -150,7 +133,7 @@ class LinearExpr(HasHandle):
             - ⚠️ ``path`` **不是** ``str`` 时本方法静默什么都不做（不报错、
               也不写文件）—— 这是 Python 侧的实现，见源码的 ``isinstance``。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、``get_format`` 的子串
+        Modified by DeepSeek, 2026-11-20: 补实现出处、``get_format`` 的子串
             匹配规则、Raises，以及「path 非 str 静默跳过」。
         """
         if isinstance(path, str):
@@ -163,9 +146,9 @@ class LinearExpr(HasHandle):
         """
         从文件加载线性表达式数据。
 
-        C++ 侧是 ``lexpr_load`` → ``zml::archive::read(path, *p_self)``。
+        内核侧是 ``lexpr_load`` → ``zml::archive::read(path, *p_self)``。
 
-        ⚠️ **整对象替换**：C++ 的 ``archive::read`` 直接读进 ``*p_self``，所以
+        ⚠️ **整对象替换**：内核的 ``archive::read`` 直接读进 ``*p_self``，所以
         加载成功后当前对象的项表与常数项**全部**被文件里的内容取代（不是追加、
         也不是合并）。
 
@@ -205,14 +188,14 @@ class LinearExpr(HasHandle):
         """
         将表达式序列化到文件映射对象。
 
-        C++ 侧是 ``lexpr_write_fmap`` → ``archive::write_filemap``：先在内存里
+        内核侧是 ``lexpr_write_fmap`` → ``archive::write_filemap``：先在内存里
         写进一个字符串流，再 ``filemap.set_data(...)`` 塞进 ``FileMap``，所以
         **不产生磁盘文件**。
 
         Args:
             fmt (str): 序列化格式，**只接受**
                 ``'text'`` / ``'txt'`` / ``'xml'`` / ``'binary'``
-                （C++ ``write_filemap`` 用 ``ZML_VERIFY`` 白名单校验；
+                （内核 ``write_filemap`` 用 ``ZML_VERIFY`` 白名单校验；
                 ``'txt'`` 是 ``'text'`` 的别名）。默认 ``'binary'``。
 
         Returns:
@@ -227,7 +210,7 @@ class LinearExpr(HasHandle):
             ``fmt`` 与**:meth:`save` 的扩展名判定是两套规则** —— 这里不做
             「看扩展名猜格式」，传错就是错。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、``fmt`` 只接受
+        Modified by DeepSeek, 2026-11-20: 补实现出处、``fmt`` 只接受
             text/txt/xml/binary 的白名单语义（错值抛 RuntimeError）、
             不落盘，以及默认值 ``'binary'``。
         """
@@ -240,9 +223,9 @@ class LinearExpr(HasHandle):
         """
         从文件映射对象加载表达式。
 
-        C++ 侧是 ``lexpr_read_fmap`` → ``archive::read_filemap``。与
+        内核侧是 ``lexpr_read_fmap`` → ``archive::read_filemap``。与
         :meth:`load` 一样是**整对象替换**；``fmap`` 本身**不会被修改**
-        （C++ 形参是 ``const filemap_ty&``）。
+        （内核形参是 ``const filemap_ty&``）。
 
         Args:
             fmap (FileMap): 包含序列化数据的文件映射（生产者的输出）。
@@ -260,7 +243,7 @@ class LinearExpr(HasHandle):
             RuntimeError: ``fmt`` 非法（``ZML_VERIFY``）或内容解析失败。
 
         Modified by DeepSeek, 2026-11-20: 改正 Raises（``AssertionError`` 而不是
-            ``TypeError``），补 C++ 出处、``fmt`` 白名单、``fmap`` 不被修改
+            ``TypeError``），补实现出处、``fmt`` 白名单、``fmap`` 不被修改
             与整对象替换。
         """
         assert isinstance(fmap, FileMap)
@@ -295,14 +278,14 @@ class LinearExpr(HasHandle):
         """判断两个线性表达式是否指向同一内存对象
 
         ⚠️ **比的是句柄，不是内容**：``LinearExpr.create(0) == LinearExpr.create(0)``
-        是 ``False``（两个不同的 C++ 对象）。要比较内容请自己逐项比 ``c`` 与
+        是 ``False``（两个不同的内核对象）。要比较内容请自己逐项比 ``c`` 与
         ``self[i]``。
 
         Args:
             rhs: 另一个 :class:`LinearExpr`。
 
         Returns:
-            bool: 两者句柄相等（同一个 C++ 对象）时为 True。
+            bool: 两者句柄相等（同一个内核对象）时为 True。
 
         Raises:
             AttributeError: ``rhs`` 没有 ``handle`` 属性（例如拿它和一个数字比）。
@@ -365,14 +348,14 @@ class LinearExpr(HasHandle):
         """
         线性表达式的常数项。
 
-        C++ 侧是 ``lexpr_get_c`` → ``linear_expr::get_c()``，返回的是字段
+        内核侧是 ``lexpr_get_c`` → ``linear_expr::get_c()``，返回的是字段
         ``_Myc``（序列化名 ``"c"``）。
 
         Returns:
             float: 表达式中的常数偏移量（无单位，量纲由使用方定义）。
-            ⚠️ 没有 DLL 时该导出是 ``_NullFunction``，返回 ``None`` 而不是 0。
+            ⚠️ 没有内核库时该导出是 ``_NullFunction``，返回 ``None`` 而不是 0。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、无单位，以及无 DLL 时
+        Modified by DeepSeek, 2026-11-20: 补实现出处、无单位，以及内核库未加载 时
             返回 None。
         """
         return core.lexpr_get_c(self.handle)
@@ -382,12 +365,12 @@ class LinearExpr(HasHandle):
         """
         设置线性表达式的常数项。
 
-        C++ 侧是 ``lexpr_set_c`` → ``set_c(value)``：直接覆盖，不累加。
+        内核侧是 ``lexpr_set_c`` → ``set_c(value)``：直接覆盖，不累加。
 
         Args:
             value (float): 新的常数项值（覆盖原值）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处与「覆盖而非累加」。
+        Modified by DeepSeek, 2026-11-20: 补实现出处与「覆盖而非累加」。
         """
         core.lexpr_set_c(self.handle, value)
 
@@ -413,14 +396,14 @@ class LinearExpr(HasHandle):
         """
         获取线性项的数量（不包括常数项）。
 
-        C++ 侧是 ``lexpr_get_length`` → ``get_vik().size()``，即**项表长度**：
+        内核侧是 ``lexpr_get_length`` → ``get_vik().size()``，即**项表长度**：
         同一个变量序号若重复出现（没调过 :meth:`merge`），会被**各算一项**，
         所以它不是「不同变量的个数」。
 
         Returns:
             int: 当前表达式中的线性项数量。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处与「重复序号各算一项」。
+        Modified by DeepSeek, 2026-11-20: 补实现出处与「重复序号各算一项」。
         """
         return core.lexpr_get_length(self.handle)
 
@@ -445,7 +428,7 @@ class LinearExpr(HasHandle):
         """
         通过索引获取线性项信息。
 
-        C++ 侧是 ``lexpr_get_index`` / ``lexpr_get_weight``（越界时内核分别
+        内核侧是 ``lexpr_get_index`` / ``lexpr_get_weight``（越界时内核分别
         返回 ``SIZE_MAX`` / ``0``），但**本方法先做了 Python 侧的边界处理**
         （:func:`zmlx.exts._utils.get_index`），所以越界返回 ``None`` 而不是
         那些哨兵值。
@@ -462,7 +445,7 @@ class LinearExpr(HasHandle):
             两个字段都是 ``int`` / ``float``，没有单位；「变量序号」的语义由
             使用方定义。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、越界返回 None 的原因、
+        Modified by DeepSeek, 2026-11-20: 补实现出处、越界返回 None 的原因、
             负索引支持与 Args / Returns。
         """
         idx = get_index(i, self.length)
@@ -479,7 +462,7 @@ class LinearExpr(HasHandle):
         """
         添加线性项到表达式。
 
-        C++ 侧是 ``lexpr_add`` → ``(*p_self) += std::make_pair(i, k)``，也就是
+        内核侧是 ``lexpr_add`` → ``(*p_self) += std::make_pair(i, k)``，也就是
         **``push_back``**：不做查重、不做合并、不排序。同一个 ``index`` 加两次
         会有两项，需要合并请调 :meth:`merge`。
 
@@ -491,7 +474,7 @@ class LinearExpr(HasHandle):
         Returns:
             LinearExpr: self实例便于链式调用。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、``push_back`` 语义
+        Modified by DeepSeek, 2026-11-20: 补实现出处、``push_back`` 语义
             （不查重 / 不合并 / 不排序）与「序号不校验」。
         """
         core.lexpr_add(self.handle, index, weight)
@@ -503,7 +486,7 @@ class LinearExpr(HasHandle):
         """
         重置表达式为初始状态。
 
-        C++ 侧是 ``lexpr_clear`` → ``get_vik().clear()`` + ``set_c(0)``。
+        内核侧是 ``lexpr_clear`` → ``get_vik().clear()`` + ``set_c(0)``。
 
         Returns:
             LinearExpr: self实例（虽然签名没标注，实现里确实返回了 self）。
@@ -512,7 +495,7 @@ class LinearExpr(HasHandle):
             - 清除所有线性项
             - 将常数项置零
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处与 Returns（返回 self）。
+        Modified by DeepSeek, 2026-11-20: 补实现出处与 Returns（返回 self）。
         """
         core.lexpr_clear(self.handle)
         return self
@@ -523,8 +506,8 @@ class LinearExpr(HasHandle):
         """
         合并同类项并简化表达式。
 
-        C++ 侧是 ``lexpr_merge`` → ``dyn_sys::merge_and_remove_idle``
-        （``zml/dyn_sys/linear_expr.h``）：
+        内核侧是 ``lexpr_merge`` → ``dyn_sys::merge_and_remove_idle``
+        ：
 
         1. ``merge()``：按序号归并（内部用 ``std::map``，所以合并后项表按
            **序号升序**排列，且每个序号只剩一项）；
@@ -543,7 +526,7 @@ class LinearExpr(HasHandle):
               只是**值拷贝**，不受影响。
 
         Modified by DeepSeek, 2026-11-20: 改正阈值（1e-50，不是 1e-15），补
-            C++ 出处、排序副作用与 Returns。
+            实现出处、排序副作用与 Returns。
         """
         core.lexpr_merge(self.handle)
 
@@ -554,7 +537,7 @@ class LinearExpr(HasHandle):
         """
         实现线性表达式加法运算。
 
-        C++ 侧是 ``lexpr_plus(result, self, other)`` → ``operator+``：
+        内核侧是 ``lexpr_plus(result, self, other)`` → ``operator+``：
         **拷贝 ``self`` 再把 ``other`` 的项逐条 push_back** 并加上常数项。
         因此结果**不做合并**（项表长度是两者之和），需要合并请调
         :meth:`merge`；操作数是 ``const``，**两个源对象都不被修改**。
@@ -570,7 +553,7 @@ class LinearExpr(HasHandle):
             AssertionError: ``other`` 不是 :class:`LinearExpr`
                 （Python 侧 ``assert isinstance``）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、不合并 / 不改源对象、
+        Modified by DeepSeek, 2026-11-20: 补实现出处、不合并 / 不改源对象、
             新对象所有权与 Raises。
         """
         assert isinstance(other, LinearExpr)
@@ -603,7 +586,7 @@ class LinearExpr(HasHandle):
         """
         实现表达式与标量的乘法运算。
 
-        C++ 侧是 ``lexpr_multiply(result, self, scale)`` → ``operator*``：
+        内核侧是 ``lexpr_multiply(result, self, scale)`` → ``operator*``：
         逐项 ``weight *= scale``，并且 ``c *= scale``。源对象不被修改。
 
         Args:
@@ -612,7 +595,7 @@ class LinearExpr(HasHandle):
         Returns:
             LinearExpr: 新的缩放后的表达式对象。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、常数项也乘、源对象不变。
+        Modified by DeepSeek, 2026-11-20: 补实现出处、常数项也乘、源对象不变。
         """
         result = LinearExpr()
         core.lexpr_multiply(result.handle, self.handle, scale)
@@ -683,7 +666,7 @@ class LinearExpr(HasHandle):
         """
         深度克隆另一个表达式数据。
 
-        C++ 侧是 ``lexpr_clone`` → ``(*p_self) = (*p_expr2)``：**整对象赋值**
+        内核侧是 ``lexpr_clone`` → ``(*p_self) = (*p_expr2)``：**整对象赋值**
         （项表与常数项都被覆盖，不是追加）。
 
         Args:
@@ -696,9 +679,9 @@ class LinearExpr(HasHandle):
 
         Note:
             完全复制源表达式的所有项和常数项；源对象的句柄与所有权不受影响
-            （拷贝的是 C++ 对象的内容）。
+            （拷贝的是内核对象的内容）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、整对象覆盖语义与
+        Modified by DeepSeek, 2026-11-20: 补实现出处、整对象覆盖语义与
             「非 LinearExpr 静默跳过」。
         """
         if isinstance(other, LinearExpr):

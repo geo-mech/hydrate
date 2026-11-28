@@ -46,7 +46,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.ui.widget`` 已弃用（2026-10-16）：控件已迁至 ``zmlx.ui.widgets``（底层控件）与 '
     '``zmlx.ui.tabs``（顶层控件）；本兼容包将于 **2027-10-16** 删除。'

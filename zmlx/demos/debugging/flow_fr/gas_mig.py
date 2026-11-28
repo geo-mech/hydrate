@@ -1,7 +1,21 @@
 """
 在浮力的驱动下，气体向上运移。
 """
-from zmlx import *
+from zmlx import (
+    FluDef,
+    Seepage,
+    SeepageMesh,
+    add_axes2,
+    add_contourf,
+    create_cube,
+    get_distance,
+    get_gui_iter,
+    gui,
+    linspace,
+    np,
+    plot,
+    tfc,
+)
 
 
 def create(mesh: SeepageMesh):

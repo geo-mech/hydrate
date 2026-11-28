@@ -1,4 +1,4 @@
-from zmlx import *
+from zmlx import Mesh3
 
 
 def main():

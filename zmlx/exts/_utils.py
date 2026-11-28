@@ -1,6 +1,6 @@
-"""不依赖 DLL 的通用基础设施：句柄基类、属性/指针工具、几何辅助函数.
+"""不依赖内核库的通用基础设施：句柄基类、属性/指针工具、几何辅助函数.
 
-本模块**不 import ``_dll``、不加载 DLL**（只依赖 ``zmlx.system`` 与标准库，
+本模块**不 import ``_dll``、不加载内核库**（只依赖 ``zmlx.system`` 与标准库，
 numpy 可选），可以被任何子模块安全导入，也是 :class:`Object` /
 :class:`HasHandle` / :class:`HasCells` 三个约定的定义处。
 ``from zmlx.exts._utils import *`` 会把这些名字一并带到 ``zmlx.exts`` 和
@@ -8,13 +8,13 @@ numpy 可选），可以被任何子模块安全导入，也是 :class:`Object` 
 
 句柄模型（:class:`HasHandle`）
 ------------------------------
-C++ 的类对 Python 只暴露 ``void*`` 句柄（``zml/dll/handle.h`` 的
+内核的类对 Python 只暴露 ``void*`` 句柄（的
 ``handle_ty = void*``）。:class:`HasHandle` 统一封装"谁创建、谁释放"：
 
 - 构造时**不给** ``handle`` → 调用 ``create()`` 新建，并记下 ``release``；
-  Python 对象被回收（``__del__``）时调用 ``release(handle)`` 释放 C++ 对象；
+  Python 对象被回收（``__del__``）时调用 ``release(handle)`` 释放内核对象；
 - 构造时**给了** ``handle`` → 只保存引用，``release=None``，**不负责释放**
-  （借用语义）。这种对象必须在拥有者还活着时使用：拥有者被回收后 C++ 对象
+  （借用语义）。这种对象必须在拥有者还活着时使用：拥有者被回收后内核对象
   已被 delete，句柄失效，再用就是访问已释放内存；
 - ``handle`` 是只读属性（``c_void_p`` / 整数地址）；``handle_str`` 给 8 位
   十六进制调试串，``__repr__`` 用它；
@@ -28,9 +28,9 @@ C++ 的类对 Python 只暴露 ``void*`` 句柄（``zml/dll/handle.h`` 的
 forbidden"）。普通的 ``obj.xxx = ...`` 仍可新增属性 —— ``set`` 只是"批量改
 已有属性"的便捷入口（返回 ``self`` 便于链式调用），不是沙箱。
 
-C++ 侧的属性槽（``zml/attr.h``，与 ``Object.set`` 无关）
+内核侧的属性槽（与 ``Object.set`` 无关）
 --------------------------------------------------------
-模型 / Cell / Face / FluData 的"自定义属性"存在 C++ 的
+模型 / Cell / Face / FluData 的"自定义属性"存在内核的
 ``std::vector<double> _Myattrs`` 里，用整数 ID 索引：
 
 - 未设置 / 已删除的值是哨兵 ``ZML_ATTR_INF = 1.0e200``；``has_attr`` 的判据
@@ -40,9 +40,9 @@ C++ 侧的属性槽（``zml/attr.h``，与 ``Object.set`` 无关）
   / ``Face`` 的 ``get_attr`` 默认 ``default_val=None``，所以缺失属性读出来
   是 ``None``（不是 1e200）；
 - 键名有前缀约定：``m_`` 模型、``n_`` Cell、``b_`` Face、``f_`` 流体
-  （FluData），另有 ``fr_`` 裂缝、``ve_`` 顶点；注册见 ``zml/has_keys.h``
+  （FluData），另有 ``fr_`` 裂缝、``ve_`` 顶点；注册见内核
   （``ty + key`` 直接拼接、按前缀各自从 0 编号）。tag 是另一套：
-  ``std::set<std::string>``（``zml/has_tags.h``），字符串开关、无值、自动
+  ``std::set<std::string>``，字符串开关、无值、自动
   去重排序。
 
 指针与所有权（:func:`f64_ptr` / :func:`const_f64_ptr`）
@@ -65,7 +65,7 @@ C++ 侧的属性槽（``zml/attr.h``，与 ``Object.set`` 无关）
 返回第一个存在的：``first`` → 当前工作目录 → 当前目录下的 ``.zml`` 工程
 目录 → 应用缓存根目录 → 临时目录 → 自定义路径 → ``sys.path``
 （见 ``app_data.get_paths``）。``_dll.load_cdll`` 就是用它找
-``zml.dll`` / ``zml.so`` 的（``first`` 传本目录）。
+内核库的（``first`` 传本目录）。
 
 - ``app_data.root(*args)``：缓存根目录下的路径；
 - ``app_data.temp(*args)``：缓存根目录下的 ``temp/``；
@@ -102,22 +102,31 @@ Modified by Claude, 2026-08-12
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 
 Modified by DeepSeek, 2026-11-20: 补模块级文档 —— 句柄模型与借用/拥有语义、
-Object.set 的限制、C++ 属性槽与 1e200 哨兵、指针所有权、app_data.find 的
+Object.set 的限制、内核属性槽与 1e200 哨兵、指针所有权、app_data.find 的
 搜索顺序、平台判断与 _keep 的再导出约定。
 """
 
 
-from zmlx.system import warn
 import ctypes
 import os
+from ctypes import POINTER, c_double, c_void_p
+from typing import Any, Callable, Optional
 
-from ctypes import c_void_p, c_double, POINTER
-from typing import Any
-from typing import Optional, Callable
-from typing import Union
-
-from zmlx.system import (app_data, in_linux, in_windows, in_macos, make_parent, read_text, write_text, make_dirs,
-                         get_hash, log, sendmail, get_user_data_dir)
+from zmlx.system import (
+    app_data,
+    get_hash,
+    get_user_data_dir,
+    in_linux,
+    in_macos,
+    in_windows,
+    log,
+    make_dirs,
+    make_parent,
+    read_text,
+    sendmail,
+    warn,
+    write_text,
+)
 
 _keep = [app_data, in_linux, in_windows, in_macos, make_parent, read_text, write_text, make_dirs, get_hash, log,
          sendmail, get_user_data_dir]
@@ -138,7 +147,7 @@ class Object:
     典型子类有两类：
 
     - **视图对象**：如 ``Seepage.Cell`` / ``Seepage.Face`` / ``Thermal.Cell``
-      —— 只保存 ``model`` 引用 + ``index``，自己**不拥有** C++ 内存；``model``
+      —— 只保存 ``model`` 引用 + ``index``，自己**不拥有** 内核内存；``model``
       活着它们才有效；
     - **带句柄的对象**：另见 :class:`HasHandle`（拥有/借用 ``void*`` 句柄）。
 
@@ -264,8 +273,8 @@ def attr_in_range(value, *, left=None, right=None, min=None, max=None):
     """
     判断属性值是否落在给定的**闭区间**内（``left <= value <= right``）。
 
-    这是纯 Python 的谓词，不读写 C++ 属性槽；用于在 Python 侧过滤取值
-    （典型场景：把 C++ 的 ``1e200`` 哨兵挡在有效范围之外）。
+    这是纯 Python 的谓词，不读写内核属性槽；用于在 Python 侧过滤取值
+    （典型场景：把内核的 ``1e200`` 哨兵挡在有效范围之外）。
 
     Args:
         value: 待判断的数值。
@@ -282,12 +291,12 @@ def attr_in_range(value, *, left=None, right=None, min=None, max=None):
         bool: 在区间内返回 True。
 
     Note:
-        默认上下界 ``±1e100`` 只是"足够大"，不是 C++ 的 ``ZML_ATTR_INF``
+        默认上下界 ``±1e100`` 只是"足够大"，不是内核的 ``ZML_ATTR_INF``
         （``1e200``）；拿默认调用时 ``1e200`` 会返回 False，这正是"缺失
         属性不算有效值"的效果。
 
     Modified by DeepSeek, 2026-11-20: 补闭区间语义、left/right 默认 ±1e100、
-    旧参数 min/max 的弃用与互斥断言，以及它不是 C++ 属性检查函数。
+    旧参数 min/max 的弃用与互斥断言，以及它不是内核属性检查函数。
     """
     if min is not None:
         warn(
@@ -372,17 +381,17 @@ def check_ipath(path: str, obj=None):
 
 
 class HasHandle(Object):
-    """持有 C++ 句柄（``void*``）的对象的基类 —— 统一「创建 / 借用 / 释放」。
+    """持有内核句柄（``void*``）的对象的基类 —— 统一「创建 / 借用 / 释放」。
 
     两种构造方式决定**所有权**：
 
     - 不给 ``handle``：调用 ``create()`` 新建，记住 ``release``；Python 对象
-      被回收时 ``__del__`` 调 ``release(handle)`` —— **拥有**这个 C++ 对象。
+      被回收时 ``__del__`` 调 ``release(handle)`` —— **拥有**这个内核对象。
     - 给了 ``handle``：只保存引用，``release=None`` —— **借用**，不释放。
       必须在拥有者存活期间使用，否则句柄悬空（见模块文档的「句柄模型」）。
 
     Args:
-        handle: 已有的 C++ 句柄（``c_void_p`` / 整数地址）。给了它就忽略
+        handle: 已有的内核句柄（``c_void_p`` / 整数地址）。给了它就忽略
             ``create`` / ``release``。
         create: 无参工厂，返回新句柄（仅在 ``handle is None`` 时使用）。
         release: 接收句柄的释放函数（仅在自建时使用，通常是
@@ -640,7 +649,7 @@ def plot_tricontourf(model: Any, get, caption=None, gui_only=False, title=None,
     异常:
     - 无异常抛出
     """
-    from zmlx.fig import tricontourf, plot2d
+    from zmlx.fig import plot2d, tricontourf
     from zmlx.ui import gui
 
     if gui_only and not gui.exists():

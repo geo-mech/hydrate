@@ -13,21 +13,38 @@
 #   4. 使用ConjugateGradientSolver进行隐式时间推进
 #   5. 总模拟2000步，步长dt=0.2，观察波的传播和反射
 
-from zmlx import *
+from zmlx import ConjugateGradientSolver, DynSys, create_lexpr, gui, plot_xy
 
 
-def test_1():
+def create(size=100, disp=1.0):
     """
-    一维振动问题主测试函数。
+    创建一维质点-弹簧链（首尾固定）。
 
-    创建100个质点的弹簧链，首尾固定，尾部初始位移为1。
-    在隐式时间积分过程中施加轻微阻尼（速度每步衰减0.1%），
-    模拟弹性波在有限长杆中的传播和衰减过程。
-    每20步绘制一次位移曲线，观察波形的演化。
+    每个节点与自身刚度为 -2、与左右邻居刚度为 1（中心差分格式）；
+    首尾节点的质量放大到 1e10 以实现固定边界，尾部节点给初始位移。
+
+    Args:
+        size: 自由度数（质点数，>= 2）。
+        disp: 尾部节点的初始位移，m。
+
+    Returns:
+        DynSys: 一维质点-弹簧动力学系统。
+
+    Raises:
+        ValueError: 质点数 / 初始位移不合法。
+
+    Created by DeepSeek, 2026-11-26: 从原 ``test_1`` 中拆出建模部分，并把写死的
+        节点数 100 与尾部初始位移 1 提成参数（默认值与改前逐项一致）。
     """
-    # 创建动力学系统，设置100个自由度（节点数）
+    if size < 2:
+        raise ValueError(f'质点数必须 >= 2，实际 {size}')
+    if disp == 0:
+        raise ValueError('尾部初始位移不能为 0（否则没有初始扰动）')
+
+    size = int(size)
+    # 创建动力学系统，设置 size 个自由度（节点数）
     model = DynSys()
-    model.size = 100
+    model.size = size
 
     # 初始化所有节点的位置、速度、质量
     for i in range(model.size):
@@ -46,29 +63,81 @@ def test_1():
     # 首尾的质量设置为无穷大，用以固定边界
     model.set_mas(0, 1e10)
     model.set_mas(-1, 1e10)
-    model.set_pos(-1, 1)  # 将尾部设置一个不同的位移（初始扰动）
+    model.set_pos(-1, disp)  # 将尾部设置一个不同的位移（初始扰动）
+    return model
 
-    def solve():
-        """
-        求解过程：2000步隐式时间推进，每步施加阻尼。
 
-        每步速度衰减0.1%（乘以0.999），模拟材料的内阻尼效应，
-        使系统逐渐趋于平衡。每20步更新一次位移曲线可视化。
-        """
-        solver = ConjugateGradientSolver()
-        for step in range(2000):
-            model.iterate(dt=0.2, solver=solver)
-            # 每步乘以0.999实现速度衰减（相当于施加粘性阻尼）
-            for idx in range(model.size):
-                model.set_vel(idx, model.get_vel(idx) * 0.999)
-            if step % 20 == 0:
-                print(f'step = {step}')
-                x = list(range(model.size))
-                y = [model.get_pos(idx) for idx in range(model.size)]
-                plot_xy(x, y)  # 绘制位移曲线
+def solve(model, dt=0.2, n_step=2000, damping=0.999, show_every=20,
+          logger=print):
+    """
+    求解过程：隐式时间推进，每步施加阻尼。
 
-    gui.execute(func=solve, close_after_done=False)
+    每步速度乘以 ``damping``，模拟材料的内阻尼效应，使系统逐渐趋于平衡；
+    每 ``show_every`` 步更新一次位移曲线可视化。
+
+    Args:
+        model: 一维质点-弹簧动力学系统。
+        dt: 时间步长，s。
+        n_step: 总步数。
+        damping: 每步的速度衰减系数（0 < damping <= 1）。
+        show_every: 每隔多少步打印 / 绘制一次。
+        logger: 打印函数，传 None 则不打印。
+
+    Raises:
+        ValueError: dt / n_step / damping / show_every 不合法。
+
+    Created by DeepSeek, 2026-11-26: 从原 ``test_1`` 的 ``solve`` 闭包拆出，并把
+        写死的 dt=0.2、2000 步、阻尼 0.999、每 20 步输出提成参数，打印改为受
+        ``logger`` 控制（默认行为与改前一致）。
+    """
+    if dt <= 0:
+        raise ValueError(f'时间步长必须为正，实际 {dt}')
+    if n_step < 1:
+        raise ValueError(f'总步数必须 >= 1，实际 {n_step}')
+    if not 0 < damping <= 1:
+        raise ValueError(f'速度衰减系数必须在 (0, 1]，实际 {damping}')
+    if show_every < 1:
+        raise ValueError(f'输出间隔必须 >= 1，实际 {show_every}')
+
+    n_step, show_every = int(n_step), int(show_every)
+    solver = ConjugateGradientSolver()
+    for step in range(n_step):
+        gui.break_point()
+        model.iterate(dt=dt, solver=solver)
+        # 每步乘以 damping 实现速度衰减（相当于施加粘性阻尼）
+        for idx in range(model.size):
+            model.set_vel(idx, model.get_vel(idx) * damping)
+        if step % show_every == 0:
+            if logger is not None:
+                logger(f'step = {step}')
+            x = list(range(model.size))
+            y = [model.get_pos(idx) for idx in range(model.size)]
+            plot_xy(x, y)  # 绘制位移曲线
+
+
+def main(size=100, disp=1.0, dt=0.2, n_step=2000, damping=0.999,
+         show_every=20, logger=print):
+    """
+    主函数：一维弹性杆的位移波传播。
+
+    Args:
+        size: 质点（自由度）数。
+        disp: 尾部节点的初始位移，m。
+        dt: 时间步长，s。
+        n_step: 总步数。
+        damping: 每步的速度衰减系数（0 < damping <= 1）。
+        show_every: 每隔多少步打印 / 绘制一次。
+        logger: 打印函数，传 None 则不打印。
+
+    Raises:
+        ValueError: 任一参数越界。
+
+    Created by DeepSeek, 2026-11-26.
+    """
+    model = create(size=size, disp=disp)
+    solve(model, dt=dt, n_step=n_step, damping=damping,
+          show_every=show_every, logger=logger)
 
 
 if __name__ == '__main__':
-    test_1()
+    gui.execute(main, close_after_done=False)

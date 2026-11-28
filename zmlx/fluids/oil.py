@@ -35,23 +35,22 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 10 MPa，再往上属于**外推** —— 这里说的是**关联式本身**超出原文的验证范围，
 不是插值查表的行为（查表在域外是夹到边界值，不外推）。
 
-**C++ 对应**：**内核无对应实现**。``zml/data/`` 只有水与甲烷的关联式
-（``h2o.h`` / ``ch4.h``），没有油的密度/粘度模型；内核只通过 ``FluDef``
-（``zml/fluid.h`` 的 ``fludef_ty``）的 ``den`` / ``vis`` 插值表和
+**实现说明**：**内核无对应实现**。内核只有水与甲烷的关联式
+（内核），没有油的密度/粘度模型；内核只通过 ``FluDef``
+的 ``den`` / ``vis`` 插值表和
 ``specific_heat`` 常数消费本模块生成的表。
 
 Modified by DeepSeek, 2026-11-20: 补模型类型/采样分辨率/默认采样域，并标出关联式
 原文的适用范围（超出即外推）。
 
 Modified by DeepSeek, 2026-11-20: 区分“关联式外推”与“查表域外夹取”，并补
-C++ 无对应实现的说明。
+内核无对应实现的说明。
 """
 
+from math import exp, log
+
+from zmlx.exts import FluDef, Interp2
 from zmlx.system import warn
-from math import log, exp
-
-
-from zmlx.exts import Interp2, FluDef
 
 
 def create(t_min=270, t_max=1000, p_min=1e6, p_max=40e6, name=None,

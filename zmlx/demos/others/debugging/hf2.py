@@ -2,9 +2,17 @@
 # ** highlight = '#999999'
 
 from zmlx import tfc
-from zmlx.exts.frac import *
+from zmlx.exts.frac import (
+    Coord3,
+    DDMSolution2,
+    FractureNetwork2,
+    Hf2Alg,
+    InfManager2,
+    Tensor2,
+    get_fn2,
+)
 from zmlx.plt import show_fn2
-from zmlx.tfc import *
+from zmlx.tfc import Seepage, cell_keys, frac_keys
 from zmlx.ui import gui
 
 stress = Tensor2(xx=-10e6, yy=-11e6)

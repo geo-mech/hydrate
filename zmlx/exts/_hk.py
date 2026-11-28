@@ -1,7 +1,7 @@
 """属性名注册表（HasKeys）绑定：把字符串键映射成整数 id.
 
-C++ 对应 ``zml/has_keys.h`` 的 ``has_keys_ty``，导出在
-``zml/dll/exports/has_keys.h``（``new_hk`` / ``del_hk`` / ``hk_save`` /
+内核里是 ``has_keys_ty``，导出在
+内核（``new_hk`` / ``del_hk`` / ``hk_save`` /
 ``hk_load`` / ``hk_reg_key`` / ``hk_reg_ty_key`` / ``hk_get_key`` /
 ``hk_set_key`` / ``hk_del_key`` / ``hk_inf``）。
 
@@ -48,24 +48,22 @@ id**。id 是"属性在 ``vector<double>`` 里的下标"（配合
 
 Modified by Claude, 2026-08-12
 
-Modified by DeepSeek, 2026-11-20: 补模块文档 —— C++ 出处、``std::map`` 数据布局、
+Modified by DeepSeek, 2026-11-20: 补模块文档 —— 实现出处、``std::map`` 数据布局、
 带前缀/不带前缀两套编号规则与 id 复用、``LLONG_MAX`` 哨兵、借用句柄的所有权、
 序列化格式由扩展名决定、线程安全。
 """
-from ctypes import c_void_p, c_char_p, c_longlong
+from ctypes import c_char_p, c_longlong, c_void_p
 from typing import Optional
 
 from zmlx.exts._dll import core, make_c_char_p
-from zmlx.exts._utils import (
-    HasHandle, make_parent, check_ipath
-)
+from zmlx.exts._utils import HasHandle, check_ipath, make_parent
 
 
 class HasKeys(HasHandle):
     """
-    字符串属性名 → 整数 id 的注册表（C++ ``zml::has_keys_ty``）。
+    字符串属性名 → 整数 id 的注册表（内核 ``zml::has_keys_ty``）。
 
-    内核就是一个 ``std::map<std::string, llong_ty>``（``zml/has_keys.h``），
+    内核就是一个 ``std::map<std::string, llong_ty>``，
     没有单位、没有数值语义——它只负责"名字换编号"，数值存在各元素的
     ``vector<double> attrs`` 里（见 :class:`zmlx.exts._mesh.Mesh3`）。
 
@@ -79,7 +77,7 @@ class HasKeys(HasHandle):
 
     键名与编号规则、``LLONG_MAX`` 哨兵、序列化格式见模块文档。
 
-    Modified by DeepSeek, 2026-11-20: 补类文档 —— C++ 结构、两种用法（自有 /
+    Modified by DeepSeek, 2026-11-20: 补类文档 —— 内核结构、两种用法（自有 /
     借用）、"只做名字换编号、不存数值"。
     """
     core.use(c_void_p, 'new_hk')
@@ -122,7 +120,7 @@ class HasKeys(HasHandle):
                 ``core.run`` 抛 ``RuntimeError``）。
 
         Notes:
-            格式只由**扩展名**决定（``zml/archive.h::get_format``，转小写后：含
+            格式只由**扩展名**决定（转小写后：含
             ``txt`` / ``text`` → 文本归档；含 ``xml`` → XML 归档；其余或无扩展名
             → 二进制归档）::
 
@@ -176,10 +174,10 @@ class HasKeys(HasHandle):
 
         Notes:
             第一次调用向内核取，之后缓存在 ``self._inf``（同一个进程内是常量）。
-            DLL 没加载时 ``core.hk_inf`` 是占位符、返回 ``None``，本方法也就返回
+            内核库没加载时 ``core.hk_inf`` 是占位符、返回 ``None``，本方法也就返回
             ``None``——那种情况下 ``res == self.get_inf()`` 永远不成立。
 
-        Modified by DeepSeek, 2026-11-20: 补具体数值来源、缓存行为，以及 DLL 缺失
+        Modified by DeepSeek, 2026-11-20: 补具体数值来源、缓存行为，以及内核库缺失
             时的退化表现。
         """
         if self._inf is None:

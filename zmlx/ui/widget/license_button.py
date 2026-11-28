@@ -22,7 +22,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.ui.widget.license_button`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.ui.widgets.license_button``；本转发层将于 **2027-10-16** 删除。',
@@ -30,17 +29,31 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.ui.widgets.license_button import *  # noqa: F401,F403
-from zmlx.ui.widgets.license_button import (  # noqa: F401
+from zmlx.ui.widgets.license_button import (
     LATEST_TAG,
-    LicenseButton,
-    LicenseStateThread,
     MAX_BUTTON_WIDTH,
     NO_LICENSE_REPLY,
     PENDING_TEXT,
     UNKNOWN_TEXT,
     UNREGISTERED_TEXT,
+    LicenseButton,
+    LicenseStateThread,
     has_update,
     query_license_state,
-    test_1
+    test_1,
 )
+
+__all__ = [
+    "LATEST_TAG",
+    "LicenseButton",
+    "LicenseStateThread",
+    "MAX_BUTTON_WIDTH",
+    "NO_LICENSE_REPLY",
+    "PENDING_TEXT",
+    "UNKNOWN_TEXT",
+    "UNREGISTERED_TEXT",
+    "has_update",
+    "query_license_state",
+    "test_1",
+    "warn",
+]

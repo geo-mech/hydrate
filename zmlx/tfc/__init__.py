@@ -37,7 +37,7 @@ Cell 的标准键（``temperature`` / ``mc`` / ``pre`` / ``vol`` / ``fv0`` / ``g
 （步长硬约束）、``vis_min`` / ``vis_max``（粘性上下限）；``dv_relative`` 已弃用
 （等价 ``cfl``，2027-6-17 移除）；``dt_next`` **不是**属性（存在 text 配置里）。
 
-模型的 tag 是**字符串开关**（C++ ``has_tags_ty`` 的 ``std::set``，随模型存档）：常用
+模型的 tag 是**字符串开关**（内核 ``has_tags_ty`` 的 ``std::set``，随模型存档）：常用
 ``has_solid`` / ``disable_flow`` / ``disable_ther`` / ``disable_heat_exchange`` /
 ``disable_update_den`` / ``disable_update_vis`` / ``disable_update_dt`` / ``check_dt`` /
 ``recommend_dt``；``has_inertia`` 是遗留 tag。详见 ``zmlx.tfc._main`` 的模块文档。
@@ -67,8 +67,13 @@ import zmlx.tfc._time as timer
 import zmlx.tfc._time as timer_cfg
 import zmlx.tfc._vis as adjust_vis
 from zmlx.exts import SelfPath
-from zmlx.tfc._keys import *
-from zmlx.tfc._main import *
+
+# `_main` 只导入自己用到的名字；这里补上 `_base` 的整份 API，
+# 保证 ``zmlx.tfc`` 的包级接口（Cell / Face / Seepage 属性等）与以前一致。
+from zmlx.tfc._base import *  # noqa: F401,F403
+from zmlx.tfc._check import check_seepage
+from zmlx.tfc._keys import *  # noqa: F401,F403
+from zmlx.tfc._main import *  # noqa: F401,F403
 from zmlx.tfc._plt import show_cells
 from zmlx.tfc._traj import get_cells_along, get_cells_along_seg  # 曲线在Seepage模型中留下的轨迹
 

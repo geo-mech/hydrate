@@ -1,27 +1,17 @@
 """插值绑定（Interp1/Interp2/Interp3）.
 
-本模块是内核插值表的 **ctypes 绑定层**：采样、查找、外推、序列化都由 ``zml.dll``
+本模块是内核插值表的 **ctypes 绑定层**：采样、查找、外推、序列化都由内核库
 完成，Python 侧不含插值算法（唯一例外是 ``Interp1.create`` 的采样在 Python 侧自己做，
-见该方法的 Note）。发布包不含 C++，数值行为以 DLL/头文件为准。
+见该方法的 Note）。发布包不含内核，数值行为以内核库/头文件为准。
 
-C++ 对应关系::
-
-    Python 类        C++ 类型                                     DLL 导出
-    Interp1          zml::linterp1d<double, double>              zml/dll/exports/interp1.h
-    Interp2          zml::linterp2d<double, double, double>      zml/dll/exports/interp2.h
-    Interp3          zml::linterp3d<double, double, double,
-                                     double>                     zml/dll/exports/interp3.h
-    Tensor2Interp2   zml::linterp2d<double, double,
-                                     zml::tensor2_ty>            zml/dll/exports/tensor2interp2.h
-    Tensor3Interp3   zml::linterp3d<double, double, double,
-                                     zml::tensor3_ty>            zml/dll/exports/tensor3interp3.h
-
-类模板的实现都在 ``zml/linterp.h``（``linterp1d`` / ``linterp2d`` / ``linterp3d``）。
+实现：内核（内核库）。每个 Python 类对应内核里的一个插值模板实例：
+``Interp1`` / ``Interp2`` / ``Interp3`` 是标量一/二/三维线性插值，
+``Tensor2Interp2`` / ``Tensor3Interp3`` 是张量值的同构插值。
 
 数据布局与索引规则
 ------------------
 ``linterp1d`` 内部只有两个 ``std::vector<double>``（``_Myvx`` / ``_Myvv``），
-**x 与 y 的长度组合决定语义**（``zml/linterp.h`` 的 ``create_linear_interp``，第 469 行）：
+**x 与 y 的长度组合决定语义**（的 ``create_linear_interp``）：
 
 1. ``len(y) == 1`` —— 常值表：``vx`` 被清空，任何 x 都返回该值；
 2. ``len(x) == 2 且 len(y) > 2`` —— **等距表**：``x[0]`` 是起点，``x[1] - x[0]`` 是
@@ -34,14 +24,14 @@ C++ 对应关系::
 ``linterp2d`` / ``linterp3d`` 是**嵌套的一维表**：``linterp2d`` 内部是
 ``linterp1d<double, linterp1d<double, VTy>>``，``linterp3d`` 再套一层。即 x 方向是外层、
 y 方向是每个 x 节点上的内层、z 方向在最内层；二维/三维的 y、z 有效域取所有内层表有效域
-的**交集**（``zml/linterp.h`` 的 ``update_yrange`` / ``update_zrange``）。
+的**交集**（的 ``update_yrange`` / ``update_zrange``）。
 
-越界策略（``interp*_get`` 的 ``no_external`` 形参，``zml/dll/exports/interp1.h:114``）
+越界策略（``interp*_get`` 的 ``no_external`` 形参）
 -------------------------------------------------------------------------------
 * ``no_external=True``（Python 侧默认）→ 走 ``get_no_external``：**先把坐标夹进有效域**
-  再插值（``linear_interp_no_external``，``zml/linterp.h:411``），端点外为**常数**；
+  再插值（``linear_interp_no_external``），端点外为**常数**；
 * ``no_external=False`` → 走 ``get``：直接用首/末两节点做**线性外推**（不检查范围）。
-* 有效域由 ``get_valid_range`` 给出（``zml/linterp.h:360``）。注意**常值表**的有效域是
+* 有效域由 ``get_valid_range`` 给出。注意**常值表**的有效域是
   ``numeric_limits<double>::min()/max()``，即 ``(≈2.2e-308, ≈1.8e308)``，**不是 ±∞**；
   于是常值表的 ``is_inner(0.0)`` / 负坐标返回 False（取值本身不受影响）。
 
@@ -66,24 +56,24 @@ y 长度不等、``to_fmap(fmt=...)`` 传非法格式。
 
 格式串（``save`` / ``load`` / ``to_fmap`` / ``from_fmap``）
 --------------------------------------------------------
-``save`` / ``load`` 的格式**由文件扩展名决定**（``zml/archive.h`` 的 ``get_format``）：
+``save`` / ``load`` 的格式**由文件扩展名决定**：
 扩展名含 ``txt``/``text`` → 文本；含 ``xml`` → xml；其他（含无扩展名）→ boost 二进制。
-boost 二进制是**平台/编译器相关**的，Windows 与 Linux 之间不能互读；文本与 xml 可以。
+boost 二进制是**平台/构建工具相关**的，Windows 与 Linux 之间不能互读；文本与 xml 可以。
 ``to_fmap`` / ``from_fmap`` 的 ``fmt`` 必须显式是 ``'text'`` / ``'txt'`` / ``'xml'`` /
 ``'binary'`` 之一（内核 ``ZML_VERIFY``，其他值 → RuntimeError）。路径按 UTF-8 传给内核
 （``make_c_char_p``），``save`` 前会用 ``make_parent`` 建目录。
 
 与 tfc / FluDef 的关系
 ----------------------
-* **流体物性表**：``FluDef`` 的 ``den`` / ``vis`` 就是 ``Interp2`` —— ``zml/fluid.h``
+* **流体物性表**：``FluDef`` 的 ``den`` / ``vis`` 就是 ``Interp2`` —— 内核
   第 1432/1449 行的 ``get_den()`` / ``get_vis()`` 返回 ``linterp2d<double, double, double>``。
-  内核取值用 ``pt2den.get_no_external(max(1e-3, P), T)``（``zml/seepage/update_den.h:181``）
-  和 ``pt2vis.get_no_external(P, T)``（``zml/seepage/update_vis.h:50``）：即 **x=P、y=T**，
+  内核取值用 ``pt2den.get_no_external(max(1e-3, P), T)``
+  和 ``pt2vis.get_no_external(P, T)``：即 **x=P、y=T**，
   且**越界夹到边界**。``zmlx/fluids/ch4.py`` 的 ``Interp2().create(p_min, 0.1e6, p_max, ...)``
   是标准写法。
 * **相渗/折减曲线**：``zmlx.krs.create_krf(as_interp=True)`` 返回 ``Interp1``，可直接作
   ``tfc.create(gr=...)``；内核取值用 ``gr.get_no_external(sf)``
-  （``zml/seepage/update_cond.h:91``，同样夹到边界）。
+  （同样夹到边界）。
 
 示例::
 
@@ -104,25 +94,25 @@ boost 二进制是**平台/编译器相关**的，Windows 与 Linux 之间不能
 
 Modified by Claude, 2026-08-12
 
-Modified by DeepSeek, 2026-11-20: 模块文档补 C++ 出处（linterp.h 与各 exports 头）、
+Modified by DeepSeek, 2026-11-20: 模块文档补实现出处（linterp.h 与各 exports 头）、
     三种内部表示与索引规则、越界/常值域、格式串与扩展名规则、异常通道、
     与 tfc/FluDef（p-T 表、gr 曲线）的关系及示例。
 """
-from ctypes import POINTER, c_double, c_void_p, c_char_p, c_size_t, c_bool, CFUNCTYPE
-from typing import Tuple, Iterable, Callable, Optional
+from ctypes import CFUNCTYPE, POINTER, c_bool, c_char_p, c_double, c_size_t, c_void_p
+from typing import Callable, Iterable, Optional, Tuple
 
 from zmlx.exts._dll import core, make_c_char_p
 from zmlx.exts._fmap import FileMap
 from zmlx.exts._tensor import Tensor2, Tensor3
-from zmlx.exts._utils import HasHandle, const_f64_ptr, make_parent, check_ipath
+from zmlx.exts._utils import HasHandle, check_ipath, const_f64_ptr, make_parent
 from zmlx.exts._vec import Vector
 
 
 class Interp1(HasHandle):
-    """映射 C++ 类：``zml::linterp1d<double, double>``（``zml/linterp.h:532``）。
+    """映射内核类：``zml::linterp1d<double, double>``。
 
     一维线性插值表 ``y = f(x)``。三种内部表示由 ``len(x)`` / ``len(y)`` 决定
-    （常值表 / 等距表 / 逐点表，详见模块文档），数据全部存放在 DLL 侧，Python 只持句柄。
+    （常值表 / 等距表 / 逐点表，详见模块文档），数据全部存放在内核库侧，Python 只持句柄。
 
     * 取值：``get(x)`` / ``self(x)`` —— 标量进 float 出，可迭代进 list 出；
     * 越界：默认 ``no_external=True`` 夹到端点，``False`` 时线性外推；
@@ -130,7 +120,7 @@ class Interp1(HasHandle):
     * 所有权：构造时 ``new_interp1``，``__del__`` 时 ``del_interp1``；
       ``handle=`` 包装已有指针时不接管所有权。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 类型/行号、三种表示、取值与越界约定、
+    Modified by DeepSeek, 2026-11-20: 补内核类型/行号、三种表示、取值与越界约定、
         单位与所有权（原为两行泛述）。
     """
     core.use(c_void_p, 'new_interp1')
@@ -275,7 +265,7 @@ class Interp1(HasHandle):
         """
         用 (x, y) 两组数据重新设置插值（覆盖旧数据）。
 
-        语义由**长度组合**决定（内核 ``create_linear_interp``，``zml/linterp.h:469``）：
+        语义由**长度组合**决定（内核 ``create_linear_interp``）：
 
         * ``len(y) == 1``：常值表，``x`` 被忽略（可传空列表）；
         * ``len(x) == 2 且 len(y) > 2``：等距表，``x[0]`` 是起点、``x[1] - x[0]`` 是
@@ -356,7 +346,7 @@ class Interp1(HasHandle):
             但只采 ``i = 0 .. n-1`` 共 **n** 个点，因此最后一个采样点是
             ``xmax - (xmax - xmin) / n``，**没有覆盖到 xmax**；表的有效域是
             ``[xmin, xmax - 步长]``，``is_inner(xmax)`` 为 False。内核的
-            ``create_linterp``（``zml/linterp.h:1172``）用 ``for_range`` 采 n+1 个点、
+            ``create_linterp``用 ``for_range`` 采 n+1 个点、
             两端都覆盖，``Interp2.create`` / ``Interp3.create`` 走的就是内核那条路。
 
         Modified by DeepSeek, 2026-11-20: 补 Python 侧自采样与内核 for_range 的差异
@@ -476,7 +466,7 @@ class Interp1(HasHandle):
             bool: 如果在区间内返回 True，否则返回 False。
 
         Note:
-            判定用的是 ``get_valid_range``（``zml/linterp.h:360``）给出的有效域，
+            判定用的是 ``get_valid_range``给出的有效域，
             与 ``xrange()`` 一致。**常值表**的有效域是 ``numeric_limits<double>::min()/
             max()``（≈2.2e-308 ~ ≈1.8e308），所以常值表 ``is_inner(0.0)`` / 负值返回
             False，但取值仍然是那个常数。
@@ -495,12 +485,12 @@ class Interp1(HasHandle):
             tuple: (xmin, xmax) 组成的元组。
 
         Note:
-            内核 ``get_xrange()``（``zml/linterp.h:652``）的返回值：
+            内核 ``get_xrange()``的返回值：
             逐点表是 ``(第一个节点, 最后一个节点)``；等距表是
             ``(x0, x0 + 步长 * (len(y) - 1))``；**常值表**是
             ``(≈2.2e-308, ≈1.8e308)``（``numeric_limits<double>::min()/max()``），
             不是 ``(-inf, +inf)``。空表调用会触发内核断言 → ``RuntimeError``
-            （DLL 的 catch 分支虽返回 ``1e100`` / ``-1e100``，但错误已经入队，
+            （内核库的 catch 分支虽返回 ``1e100`` / ``-1e100``，但错误已经入队，
             ``core.run`` 会先抛异常，看不到那个哨兵值）。
 
         Modified by DeepSeek, 2026-11-20: 补三种表示的具体返回值、常值表的数值特点，
@@ -522,7 +512,7 @@ class Interp1(HasHandle):
 
         Note:
             已经是等距表时是 **no-op**；否则重采样为 ``num + 1`` 个节点的等距表，其中
-            ``num = clamp(len(y) * 5, nmin, nmax)``（``zml/linterp.h:658`` 的
+            ``num = clamp(len(y) * 5, nmin, nmax)``（的
             ``to_evenly_spaced``），区间取原表 ``xrange()``，重采样会**损失精度**。
             空表调用会触发内核断言 → ``RuntimeError``（``is_evenly_spaced`` 里有
             ``ZML_VERIFY(!vy.empty())``）。
@@ -640,10 +630,10 @@ class Interp1(HasHandle):
 
 
 class Interp2(HasHandle):
-    """映射 C++ 类：``zml::linterp2d<double, double, double>``（``zml/linterp.h:737``）。
+    """映射内核类：``zml::linterp2d<double, double, double>``。
 
     二维线性插值表 ``z = f(x, y)``。内部是**嵌套的一维表**：x 方向为外层表，每个 x
-    节点上挂一个 y 方向的一维表；y 的有效域取所有内层表有效域的交集。数据全在 DLL 侧，
+    节点上挂一个 y 方向的一维表；y 的有效域取所有内层表有效域的交集。数据全在内核库侧，
     Python 只持句柄。
 
     * 取值：``get(x, y)`` / ``self(x, y)``，返回 float；越界策略同 ``Interp1``
@@ -654,7 +644,7 @@ class Interp2(HasHandle):
       实际步长 ``(max - min) / n`` 略小于传入的 dx（见 ``create`` 的 Note）；
     * 单位：无（纯数值）；所有权与异常同 ``Interp1``。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 类型/行号、嵌套结构、与 FluDef p-T 表的
+    Modified by DeepSeek, 2026-11-20: 补内核类型/行号、嵌套结构、与 FluDef p-T 表的
         关系、采样与越界约定（原为一句泛述）。
     """
     core.use(c_void_p, 'new_interp2')
@@ -769,9 +759,9 @@ class Interp2(HasHandle):
             - 当 xmin == xmax 或 dx == 0 时，在 X 方向上视为常数场
             - 当 ymin == ymax 或 dy == 0 时，在 Y 方向上视为常数场
             - 上述"常数场"的判据是内核的 ``abs(dx) < 1e-30`` 或
-              ``abs(xmin - xmax) < 1e-30``（``zml/linterp.h:1177`` 的 ``create_linterp``），
+              ``abs(xmin - xmax) < 1e-30``，
               所以 ``dx=0`` 与 ``xmin==xmax`` 等价；任一方向为常数时该方向只剩 1 个采样
-            - ``get_value`` 被包成 ``CFUNCTYPE``（C 函数指针）只在**本次调用期间**有效：
+            - ``get_value`` 被包成 ``CFUNCTYPE``（内核函数指针）只在**本次调用期间**有效：
               内核会同步把 ``(n_x+1) * (n_y+1)`` 个采样点全部调完，回调里可以安全用闭包
             - 上面的 ``assert`` 是 Python 侧前置检查（``AssertionError``）；内核另有自己的
               ``ZML_VERIFY``（→ ``RuntimeError``）
@@ -781,10 +771,10 @@ class Interp2(HasHandle):
               ``(xmax - xmin) / n``，**略小于**传入的 dx。
               （v1.10.3 之前内核把传入的 dx 当成实际步长写进了插值器，导致
               整条轴被压缩 ``(n-1)/n`` —— 陡函数可有两位数百分比的偏差。）
-              内核注释见 ``zml/linterp.h`` 的 ``__step_of_range``。
+              内核注释见 ``__step_of_range``。
 
         Modified by DeepSeek, 2026-11-20: 补常数场的准确判据、回调生命周期、断言归属，
-            并给原有的 dx 说明补 C++ 出处（``__step_of_range``）。
+            并给原有的 dx 说明补实现出处（``__step_of_range``）。
         """
         assert xmin <= xmax and dx >= 0
         assert ymin <= ymax and dy >= 0
@@ -796,7 +786,7 @@ class Interp2(HasHandle):
         """创建常数值插值场。
 
         用 ``create(xmin=0, dx=0, xmax=0, ymin=0, dy=0, ymax=0, ...)`` 走内核的
-        常数分支（``abs(dx) < 1e-30``，``zml/linterp.h:1177``），因此内部是"常值表"
+        常数分支（``abs(dx) < 1e-30``），因此内部是"常值表"
         而不是一个网格：``xrange()`` / ``yrange()`` 返回
         ``(≈2.2e-308, ≈1.8e308)``（``numeric_limits<double>::min()/max()``），
         ``is_inner(0.0, 0.0)`` 为 False，但任何坐标取值都得到 ``value``。
@@ -1012,19 +1002,19 @@ class Interp2(HasHandle):
 
 
 class Interp3(HasHandle):
-    """映射 C++ 类：``zml::linterp3d<double, double, double, double>``
-    （``zml/linterp.h:922``）。
+    """映射内核类：``zml::linterp3d<double, double, double, double>``
+。
 
     三维线性（三线性）插值表 ``w = f(x, y, z)``。内部是三层嵌套的一维表
-    （x → y → z），y、z 的有效域取所有内层表有效域的交集。数据全在 DLL 侧。
+    （x → y → z），y、z 的有效域取所有内层表有效域的交集。数据全在内核库侧。
 
     * 取值：``get(x, y, z)`` / ``self(x, y, z)``，返回 float；越界策略同 ``Interp1``；
-    * 采样：``create(...)`` 走内核 ``create_linterp``（``zml/linterp.h:1233``），
+    * 采样：``create(...)`` 走内核 ``create_linterp``，
       每个方向 n+1 个点覆盖满 [min, max]；某方向 ``min == max`` 或步长为 0 时该方向
       退化为常数；
     * 单位：无（纯数值，常用于空间标量场，如温度 K、压力 Pa）。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 类型/行号、三层嵌套与采样/常数退化规则
+    Modified by DeepSeek, 2026-11-20: 补内核类型/行号、三层嵌套与采样/常数退化规则
         （原为一句泛述）。
     """
     core.use(c_void_p, 'new_interp3')
@@ -1143,13 +1133,13 @@ class Interp3(HasHandle):
 
         Note:
             - 当某轴的 min == max 或步长 == 0 时，该方向视为常数场（内核判据是
-              ``abs(dx) < 1e-30`` 或 ``abs(xmin - xmax) < 1e-30``，``zml/linterp.h:1177``）
+              ``abs(dx) < 1e-30`` 或 ``abs(xmin - xmax) < 1e-30``）
             - 需要保证 xmin <= xmax, ymin <= ymax, zmin <= zmax（Python 侧 assert）
             - 步长 dx/dy/dz 必须 >= 0；注意内核只在 ``xmin < xmax`` 时要求步长 ``> 0``
-              （``zml/for_range.h`` 的 ``for_range``），所以 ``dx == 0`` 是合法的常数分支
+              所以 ``dx == 0`` 是合法的常数分支
             - ⚠️ 采样点数 = 各方向 ``n_i + 1`` 的乘积（``n_i = int((max-min)/dx_i) + 1``），
               内存与耗时随 ``dx`` 减小呈**立方**增长：三维网格只会更吃内存
-            - ``get_value`` 是本次调用期间有效的 C 函数指针，内核同步调完所有采样点
+            - ``get_value`` 是本次调用期间有效的内核函数指针，内核同步调完所有采样点
 
         Modified by DeepSeek, 2026-11-20: 补常数分支的准确判据、步长 0 的合法性、
             立方级内存增长与回调生命周期。
@@ -1395,8 +1385,8 @@ class Interp3(HasHandle):
 
 
 class Tensor2Interp2(HasHandle):
-    """映射 C++ 类：``zml::linterp2d<double, double, zml::tensor2_ty>``
-    （``zml/dll/exports/tensor2interp2.h:15``）。
+    """映射内核类：``zml::linterp2d<double, double, zml::tensor2_ty>``
+。
 
     二维空间中的**张量场**：``T = f(x, y)``，插值结果是 ``Tensor2``。内核按**分量**
     逐一套用二维线性插值（``tensor2_ty(f(x,y,0), f(x,y,1), f(x,y,2))``，
@@ -1408,10 +1398,10 @@ class Tensor2Interp2(HasHandle):
       ``get_value(x, y, i) -> float``（``i = 0/1/2`` 依次为 xx/yy/xy），
       **返回值是 float，不是 Tensor2**；
     * 与 ``Interp2`` 的差异：**没有** ``clear`` 与 ``is_empty()`` —— 只有 ``empty``
-      属性（C++ 侧同样没有导出 clear，判断空表请用 ``empty``）；
+      属性（内核侧同样没有导出 clear，判断空表请用 ``empty``）；
     * 单位：无（纯数值）；应力 Pa / 应变无量纲由使用者约定。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 类型、逐分量语义、回调签名的要点、
+    Modified by DeepSeek, 2026-11-20: 补内核类型、逐分量语义、回调签名的要点、
         与 Interp2 的接口差异（原为一句泛述）。
     """
     core.use(c_void_p, 'new_tensor2interp2')
@@ -1543,14 +1533,14 @@ class Tensor2Interp2(HasHandle):
                 ``def get_value(x: float, y: float, i: int) -> float``；``i = 0/1/2``
                 依次对应张量的 ``xx`` / ``yy`` / ``xy`` 分量（内核按
                 ``tensor2_ty(f(x,y,0), f(x,y,1), f(x,y,2))`` 组装，
-                ``zml/dll/exports/tensor2interp2.h:75``）。**返回 float，不是 Tensor2**。
+                内核）。**返回 float，不是 Tensor2**。
 
         Note:
             - 当xmin=xmax或ymin=ymax时创建常数字段（判据是内核的
-              ``abs(dx) < 1e-30`` 或 ``abs(min - max) < 1e-30``，``zml/linterp.h:1177``）
+              ``abs(dx) < 1e-30`` 或 ``abs(min - max) < 1e-30``）
             - 步长过小会导致采样点数 ``(n_x+1)*(n_y+1)`` 暴涨（每个采样点存一个
               ``linterp1d`` 对象），内存/耗时会失控，不是"溢出"报错
-            - 回调是本次调用期间有效的 C 函数指针，内核同步调完所有采样点
+            - 回调是本次调用期间有效的内核函数指针，内核同步调完所有采样点
             - 这里**没有** Python 侧 assert（``Interp2.create`` 有），非法范围由内核断言
               → ``RuntimeError``
 
@@ -1596,7 +1586,7 @@ class Tensor2Interp2(HasHandle):
             越界：``no_external=True``（默认）把 x、y 分别夹到有效域（域外为常数），
             ``False`` 时线性外推 —— **不存在** ``ValueError``。
             结果是**原地写入** ``value`` 并返回同一个对象，复用 buffer 时注意别名
-            （``core.tensor2interp2_get`` 只写不读，见 ``zml/dll/exports/tensor2interp2.h:97``）。
+            （``core.tensor2interp2_get`` 只写不读）。
 
         Modified by DeepSeek, 2026-11-20: 纠正「越界抛 ValueError」（实际是夹取/外推），
             补返回值即入参 value、原地写入语义与错误来源。
@@ -1647,8 +1637,8 @@ class Tensor2Interp2(HasHandle):
 
 
 class Tensor3Interp3(HasHandle):
-    """映射 C++ 类：``zml::linterp3d<double, double, double, zml::tensor3_ty>``
-    （``zml/dll/exports/tensor3interp3.h:15``）。
+    """映射内核类：``zml::linterp3d<double, double, double, zml::tensor3_ty>``
+。
 
     三维空间中的**二阶张量场**（``Tensor3``，不是"三阶张量"）：``T = f(x, y, z)``。
     内核按分量逐一套用三层线性插值，内部是 x → y → z 的嵌套一维表。
@@ -1656,11 +1646,11 @@ class Tensor3Interp3(HasHandle):
     * 取值：``get(x, y, z, no_external=True, value=None)`` 返回 ``Tensor3``；
     * 采样：``create(...)`` 的回调是 ``get_value(x, y, z, i) -> float``，
       ``i = 0..5`` 依次为 ``xx, yy, zz, xy, yz, zx``
-      （``zml/dll/exports/tensor3interp3.h:75``）；
+      ；
     * ``create_constant`` 用 ±1e10 的立方体近似常值场（见该方法的 Note）；
     * 单位：无（纯数值）；应力 Pa / 应变无量纲由使用者约定。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 类型、纠正「三阶张量」（实为三维二阶张量）、
+    Modified by DeepSeek, 2026-11-20: 补内核类型、纠正「三阶张量」（实为三维二阶张量）、
         分量顺序与回调签名（原为一句）。
     """
     core.use(c_void_p, 'new_tensor3interp3')
@@ -1767,13 +1757,13 @@ class Tensor3Interp3(HasHandle):
             get_value (callable): 回调，签名为
                 ``def get_value(x: float, y: float, z: float, i: int) -> float``；
                 ``i = 0..5`` 依次是 ``xx, yy, zz, xy, yz, zx``（内核按此顺序组装
-                ``tensor3_ty(...)``，``zml/dll/exports/tensor3interp3.h:75``）。
+                ``tensor3_ty(...)``）。
                 每个采样点会被调用 6 次。
 
         Note:
             某方向的 ``min == max`` 或步长为 0 时该方向退化为常数
             （判据是内核的 ``abs(dx) < 1e-30`` 或 ``abs(min - max) < 1e-30``，
-            ``zml/linterp.h:1177``）；``xmin <= xmax``、步长 ``>= 0`` 这里**没有** Python
+            内核）；``xmin <= xmax``、步长 ``>= 0`` 这里**没有** Python
             侧 assert，非法输入由内核断言 → ``RuntimeError``。
             ⚠️ 采样点数是各方向 ``n_i + 1`` 的**乘积**（``n_i = int((max-min)/dx_i)+1``），
             ``dx`` 减半就是 8 倍内存，别用细网格建常值场。

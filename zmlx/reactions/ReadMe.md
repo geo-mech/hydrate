@@ -119,7 +119,7 @@ add_reaction(model, ch4_hydrate.create(gas='ch4', wat='h2o', hyd='ch4_hydrate'))
 温差越大反应越快。`Seepage.Reaction` 的 docstring 给出了完整 10 步流程，摘要如下：
 
 ```
-1. T0 = p2t(压力)                       ← 该压力下的平衡（基准）温度；p2t 为空时 C++ 取 0
+1. T0 = p2t(压力)                       ← 该压力下的平衡（基准）温度；p2t 为空时内核取 0
 2. T0 += c2t(抑制剂浓度)                ← 每个 Inhibitor 的平衡温度修正
 3. T0 += idt(单元属性) × wdt            ← 按单元逐个修正（如局部盐度、固体占比）
 4. dT  = T(cell) − T0

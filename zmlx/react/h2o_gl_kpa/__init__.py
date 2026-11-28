@@ -12,7 +12,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.react.h2o_gl_kpa`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.reactions.h2o_gl_kpa``；本转发层将于 **2027-10-16** 删除。',
@@ -21,6 +20,4 @@ warn(
 )
 
 from zmlx.reactions.h2o_gl_kpa import *  # noqa: F401,F403
-from zmlx.reactions.h2o_gl_kpa import (  # noqa: F401
-    create
-)
+from zmlx.reactions.h2o_gl_kpa import create  # noqa: F401

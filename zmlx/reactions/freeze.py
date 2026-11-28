@@ -10,11 +10,11 @@
 取反/交换，所以 ``heat`` 仍是**吸收**的热量（J/kg，> 0，指"熔化/汽化"方向吸热），
 落到内核是 ``dheat < 0``。
 
-**C++ 对应**：内核只看到一条普通 ``reaction_ty``（``zml/seepage/reaction.h``），
+**实现说明**：内核只看到一条普通 ``reaction_ty``，
 **没有"冻结"这个概念**，也没有冰/水蒸气的相平衡实现：本函数取反、交换之后产出的
 dict 与 :mod:`zmlx.reactions.melt` 完全同构（``components`` / ``p2t`` / ``t2q`` /
-``dheat`` / ``t0``），C++ 只按这些字段消费（原 ``update_ice`` 导出在
-``zml/dll/main/zml.h`` 中被注释掉）。
+``dheat`` / ``t0``），内核只按这些字段消费（原 ``update_ice`` 导出在
+内核中被注释掉）。
 
 Modified by Claude, 2026-08-12
 
@@ -26,7 +26,7 @@ Modified by DeepSeek, 2026-11-20: 补模块说明（与 melt 的方向关系）�
 平衡温度，**K**）、y 是速率 **1/s**；``components`` 的 ``weight`` 是**质量权重**
 （左侧为负、右侧为正，同侧之和归一到 ±1）。
 
-Modified by DeepSeek, 2026-11-20: 补「C++ 对应」—— 取反/交换后内核只见一条普通
+Modified by DeepSeek, 2026-11-20: 补「实现说明」—— 取反/交换后内核只见一条普通
     ``reaction_ty``，没有"冻结"语义，也没有冰/水蒸气相平衡实现；另补模块级参数单位约定。
 """
 from zmlx.reactions import melt
@@ -62,7 +62,7 @@ def create(flu, sol, vp, vt, temp, heat, fa_t=None, fa_c=None, t2q=None,
         * 凝结/蒸发：``flu`` 为气体、``sol`` 为液体（蒸发吸热）；
         * 与 :func:`zmlx.reactions.melt.create` 相比，左右两侧与 ``l2r`` / ``r2l``
           都做了交换；
-        * 交换 + 取反之后，C++ 拿到的仍是 melt 那种同构 dict（``components`` /
+        * 交换 + 取反之后，内核拿到的仍是 melt 那种同构 dict（``components`` /
           ``p2t`` / ``t2q`` / ``dheat`` / ``t0``），内核完全不区分"冻结"与"熔化" ——
           所以 ``t2q`` 的符号约定必须按 **melt 的方向**给（见上面 ``t2q`` 的说明），
           弄反会让反应朝相反方向跑。

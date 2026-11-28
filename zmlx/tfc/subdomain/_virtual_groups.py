@@ -11,7 +11,7 @@ Modified by Claude, 2026-08-12
 
 Modified by DeepSeek, 2026-11-20: 补模块文档 —— 作用、在 iterate 里的位置/调用时机、关键约定。
 """
-from typing import List, Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from zmlx.exts import Seepage, get_index
 from zmlx.tfc import seepage

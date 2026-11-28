@@ -3,7 +3,7 @@
 Modified by Claude, 2026-08-12
 """
 from zmlx.plt.on_axes import add_field2
-from zmlx.plt.on_figure import plot_on_figure, AutoLayout
+from zmlx.plt.on_figure import AutoLayout, plot_on_figure
 
 
 def show_flu_def(flu, pr, tr, **opts):

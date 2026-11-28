@@ -13,15 +13,15 @@
 （J/kg，正数），:func:`zmlx.reactions.endothermic.create` 会取负写入 ``Reaction.heat``，
 因此落到内核里是 ``dheat < 0``（左 → 右吸热、降温）。
 
-**C++ 对应**：内核里只有通用的 ``reaction_ty``（``zml/seepage/reaction.h``；DLL 导出
-``zml/dll/exports/reaction.h``，由 ``zml/dll/main/zml.h`` 编入库）。本模块产出的 dict
+**实现说明**：内核里只有通用的 ``reaction_ty``（内核；内核导出
+内核，由内核编入库）。本模块产出的 dict
 经 :func:`zmlx.reactions.alg.add_reaction` 只落到它的字段：``components``（3 项 ——
 水合物 −1、气体 +mg、液体 +(1−mg)，质量权重）、``p2t``（= ``[vp, vt]``，Pa → K）、
 ``t2q``、``dheat``（= −heat）、``t0``（= ``temp``）。**水合物相平衡曲线、离解热、
-默认速率这些具体数据 C++ 里没有对应实现**，全部在 Python 侧；内核只按上述字段消费
+默认速率这些具体数据内核里没有对应实现**，全部在 Python 侧；内核只按上述字段消费
 （m·c 加权温度 − ``p2t``(孔隙压力) → 查 ``t2q`` → 64 步二分 → 按 ``dheat`` 改温度）。
-内核里同样没有"水合物专用"代码：``zml/dll/exports/update_hyd.h`` / ``update_ice.h``
-在 ``zml/dll/main/zml.h`` 里已被注释掉（它们 include 的 ``zml/alpha/hyd_base/*``
+内核里同样没有"水合物专用"代码：内核
+在内核里已被注释掉（它们 include 的内核
 目录也早已不存在）。
 
 Modified by Claude, 2026-08-12
@@ -34,8 +34,8 @@ Modified by DeepSeek, 2026-11-20: 补模块说明（与 ch4/co2 hydrate 的关�
 平衡温度，**K**）、y 是速率 **1/s**；``components`` 的 ``weight`` 是**质量权重**
 （左侧为负、右侧为正，同侧之和归一到 ±1）。
 
-Modified by DeepSeek, 2026-11-20: 补「C++ 对应」—— 本反应在内核里只是一条
-    ``reaction_ty``（components/p2t/t2q/dheat/t0），相平衡曲线与离解热 C++ 无对应实现；
+Modified by DeepSeek, 2026-11-20: 补「实现说明」—— 本反应在内核里只是一条
+    ``reaction_ty``（components/p2t/t2q/dheat/t0），相平衡曲线与离解热内核无对应实现；
     并说明水合物专用的 ``update_hyd``/``update_ice`` 导出在内核里已被注释掉；
     另补模块级参数单位约定。
 """
@@ -87,15 +87,15 @@ def create(gas, liq, hyd, mg, vp, vt, temp, heat, fa_t=None, fa_c=None,
         * ``dissociation`` / ``formation`` 至少有一个为 ``True``，否则断言失败；
         * 返回的 dict 在内核里就是一条 ``reaction_ty``：``components`` 3 项（质量权重
           水合物 −1、气体 +mg、液体 +(1−mg)）、``p2t = [vp, vt]``、``t2q``、
-          ``dheat = −heat``、``t0 = temp``。C++ 侧**不做任何水合物判断**，只按这些
+          ``dheat = −heat``、``t0 = temp``。内核侧**不做任何水合物判断**，只按这些
           字段算速率（``get_rate``）和反应量（``react`` 的 64 步二分）；
-        * ``p2t`` / ``t2q`` 的 x 超出给定范围时会被**夹到端点值**（C++ 用
+        * ``p2t`` / ``t2q`` 的 x 超出给定范围时会被**夹到端点值**（内核用
           ``linterp1d::get_no_external``，不外推），所以 ``vp`` 只覆盖关心的压力区间
           即可，但不要指望越界后还能得到合理的外插温度。
 
     Modified by DeepSeek, 2026-11-20: 补 Args/Returns、rate 与 t2q 的关系、单位与符号约定。
 
-    Modified by DeepSeek, 2026-11-20: 补「交给内核后是什么」—— 字段映射、C++ 不做水合物
+    Modified by DeepSeek, 2026-11-20: 补「交给内核后是什么」—— 字段映射、内核不做水合物
         判断、以及 p2t/t2q 越界被夹到端点的插值语义。
     """
     assert 0 < mg < 1, f'The mg should be in (0, 1) while it is {mg}'

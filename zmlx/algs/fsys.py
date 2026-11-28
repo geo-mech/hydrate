@@ -373,8 +373,8 @@ def prepare_dir(folder, direct_del=False):
 
     Modified by DeepSeek, 2026-11-20: 补 Args/Returns（说明 direct_del 与询问行为）。
     """
-    from zmlx.ui.gui_buffer import question
     from zmlx.exts import make_dirs
+    from zmlx.ui.gui_buffer import question
     if folder is None:
         return
     if os.path.exists(folder):
@@ -622,8 +622,8 @@ def change_fmt(convert=None, ext=None, path=None, keywords=None, keep_file=True,
 
     Modified by DeepSeek, 2026-11-20: 补 Args/Returns/Notes。
     """
-    from zmlx.algs.multi_proc import apply_async, create_async
     from zmlx.algs.base import time2str
+    from zmlx.algs.multi_proc import apply_async, create_async
     if ext is None:
         print('You must set the new file extension')
         return

@@ -11,7 +11,7 @@
 #   - wave_02.py：单个中心点源，产生对称的柱面波
 #   - wave_03.py：多个点源沿 y 轴排列，产生复杂的干涉图样
 
-from zmlx import *
+from zmlx import ConjugateGradientSolver, DynSys, SpringSys, get_distance, gui, np, tricontourf
 from zmlx.data import mesh_c10000 as data
 
 

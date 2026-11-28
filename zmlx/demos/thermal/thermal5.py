@@ -9,7 +9,7 @@
 # 关键技巧：backup_mc() 保存热容数组 -> set_well() 修改热容固定温度 ->
 # restore_mc() 恢复原始热容，实现"钉扎/释放"温度功能。
 
-from zmlx import *
+from zmlx import Seepage, add_axes3, add_items, as_numpy, create_cube, gui, item, np, plot, tfc
 
 
 def create(jx, jy,

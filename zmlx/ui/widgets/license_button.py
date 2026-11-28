@@ -4,7 +4,7 @@
 
     |  已登录：张召彬  |         ← 已绑定（悬停可看姓名 / 单位 / 邮箱 / 有效期）
     |  未登录          |         ← 没有登录
-    |  登录状态未知    |         ← 没查到（离线 / 超时 / 已过期 / 无 DLL）
+    |  登录状态未知    |         ← 没查到（离线 / 超时 / 已过期 / 内核库未加载）
     |  登录查询中...   |         ← 查询还没回来
 
 **固定就是一个按钮**，无论什么状态，点击都执行 ``gui.show_reg_tool()``（打开登录
@@ -58,7 +58,7 @@ PENDING_TEXT = '登录查询中...'
 #: ``zmlx/_private/AUTHORIZATION_NOTES.md``。
 UNREGISTERED_TEXT = '未登录'
 
-#: 查不到（离线 / 超时 / 无 DLL）时的文字。刻意**不**用「未登录」。
+#: 查不到（离线 / 超时 / 内核库未加载）时的文字。刻意**不**用「未登录」。
 UNKNOWN_TEXT = '登录状态未知'
 
 #: 服务端在「本机没登记过（未登录）」时回的正文**开头**
@@ -420,7 +420,7 @@ class LicenseButton(QtWidgets.QToolButton):
         metrics = self.fontMetrics()
         lead = 0
         try:
-            lead = metrics.horizontalAdvance(f'已登录：')
+            lead = metrics.horizontalAdvance('已登录：')
         except Exception:  # 防御性：度量失败时退回整个上限
             lead = 0
         room = max(MAX_BUTTON_WIDTH - lead, 1)

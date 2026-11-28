@@ -1,7 +1,24 @@
 # ** desc = '测试：纵向二维。浮力作用下co2及ch4气体运移、ch4水合物及co2水合物成藏过程模拟'
 # ** highlight = '#999999'
 
-from zmlx import *
+from zmlx import (
+    ConjugateGradientSolver,
+    SaveManager,
+    Seepage,
+    as_numpy,
+    core,
+    create_cube,
+    get_distance,
+    get_gui_iter,
+    gui,
+    hydrate,
+    join_paths,
+    make_fname,
+    np,
+    tfc,
+    time2str,
+    tricontourf,
+)
 
 
 def create():

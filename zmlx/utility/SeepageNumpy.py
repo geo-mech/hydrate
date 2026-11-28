@@ -19,7 +19,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.utility.SeepageNumpy`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.tfc``；本转发层将于 **2027-10-16** 删除。',
@@ -27,9 +26,6 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.tfc import (  # noqa: F401
-    SeepageNumpy,
-    as_numpy
-)
+from zmlx.tfc import SeepageNumpy, as_numpy  # noqa: F401
 
 __all__ = ['SeepageNumpy', 'as_numpy']

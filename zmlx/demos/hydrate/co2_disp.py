@@ -17,13 +17,13 @@ res_perm（储层渗透率，单位m²）、bound_perm（盖层/底层渗透率�
 生产井以3MPa的恒定压力进行降压开采。
 """
 
-from zmlx import tfc, Tensor3, Seepage
+from zmlx import Seepage, Tensor3, gui, tfc
 from zmlx.demos.hydrate.co2 import create, solve
 from zmlx.io import opath
 from zmlx.seepage_meshes import add_cell_face
 from zmlx.seepage_meshes.xz_half import create_xz_half
 from zmlx.tfc import timer
-from zmlx.utils import GuiIterator, get_gui_iter
+from zmlx.utils import get_gui_iter
 
 
 def execute(
@@ -163,6 +163,93 @@ def execute(
     )
 
 
+def main(
+        folder=None,
+        co2_mass_rate=10.0 / (3600.0 * 24.0),
+        year_prod=10.0,
+        year_beg_inj=2.0,
+        years_max=200.0,
+        well_dist=60.0,
+        res_depth=125.0,
+        co2_temp=290.0,
+        p_seabed=10e6,
+        res_perm=20e-15,
+        bound_perm=1.0e-15,
+        dx=2.0,
+        dz=2.0,
+        logger=print):
+    """
+    co2_disp.py 的主入口函数：双水平井 CO2 注入 + CH4 降压开采。
+
+    本函数校验参数后调用 :func:`execute` 建模型并求解。默认结果写到
+    opath('hydrate', 'co2_disp') 目录（与原脚本 ``__main__`` 一致）。
+
+    Args:
+        folder: 结果保存目录；None 表示用 opath('hydrate', 'co2_disp')。
+        co2_mass_rate: CO2 注入质量速率，kg/s。
+        year_prod: 总生产时间，年。
+        year_beg_inj: 注入开始时间（从模拟开始算），年。
+        years_max: 最长模拟时间，年。
+        well_dist: 注采井间距（水平距离），m。
+        res_depth: 储层中心深度，m。
+        co2_temp: 注入 CO2 的温度，K。
+        p_seabed: 海底压力，Pa。
+        res_perm: 储层渗透率，m²。
+        bound_perm: 上覆层 / 下伏层渗透率，m²。
+        dx: 网格水平尺寸，m。
+        dz: 网格垂向尺寸，m。
+        logger: 打印函数，传 None 则不打印。
+
+    Raises:
+        ValueError: 任一参数越界。
+
+    Created by DeepSeek, 2026-11-26: 新增参数化入口（原 demo 只有 execute 与
+        固定 folder 的 ``__main__``）；默认值逐项取自 execute / co2.create 的签名。
+    """
+    # ── 参数校验（不靠 assert：-O 会把它去掉）──────────────────────
+    if co2_mass_rate <= 0:
+        raise ValueError(f'CO2 注入速率必须为正，实际 {co2_mass_rate}')
+    if year_prod <= 0 or years_max < year_prod:
+        raise ValueError(
+            f'时间不合法，实际 year_prod={year_prod}, years_max={years_max}')
+    if not 0.0 <= year_beg_inj < year_prod:
+        raise ValueError(
+            f'注入开始时间必须在 [0, {year_prod}) 年内，实际 {year_beg_inj}')
+    if well_dist <= 0 or res_depth <= 25.0:
+        raise ValueError(f'井距 / 储层深度不合法，实际 {well_dist}, {res_depth}')
+    if not 200.0 <= co2_temp <= 373.0:
+        raise ValueError(f'CO2 温度必须在 [200, 373] K，实际 {co2_temp}')
+    if not 4e6 <= p_seabed <= 30e6:
+        raise ValueError(f'海底压力必须在 [4e6, 30e6] Pa，实际 {p_seabed}')
+    if not 0.01e-15 <= res_perm <= 100e-15:
+        raise ValueError(f'储层渗透率必须在 [1e-17, 1e-13] m²，实际 {res_perm}')
+    if not 0.01e-15 <= bound_perm <= 100e-15:
+        raise ValueError(f'隔层渗透率必须在 [1e-17, 1e-13] m²，实际 {bound_perm}')
+    if dx <= 0 or dz <= 0:
+        raise ValueError(f'网格尺寸必须为正，实际 dx={dx}, dz={dz}')
+
+    if folder is None:
+        folder = opath('hydrate', 'co2_disp')
+    if logger is not None:
+        logger(f'注采井距 {well_dist:g} m，储层深 {res_depth:g} m；'
+               f'CO2 注入 {co2_mass_rate * 3600 * 24:.3g} kg/d（第 {year_beg_inj:g} 年开始），'
+               f'生产 {year_prod:g} 年，最多模拟 {years_max:g} 年。')
+    execute(
+        folder=folder,
+        co2_mass_rate=co2_mass_rate,
+        year_prod=year_prod,
+        year_beg_inj=year_beg_inj,
+        years_max=years_max,
+        well_dist=well_dist,
+        res_depth=res_depth,
+        co2_temp=co2_temp,
+        p_seabed=p_seabed,
+        res_perm=res_perm,
+        bound_perm=bound_perm,
+        dx=dx,
+        dz=dz,
+    )
+
+
 if __name__ == '__main__':  # 对比注入和不注入的效果
-    from zmlx.ui import gui
-    gui.execute(lambda: execute(folder=opath('hydrate', 'co2_disp')), close_after_done=True)
+    gui.execute(main, close_after_done=False)

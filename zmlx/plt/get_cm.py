@@ -6,10 +6,9 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 Modified by DeepSeek, 2026-10-21: 文案纠错（modulus→module；并给出真实存在的替代路径）
 """
 
-from zmlx.system import warn
-
 # 真实实现所在：zmlx.plt.cmap（zmlx 顶层**没有**导出 get_cm，别让用户去 from zmlx import get_cm）
 from zmlx.plt.cmap import get_cm
+from zmlx.system import warn
 
 _keep = [get_cm]
 

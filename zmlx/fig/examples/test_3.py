@@ -1,5 +1,5 @@
 from zmlx.data.surf import get_data
-from zmlx.fig import *
+from zmlx.fig import cbar, plot3d, surf
 
 
 def test2():

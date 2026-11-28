@@ -1,6 +1,6 @@
 """字符串工具绑定.
 
-C++ 对应：``zml/dll/exports/str.h``，``str_ty = std::string``。本模块绑定了
+实现说明：内核里的 ``str_ty`` 是一段字符串缓冲。本模块绑定了
 ``new_str`` / ``del_str`` 这对生命周期接口，以及 ``str_size`` / ``str_assign`` /
 ``str_clone`` / ``str_to_char_p`` 四个操作。内核另外还有 ``str_resize`` /
 ``str_get`` / ``str_set`` / ``str_show``（按字节读写单个 ``char``、把内容打到
@@ -16,7 +16,7 @@ stdout），**本模块没有包装**。
 ``char`` 个数：``len(String('中文')) == 6``，而 ``len('中文') == 2``。这是本模块
 最容易误解的一点。
 
-所有权：``new_str`` / ``del_str`` 对应 C++ 的 ``new`` / ``delete``；Python 侧
+所有权：``new_str`` / ``del_str`` 对应内核的 ``new`` / ``delete``；Python 侧
 :class:`~zmlx.exts._utils.HasHandle` 只在对象是自己创建时才释放。``handle=`` 传进来
 的包装（例如 :meth:`zmlx.exts._vec.StrVector.get` 返回的视图）**不释放**内核对象。
 
@@ -31,11 +31,11 @@ stdout），**本模块没有包装**。
 
 Modified by Claude, 2026-08-12
 
-Modified by DeepSeek, 2026-11-20: 补 C++ 头文件与已绑定/未绑定的导出、
+Modified by DeepSeek, 2026-11-20: 补内核头文件与已绑定/未绑定的导出、
 ``std::string`` 布局、UTF-8 编码与"长度是字节数"、``c_str()`` 的有效期、所有权、
 线程安全与异常。
 """
-from ctypes import c_void_p, c_char_p, c_size_t
+from ctypes import c_char_p, c_size_t, c_void_p
 from typing import Optional
 
 from zmlx.exts._dll import core, make_c_char_p
@@ -47,13 +47,13 @@ class String(HasHandle):
 
     该类提供了字符串的创建、赋值、克隆和转换等方法，用于管理字符串对象。
 
-    C++ 类型：``str_ty = std::string``（见 ``zml/dll/exports/str.h``），句柄即
+    内核类型：``str_ty = std::string``（见内核），句柄即
     ``std::string*``。内容按 UTF-8 字节存；:attr:`size` / ``len()`` 是**字节数**
     （``std::string::size()``），不是字符数 —— 中文/emoji 会占到 3/4 个字节。
     它是可变字符串（不是 ``tuple`` 那种不可变对象），通过 :meth:`assign` /
     :meth:`clone` 改内容，且**就地**改（句柄不变，不重新分配这个对象本身）。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 类型、句柄含义、UTF-8 字节长度语义，
+    Modified by DeepSeek, 2026-11-20: 补内核类型、句柄含义、UTF-8 字节长度语义，
     以及"就地修改、句柄不变"。
     """
     core.use(None, 'del_str', c_void_p)
@@ -168,11 +168,11 @@ class String(HasHandle):
             内核 ``str_to_char_p`` 返回的是 ``std::string::c_str()``，这里立刻
             ``.decode()``（默认 UTF-8）拷成 Python ``str``，所以返回值和内核对象
             已经解耦 —— 之后再 :meth:`assign` 不会影响它。
-            内容不是合法 UTF-8 时 ``.decode()`` 抛 ``UnicodeDecodeError``；DLL 未
+            内容不是合法 UTF-8 时 ``.decode()`` 抛 ``UnicodeDecodeError``；内核库未
             加载时返回 ``''``。
 
         Modified by DeepSeek, 2026-11-20: 补返回值来自 ``c_str()`` 但立刻解码拷贝、
-        与内核已解耦、非法 UTF-8 抛 ``UnicodeDecodeError``、DLL 未加载返回空串。
+        与内核已解耦、非法 UTF-8 抛 ``UnicodeDecodeError``、内核库未加载返回空串。
         """
         if core.dll is not None:
             return core.str_to_char_p(self.handle).decode()

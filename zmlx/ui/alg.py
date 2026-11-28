@@ -92,7 +92,7 @@ def paint_image(widget, pixmap):
     if pixmap is None or widget is None:
         return
     try:
-        from zmlx.ui.pyqt import QtGui, QtCore
+        from zmlx.ui.pyqt import QtCore, QtGui
         width = widget.rect().width()
         height = widget.rect().height()
         if pixmap.width() / pixmap.height() > width / height:

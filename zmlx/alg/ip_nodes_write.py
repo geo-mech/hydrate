@@ -2,8 +2,8 @@
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
-from zmlx.system import warn
 from zmlx.exts import ip
+from zmlx.system import warn
 
 ip_nodes_write = ip.ip_nodes_write
 

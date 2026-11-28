@@ -8,7 +8,7 @@
 不是体积分数、也不是摩尔浓度。``den_times`` / ``vis_times`` 是在该浓度下“溶液值 ÷
 纯水值”的**倍数**，不是绝对物性。
 
-**C++ 对应**：返回的是内核 ``zml/fluid.h`` 的 ``fludef_ty`` 组分树
+**实现说明**：返回的是内核 ``fludef_ty`` 组分树
 （``std::vector<fludef_ty> components``，Python 的 ``add_component`` 对应
 ``fludef_ty::append``）。整体物性由内核按组分混合规则算，不在 Python 侧：
 
@@ -27,11 +27,11 @@
 
 Modified by DeepSeek, 2026-11-20: 新增模块 docstring（原先没有）。
 
-Modified by DeepSeek, 2026-11-20: 补浓度定义（质量分数）、C++ 组分树与三条混合
+Modified by DeepSeek, 2026-11-20: 补浓度定义（质量分数）、内核组分树与三条混合
 规则（密度体积可加 / 粘度体积加权 / 比热质量加权），以及有效范围随溶剂。
 """
 
-from typing import Optional, List, Any
+from typing import Any, List, Optional
 
 from zmlx.exts import FluDef
 from zmlx.fluids.h2o import create as create_h2o
@@ -69,7 +69,7 @@ def create_aqueous(name: str = 'liq', *, h2o: Optional[FluDef] = None, solutes: 
 
     Notes:
         这里只负责“拼装”：组分的 ``den`` / ``vis`` 仍是各自的 p-T 表，混合发生在
-        内核（``zml/fluid.h`` 的 ``fluid_ty``）——密度按体积可加、粘度按体积加权、
+        内核——密度按体积可加、粘度按体积加权、
         cp 按质量加权。所以溶液的疏密/粘稠程度取决于每个溶质在 ``c`` 下反解出的
         那个倍数（见 :func:`zmlx.fluids.solution.create_solute`）。
 

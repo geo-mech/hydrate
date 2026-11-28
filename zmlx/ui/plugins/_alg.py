@@ -41,9 +41,8 @@ import sys
 
 from zmlx.system import app_data, read_text, warn
 from zmlx.ui.plugins import _registry
-from zmlx.ui.plugins._registry import (
-    LEGACY_PLUGIN_NAME, PLUGIN_NAME, add_file, get_priority, is_disabled,
-    norm as _norm, remove_file)
+from zmlx.ui.plugins._registry import LEGACY_PLUGIN_NAME, PLUGIN_NAME, add_file, get_priority, is_disabled, remove_file
+from zmlx.ui.plugins._registry import norm as _norm
 
 # 本模块已经做过「迁移 + 首次自动发现」的标记（进程内一次）
 _scanned = False

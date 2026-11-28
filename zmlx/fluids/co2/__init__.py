@@ -32,16 +32,16 @@ Carbon Dioxide*, J. Phys. Chem. Ref. Data 46(1) 013107。``create_data.py`` 用�
 ``.txt`` 是用旧版内核的 ``Interp2.create`` 存下来的（那时 ``dx`` 被当作实际步长）。
 **域外查询被夹到最近的边界值**，不报错、不外推。
 
-**C++ 对应**：**内核无对应实现**。``zml/data/`` 只有水与甲烷的关联式
-（``h2o.h`` / ``ch4.h``），没有 CO₂ 的密度/粘度；内核只通过 ``FluDef``
-（``zml/fluid.h`` 的 ``fludef_ty``）的 ``den`` / ``vis`` 插值表和
+**实现说明**：**内核无对应实现**。内核只有水与甲烷的关联式
+（内核），没有 CO₂ 的密度/粘度；内核只通过 ``FluDef``
+的 ``den`` / ``vis`` 插值表和
 ``specific_heat`` 常数消费这张表。
 
 Modified by DeepSeek, 2026-11-20: 新增模块 docstring（原先没有），说明数据表来源与范围。
 
 Modified by DeepSeek, 2026-11-20: **修正错误** —— 原文写“域外查询由插值器外推”，
 实际 ``Interp2.get`` 默认 ``no_external=True``（夹到边界值）；同时补相态、文献出处、
-实测有效域与 C++ 无对应实现的说明。
+实测有效域与内核无对应实现的说明。
 
 Modified by DeepSeek, 2026-11-20: **修正错误** —— 相态原写“随 P、T 变、高压段进入
 密相”，实测该表全程是**气相支**：在 CO₂ 实际为液态/密相处比 CoolProp 的参考值低
@@ -49,12 +49,11 @@ Modified by DeepSeek, 2026-11-20: **修正错误** —— 相态原写“随 P�
 高压段网格值近似线性这一旁证。
 """
 
-from zmlx.system import warn
 # Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 import os
 
-
 from zmlx.exts import Interp2
+from zmlx.system import warn
 from zmlx.tfc.config import TherFlowConfig
 
 

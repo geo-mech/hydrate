@@ -9,7 +9,7 @@ from typing import Optional
 
 from zmlx.plt.on_figure._img import add_axes_img
 from zmlx.plt.on_figure._layout import calc_best_layout, calculate_subplot_layout
-from zmlx.plt.on_figure._subplot import add_subplot, add_axes2, add_axes3, plot_on_figure, plot_on_axes
+from zmlx.plt.on_figure._subplot import add_axes2, add_axes3, add_subplot, plot_on_axes, plot_on_figure
 
 
 class AutoLayout:

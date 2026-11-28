@@ -7,12 +7,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "IggHydrate"
-version = "1.9.53"
+version = "1.9.61"
 description = "IggHydrate - Comprehensive hydrate simulation tool (import as 'zmlx', conflicts with other zmlx packages - uninstall them first)"
 authors = [
     { name = "Zhaobin Zhang", email = "zhangzhaobin@mail.iggcas.ac.cn" }
 ]
 readme = "README.md"
+# 许可：学术使用免费、商业使用需获作者书面许可（全文见 LICENSE）。
+# 这是自定义协议，不是 OSI 认可的开源协议，因此不写 "License :: OSI Approved" classifier。
+license = { file = "LICENSE" }
 # 最低 Python 3.9（2026-11-06 起由 3.8 上调）：
 #   - 3.8 已于 2024-10 EOL，不再有安全更新；
 #   - 3.8 的 f-string **不允许表达式里出现反斜杠**（3.12 才放开），这类写法会让整个模块
@@ -22,7 +25,6 @@ requires-python = ">=3.9"
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Science/Research",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: Microsoft :: Windows",
     "Operating System :: POSIX :: Linux",
     "Environment :: X11 Applications :: Qt",
@@ -68,9 +70,43 @@ exclude = ["tests*", "*tests*", "_private*", "*_private*"]
 
 [tool.setuptools]
 include-package-data = true
-py-modules = ["zml", "zml_ui"]
+# 只登记 zml：zml_ui 是 Windows 的源码树启动器（zml_ui.pyw），而 setuptools 的
+# py-modules 只认 .py，写进去会被静默跳过 —— 界面入口统一用 `python -m zmlx ui`。
+py-modules = ["zml"]
 
 [tool.setuptools.package-data]
 # Include all files in zmlx directory
 # ⚠️ 排除 _private：那里放的是不对外公开的内部说明（同上）。
 "zmlx" = ["**/*", "!_private/**", "!_private"]
+
+# ===== Ruff =====
+# PyCharm 的 Ruff 检查读的就是这一节，所以这里写什么，IDE 里就只报什么。
+# 规则集刻意收窄：只留「语法错误 / 未定义名字 / 未使用导入 / 导入顺序」这类
+# 能确定是问题、且本库确实在守的规则。ruff 0.17 的**默认**选集还带着 C408 /
+# BLE001 / FA100 / UP006 等大量风格规则，本项目并不打算按它们改造 —— 全开着
+# 只会让 IDE 满屏黄色波浪线，把真正的问题淹掉。
+[tool.ruff]
+target-version = "py39"
+line-length = 120
+# __Trash 是历史遗留的垃圾目录（文件本身就有大量未定义名字），不参与检查。
+exclude = ["__Trash"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+ignore = [
+    # 本库大量转发层是「先 warn(...) 发弃用警告、再 import 真正的实现」，
+    # import 必然不在文件顶部；这条规则与这种（有意的）写法直接冲突。
+    "E402",
+    # `I`（截面惯性矩 / 单位矩阵）、`l`（长度）是力学、几何里的惯用记号，
+    # 全库几十处；改成 I_sec / length 只会让公式更难读。
+    "E741",
+]
+
+[tool.ruff.lint.isort]
+# zmlx 是本仓库自己的包。不声明的话，ruff 会把它和 numpy / PyQt 一起算作三方库。
+known-first-party = ["zmlx"]
+
+[tool.ruff.lint.per-file-ignores]
+# 包的 __init__.py 本来就是「再导出层」：这里 import 进来的名字是给 `from pkg import x`
+# 用的，在本文件里当然「没被使用」。按 F401 删掉等于把包级 API 删没。
+"**/__init__.py" = ["F401"]

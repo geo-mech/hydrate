@@ -19,7 +19,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.utility.FrameRateCtrl`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.utils.frame_rate_ctrl``；本转发层将于 **2027-10-16** 删除。',
@@ -27,8 +26,6 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.utils.frame_rate_ctrl import (  # noqa: F401
-    FrameRateCtrl
-)
+from zmlx.utils.frame_rate_ctrl import FrameRateCtrl  # noqa: F401
 
 __all__ = ['FrameRateCtrl']

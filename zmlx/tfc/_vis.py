@@ -11,7 +11,7 @@ Modified by Claude, 2026-08-12
 from typing import Optional
 
 from zmlx.exts import Seepage
-from zmlx.tfc._base import as_numpy, get_configs, add_config
+from zmlx.tfc._base import add_config, as_numpy, get_configs
 
 text_key = 'adjust_vis'
 

@@ -64,7 +64,7 @@ model = tfc.create(
 ```python
 model = hydrate.create(mesh, gravity=[0, 0, -10], porosity=get_fai, temperature=get_t,
                        p=get_p, s=get_s, perm=get_k, heat_cond=heat_cond,
-                       prods=[{'index': ..., 'p': [3e6, 3e6]}],
+                       prods=[{'index': ..., 't': [0, 1e20], 'p': [3e6, 3e6]}],
                        dt_min=1, dt_max=24*3600, cfl=0.1)   # 水合物开发
 
 model = icp.create(mesh, porosity=..., p=..., temperature=...,
@@ -185,7 +185,7 @@ def get_fai(x, y, z):
 ### 井（注入/生产）
 
 ```python
-# 注入井（注入速率 kg/s）
+# 注入井（流体注入速率 m³/s；`fluid_id` 可传编号或流体名）
 model.add_injector(cell=target_id, fluid_id=1, flu=injection_fluid, value=rate)
 
 # 生产井（在 tfc.create/hydrate.create 中指定）

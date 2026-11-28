@@ -9,7 +9,17 @@
 # 呈现出以高压区为中心的环状波前扩散特征。
 # 通过等值线图实时展示压力场的空间分布，可以直观地观察压力波的传播、反射和震荡。
 
-from zmlx import *
+from zmlx import (
+    Seepage,
+    add_axes2,
+    add_contourf,
+    create_cube,
+    gui,
+    linspace,
+    plot,
+    point_distance,
+    tfc,
+)
 
 
 def set_cell(c: Seepage.Cell, p, v=1.0, dv=0.5):

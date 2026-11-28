@@ -13,7 +13,7 @@ Modified by Claude, 2026-08-12
 Modified by DeepSeek, 2026-11-20: 补模块文档 —— 作用、在 iterate 里的位置/调用时机、关键约定。
 """
 
-from typing import List, Union, Tuple
+from typing import List, Tuple, Union
 
 from zmlx.exts import Seepage, SeepageMesh
 

@@ -1,5 +1,4 @@
 
-from zmlx.system import warn
 # Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 from zmlx.exts import FluDef
 from zmlx.fluids.ch4 import create as create_ch4
@@ -10,6 +9,7 @@ from zmlx.fluids.h2o import create as create_h2o
 from zmlx.fluids.h2o_gas import create as create_h2o_gas
 from zmlx.fluids.h2o_ice import create as create_h2o_ice
 from zmlx.fluids.solution import create_solute
+from zmlx.system import warn
 
 
 def create_fludefs(

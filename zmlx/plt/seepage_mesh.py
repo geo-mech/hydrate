@@ -5,7 +5,6 @@ Modified by Claude, 2026-08-12
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
 
-from zmlx.system import warn
 from zmlx.plt.on_axes import add_seepage_mesh
 
 # ⚠️ 不要写 `from zmlx.plt.on_axes import plot_on_axes`：
@@ -13,6 +12,7 @@ from zmlx.plt.on_axes import add_seepage_mesh
 #    拿到的是子包模块，于是 ``plot_on_axes(...)`` 会变成
 #    ``TypeError: 'module' object is not callable``。
 from zmlx.plt.on_figure import plot_on_axes
+from zmlx.system import warn
 
 warn(
     'The module zmlx.plt.seepage_mesh 已弃用（remove after 2027-5-23）：'
@@ -24,9 +24,11 @@ def test():
     """
     测试
     """
-    from zmlx import create_cube
     import random
+
     import numpy as np
+
+    from zmlx import create_cube
 
     mesh = create_cube(
         x=np.linspace(0, 10, 30),
@@ -42,7 +44,7 @@ def test():
     plot_on_axes(add_seepage_mesh, mesh, dim=3,
                  cbar=dict(label='Volume', shrink=0.5),
                  gui_mode=True,
-                 aspect='equal', xlabel='x', ylabel='y', zlabel='z', title=f'A Seepage Mesh'
+                 aspect='equal', xlabel='x', ylabel='y', zlabel='z', title='A Seepage Mesh'
                  )
 
 

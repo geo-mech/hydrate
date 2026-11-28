@@ -8,8 +8,8 @@ log₁₀K），但把温度**加密**到 100 个点（273.15~573.15 K）：先�
 ⚠️ 顶层代码在**导入时**就会执行（要读当前工作目录下的 ``reaction data/aqueous.txt``），
 只适合直接运行，不适合被 import。
 
-**C++ 对应**：与 :mod:`zmlx.reactions.tough_react.Kf_Kr` 一样，本脚本只做拟合与绘图，
-**不建反应**，所以不进内核；温度加密到 100 点只是画图/查表用，C++ 侧只对 Python 最后
+**实现说明**：与 :mod:`zmlx.reactions.tough_react.Kf_Kr` 一样，本脚本只做拟合与绘图，
+**不建反应**，所以不进内核；温度加密到 100 点只是画图/查表用，内核侧只对 Python 最后
 写进 ``reaction_ty.t2q`` / ``t2qr`` 的曲线做线性插值（越界夹端点）。
 
 Modified by Claude, 2026-08-12
@@ -18,10 +18,10 @@ Modified by DeepSeek, 2026-11-20: 补脚本说明（与 Kf_Kr.py 的差别、加
     并补齐 extract_reaction_blocks / match_all_reactions / arrhenius_fit /
     compute_reverse_k / plot_dense_results 的 Args、Returns 与单位。
 
-Modified by DeepSeek, 2026-11-20: 补「C++ 对应」—— 纯拟合脚本，加密温度不进内核。
+Modified by DeepSeek, 2026-11-20: 补「实现说明」—— 纯拟合脚本，加密温度不进内核。
 """
 import warnings
-from typing import List, Dict
+from typing import Dict, List
 
 import matplotlib.pyplot as plt
 import numpy as np

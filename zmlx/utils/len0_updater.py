@@ -3,7 +3,7 @@
 Modified by Claude, 2026-08-12
 """
 
-from zmlx.exts import Vector, SpringSys, Seepage, ElementMap, np
+from zmlx.exts import ElementMap, Seepage, SpringSys, Vector, np
 
 
 class Len0Updater:

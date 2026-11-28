@@ -38,8 +38,9 @@ def show_rc3(
 
 
 def test():
-    from zmlx.geometries.dfn_v3 import to_rc3, create_demo
     import random
+
+    from zmlx.geometries.dfn_v3 import create_demo, to_rc3
     rc3 = to_rc3(create_demo())
     color = []
     alpha = []

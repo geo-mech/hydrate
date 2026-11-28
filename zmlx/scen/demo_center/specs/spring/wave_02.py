@@ -10,7 +10,6 @@
 
 import numpy as np
 
-
 OPTIONS = {
     'source_r': dict(label='点源半径', unit='m', group='初始条件', range=(0.005, 0.2)),
     'v0': dict(label='初速度', group='初始条件', range=(0, 10)),

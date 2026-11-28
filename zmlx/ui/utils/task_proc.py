@@ -11,7 +11,7 @@
 Modified by DeepSeek, 2026-10-16: 从 ``zmlx/ui/utils.py`` 拆出（原样搬迁，未改行为）.
 """
 
-from queue import Queue, Empty
+from queue import Empty, Queue
 
 from zmlx.ui.pyqt import QtCore
 

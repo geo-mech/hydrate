@@ -1,4 +1,4 @@
-from zmlx.fig import *
+from zmlx.fig import cbar, plot3d, surf
 
 
 def test_1():

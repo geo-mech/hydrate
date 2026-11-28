@@ -49,60 +49,76 @@ Modified by DeepSeek, 2026-10-21: 修正各垫片的告警文案，修复若干�
 
 
 from zmlx.exts import SelfPath
+from zmlx.plt._font import ensure_chinese_font, list_chinese_fonts, set_chinese_font
+from zmlx.plt._save import get_plt_save_path, set_plt_save_path
 from zmlx.plt.cmap import get_cm, get_color
 
 # 添加对象到Axes上, add_xxx形式的函数
 from zmlx.plt.on_axes import (
-    add_curve,
-    add_curve as add_curve2,
-    add_curve as curve,
     add_cbar,
     add_contourf,
+    add_curve,
+    add_dfn2,
+    add_fn2,
+    add_legend,
+    add_scatter,
+    add_seepage_mesh,
+    add_surf,
     add_tricontourf,
     add_trisurf,
-    add_fn2,
-    add_surf,
-    add_legend,
-    add_dfn2,
-    add_seepage_mesh,
-    add_scatter,
+)
+from zmlx.plt.on_axes import (
+    add_curve as add_curve2,
+)
+from zmlx.plt.on_axes import (
+    add_curve as curve,
 )
 
 # 在figure上添加子图. add_axes 形式的函数
 from zmlx.plt.on_figure import (
     AutoLayout,
-    add_subplot,
     add_axes2,
     add_axes3,
-    plot_on_figure,
-    plot_on_axes,
+    add_axes_img,
+    add_subplot,
     calc_best_layout,
     calculate_subplot_layout,
-    add_axes_img,
+    plot_on_axes,
+    plot_on_figure,
 )
 
 # 绘制单个图. show_xxx形式的函数
 from zmlx.plt.on_ui import (
-    show_tricontourf,
-    show_tricontourf as tricontourf,
     show_contourf,
-    show_contourf as contourf,
-    show_xy,
-    show_xy as plot_xy,
-    show_xy as plotxy,
     show_dfn2,
-    show_fn2,
     show_field2,
-    show_rc3,
-    show_trisurf,
-    show_trisurf as plot_trisurf,
-    show_trimesh,
-    show_trimesh as trimesh,
-    show_scatter,
     show_flu_def,
+    show_fn2,
+    show_rc3,
+    show_scatter,
+    show_tricontourf,
+    show_trimesh,
+    show_trisurf,
+    show_xy,
 )
-from zmlx.plt._font import set_chinese_font, ensure_chinese_font, list_chinese_fonts
-from zmlx.plt._save import get_plt_save_path, set_plt_save_path
+from zmlx.plt.on_ui import (
+    show_contourf as contourf,
+)
+from zmlx.plt.on_ui import (
+    show_tricontourf as tricontourf,
+)
+from zmlx.plt.on_ui import (
+    show_trimesh as trimesh,
+)
+from zmlx.plt.on_ui import (
+    show_trisurf as plot_trisurf,
+)
+from zmlx.plt.on_ui import (
+    show_xy as plot_xy,
+)
+from zmlx.plt.on_ui import (
+    show_xy as plotxy,
+)
 from zmlx.system import deprecated
 
 # ``item`` / ``plot2d`` / ``plot3d`` 已迁往 ``zmlx.fig``，这里只留转发垫片。

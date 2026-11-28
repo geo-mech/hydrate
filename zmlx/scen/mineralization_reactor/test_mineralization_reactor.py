@@ -1,5 +1,5 @@
-import math
 import importlib.util
+import math
 import sys
 import unittest
 from pathlib import Path
@@ -14,8 +14,8 @@ def ensure_hydrate_root():
 
 ensure_hydrate_root()
 
-from zmlx.tfc import iterate
 from zmlx.scen import mineralization_reactor as mineral
+from zmlx.tfc import iterate
 
 
 class MineralizationReactorTests(unittest.TestCase):
@@ -232,6 +232,7 @@ class MineralizationReactorTests(unittest.TestCase):
         import matplotlib
         matplotlib.use('Agg', force=True)
         import matplotlib.pyplot as plt
+
         from zmlx.scen.mineralization_reactor import _show
 
         model = mineral.create(shape=(3, 1, 3))

@@ -48,7 +48,7 @@ from zmlx.utils.fields import Field, LinearField
 from zmlx.utils.frame_rate_ctrl import FrameRateCtrl
 from zmlx.utils.gui_iterator import GuiIterator, get_gui_iter
 from zmlx.utils.heat_injector import HeatInjector
-from zmlx.utils.interp import load_field3, Interp2, Interp3
+from zmlx.utils.interp import Interp2, Interp3, load_field3
 from zmlx.utils.pressure_controller import PressureController
 from zmlx.utils.runtime_fn import RuntimeFunc
 from zmlx.utils.save_manager import SaveManager

@@ -11,7 +11,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.alg.faces_across`` 已弃用（2026-10-16）：算法包已改名为 ``zmlx.algs``；'
     '本转发层将于 **2027-10-16** 删除。请改用 ``from zmlx.algs.faces_across import ...``。',
@@ -19,8 +18,10 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.algs.faces_across import *  # noqa: F401,F403
-from zmlx.algs.faces_across import (  # noqa: F401
-    get_faces_across,
-    test
-)
+from zmlx.algs.faces_across import get_faces_across, test
+
+__all__ = [
+    "get_faces_across",
+    "test",
+    "warn",
+]

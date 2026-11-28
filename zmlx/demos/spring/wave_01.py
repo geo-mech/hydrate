@@ -12,7 +12,7 @@
 #   - 初始条件为速度冲击，而非初始应力
 #   - 不施加速度阻尼，模拟无阻尼波传播
 
-from zmlx import *
+from zmlx import ConjugateGradientSolver, DynSys, SpringSys, gui, np, tricontourf
 from zmlx.data import mesh_c10000 as data
 
 

@@ -1,7 +1,23 @@
 # ** desc = '浮力作用下气体运移成藏过程模拟(考虑氦气等多组分气体)'
 
-from zmlx import *
 import csv
+
+from zmlx import (
+    FluDef,
+    Seepage,
+    add_contourf,
+    as_numpy,
+    ch4,
+    create_cube,
+    get_distance,
+    gui,
+    h2o,
+    linspace,
+    np,
+    plot,
+    step_iteration,
+    tfc,
+)
 from zmlx.scen.uv_equilibrium.uv_equilibrium_new import GasWaterUVEquilibrium
 
 eq = GasWaterUVEquilibrium()

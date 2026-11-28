@@ -23,7 +23,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.fluid._aqueous`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.fluids._aqueous``；本转发层将于 **2027-10-16** 删除。',
@@ -31,8 +30,10 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.fluids._aqueous import *  # noqa: F401,F403
-from zmlx.fluids._aqueous import (  # noqa: F401
-    create_aqueous,
-    test_1
-)
+from zmlx.fluids._aqueous import create_aqueous, test_1
+
+__all__ = [
+    "create_aqueous",
+    "test_1",
+    "warn",
+]

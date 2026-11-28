@@ -18,7 +18,18 @@
 #   5. 初始饱和度在注入点附近设置为油富集
 #   6. 总模拟时长很长（考虑毛管力效应后驱替速度减慢）
 
-from zmlx import *
+from zmlx import (
+    FluDef,
+    Seepage,
+    SeepageMesh,
+    capillary,
+    create_cube,
+    fig,
+    gui,
+    linspace,
+    opath,
+    tfc,
+)
 
 # 砂岩J的毛管压力曲线数据
 # 第一列：Oil饱和度  第二列：Water压力 - Oil压力（即毛管压力Pc，单位Pa）

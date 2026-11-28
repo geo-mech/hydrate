@@ -7,6 +7,5 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn("The module zmlx.base is deprecated (will be removed after 2027-5-17)",
               DeprecationWarning, stacklevel=2)

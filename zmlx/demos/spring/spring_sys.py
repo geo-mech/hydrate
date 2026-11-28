@@ -11,7 +11,7 @@
 #   5. 外部区域的节点被固定（质量无穷大）
 #   6. 每步施加一个速度衰减（阻尼）
 
-from zmlx import *
+from zmlx import ConjugateGradientSolver, DynSys, SpringSys, gui, np, tricontourf
 from zmlx.data import mesh_c10000 as data
 
 

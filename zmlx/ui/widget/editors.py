@@ -26,7 +26,6 @@ Modified by DeepSeek, 2026-10-22: 子包不再导出 ``setup_ui``（装配已移
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.ui.widget.editors`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.ui.widgets.editors``；本转发层将于 **2027-10-16** 删除。',
@@ -34,15 +33,65 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.ui.widgets.editors import *  # noqa: F401,F403
-from zmlx.ui.widgets.editors import (  # noqa: F401
+from zmlx.ui.widgets.editors import (
     ArrayEdit,
     ArrayTextEdit,
     DataEdit,
+    Dial,
+    FloatFieldEdit,
+    FloatSpin,
+    FludefEdit,
+    Interp1,
     Interp1Edit,
+    Interp2,
     Interp2Edit,
+    IntFieldEdit,
+    IntSpin,
     NumpyAlgs,
+    ObjectEdit,
+    SeepageEdit,
+    SeepageFormEdit,
+    SeepageInterp1Edit,
+    SeepageKrEdit,
+    SeepageSummary,
+    SeepageTabEdit,
+    Slider,
     TextEdit,
+    TextFieldEdit,
+    TextInput,
     XyEdit,
     XyzEdit,
+    gui,
 )
+
+__all__ = [
+    "ArrayEdit",
+    "ArrayTextEdit",
+    "DataEdit",
+    "Dial",
+    "FloatFieldEdit",
+    "FloatSpin",
+    "FludefEdit",
+    "IntFieldEdit",
+    "IntSpin",
+    "Interp1",
+    "Interp1Edit",
+    "Interp2",
+    "Interp2Edit",
+    "NumpyAlgs",
+    "ObjectEdit",
+    "SeepageEdit",
+    "SeepageFormEdit",
+    "SeepageInterp1Edit",
+    "SeepageKrEdit",
+    "SeepageSummary",
+    "SeepageTabEdit",
+    "Slider",
+    "TextEdit",
+    "TextFieldEdit",
+    "TextInput",
+    "XyEdit",
+    "XyzEdit",
+    "gui",
+    "warn",
+]

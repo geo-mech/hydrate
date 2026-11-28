@@ -10,22 +10,22 @@
 ``create`` 的参数给定，实现里**没有断言**（给到 1100~1800 之外也不会报错）。
 
 ``vis = 1e30`` 是“不可流动”的约定写法，正好等于内核粘度上限 ``ZML_VIS_MAX``
-（``zml/fluid.h``）。
+。
 
-**C++ 对应**：**内核无对应实现**。``zml/data/`` 只有水与甲烷的关联式
-（``h2o.h`` / ``ch4.h``），没有焦炭的物性；内核只通过 ``FluDef``
-（``zml/fluid.h`` 的 ``fludef_ty``）的常数 ``den`` / ``vis`` 表和
+**实现说明**：**内核无对应实现**。内核只有水与甲烷的关联式
+（内核），没有焦炭的物性；内核只通过 ``FluDef``
+的常数 ``den`` / ``vis`` 表和
 ``specific_heat`` 消费它。
 
 Modified by DeepSeek, 2026-11-20: 新增模块 docstring（原先没有）。
 
 Modified by DeepSeek, 2026-11-20: 补相态、数值出处缺失的说明（密度/比热都无
-文献）、无断言，以及 C++ 无对应实现。
+文献）、无断言，以及内核无对应实现。
 """
 
-from zmlx.system import warn
 # Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 from zmlx.exts import FluDef
+from zmlx.system import warn
 
 
 def create(den=1100, name=None):

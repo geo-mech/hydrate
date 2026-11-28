@@ -16,7 +16,20 @@
 #      - 隔挡层区域：毛管压力最大 pc_max（高排驱压力，封堵效果好）
 #   4. 在图上用红色矩形标注隔挡层位置
 
-from zmlx import *
+from zmlx import (
+    AutoLayout,
+    add_contourf,
+    capillary,
+    create_ch4,
+    create_cube,
+    create_h2o,
+    get_distance,
+    gui,
+    linspace,
+    np,
+    plot,
+    tfc,
+)
 
 
 def create(jx, jz,

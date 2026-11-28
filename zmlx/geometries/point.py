@@ -4,7 +4,8 @@ Modified by Claude, 2026-08-12
 """
 import math
 
-from zmlx.exts import get_distance, get_distance as point_distance
+from zmlx.exts import get_distance
+from zmlx.exts import get_distance as point_distance
 
 _keep = [point_distance]
 
@@ -70,8 +71,9 @@ def test_1():
 
     Modified by DeepSeek, 2026-11-20: 补自测函数的说明。
     """
-    from zmlx.exts import Array2
     import random
+
+    from zmlx.exts import Array2
     for i in range(100):
         x = random.uniform(-1, 1)
         y = random.uniform(-1, 1)

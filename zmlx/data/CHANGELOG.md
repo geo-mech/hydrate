@@ -1,5 +1,213 @@
 # CHANGELOG
 
+## v1.9.61 (2026-11-28)
+
+新增 CO₂ 的**全相态**物性表 `zmlx.fluids.co2_lyx`：每个 (P, T) 节点取 NIST 给出的稳定相
+（气相 / 液相 / 超临界），补上既有 `zmlx.fluids.co2` 只有气相侧的空白。**既有流体定义与
+计算路径一律未动** —— 新模块只在显式 `from zmlx.fluids import co2_lyx` 时生效。
+
+- **新增 `zmlx.fluids.co2_lyx.create(name=None)`**：读本子包的 `den.txt` / `vis.txt`
+  （`Interp2` 序列化表，各约 1.9 MB 的 ASCII 文本），压力 0.1~60 MPa（步长 0.1 MPa）、
+  温度 250~380 K（步长 1 K）；`specific_heat` 固定 2844.8 J/(kg·K)。`create` 的签名与
+  比热都和 `zmlx.fluids.co2.create` 相同，可直接互换，例如
+  `hydrate.create(..., co2_def=co2_lyx.create(name='co2'))`。域外查询同其它流体表：
+  夹到最近的边界值，不报错、不外推。
+- **与 `zmlx.fluids.co2` 的差别**：那张表整张是气相支，液态 / 密相区的密度只有真实值的
+  0.2~0.7 倍（范围也只有 1~30 MPa、250~301 K）；本表在 281.5 K / 18.5 MPa 给出 980.0
+  kg/m³（气相侧表给 469.3），250 K / 5 MPa 给 1058.9（气相侧表 227.4）。
+- **饱和线**：温度低于临界温度（304.13 K）时，饱和压力落在相邻两个压力节点之间，两个节点
+  各取自己一侧的稳定相，所以跳变在 0.1 MPa（沿温度方向 1 K）以内线性过渡 —— 这一窄带里的
+  值是两相插值，不对应真实状态（模块 docstring 已写明）。
+- **新增 demo `demos/others/fluids/co2_lyx.py`**：沿几条等温线画两张表的密度、粘度对比
+  （实线 = 全相态，虚线 = 气相侧），并打印 4 个典型状态点。
+- 版本号 1.9.60 -> 1.9.61（`pyproject.toml` 与 `zmlx/__init__.py` 两处一致）。
+
+## v1.9.60 (2026-11-27)
+
+面向「AI 代理 / 新用户自己建模」的一组可用性改进：把三类**不抛异常的错误**变成可见
+（缺 `p`、参数名拼错、`solve` 没有终止条件），并补上建模自检与结果快照。
+**计算逻辑没有改动** —— `check_seepage` / `summary` 只读模型；`iterate` 对合法调用
+（float 步长）的结果与旧版逐位一致。
+
+- **新增 `tfc.check_seepage(model)`**（顶层 `zmlx.check_seepage` 同样可用）：建模后自检，
+  返回「现象 + 原因 + 修法」清单（空 list = 通过）。检查 Cell/Face 数量、宏观模型重力、
+  `fluid_vol` 是否停在哨兵 1e-100（= 没给 `p`）、所有 `cond` 是否为 0（= 没写 `perm`）、
+  `dt` 是否合法、配了 `gr` 时 `fv0`/`g0`/`igr` 键是否齐全、有无被忽略的建模参数、
+  有无流体定义；大模型只采样 64 个 Cell/Face。
+- **新增 `tfc.summary(model)`**：一次调用返回 JSON 友好的快照 dict —— `time` / `step` /
+  `dt` / `cell_number` / `face_number`、`p` 与 `t` 的 min/mean/max（有 Cell 时）、
+  各相体积（`fluid_names` / `fluid_volume`）。只做统计、不做物理判断（判断仍用
+  `check_seepage`），供「建完看量级、跑完确认时间/步数在动」使用。
+- **`tfc.iterate(dt=...)` 接受 int**：`dt=3600` 原先断言失败（且该断言在 `python -O` 下
+  会被去掉），现在转成 `float` 使用，与 `dt=3600.0` 结果一致；非实数改抛 `TypeError`。
+- **`tfc.solve()` 不再能无头无限跑**：`time_max` / `time_forward` / `step_max` /
+  `step_forward` 一个都没给、且不会开界面时，直接抛 `ValueError` 并给出三种正确写法 ——
+  原先它会以 `time_max=1e100` 一直推进，脚本永不返回。确实要无限推进时显式传
+  `forever=True`（新增参数）。已在界面里 / 旧 `gui_mode` 路径的调用不受影响。
+- **`tfc.create` 的未知参数**：原先只往 stderr `print` 一行（模块名还写着已弃用的
+  `zmlx.config.seepage`），现在发 `UserWarning`、用别名表 + difflib 给出
+  「`permeabilty` → 应写 `perm`」「`fludef` → 应写 `fludefs`」这类提示，并把名字记进
+  `model.temps['ignored_kwargs']` 供 `check_seepage` 复查。默认**仍然不抛异常**
+  （不破坏既有脚本）；新增 `strict=True`（`create` / `set_model`）让未知参数直接抛
+  `TypeError`，给 AI 生成的脚本、或「宁可报错也不要错模型」的场景用。
+- **`prods` 缺键不再静默**：`_prod.add_setting` 在 `index`（或 `pos`）/ `t` / `p` 缺一时
+  原先静默 `return`（表现为「井不产也不报错」），现在发 `UserWarning` 并给出正确写法；
+  仍然不添加该条设置，所以正确调用者的结果不变。
+- **`s` 的流体名写错改为 `ValueError`**：`get_sat` 的两处 assert（饱和度表里有未知流体名、
+  FluDef 没给 name）改成 `ValueError`，消息里给出「未知的是哪些名字 / 当前模型的名字 /
+  怎么给 FluDef 命名」。原先在 `python -O` 下 assert 会被剥掉，名字写错就静默按 0 处理。
+- **新增 `zmlx/AGENTS.md`**：给 AI 代理的建模指南 —— 最短可运行模板、三条硬规则、
+  无头运行约定、`check_seepage` / `summary` 自检循环、SI 单位表、边界与井的写法、
+  文档地图，以及用 `list_demo_files()` 按关键词找 demo / 直接 import demo 复用 `create()`。
+  其中 §6 的示例已补成**自包含**（原稿缺 import 与 `mesh`，单独复制会 `NameError`）；
+  文件头注明「每个 Python 示例都在无头模式下逐字跑过」。
+- **新增内部校验脚本** `zmlx/_private/verify_agents_examples.py`（不随包发布）：抽出
+  AGENTS.md 里所有 python 代码块原样执行，另测 §4 的六步流程、§6 的注入 / 生产井写法、
+  §3 的 `--no-gui` 约定；任何一项失败则退出码非 0，改了示例后跑一遍即可。
+- **AI 辅助插件注入建模知识**：新增 `scen/ai_assistant/modeling.py`，把同一份「最短模板 +
+  三条硬规则 + 单位 + 井 + 自检」拼进每次请求的 system prompt。此前该插件不告诉模型任何
+  zmlx 私有知识，写建模脚本只能靠猜 API。
+- **文档**：修正多处会让读者（人和 AI）写错的示例 —— `prods` 示例漏了必需的 `t`
+  （`demos/ReadMe.md` / `scen/ReadMe.md` / `demos/AGENTS.md`）、注入速率写成 `kg/s`
+  （实际是 m³/s，`demos/ReadMe.md`）、`ai_assistant/ReadMe.md` 默认模型名
+  `deepseek-chat` → `deepseek-flash` 及「不执行任何生成的代码」等过期表述；
+  `tfc/ReadMe.md` 补 `check_seepage` / `summary` / `solve` 终止条件与新提示；
+  `zmlx/ReadMe.md` 架构表的 `react/` / `kr/` 改为实际包名 `reactions/` / `krs/`。
+- **配置**：版本号 1.9.59 → 1.9.60。
+
+**验证**：`python -m compileall zmlx` 通过；`zmlx/demos/test_import_all_demos.py`
+161/161 通过；`flow_1ph/darcy_1d.py --no-gui`、`flow_2ph/wat_disp_oil.py --no-gui`
+端到端跑通；`AGENTS.md` 的最短模板与 `prods` / `injectors` 写法各自实跑；
+`check_seepage` 在「好模型 / 没给 p / 参数拼错 / 删掉 gr 键」上分别给出 `[]` 与对应提示；
+`summary` 在 50-cell 两相模型上实测（`p_mean = 10 MPa`、各相体积 900 / 600 m³，跑 5 步后
+time/step 推进）；`create(strict=True, poro=0.3)` 抛 `TypeError`、默认路径仍只有一条
+`UserWarning`；`prods` 缺 `t` 的警告、`solve` 无终止条件的报错、`iterate(dt=3600)`、
+`list_demo_files()`（122 条）均已实测；`verify_agents_examples.py` 实测 **ALL PASS**
+（3 个 python 代码块 + §4 workflow + §6 wells + §3 `--no-gui` 全部 exit 0，§1 模板为
+200 cells / 365 天 / 414 步）；拦掉 PyQt6 / pyvista / vtk / pyqtgraph 后
+`import zmlx` 与完整建模链路仍可用。
+
+## v1.9.59 (2026-11-26)
+
+全库文档措辞中性化：不再点名底层实现的技术形式，统一说「内核」「内核库」，「编译」改
+「构建」；「关于」页两行标题改为「构建信息」「接口数量」。**没有改任何计算逻辑**。
+
+- **文档**：`zmlx/` 下 131 个模块的 docstring 与注释统一口径（`C++ 对应` → `实现说明`、
+  `DLL` → `内核库`）；`exts` / `ui` / `README` 的架构说明同步改写；`zmlx/__init__.py`
+  的包文档改为面向用户的简介（定位、最小示例、常用入口）。
+- **界面**：「关于」页与悬停提示、登录 / 反馈 / 并行开关的可见文案不再出现「DLL」
+  「C++」。
+- **配置**：版本号 1.9.58 → 1.9.59。
+
+**验证**：`python -m compileall zmlx` 通过；去掉 docstring 后与 HEAD 做 AST 逐文件比对，
+除 7 处界面文案与版本号（都是字符串字面量）外完全一致。
+
+## v1.9.58 (2026-11-26)
+
+批量给 39 个 demo 配 demo_center 参数界面：常量提到 `main` 签名、补 `Args` / `logger`
+约定，新增 34 组 spec（共 60 个）。**没有改物理与数值逻辑**；spec 自检 111 个全过
+（0 个旧式 `has_option`）。
+
+- **demo**：hydrate / mech / others / thermal 下 39 个 demo 参数化，入口统一
+  `gui.execute(main, close_after_done=False)`；参数化时保留原默认值。
+- **spec**：新增 60 个 `zmlx/scen/demo_center/specs/...`（参数表、示意图、hint）。
+- **配置**：版本号 1.9.57 → 1.9.58。
+
+**验证**：`python -m compileall zmlx` 通过；`python -m zmlx.scen.demo_center.spec`
+全部通过（111 个 spec，0 个旧式）。
+
+## v1.9.57 (2026-11-26)
+
+文档去锚点、修 6 处 Python 侧转发/校验 bug、新增 8 个 DynSys 演示（二维桁架 + LC 电路 /
+摆波 / TDR / TMD / 二维鼓面 / FPU / 时间反转）。**除 6 处 bug 修复外，没有改任何已有计算
+逻辑**（AST 逐文件比对确认），其余全是文档与新增文件。
+
+- **修 6 个 bug**（都是「登记名 / 转发名写错」，原先必然抛异常）：`DynSys.read_pos` /
+  `read_vel` / `read_mass` / `read_p2f_c` 误调 `seepage_cells_read`，改为各自的
+  `dynsys_read_*`；`SpringSys.Damper.nodes` 用不存在的 `Node.handle` 做校验，改为比较
+  `Node.model`；`MoleVec.get_radi` 调用不存在的 `vmole_backup_radi`，改为
+  `vmole_get_radi`。
+- **文档**：`DynSys` 及成员文档重写为自包含（方程组与消元形式、对称性 / CG 前提、`dt` 的
+  「动力↔静力」双重身份、`p2f` 是当前构型切线、`mass` 软固定 vs 组装时消元）；全库
+  `zml/xxx.h` 文件引用 720 → 0；`exts` 的「C++ 对应」表改为一行实现说明；只保留解释行为
+  所必需的导出名。
+- **demo**：新增 8 个——`mech/truss_2d`（二维桁架静力 + 动力）、`others/lc_circuit`
+  （LC 回路 + 传输线）、`mech/pendulum_wave`（摆波）、`others/tdr_line`（TDR 故障定位）、
+  `mech/tmd_building`（建筑 + TMD）、`mech/membrane_2d`（二维鼓面 / 双源干涉）、
+  `mech/fpu_chain`（FPU 回归）、`mech/time_reversal`（时间反转镜）；各配 demo_center spec
+  （参数表、示意图、hint）。
+- **配置**：版本号 1.9.57（`pyproject.toml` 与 `zmlx/__init__.py` 一致）。
+
+**验证**：`python -m compileall zmlx` 通过；AST 比对（忽略 docstring）只有 6 处修复与
+`architecture.py` 的文档字符串变化；上述 8 个 demo 的 `--no-gui` 端到端跑通；8 个 spec
+自检通过；`test_import_all_demos.py --module` 逐个通过；`Damper.nodes` 设置 / 跨模型断言、
+空 `MoleVec` 的 `get_radi` 均已实测。
+
+## v1.9.56 (2026-11-24)
+
+文档：`zmlx.ui.plot` 注明绘图内核不要修改 figure 尺寸。**本次没有改任何代码逻辑。**
+
+- `zmlx/ui/gui_buffer.py`：`plot` 的 docstring 新增 `Notes` —— 内核只往 figure 里加内容，
+  不要 `set_size_inches`、也不要改 `dpi`。原因：有界面时 figure 大小由
+  `FigureCanvasQTAgg.resizeEvent` 按控件像素尺寸反推英寸数设定，内核再改大，画布控件不会
+  跟着变大，matplotlib 仍按新尺寸出图，于是只有左上角落在控件里、右侧与底部的子图被裁；
+  无界面存图确实需要更大画布时，先 `if not gui.exists()` 再改。
+- `zmlx/ui/main.py`：`MainWindow.plot` 补一段简版 `Notes`，并指向 `zmlx.ui.plot` 的完整说明。
+- `zmlx/plt/ReadMe.md`：「推荐绘图方式」加同一条注意事项。
+
+## v1.9.55 (2026-11-24)
+
+导入规范化：全库去掉大部分 `from x import *`，导入顺序改由 Ruff 的 isort 规则统一。
+**本次没有改任何计算逻辑。**
+
+- **星号导入 508 → 47**：只保留在**包的 `__init__.py`**（再导出层，统一带
+  `# noqa: F401,F403`，并为本文件真正用到的名字补一行显式导入）与 `__Trash`；
+  其余 **460 处**（144 个 demo、全部弃用转发垫片、普通模块）改为**显式导入**，
+  只导入各自实际用到的名字；转发垫片补 `__all__` 声明「本模块再导出这些」。
+- **对外兼容例外**（已写进代码注释）：`zmlx/exts/heavy_oil.py`、`zmlx/exts/frac.py`
+  保留 `from zmlx.exts import *` —— `igg-hydrate-works` 下多个项目用
+  `from zmlx.exts.heavy_oil import *` / `from zmlx.exts.frac import *` 取 exts 的基础 API
+  （`SeepageMesh` / `make_parent` / `sendmail` / `clock` / `timer` …）。
+- **导入顺序**：`ruff check --select I --fix` 修掉 **887** 处（stdlib → 三方 → `zmlx` → 本地）。
+- **`pyproject.toml` 新增 `[tool.ruff]`**（PyCharm 的 Ruff 检查读的就是这一节）：
+  `select = ["E4", "E7", "E9", "F", "I"]`、`known-first-party = ["zmlx"]`、
+  `exclude = ["__Trash"]`、`**/__init__.py` 忽略 F401、ignore `E402`（转发层「先 warn
+  再 import」）与 `E741`（`I` / `l` 是力学、几何的惯用记号）。此前 PyCharm 按 ruff 0.17
+  的**默认全集**报，满屏 C408 / BLE001 / FA100 / UP006 等本项目并不遵循的风格告警。
+- **其余告警清零**：F401 未使用导入、F811 重复定义、F541 无占位符 f-string、
+  F841 未使用局部变量、E701 / E702 分号连写、E703、E721 等。
+- **顺手修掉被星号导入掩盖的 `NameError`**：`reactions/tough_react/co2_react.py` 缺
+  `Dict`、`demos/others/debugging/settle*.py` 缺 `settle`、`scen/ai_assistant/chat_view.py`
+  缺 `warn`、`scen/uv_equilibrium/tests/gas_aq_mig*.py` 缺 `ch4` / `h2o`。
+
+**验证**（2026-11-24）：
+
+- `ruff check zmlx tools zml.py` → 全部通过（0 告警）。
+- 全库逐模块 import：**1247 成功 / 109 失败**；失败的 109 个全是**原有的**缺可选依赖
+  （reaktoro / pyXSteam / iapws / pyqtribbon、scipy 已移除的 `interp2d`）—— **0 个新增失败**，
+  反而修好 3 个（上面那条 `NameError`）。
+- `zmlx/demos/test_import_all_demos.py` → **153 / 153 通过**；
+  `python zmlx/demos/flow_1ph/darcy_1d.py --no-gui` 端到端跑通。
+- `igg-hydrate-works`（16 个项目、1249 个 `.py`）：**2221 条 zmlx 导入 + 137 条星号导入**
+  逐条核对，与改动前**完全一致**——原有的 33 条断链（`zmlx.appli` / `zmlx.project` 等
+  从未存在过的旧路径）、12 条不可解析属性链、以及缺 `iapws` 等依赖的失败，改动前后
+  一模一样，**没有新增**。
+- 公共包命名空间不变：`zmlx` 345、`zmlx.exts` 166、`zmlx.tfc` 170、`plt` 56、`algs` 65、
+  `fluids` 37、`geometries` 20、`utils` 32、`system` 18、`ui` 19 …（只少了两个偶然泄漏名
+  `zmlx.tfc.warnings`、`zmlx.algs.ipinfo`）。
+
+## v1.9.54 (2026-11-24)
+配置与依赖清理：修正许可证声明与打包元数据，删除未使用的依赖。**本次没有改任何计算逻辑。**
+- `pyproject.toml`：删掉错误的 `License :: OSI Approved :: MIT License`，改为
+  `license = { file = "LICENSE" }`，与 LICENSE 的自定义协议（学术免费、商用需授权）一致。
+- `pyproject.toml`：`py-modules` 去掉 `zml_ui` —— 磁盘上是 `zml_ui.pyw`，而 setuptools
+  只认 `.py`，原声明会被静默跳过；界面入口仍是 `python -m zmlx ui`。
+- `zmlx/data/dep.py`：删除从未被 import 的 `dulwich`、`pandas`、`openpyxl`
+  （`package_names` / `import_names` / `package_notes` 三处同步）；`runtime_env.py` 的
+  `FALLBACK_PACKAGES` 一并同步。
+- `zmlx/__init__.py`：`_env` 的文档改为指向 `zmlx/data/dep.py`（依赖清单的唯一来源），
+  修正 `PyOpenGL6` 笔误。
+
 ## v1.9.53 (2026-11-23)
 文档：补协作指南与兼容性规则，修 README 的渲染与示例问题。**本次只改文档，没有改任何代码逻辑。**
 - README（两份同步）：修掉括号内换行的渲染瑕疵、`①` 脚注重复（「反馈」与「安装」）、`from zmlx import seepage` 把模块当函数；补 `pip install .` 与「包名 `IggHydrate` ≠ 导入名 `zmlx`」、新增「许可证与引用」「兼容性承诺」两节。

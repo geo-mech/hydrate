@@ -3,7 +3,9 @@
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
 from zmlx.system import warn
-from zmlx.tfc import get_configs as get, put_configs as put, add_config as add
+from zmlx.tfc import add_config as add
+from zmlx.tfc import get_configs as get
+from zmlx.tfc import put_configs as put
 
 _keep = [get, put, add]
 

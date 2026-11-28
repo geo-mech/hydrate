@@ -26,28 +26,27 @@ Thermodynamic Properties for Methane ...*, J. Phys. Chem. Ref. Data 20(6)
 与 :mod:`zmlx.fluids.ch4` 的区别：``ch4.create`` 用 Sanchez et al. (2018) 的
 解析关联式、默认域只有 270~290 K / 1~40 MPa；本模块是 NIST 数据表、覆盖到 600 K。
 
-**C++ 对应**：**内核无对应实现**（指这张 NIST 表）。内核里甲烷的物性只有
-``zml/data/ch4.h`` 的 ``get_ch4_density`` / ``get_ch4_viscosity``
+**实现说明**：**内核无对应实现**（指这张 NIST 表）。内核里甲烷的物性只有
+``get_ch4_density`` / ``get_ch4_viscosity``
 （Sanchez et al. 2018 Eq. 2/18，T 夹 270~290 K、P 夹 0.1~40 MPa），与本表**不是
-同一套数据**；内核仍然只通过 ``FluDef``（``zml/fluid.h`` 的 ``fludef_ty``）的
+同一套数据**；内核仍然只通过 ``FluDef``的
 ``den`` / ``vis`` 插值表消费本表，不会去调用那个关联式。
 
 Modified by DeepSeek, 2026-11-20: 新增模块 docstring（原先没有）。
 
 Modified by DeepSeek, 2026-11-20: **修正错误** —— 原文写“域外查询由插值器外推”，
 实际是夹到边界值；同时补相态、文献出处、实测有效域、与 ``ch4.create`` 的区别，
-以及“C++ 只有 Sanchez 关联式、没有这张 NIST 表”的说明。
+以及“内核只有 Sanchez 关联式、没有这张 NIST 表”的说明。
 
 Modified by DeepSeek, 2026-11-20: 补与 CoolProp 的逐点对比结论（250~600 K、
 1~30 MPa 内密度偏差 ≤2%）。
 """
 
-from zmlx.system import warn
 # Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 import os
 
-
 from zmlx.exts import Interp2
+from zmlx.system import warn
 from zmlx.tfc.config import TherFlowConfig
 
 

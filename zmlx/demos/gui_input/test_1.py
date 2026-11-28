@@ -1,7 +1,7 @@
 # ** desc = 'pyqtgraph ParameterTree 示例：用纯字典声明参数树，自动生成 float/bool/list/str/action 等交互控件'
 # ** highlight = '#8c510a'
 
-from zmlx import *
+from zmlx import gui
 
 
 def main():

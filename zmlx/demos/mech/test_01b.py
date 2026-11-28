@@ -6,7 +6,7 @@
 # 但采用不同的实现方式：使用zmlx.fem.xy模块的高级API（xy.create_dyn）来创建动力学模型，
 # 避免了手动设置单元属性和计算刚度矩阵的步骤，使代码更加简洁。
 
-from zmlx import *
+from zmlx import gui, plot
 from zmlx.fem import xy
 from zmlx.meshes.triangle import layered_triangles
 from zmlx.plt import add_tricontourf

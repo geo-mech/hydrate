@@ -1,6 +1,6 @@
 import sys
-from pathlib import Path
 import timeit
+from pathlib import Path
 
 # 让脚本无论从哪个目录启动，都能找到 hydrate 根目录下的 zmlx 包。
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))

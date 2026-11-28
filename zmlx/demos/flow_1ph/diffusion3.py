@@ -21,7 +21,19 @@
 
 """
 
-from zmlx import *
+from zmlx import (
+    Seepage,
+    as_numpy,
+    create_cube,
+    diffusion,
+    fig,
+    get_distance,
+    gui,
+    linspace,
+    np,
+    tfc,
+    time2str,
+)
 
 
 def set_cell(c: Seepage.CellData, x, y, v, p, s=None,

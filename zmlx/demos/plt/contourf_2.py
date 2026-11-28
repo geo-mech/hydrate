@@ -7,7 +7,7 @@
 
 from time import sleep
 
-from zmlx import *
+from zmlx import gui, np, plot
 
 
 def on_figure(fig, x, y, z):

@@ -428,6 +428,7 @@ class QuickLookWidget(QtWidgets.QWidget):
 
     def _on_figure(self, fig, result):
         import numpy as np
+
         from zmlx.plt.on_axes import add_tricontourf
         ax = fig.subplots()
         x, y, p = result['x'], result['y'], result['p']

@@ -5,10 +5,10 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 
 
-from zmlx.system import warn
-from zmlx.exts import Mesh3, DynSys, LinearExpr
+from zmlx.exts import DynSys, LinearExpr, Mesh3
 from zmlx.fem.attr_getter import attr_getter
 from zmlx.fem.stiff3 import stiff3
+from zmlx.system import warn
 
 
 def create3(mesh, ba_E=None, ba_mu=None, ba_den=None, b_E=1.0, b_mu=0.2,

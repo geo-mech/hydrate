@@ -12,7 +12,7 @@ except ImportError:
     np = None
 
 try:
-    from scipy.interpolate import NearestNDInterpolator, LinearNDInterpolator, CloughTocher2DInterpolator
+    from scipy.interpolate import CloughTocher2DInterpolator, LinearNDInterpolator, NearestNDInterpolator
 except ImportError:
     NearestNDInterpolator = None
     LinearNDInterpolator = None

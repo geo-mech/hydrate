@@ -24,7 +24,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.geometry.rect_3d_intersection`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.geometries.rect_3d_intersection``；本转发层将于 **2027-10-16** 删除。',
@@ -32,8 +31,7 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.geometries.rect_3d_intersection import *  # noqa: F401,F403
-from zmlx.geometries.rect_3d_intersection import (  # noqa: F401
+from zmlx.geometries.rect_3d_intersection import (
     calculate_3d_rectangle_intersect,
     calculate_intersection_point,
     calculate_max_centers_distance,
@@ -42,8 +40,26 @@ from zmlx.geometries.rect_3d_intersection import (  # noqa: F401
     get_points_distribution,
     line_line_intersection,
     line_rect_intersection,
+    np,
     plot_rectangle,
     point_in_rectangle,
     print_enable,
-    test
+    test,
 )
+
+__all__ = [
+    "calculate_3d_rectangle_intersect",
+    "calculate_intersection_point",
+    "calculate_max_centers_distance",
+    "calculate_rectangle_vertices",
+    "find_different_sign_index",
+    "get_points_distribution",
+    "line_line_intersection",
+    "line_rect_intersection",
+    "np",
+    "plot_rectangle",
+    "point_in_rectangle",
+    "print_enable",
+    "test",
+    "warn",
+]

@@ -2,8 +2,8 @@
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
+from zmlx.alg.multi_thread import apply_threads, create_task, exec_task, exec_task_and_set_res
 from zmlx.system import warn
-from zmlx.alg.multi_thread import *
 
 __all__ = [
     'create_task',

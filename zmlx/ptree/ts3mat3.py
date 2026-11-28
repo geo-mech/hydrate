@@ -6,7 +6,7 @@ from zmlx.exts import Tensor3Matrix3
 from zmlx.ptree.box import box3
 from zmlx.ptree.ptree import PTree
 from zmlx.ptree.size import size3
-from zmlx.ptree.ts3intp3 import get_ts3intp3, Ts3Interp3
+from zmlx.ptree.ts3intp3 import Ts3Interp3, get_ts3intp3
 
 
 def ts3mat3(pt, buffer=None, box=None, size=None):

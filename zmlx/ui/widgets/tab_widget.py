@@ -6,8 +6,7 @@ Modified by DeepSeek, 2026-09-14
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
 
-from zmlx.system import warn
-from zmlx.system import app_data
+from zmlx.system import app_data, warn
 from zmlx.ui import settings
 from zmlx.ui.alg import create_action
 from zmlx.ui.gui_buffer import gui
@@ -310,8 +309,8 @@ class TabWidget(QtWidgets.QTabWidget):
         widget = self.find_widget(the_type=the_type, text=caption, is_ok=is_ok)
         if widget is None:
             if self.count() >= 200:
-                print(f'The current number of tabs has reached '
-                      f'the maximum allowed')
+                print('The current number of tabs has reached '
+                      'the maximum allowed')
                 return None  # 为了稳定性，不允许标签页太多
             if type_kw is None:
                 type_kw = {}
@@ -528,6 +527,5 @@ class TabWidget(QtWidgets.QTabWidget):
 
             return widget.figure  # 返回Figure对象，后续进一步处理
         except Exception as err:
-            import zmlx.algs.sys as warnings
             warn(f'meet exception <{err}> when run <{kernel}>')
             return None

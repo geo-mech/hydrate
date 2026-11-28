@@ -22,7 +22,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.ui.widget.edit_by_text`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.ui.widgets.edit_by_text``；本转发层将于 **2027-10-16** 删除。',
@@ -30,9 +29,11 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.ui.widgets.edit_by_text import *  # noqa: F401,F403
-from zmlx.ui.widgets.edit_by_text import (  # noqa: F401
-    CodeEditEx,
-    ObjEditByText,
-    test
-)
+from zmlx.ui.widgets.edit_by_text import CodeEditEx, ObjEditByText, test
+
+__all__ = [
+    "CodeEditEx",
+    "ObjEditByText",
+    "test",
+    "warn",
+]

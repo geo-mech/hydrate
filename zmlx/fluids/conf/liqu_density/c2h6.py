@@ -18,8 +18,7 @@ https://chemicals.readthedocs.io/chemicals.volume.html#pure-high-pressure-liquid
 
 TEMP = (20-280)K
 """
-import \
-    chemicals  # pip install chemicals (https://chemicals.readthedocs.io/index.html#installation)
+import chemicals  # pip install chemicals (https://chemicals.readthedocs.io/index.html#installation)
 
 from zmlx.exts import np
 

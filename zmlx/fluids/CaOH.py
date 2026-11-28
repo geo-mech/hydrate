@@ -11,17 +11,17 @@ Calcium hydroxide 条目；比热取 NIST WebBook 的 **Shomate 方程在 900 K 
 J/(kg·K)）。⚠ 与 CaO 一样，这是**单点、高温液态**的 cp，当常数用在常温会偏大。
 
 ``vis = 1e30`` 是“不可流动”的约定写法，正好等于内核粘度上限 ``ZML_VIS_MAX``
-（``zml/fluid.h``）。
+。
 
-**C++ 对应**：**内核无对应实现**。``zml/data/`` 只有水与甲烷的关联式
-（``h2o.h`` / ``ch4.h``），没有 Ca(OH)₂ 的物性；内核只通过 ``FluDef``
-（``zml/fluid.h`` 的 ``fludef_ty``）的常数 ``den`` / ``vis`` 表和
+**实现说明**：**内核无对应实现**。内核只有水与甲烷的关联式
+（内核），没有 Ca(OH)₂ 的物性；内核只通过 ``FluDef``
+的常数 ``den`` / ``vis`` 表和
 ``specific_heat`` 消费它。
 
 Modified by DeepSeek, 2026-11-20: 补物质/相态与常数取值。
 
 Modified by DeepSeek, 2026-11-20: 补数值来源（kemicalinfo / NIST Shomate 900 K
-值除以摩尔质量）、比热的单点性质与 C++ 无对应实现的说明。
+值除以摩尔质量）、比热的单点性质与内核无对应实现的说明。
 """
 from zmlx.exts import FluDef
 

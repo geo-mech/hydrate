@@ -1,44 +1,26 @@
-"""裂缝/水力压裂的内核绑定（``zml.dll``：``zml::frac`` / ``zml::ddm_sol2`` / ``zml::dfn2d`` / ``zml::lattice``）。
+"""裂缝/水力压裂的内核绑定（内核库：``zml::frac`` / ``zml::ddm_sol2`` / ``zml::dfn2d`` / ``zml::lattice``）。
 
 本模块是 :mod:`zmlx.exts` 的**私有**实现模块：所有类都在导入期用 ``core.use(...)``
-把 ``zml.dll``（Linux 下 ``zml.so``）里的 C 导出登记成方法，自身不含算法。
+把内核库里的内核导出登记成方法，自身不含算法。
 公开名字由 :mod:`zmlx.exts`（以及 ``zmlx`` 顶层）再导出，请优先写
 ``from zmlx.exts import FractureNetwork``。
 
-C++ 出处（只读内核 ``zml/``）：
-
-============================  ====================================  ==============================
-Python 类                     C++ 类型 / 头文件                      DLL 导出头
-============================  ====================================  ==============================
-:class:`Dfn2`                 ``zml::dfn2d_ty``  ``zml/dfn2d.h``       ``dll/exports/dfn2d.h``
-:class:`Lattice3`             ``zml::lattice_ty<std::vector<
-                              std::size_t>, 3>``
-                              ``zml/lattice.h``(＋``grid.h``)       ``dll/exports/lat3.h``
-:class:`DDMSolution2`         ``zml::ddm_sol2_ty``                  ``dll/exports/ddm_sol2.h``
-                              ``zml/ddm_sol2.h``
-:class:`FractureNetwork`      ``zml::frac::network_ty``
-                              ``= pnw::data_ty<node_ty, bond_ty>``
-                              ``zml/frac/network.h``                ``dll/exports/frac_nt.h``
-                                                                    ``frac_nd.h`` / ``frac_bd.h``
-:class:`InfMatrix`            ``std::vector<std::vector<
-                              zml::frac::inf_coeff_ty>>``
-                              ``zml/frac/inf_matrix.h``             ``dll/exports/frac_mat.h``
-:class:`FracAlg`              ``zml::frac::update_topology`` 等
-                              ``zml/frac/update_topology.h``        ``dll/exports/frac_alg.h``
-============================  ====================================  ==============================
+实现：内核（内核库，源码不随 pip 包发布）。``Dfn2`` / ``FractureNetwork`` /
+``DDMSolution2`` / ``InfMatrix`` / ``Lattice3`` / ``FracAlg`` 各对应内核里的一个类型
+或一组自由函数；本模块是私有实现层，公开名字请从 ``zmlx.exts`` 导入。
 
 几何 / 拓扑模型
     全部是**二维**平面模型，坐标单位 m：
 
     * :class:`Dfn2` —— 纯「线段集合」：只有一个矩形范围
       (``xmin, ymin, xmax, ymax``) 和一组 ``segment2_ty``，**没有**顶点共享、
-      没有连通性（C++ ``zml::dfn2d_ty``）。
+      没有连通性（内核 ``zml::dfn2d_ty``）。
     * :class:`FractureNetwork` —— 真正的离散裂缝网络（DFN）：图的**节点**
-      （C++ ``zml::frac::node_ty``，只有位置 + 属性）和**边**
-      （C++ ``zml::frac::bond_ty`` ＝ 一条裂缝单元 / 线段，带
+      （内核 ``zml::frac::node_ty``，只有位置 + 属性）和**边**
+      （内核 ``zml::frac::bond_ty`` ＝ 一条裂缝单元 / 线段，带
       ``ds`` / ``dn`` / ``h`` / ``fric`` / ``p0`` / ``k`` / 属性表 / 流体映射）。
-      ⚠️ 名字是错位的：Python 的 ``Vertex`` 对应 C++ 的 **node**，
-      Python 的 ``Fracture`` 对应 C++ 的 **bond**（所以「裂缝」在网络里是一条边）。
+      ⚠️ 名字是错位的：Python 的 ``Vertex`` 对应内核的 **node**，
+      Python 的 ``Fracture`` 对应内核的 **bond**（所以「裂缝」在网络里是一条边）。
     * :class:`DDMSolution2` —— **DDM**（displacement discontinuity method，
       位移间断法）的二维基本解（Crouch 1983），外加 Wu & Olson (2014) 的
       有限裂缝高度三维修正 ``1 - d**beta / (d**2 + (h/alpha)**2)**(beta/2)``。
@@ -51,7 +33,7 @@ Python 类                     C++ 类型 / 头文件                      DLL �
 
 单位
     m（坐标、裂缝长度、缝高 ``h``、位移间断 ``ds`` / ``dn``）、Pa（应力、剪切模量
-    ``G``）。断裂韧性 ``KIC`` 必须与 C++ ``zml::frac::get_sif`` 的量纲一致
+    ``G``）。断裂韧性 ``KIC`` 必须与内核 ``zml::frac::get_sif`` 的量纲一致
     —— 该式由 ``G``[Pa]、``v``[m]、``r``[m] 推得，量纲是 Pa·√m；⚠️ 源码没有显式
     标注 KIC 的单位，这一条是**按公式推得**的。
 
@@ -60,16 +42,16 @@ Python 类                     C++ 类型 / 头文件                      DLL �
       :func:`zmlx.exts._utils.get_index`：``None`` 或越界返回 ``None``，
       负数按 Python 习惯从尾部数（``-1`` 是最后一个）。
     * 自定义属性 ID 同样是 ``size_t``，必须 ``< ZML_ATTR_NMAX``（= 1000），
-      超出的写入被内核**静默忽略**（``zml/attr.h``）。未设置的属性读到
+      超出的写入被内核**静默忽略**。未设置的属性读到
       ``ZML_ATTR_INF``（= ``1.0e200``）；写入 ``1.0e200`` 等价于**删除**该属性
-      （C++ ``has_attr`` 的判据是 ``value * 2 < 1.0e200``）。
+      （内核 ``has_attr`` 的判据是 ``value * 2 < 1.0e200``）。
     * 本模块的包装额外用 ``IDX_INF``（= ``2147483647``）表示「不指定这个属性」
       （例如 :meth:`FractureNetwork.update_disp` 的 ``fa_yy`` / ``fa_xy``）；
       该 ID 必然 ``>= ZML_ATTR_NMAX``，所以内核一定读不到、也就当作「属性不存在」。
 
 数据所有权
     Python 侧只持有一个 ``c_void_p``（见 :class:`zmlx.exts._utils.HasHandle`），
-    数据全在 C++ 侧。两条容易踩的：
+    数据全在内核侧。两条容易踩的：
 
     * :class:`FractureNetwork.Vertex` / :class:`FractureNetwork.Fracture` 的
       ``handle`` 是 ``frac_nt_get_nd`` / ``frac_nt_get_bd`` 直接返回的
@@ -93,21 +75,20 @@ Python 类                     C++ 类型 / 头文件                      DLL �
     * ``FractureData.flu`` 已弃用，请用 ``FractureData.flu_expr``。
     * 序列化统一走 ``zml::archive``：按**扩展名**（最后一个 ``.`` 之后、转小写后
       含 ``txt`` / ``text`` → 文本，含 ``xml`` → XML，其余（含无扩展名）→ 二进制）选
-      格式；**二进制格式在 Windows 与 Linux 之间不能互读**（见 ``zml/archive.h``）。
+      格式；**二进制格式在 Windows 与 Linux 之间不能互读**（见内核）。
 
 Modified by Claude, 2026-08-12
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 
-Modified by DeepSeek, 2026-11-20: 补模块级文档 —— 逐类标注 C++ 出处
-（``zml/frac/*.h``、``zml/dfn2d.h``、``zml/ddm_sol2.h``、``zml/lattice.h`` 与
-``zml/dll/exports/{dfn2d,lat3,ddm_sol2,frac_nt,frac_nd,frac_bd,frac_mat,frac_alg}.h``）、
+Modified by DeepSeek, 2026-11-20: 补模块级文档 —— 逐类标注 实现出处
+（内核与
+内核）、
 几何/拓扑模型（DFN、DDM 与「没有 DDFM」）、单位、索引与属性 ID 规则、句柄所有权与
 失效条件、线程安全边界、弃用状态与序列化格式规则。"""
 
-from zmlx.system import warn
-from ctypes import c_double, c_void_p, c_size_t, c_bool, c_char_p
-from typing import Optional, Iterable, Tuple, List, Union
+from ctypes import c_bool, c_char_p, c_double, c_size_t, c_void_p
+from typing import Iterable, List, Optional, Tuple, Union
 
 from zmlx.exts._dll import core, make_c_char_p
 from zmlx.exts._fmap import FileMap
@@ -115,16 +96,26 @@ from zmlx.exts._lexpr import LinearExpr
 from zmlx.exts._seepage import Seepage
 from zmlx.exts._tensor import Tensor2
 from zmlx.exts._utils import (
-    HasHandle, Iterator, Object, get_distance, get_index, IDX_INF, is_array, log, make_parent, check_ipath
+    IDX_INF,
+    HasHandle,
+    Iterator,
+    Object,
+    check_ipath,
+    get_distance,
+    get_index,
+    is_array,
+    log,
+    make_parent,
 )
 from zmlx.exts._vec import Vector
+from zmlx.system import warn
 
 
 class Dfn2(HasHandle):
     """用于生成二维的离散裂缝网络（DFN）。
 
-    C++ 对应：``zml::dfn2d_ty``（``zml/dfn2d.h``），导出见
-    ``zml/dll/exports/dfn2d.h``（``new_dfn2d`` / ``del_dfn2d`` / ``dfn2d_*``）。
+    实现说明：``zml::dfn2d_ty``，导出见
+    内核（``new_dfn2d`` / ``del_dfn2d`` / ``dfn2d_*``）。
 
     模型：只有**一个矩形范围**和一组**线段**（``segment2_ty``），**没有**顶点共享、
     没有连通性。要参与 DDM 计算、要能按顶点遍历，请用
@@ -138,15 +129,15 @@ class Dfn2(HasHandle):
 
     线程安全：无锁。同一对象不要跨线程并发改。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 出处、模型边界（无拓扑）、单位与
+    Modified by DeepSeek, 2026-11-20: 补实现出处、模型边界（无拓扑）、单位与
     p21 的面积口径。"""
     core.use(c_void_p, 'new_dfn2d')
     core.use(None, 'del_dfn2d', c_void_p)
 
     def __init__(self, path=None, handle=None):
-        """初始化 Dfn2 对象（空网络，范围取 C++ 默认值）。
+        """初始化 Dfn2 对象（空网络，范围取内核默认值）。
 
-        C++ ``dfn2d_ty`` 的构造函数默认范围是 ``(-1, -1, 1, 1)``，所以新建出来的对象
+        内核 ``dfn2d_ty`` 的构造函数默认范围是 ``(-1, -1, 1, 1)``，所以新建出来的对象
         :attr:`range` 就是 ``[-1.0, -1.0, 1.0, 1.0]``（不是空范围）。
 
         Args:
@@ -167,9 +158,9 @@ class Dfn2(HasHandle):
     def save(self, path):
         """序列化保存。
 
-        按**扩展名**选格式（``zml/archive.h::get_format``：只取最后一个 ``.`` 之后、
+        按**扩展名**选格式（内核：只取最后一个 ``.`` 之后、
         转小写，含 ``txt`` / ``text`` → 文本，含 ``xml`` → XML，其余（含无扩展名）→
-        二进制）。C++: ``dfn2d_save`` → ``zml::archive::write(path, *p_self)``。
+        二进制）。内核: ``dfn2d_save`` → ``zml::archive::write(path, *p_self)``。
 
         Args:
             path (str): 保存文件的路径。父目录会被自动创建（``make_parent``）。
@@ -179,7 +170,7 @@ class Dfn2(HasHandle):
             * 二进制格式在 Windows 与 Linux 之间不能互读；需要跨平台请用 ``.txt`` / ``.xml``。
             * 文本格式「基本不可读」，这是 boost text archive，不是给人看的表格。
 
-        Modified by DeepSeek, 2026-11-20: 补格式判定规则、C++ 出处、非 str 静默与跨平台注意。"""
+        Modified by DeepSeek, 2026-11-20: 补格式判定规则、实现出处、非 str 静默与跨平台注意。"""
         if isinstance(path, str):
             make_parent(path)
             core.dfn2d_save(self.handle, make_c_char_p(path))
@@ -190,7 +181,7 @@ class Dfn2(HasHandle):
     def load(self, path):
         """读取序列化文件（格式按扩展名推断，见 :meth:`save`）。
 
-        C++: ``dfn2d_load`` → ``zml::archive::read(path, *p_self)``。
+        内核: ``dfn2d_load`` → ``zml::archive::read(path, *p_self)``。
 
         Args:
             path (str): 要读取的文件路径。
@@ -203,7 +194,7 @@ class Dfn2(HasHandle):
                 ``RuntimeError``。
 
         Notes:
-            读取会**替换**当前对象里的内容（C++ 直接读进 ``*p_self``）。
+            读取会**替换**当前对象里的内容（内核直接读进 ``*p_self``）。
 
         Modified by DeepSeek, 2026-11-20: 补 Raises（含 check_ipath 与内核错误）与「覆盖」语义。"""
         if isinstance(path, str):
@@ -225,10 +216,10 @@ class Dfn2(HasHandle):
 
         Returns:
             list: 四个浮点数 ``[xmin, ymin, xmax, ymax]``，单位 m。
-                C++ 侧分两段存：``dfn2d_get_range(i)`` 的 ``i < 2`` 走 ``get_lrange()``，
+                内核侧分两段存：``dfn2d_get_range(i)`` 的 ``i < 2`` 走 ``get_lrange()``，
                 否则走 ``get_rrange()``。
 
-        Modified by DeepSeek, 2026-11-20: 补单位与 C++ 取值方式。"""
+        Modified by DeepSeek, 2026-11-20: 补单位与内核取值方式。"""
         return [core.dfn2d_get_range(self.handle, i) for i in range(4)]
 
     @range.setter
@@ -237,7 +228,7 @@ class Dfn2(HasHandle):
 
         Args:
             value (list): 四个浮点数 ``[xmin, ymin, xmax, ymax]``，单位 m。
-                必须满足 ``xmin < xmax`` 且 ``ymin < ymax``（C++ ``set_range`` 里
+                必须满足 ``xmin < xmax`` 且 ``ymin < ymax``（内核 ``set_range`` 里
                 ``ZML_VERIFY``）。
 
         Raises:
@@ -247,7 +238,7 @@ class Dfn2(HasHandle):
         Modified by DeepSeek, 2026-11-20: 补内核侧的 ``x0 < x1 && y0 < y1`` 约束与
         对应的 RuntimeError。"""
         assert len(
-            value) == 4, f'The format of pos range is [xmin, ymin, xmax, ymax]'
+            value) == 4, 'The format of pos range is [xmin, ymin, xmax, ymax]'
         core.dfn2d_set_range(self.handle, *value)
 
     core.use(c_bool, 'dfn2d_add_frac',
@@ -263,7 +254,7 @@ class Dfn2(HasHandle):
 
         二选一（看有没有给 ``x0, y0, x1, y1``）：
 
-        1. **给坐标** → C++ ``dfn2d_add_frac`` → ``dfn2d_ty::add_frac(x0,y0,x1,y1,lMin)``：
+        1. **给坐标** → 内核 ``dfn2d_add_frac`` → ``dfn2d_ty::add_frac(x0,y0,x1,y1,lMin)``：
 
            - 先把线段**裁到** :attr:`range` 之内（``get_part_in_range``）；裁完长度
              ``<= 1e-10`` 直接失败；
@@ -274,10 +265,10 @@ class Dfn2(HasHandle):
              （裁剪与长度检查照做）。想开查重请给一个正的 ``l_min``。
 
         2. **不给坐标**（走 ``angles`` / ``lengths`` / ``p21``）→
-           C++ ``dfn2d_randomly_add_frac`` → ``dfn2d_ty::add_frac(get_angle, get_length,
+           内核 ``dfn2d_randomly_add_frac`` → ``dfn2d_ty::add_frac(get_angle, get_length,
            p21, lMin)``：按 ``p21`` 反复随机投点，直到裂缝总长度 / 面积 ``>= p21``：
 
-           - ``p21`` 是**目标**面密度（m/m²），不是增量 —— C++ 内部先做
+           - ``p21`` 是**目标**面密度（m/m²），不是增量 —— 内核内部先做
              ``p21 += get_p21()`` 再加上已有密度；
            - ``angles`` 的单位是**弧度**（内核直接 ``cos/sin``），``lengths`` 单位 m，
              每次从里面随机取一个（``rand_elements_ty``）；
@@ -305,7 +296,7 @@ class Dfn2(HasHandle):
         Raises:
             AssertionError: 既没给齐 ``x0..y1``，又缺 ``angles`` / ``lengths`` / ``p21``。
 
-        Modified by DeepSeek, 2026-11-20: 补两个分支各自的 C++ 语义 —— 裁剪/查重规则、
+        Modified by DeepSeek, 2026-11-20: 补两个分支各自的内核语义 —— 裁剪/查重规则、
         ``l_min=-1`` 等于关闭查重、``p21`` 是目标密度且角度用弧度、内核可能提前退出、
         以及两个分支的返回值差异。"""
         if l_min is None:
@@ -333,9 +324,9 @@ class Dfn2(HasHandle):
         """当前体系中已经存在的裂缝（线段）数量。
 
         Returns:
-            int: 裂缝数量（C++ ``dfn2d_get_fracture_number`` → ``get_fracture_number()``）。
+            int: 裂缝数量（内核 ``dfn2d_get_fracture_number`` → ``get_fracture_number()``）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处。"""
+        Modified by DeepSeek, 2026-11-20: 补实现出处。"""
         return core.dfn2d_get_fracture_number(self.handle)
 
     core.use(c_double, 'dfn2d_get_fracture_pos',
@@ -356,7 +347,7 @@ class Dfn2(HasHandle):
             内核 ``dfn2d_get_fracture_pos`` 取的是 ``segment2_ty`` 的
             ``first``(0,1) / ``second``(2,3)。
 
-        Modified by DeepSeek, 2026-11-20: 补索引规则、单位与 C++ 出处。"""
+        Modified by DeepSeek, 2026-11-20: 补索引规则、单位与 实现出处。"""
         index = get_index(index, self.fracture_n)
         if index is not None:
             return [core.dfn2d_get_fracture_pos(self.handle, index, i) for i in
@@ -384,7 +375,7 @@ class Dfn2(HasHandle):
     def p21(self):
         """当前的裂缝面密度。
 
-        定义（C++ ``dfn2d_ty::get_p21``）：所有裂缝长度之和 / 当前 :attr:`range` 的
+        定义（内核 ``dfn2d_ty::get_p21``）：所有裂缝长度之和 / 当前 :attr:`range` 的
         矩形面积，单位 **m/m²**。
 
         Returns:
@@ -406,11 +397,11 @@ class Dfn2(HasHandle):
             path (str): 输出文件路径。**不会**自动创建父目录，也不检查是否覆盖。
 
         Notes:
-            ⚠️ 这不是内核 ``dfn2d_ty::print`` 的格式：C++ 版用 ``operator<<`` 打两个
+            ⚠️ 这不是内核 ``dfn2d_ty::print`` 的格式：内核版用 ``operator<<`` 打两个
             ``array2_ty``（每个分量后面跟一个空格），**两边不能互换**。要把结果喂回
             内核，请用 ``save``/``load``。
 
-        Modified by DeepSeek, 2026-11-20: 补输出格式细节，并指出与 C++ ``print`` 不兼容。"""
+        Modified by DeepSeek, 2026-11-20: 补输出格式细节，并指出与内核 ``print`` 不兼容。"""
         with open(path, 'w') as file:
             for i in range(self.fracture_n):
                 p = self.get_fracture(i)
@@ -421,10 +412,9 @@ class Dfn2(HasHandle):
 class Lattice3(HasHandle):
     """用以临时存放数据序号的格子（通用三维空间哈希桶）。
 
-    C++ 对应：``zml::lattice_ty<std::vector<std::size_t>, 3>``＝
+    实现说明：``zml::lattice_ty<std::vector<std::size_t>, 3>``＝
     ``grid_ty<3>``（坐标 → 格子索引）＋ ``matrix_ty<std::vector<std::size_t>, 3>``
-    （每个格子一个序号列表）。头文件 ``zml/lattice.h``（＋ ``zml/grid.h``、
-    ``zml/create_lattice.h``），导出见 ``zml/dll/exports/lat3.h``。
+    （每个格子一个序号列表）。
 
     用法：``create(box, shape)`` 建网格 → ``add_point(pos, index)`` 把序号塞进格子 →
     需要时按格子取（本层只提供 ``get_center`` / ``random_shuffle``，取桶内容靠
@@ -437,7 +427,7 @@ class Lattice3(HasHandle):
 
     线程安全：无锁。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 出处（lattice/grid/create_lattice）、
+    Modified by DeepSeek, 2026-11-20: 补实现出处（lattice/grid/create_lattice）、
     容器构成、用途与「不是裂缝结构」的定位。"""
     core.use(c_void_p, 'new_lat3')
     core.use(None, 'del_lat3', c_void_p)
@@ -483,13 +473,13 @@ class Lattice3(HasHandle):
         """序列化保存（含网格与每个格子的序号列表）。
 
         格式按扩展名推断，规则同 :meth:`Dfn2.save`
-        （``zml/archive.h::get_format``：``txt``/``text`` → 文本，``xml`` → XML，
-        其余 → 二进制）。C++: ``lat3_save`` → ``zml::archive::write``。
+        （内核：``txt``/``text`` → 文本，``xml`` → XML，
+        其余 → 二进制）。内核: ``lat3_save`` → ``zml::archive::write``。
 
         Args:
             path (str): 保存路径；父目录会自动创建。不是 ``str`` 时静默不做。
 
-        Modified by DeepSeek, 2026-11-20: 补格式规则、C++ 出处与非 str 静默。"""
+        Modified by DeepSeek, 2026-11-20: 补格式规则、实现出处与非 str 静默。"""
         if isinstance(path, str):
             make_parent(path)
             core.lat3_save(self.handle, make_c_char_p(path))
@@ -506,7 +496,7 @@ class Lattice3(HasHandle):
             AssertionError: 文件不存在（``check_ipath``）。
             RuntimeError: 内核读取失败。
 
-        Modified by DeepSeek, 2026-11-20: 补 Raises 与 C++ 出处（``lat3_load``）。"""
+        Modified by DeepSeek, 2026-11-20: 补 Raises 与 实现出处（``lat3_load``）。"""
         if isinstance(path, str):
             check_ipath(path, self)
             core.lat3_load(self.handle, make_c_char_p(path))
@@ -553,8 +543,8 @@ class Lattice3(HasHandle):
             ``create_lattice`` 先把 ``(right - left) / shape`` 四舍五入成格子数
             （且每维至少 1），再令 ``shape = (right - left) / 格子数``。
 
-        Modified by DeepSeek, 2026-11-20: 补「重算后」的语义与 C++ 出处
-        （``zml/create_lattice.h``）。"""
+        Modified by DeepSeek, 2026-11-20: 补「重算后」的语义与 实现出处
+。"""
         return [core.lat3_shape(self.handle, i) for i in range(3)]
 
     core.use(c_size_t, 'lat3_size', c_void_p, c_size_t)
@@ -564,7 +554,7 @@ class Lattice3(HasHandle):
         """三维维度上格子的数量。
 
         Returns:
-            list: 三个整数（C++ ``lat3_size`` → ``matrix().size(idim)``）。
+            list: 三个整数（内核 ``lat3_size`` → ``matrix().size(idim)``）。
 
         Notes:
             * :meth:`create` 之后每维**至少为 1**（``create_lattice`` 里
@@ -573,7 +563,7 @@ class Lattice3(HasHandle):
               「至少为1」只对建好网格之后成立。
 
         Modified by DeepSeek, 2026-11-20: 纠正「至少为 1」的适用范围（仅 create 之后），
-        并补 C++ 出处。"""
+        并补实现出处。"""
         return [core.lat3_size(self.handle, i) for i in range(3)]
 
     core.use(c_double, 'lat3_get_center', c_void_p, c_size_t, c_size_t)
@@ -604,9 +594,9 @@ class Lattice3(HasHandle):
             AssertionError: ``index`` 不是长度 3 的序列。
 
         Notes:
-            * 遍历顺序**不是** ``(i, j, k)`` 字典序：C++ 用 ``matrix().get_index(idx)``
+            * 遍历顺序**不是** ``(i, j, k)`` 字典序：内核用 ``matrix().get_index(idx)``
               把第 ``idx`` 个线性元素翻回三维下标，所以顺序跟 ``matrix_ty`` 的存储顺序
-              一致（见 ``zml/dll/exports/lat3.h::lat3_get_centers``）。
+              一致（见内核）。
             * 想拿到结果必须自己传 ``Vector``。
 
         Modified by DeepSeek, 2026-11-20: 补两种用法、单位、返回结构、遍历顺序与「必须自备
@@ -631,8 +621,8 @@ class Lattice3(HasHandle):
     def create(self, box: List[float], shape: Union[List[float], Tuple[float], float]):
         """创建网格（会清掉原有内容）。
 
-        C++: ``lat3_create`` → ``zml::lattice_ty::create`` →
-        ``zml::create_lattice``（``zml/create_lattice.h``）：
+        内核: ``lat3_create`` → ``zml::lattice_ty::create`` →
+        ``zml::create_lattice``：
 
         1. 每维若 ``left > right`` 会**自动交换**；
         2. 要求 ``shape > 1e-100``、``right - left > 1e-100``、
@@ -650,7 +640,7 @@ class Lattice3(HasHandle):
             RuntimeError: 上面第 2 条的任一内核 ``ZML_VERIFY`` 不满足
                 （典型：范围相对 ``shape`` 太大 / ``shape`` 为 0）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、四步内部逻辑（交换边界、格子数至少 1、
+        Modified by DeepSeek, 2026-11-20: 补实现出处、四步内部逻辑（交换边界、格子数至少 1、
         shape 被重算）与内核侧的前置条件。"""
         assert len(box) == 6, f'box size must be 6, but box = {box}'
         if not is_array(shape):
@@ -667,7 +657,7 @@ class Lattice3(HasHandle):
     def random_shuffle(self):
         """随机更新每个格子内部数据的顺序（随机洗牌）。
 
-        C++: ``lat3_random_shuffle`` —— 对每个格子里的 ``vector<size_t>`` 各做一次
+        内核: ``lat3_random_shuffle`` —— 对每个格子里的 ``vector<size_t>`` 各做一次
         ``std::shuffle``，随机源是 ``std::random_device`` + ``mt19937``。
 
         Notes:
@@ -675,7 +665,7 @@ class Lattice3(HasHandle):
             * 随机源每次调用都新建，**不可复现**（不受 ``zmlx.exts.set_srand`` 影响）。
             * 跨平台/跨机器结果必然不同。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、只打乱桶内顺序、随机源不可复现
+        Modified by DeepSeek, 2026-11-20: 补实现出处、只打乱桶内顺序、随机源不可复现
         （与 set_srand 无关）。"""
         core.lat3_random_shuffle(self.handle)
 
@@ -685,7 +675,7 @@ class Lattice3(HasHandle):
     def add_point(self, pos, index):
         """把「位置在 pos、序号为 index」的对象放进对应的格子。
 
-        C++: ``lat3_add_point`` → ``matrix().at(grid.get_ind(pos)).push_back(idx)``。
+        内核: ``lat3_add_point`` → ``matrix().at(grid.get_ind(pos)).push_back(idx)``。
 
         Args:
             pos (list): 三个浮点数（单位 m），对象的位置。
@@ -696,10 +686,10 @@ class Lattice3(HasHandle):
 
         Notes:
             * **不查重**：同一个 index 可以塞进同一个格子多次。
-            * 位置落在 grid 之外时**静默忽略**（C++ 先 ``matrix().exists(ind3)``），
+            * 位置落在 grid 之外时**静默忽略**（内核先 ``matrix().exists(ind3)``），
               不会报错也不会自动扩边。
 
-        Modified by DeepSeek, 2026-11-20: 补不查重、越界静默忽略（C++ ``exists`` 判据）。"""
+        Modified by DeepSeek, 2026-11-20: 补不查重、越界静默忽略（内核 ``exists`` 判据）。"""
         assert len(pos) == 3, f'pos = {pos}'
         core.lat3_add_point(self.handle, pos[0], pos[1], pos[2], index)
 
@@ -707,9 +697,8 @@ class Lattice3(HasHandle):
 class DDMSolution2(HasHandle):
     """二维 DDM 的基本解：计算裂缝单元在任意位置诱导的应力。
 
-    C++ 对应：``zml::ddm_sol2_ty``（``zml/ddm_sol2.h``，注释写
-    "The basic solutions of DDM from Crouch 1983"），导出见
-    ``zml/dll/exports/ddm_sol2.h``。
+    实现说明：``zml::ddm_sol2_ty``（注释写
+    "The basic solutions of DDM from Crouch 1983"）。
 
     物理模型：位移间断法（displacement discontinuity method）。一个裂缝单元是一条
     线段，用剪切间断 ``ds``、法向间断 ``dn``（单位 m）和缝高 ``h`` 描述；它引起的
@@ -717,10 +706,10 @@ class DDMSolution2(HasHandle):
 
         ``correction3d(d, h) = 1 - d**beta / (d**2 + (h / alpha)**2)**(beta / 2)``
 
-    C++ 成员默认值（Python 侧未改）：
+    内核成员默认值（Python 侧未改）：
 
     ========================  ==================================  ==========================
-    属性                      C++ 默认值                            setter 的校验
+    属性                      内核默认值                            setter 的校验
     ========================  ==================================  ==========================
     :attr:`poisson_ratio`     ``0.18``                            ``0 < v < 1``
     :attr:`shear_modulus`     ``7.6667e9`` Pa（≈ 7.67 GPa）        ``> 0``
@@ -732,17 +721,17 @@ class DDMSolution2(HasHandle):
     ``shear_modulus`` 与常见弹性模量的关系是 ``G = E / (2 * (1 + nu))``（本模块不代换算）。
 
     另有一个 Python 没暴露的 ``get_dc()``：临界距离 ``max(1.5, 4 / alpha)``，
-    :class:`InfMatrix` 用它决定两条裂缝是否算「近场」（C++ ``inf_coeff_ty::create``）。
+    :class:`InfMatrix` 用它决定两条裂缝是否算「近场」（内核 ``inf_coeff_ty::create``）。
 
     线程安全：无锁（但基本解本身是只读计算，只要不并发改属性）。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 出处（Crouch 1983 + Wu & Olson 2014）、
+    Modified by DeepSeek, 2026-11-20: 补实现出处（Crouch 1983 + Wu & Olson 2014）、
     默认值表、setter 校验、``G = E / 2(1+nu)`` 与内核 ``get_dc()``。"""
     core.use(c_void_p, 'new_ddm_sol2')
     core.use(None, 'del_ddm_sol2', c_void_p)
 
     def __init__(self, handle: Optional[c_void_p] = None):
-        """初始化 DDMSolution2 对象（属性取 C++ 默认值）。
+        """初始化 DDMSolution2 对象（属性取内核默认值）。
 
         Args:
             handle (c_void_p, optional): 既有对象的句柄（Python 不接管其生命周期）。
@@ -780,12 +769,12 @@ class DDMSolution2(HasHandle):
         """序列化保存（ν / G / α / β / adjust_coeff 五个参数）。
 
         格式按扩展名推断，规则同 :meth:`Dfn2.save`（``txt``/``text`` → 文本，
-        ``xml`` → XML，其余 → 二进制）。C++: ``ddm_sol2_save`` → ``zml::archive::write``。
+        ``xml`` → XML，其余 → 二进制）。内核: ``ddm_sol2_save`` → ``zml::archive::write``。
 
         Args:
             path (str): 保存路径；父目录会自动创建。不是 ``str`` 时静默不做。
 
-        Modified by DeepSeek, 2026-11-20: 补「保存的到底是哪几个量」、格式规则与 C++ 出处。"""
+        Modified by DeepSeek, 2026-11-20: 补「保存的到底是哪几个量」、格式规则与 实现出处。"""
         if isinstance(path, str):
             make_parent(path)
             core.ddm_sol2_save(self.handle, make_c_char_p(path))
@@ -816,9 +805,9 @@ class DDMSolution2(HasHandle):
         """三维修正参数 ``alpha``（无量纲）。
 
         Returns:
-            float: 当前值（C++ 默认 2）。
+            float: 当前值（内核默认 2）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 默认值与量纲。"""
+        Modified by DeepSeek, 2026-11-20: 补内核默认值与量纲。"""
         return core.ddm_sol2_get_alpha(self.handle)
 
     @alpha.setter
@@ -826,7 +815,7 @@ class DDMSolution2(HasHandle):
         """设置三维修正参数 ``alpha``。
 
         Args:
-            value (float): 必须 ``> 0``（C++ ``ZML_VERIFY(val > 0)``），无量纲。
+            value (float): 必须 ``> 0``（内核 ``ZML_VERIFY(val > 0)``），无量纲。
 
         Raises:
             RuntimeError: ``value <= 0``（内核校验失败）。
@@ -846,9 +835,9 @@ class DDMSolution2(HasHandle):
         """三维修正参数 ``beta``（无量纲）。
 
         Returns:
-            float: 当前值（C++ 默认 3）。
+            float: 当前值（内核默认 3）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 默认值。"""
+        Modified by DeepSeek, 2026-11-20: 补内核默认值。"""
         return core.ddm_sol2_get_beta(self.handle)
 
     @beta.setter
@@ -856,7 +845,7 @@ class DDMSolution2(HasHandle):
         """设置三维修正参数 ``beta``。
 
         Args:
-            value (float): 必须 ``> 0``（C++ ``ZML_VERIFY(val > 0)``），无量纲。
+            value (float): 必须 ``> 0``（内核 ``ZML_VERIFY(val > 0)``），无量纲。
 
         Raises:
             RuntimeError: ``value <= 0``（内核校验失败）。
@@ -872,7 +861,7 @@ class DDMSolution2(HasHandle):
         """剪切模量 ``G``（单位 Pa）。
 
         Returns:
-            float: 当前值（C++ 默认 ``7.6667e9`` Pa）。
+            float: 当前值（内核默认 ``7.6667e9`` Pa）。
 
         Modified by DeepSeek, 2026-11-20: 补单位与默认值。"""
         return core.ddm_sol2_get_shear_modulus(self.handle)
@@ -882,7 +871,7 @@ class DDMSolution2(HasHandle):
         """设置剪切模量 ``G``。
 
         Args:
-            value (float): 单位 **Pa**，必须 ``> 0``（C++ ``ZML_VERIFY(val > 0)``）。
+            value (float): 单位 **Pa**，必须 ``> 0``（内核 ``ZML_VERIFY(val > 0)``）。
 
         Raises:
             RuntimeError: ``value <= 0``（内核校验失败）。
@@ -902,7 +891,7 @@ class DDMSolution2(HasHandle):
         """泊松比 ``nu``（无量纲）。
 
         Returns:
-            float: 当前值（C++ 默认 0.18）。
+            float: 当前值（内核默认 0.18）。
 
         Modified by DeepSeek, 2026-11-20: 补默认值。"""
         return core.ddm_sol2_get_poisson_ratio(self.handle)
@@ -912,7 +901,7 @@ class DDMSolution2(HasHandle):
         """设置泊松比 ``nu``。
 
         Args:
-            value (float): 必须满足 ``0 < value < 1``（C++ ``ZML_VERIFY(val > 0 && val < 1)``）。
+            value (float): 必须满足 ``0 < value < 1``（内核 ``ZML_VERIFY(val > 0 && val < 1)``）。
 
         Raises:
             RuntimeError: 越界（内核校验失败）。注意**不是** ``ValueError``。
@@ -928,10 +917,10 @@ class DDMSolution2(HasHandle):
         """应力强度因子换算里的调整系数。
 
         Returns:
-            float: 当前值（C++ 默认 0.806）。
+            float: 当前值（内核默认 0.806）。
 
         Notes:
-            它进的是 C++ ``zml::frac::get_sif`` 的最后一个参数（默认值也是 0.806），
+            它进的是内核 ``zml::frac::get_sif`` 的最后一个参数（默认值也是 0.806），
             用来标定 ``K`` 的绝对值。
 
         Modified by DeepSeek, 2026-11-20: 补用途（``get_sif`` 的 adjust_coeff）与默认值。"""
@@ -943,7 +932,7 @@ class DDMSolution2(HasHandle):
 
         Args:
             value (float): 必须满足 ``0.5 < value < 2.0``
-                （C++ ``ZML_VERIFY(val > 0.5 && val < 2.0)``），无量纲。
+                （内核 ``ZML_VERIFY(val > 0.5 && val < 2.0)``），无量纲。
 
         Raises:
             RuntimeError: 越界（内核校验失败）。
@@ -961,14 +950,14 @@ class DDMSolution2(HasHandle):
                     buffer: Optional[Tensor2] = None) -> Tensor2:
         """返回一个裂缝单元的诱导应力。
 
-        C++: ``ddm_sol2_get_induced`` → ``zml::ddm_sol2_ty::get_induced``。
+        内核: ``ddm_sol2_get_induced`` → ``zml::ddm_sol2_ty::get_induced``。
 
         Args:
             pos (List[float]): 观测位置，长度只能是 **2 或 4**，单位 m。
 
                 * ``len == 2`` → ``(x, y)``，返回**整体坐标系**下的应力；
                 * ``len == 4`` → ``(x0, y0, x1, y1)``，返回**以这条线段为 x 轴的局部
-                  坐标系**下的应力（C++ 用 ``coord2_ty`` 把整体坐标下的结果转进去）。
+                  坐标系**下的应力（内核用 ``coord2_ty`` 把整体坐标下的结果转进去）。
 
                 ⚠️ 长度 4 但两端重合（``|dx| <= 1e-50`` 且 ``|dy| <= 1e-5``）时，内核
                 会当成「点」处理。
@@ -979,7 +968,7 @@ class DDMSolution2(HasHandle):
             buffer (Tensor2, optional): 存放结果的张量；给了就复用、不新建。默认为 None。
 
         Returns:
-            Tensor2: 二维应力张量，分量按 C++ ``tensor2_ty(xx, yy, xy)`` 存放
+            Tensor2: 二维应力张量，分量按内核 ``tensor2_ty(xx, yy, xy)`` 存放
             （在裂缝局部坐标下 ``yy`` 是缝面法向应力、``xy`` 是剪应力）。
 
         Raises:
@@ -987,7 +976,7 @@ class DDMSolution2(HasHandle):
             RuntimeError: 内核报错（例如坐标含非有限值）。
 
         Modified by DeepSeek, 2026-11-20: 补两种 ``pos`` 长度各自的坐标系（整体 vs 线段
-        局部，来自 ``zml/coord.h::coord_ty::view``）、两端重合时退化为点、参数单位、
+        局部，来自内核）、两端重合时退化为点、参数单位、
         ``Tensor2`` 的分量顺序，以及 AssertionError。"""
         assert len(fracture) == 4, "fracture must have 4 elements"
         if isinstance(buffer, Tensor2):
@@ -1008,15 +997,13 @@ class DDMSolution2(HasHandle):
 class FractureNetwork(HasHandle):
     """裂缝网络（二维）：由顶点（节点）和裂缝单元（边）构成的图。
 
-    C++ 对应：``zml::frac::network_ty`` ＝ ``zml::pnw::data_ty<node_ty, bond_ty>``
-    （``zml/frac/network.h``），导出见 ``zml/dll/exports/frac_nt.h``（网络本身）、
-    ``frac_nd.h``（节点）、``frac_bd.h``（裂缝单元）。相关算法在
-    ``zml/frac/{add_frac,inf_matrix,update_disp,extend_tip,sub_network,update_topology}.h``。
+    实现说明：``zml::frac::network_ty`` ＝ ``zml::pnw::data_ty<node_ty, bond_ty>``
+    （网络本身、节点与裂缝单元的数据结构都在内核里）。相关算法也在内核里。
 
     ⚠️ **命名错位**（读代码时最容易混的地方）：
 
     =================  ==================================  ==================================
-    Python             C++                                 是什么
+    Python             内核                                 是什么
     =================  ==================================  ==================================
     ``Vertex``         ``zml::frac::node_ty``              一个端点：只有位置 + 属性
     ``Fracture``       ``zml::frac::bond_ty``              一条裂缝单元（线段）：``ds`` /
@@ -1031,8 +1018,8 @@ class FractureNetwork(HasHandle):
 
     内核的自动夹取（写进去的值不一定原样读出来）：
 
-    * ``dn``：C++ ``bond_ty::set_dn/get_dn`` 都夹到 ``<= 0``（张开为负）；
-    * ``h``：夹到 ``>= 1.0e-10``，C++ 默认 ``1.0e10``（``ZML_FRAC_H_DEFAULT``）；
+    * ``dn``：内核 ``bond_ty::set_dn/get_dn`` 都夹到 ``<= 0``（张开为负）；
+    * ``h``：夹到 ``>= 1.0e-10``，内核默认 ``1.0e10``（``ZML_FRAC_H_DEFAULT``）；
     * ``fric``：夹到 ``[0.01, 100]``，默认 ``0.9``；
     * ``k``：夹到 ``>= 0``；``p0`` 不夹；
     * 缝内流体压力由 ``fp = p0 + k * dn`` 算出（只读）。
@@ -1047,20 +1034,20 @@ class FractureNetwork(HasHandle):
     线程安全：无锁；``vertexes`` / ``fractures`` 这两个 ``Iterator`` 只是按下标取值，
     遍历期间不要改结构。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 出处、Vertex↔node / Fracture↔bond 的
+    Modified by DeepSeek, 2026-11-20: 补实现出处、Vertex↔node / Fracture↔bond 的
     命名错位对照表、内核夹取规则（dn/h/fric/k）、``fp`` 公式、单位、句柄失效条件。"""
 
     class VertexData(Object):
         """顶点的数据（位置 + 自定义属性）。
 
-        C++ 对应：``zml::frac::node_ty``（``zml/frac/network.h``），派生自
-        ``has_attrs_ty``；导出见 ``zml/dll/exports/frac_nd.h``
+        实现说明：``zml::frac::node_ty``，派生自
+        ``has_attrs_ty``；导出
         （``frac_nd_get_pos`` / ``frac_nd_get_attr`` / ``frac_nd_set_attr``）。
 
         本类只包装**一个**节点；句柄由 :class:`FractureNetwork` 提供，自己不创建、
         不释放（所以它没有 ``new_*`` / ``del_*``）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处与「不拥有句柄」。"""
+        Modified by DeepSeek, 2026-11-20: 补实现出处与「不拥有句柄」。"""
 
         def __init__(self, handle: c_void_p):
             """包装一个已存在的节点。
@@ -1083,9 +1070,9 @@ class FractureNetwork(HasHandle):
             """顶点的 x 坐标。
 
             Returns:
-                float: 单位 m（C++ ``frac_nd_get_pos(handle, 0)``）。
+                float: 单位 m（内核 ``frac_nd_get_pos(handle, 0)``）。
 
-            Modified by DeepSeek, 2026-11-20: 补单位与 C++ 出处。"""
+            Modified by DeepSeek, 2026-11-20: 补单位与 实现出处。"""
             return core.frac_nd_get_pos(self.handle, 0)
 
         @property
@@ -1093,9 +1080,9 @@ class FractureNetwork(HasHandle):
             """顶点的 y 坐标。
 
             Returns:
-                float: 单位 m（C++ ``frac_nd_get_pos(handle, 1)``）。
+                float: 单位 m（内核 ``frac_nd_get_pos(handle, 1)``）。
 
-            Modified by DeepSeek, 2026-11-20: 补单位与 C++ 出处。"""
+            Modified by DeepSeek, 2026-11-20: 补单位与 实现出处。"""
             return core.frac_nd_get_pos(self.handle, 1)
 
         @property
@@ -1179,16 +1166,16 @@ class FractureNetwork(HasHandle):
         """裂缝单元（线段）的数据：``ds`` / ``dn`` / ``h`` / ``fric`` / ``p0`` / ``k``
         + 自定义属性表 + 缝内流体映射。
 
-        C++ 对应：``zml::frac::bond_ty``（``zml/frac/network.h``），导出见
-        ``zml/dll/exports/frac_bd.h``（``new_frac_bd`` / ``del_frac_bd`` / ``frac_bd_*``）。
+        实现说明：``zml::frac::bond_ty``，导出见
+        内核（``new_frac_bd`` / ``del_frac_bd`` / ``frac_bd_*``）。
 
         与 :class:`FractureNetwork.VertexData` 不同，这个类**可以独立创建**
         （``new_frac_bd``），常用来做 :meth:`FractureNetwork.add_fracture` 的
         ``data=`` 模板 —— 它只是一个「数据袋」，不绑定任何网络。
 
-        ⚠️ 名字里的 ``f`` 对应的是**摩擦系数**（C++ ``fric``），不是频率。
+        ⚠️ 名字里的 ``f`` 对应的是**摩擦系数**（内核 ``fric``），不是频率。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、可独立创建（模板用途）与 ``f`` 的含义。"""
+        Modified by DeepSeek, 2026-11-20: 补实现出处、可独立创建（模板用途）与 ``f`` 的含义。"""
         core.use(c_void_p, 'new_frac_bd')
         core.use(None, 'del_frac_bd', c_void_p)
 
@@ -1200,7 +1187,7 @@ class FractureNetwork(HasHandle):
                     不创建也不释放。默认为 None（此时调用 ``new_frac_bd`` 新建）。
 
             Notes:
-                ``new_frac_bd`` 出来的对象带 C++ 默认值：``ds=0``、``dn=0``、
+                ``new_frac_bd`` 出来的对象带内核默认值：``ds=0``、``dn=0``、
                 ``h=1.0e10``、``fric=0.9``、``p0=0``、``k=0``。所以用它当
                 ``add_fracture(data=...)`` 的模板时，**记得显式设 ``h``**（默认 1e10 只是
                 「单位高度」的哨兵值）。
@@ -1231,7 +1218,7 @@ class FractureNetwork(HasHandle):
                 * 判据与 :meth:`VertexData.get_attr` 一致：读到的值在 ``[left, right]``
                   之外就算「不存在」。
                 * 这里**不会**把 ``ds`` / ``dn`` / ``h`` 之类的物理量映射成属性 —— 那些请直接
-                  用对应的 property（C++ 里它们不是属性表项，是独立成员）。
+                  用对应的 property（内核里它们不是属性表项，是独立成员）。
 
             Modified by DeepSeek, 2026-11-20: 补参数范围、Optional 返回、与物理量 property 的分工。"""
             if index is None:
@@ -1276,9 +1263,9 @@ class FractureNetwork(HasHandle):
             """``ds``：裂缝的**剪切**间断位移。单位 m。
 
             Returns:
-                float: 当前值（C++ ``frac_bd_get_ds``）。内核不夹取。
+                float: 当前值（内核 ``frac_bd_get_ds``）。内核不夹取。
 
-            Modified by DeepSeek, 2026-11-20: 补 C++ 出处与「不夹取」。"""
+            Modified by DeepSeek, 2026-11-20: 补实现出处与「不夹取」。"""
             return core.frac_bd_get_ds(self.handle)
 
         @ds.setter
@@ -1302,11 +1289,11 @@ class FractureNetwork(HasHandle):
             """``dn``：裂缝的**法向**间断位移。单位 m。
 
             Returns:
-                float: 当前值。**恒 ``<= 0``**：C++ ``bond_ty::get_dn`` 自己做了
+                float: 当前值。**恒 ``<= 0``**：内核 ``bond_ty::get_dn`` 自己做了
                 ``min(0, _Mydn)``，所以即使内存里是正的也读不回来。
 
             Notes:
-                按 C++ 约定「裂缝张开时 ``dn`` 为负」，缝宽 ``w = -dn``。
+                按内核约定「裂缝张开时 ``dn`` 为负」，缝宽 ``w = -dn``。
 
             Modified by DeepSeek, 2026-11-20: 补单位、``<= 0`` 的内核夹取与 ``w = -dn`` 约定。"""
             return core.frac_bd_get_dn(self.handle)
@@ -1333,7 +1320,7 @@ class FractureNetwork(HasHandle):
             """裂缝的高度 ``h``。单位 m。
 
             Returns:
-                float: 当前值，**恒 ``>= 1.0e-10``**（C++ ``get_h`` 里 ``max(1.0e-10, _Myh)``）。
+                float: 当前值，**恒 ``>= 1.0e-10``**（内核 ``get_h`` 里 ``max(1.0e-10, _Myh)``）。
                 新建对象的默认值是 ``1.0e10``（``ZML_FRAC_H_DEFAULT``）。
 
             Notes:
@@ -1358,14 +1345,14 @@ class FractureNetwork(HasHandle):
 
         @property
         def f(self) -> float:
-            """裂缝的摩擦系数（C++ ``fric``）。
+            """裂缝的摩擦系数（内核 ``fric``）。
 
             Returns:
-                float: 当前值，**恒落在 ``[0.01, 100]``**（C++ ``get_modified(_Myfric, 0.01,
+                float: 当前值，**恒落在 ``[0.01, 100]``**（内核 ``get_modified(_Myfric, 0.01,
                 100.0)``）。新建对象的默认值是 ``0.9``。
 
             Notes:
-                这个值进的是 C++ ``__update_ds`` 里的库仑摩擦判据：
+                这个值进的是内核 ``__update_ds`` 里的库仑摩擦判据：
                 ``|剪应力| <= fric * (-有效法向应力)`` 时视为不滑动。
 
             Modified by DeepSeek, 2026-11-20: 补 ``[0.01, 100]`` 夹取、默认 0.9 与它的用途。"""
@@ -1389,10 +1376,10 @@ class FractureNetwork(HasHandle):
             """缝内流体压力公式中的 ``p0``：``fp = p0 + k * dn``。
 
             Returns:
-                float: 单位 Pa（C++ ``frac_bd_get_p0``，不夹取，默认 0）。
+                float: 单位 Pa（内核 ``frac_bd_get_p0``，不夹取，默认 0）。
 
             Notes:
-                物理含义见 C++ 注释：``dn`` 被压到 0 时的缝内流体压力。
+                物理含义见内核注释：``dn`` 被压到 0 时的缝内流体压力。
 
             Modified by DeepSeek, 2026-11-20: 补单位 Pa、不夹取与物理含义。"""
             return core.frac_bd_get_p0(self.handle)
@@ -1416,7 +1403,7 @@ class FractureNetwork(HasHandle):
 
             Returns:
                 float: 单位 **Pa/m**（``dn`` 变化 1 m 带来的压力增量），
-                **恒 ``>= 0``**（C++ ``max(0.0, _Myk)``），默认 0。
+                **恒 ``>= 0``**（内核 ``max(0.0, _Myk)``），默认 0。
 
             Notes:
                 ``k = 0`` 表示「缝内恒压 p0」；``k`` 越大，缝张开（``dn`` 变负）时压力掉得越快。
@@ -1441,14 +1428,14 @@ class FractureNetwork(HasHandle):
             """根据当前 ``dn`` / ``p0`` / ``k`` 算出的缝内流体压力：``fp = p0 + k * dn``。
 
             Returns:
-                float: 单位 Pa（C++ ``frac_bd_get_fp`` → ``get_fp(get_dn())``）。
+                float: 单位 Pa（内核 ``frac_bd_get_fp`` → ``get_fp(get_dn())``）。
 
             Notes:
                 **只读**（没有 setter，内核也没有 set_fp）——要改压力请改 :attr:`p0` /
-                :attr:`k` / :attr:`dn`。C++ 里那句 ``p = max(0, p0 + k * dn)`` 只是注释，
+                :attr:`k` / :attr:`dn`。内核里那句 ``p = max(0, p0 + k * dn)`` 只是注释，
                 实现里**没有**做这个 ``max``。
 
-            Modified by DeepSeek, 2026-11-20: 补单位、只读原因，并指出 C++ 注释里的 ``max(0, ...)``
+            Modified by DeepSeek, 2026-11-20: 补单位、只读原因，并指出内核注释里的 ``max(0, ...)``
             并未实现。"""
             return core.frac_bd_get_fp(self.handle)
 
@@ -1463,7 +1450,7 @@ class FractureNetwork(HasHandle):
                 Optional[LinearExpr]: 句柄为空时返回 None；否则返回一个包装了内核
                 ``linear_expr`` 的对象（**不拥有**它，见下面 setter）。
 
-            Modified by DeepSeek, 2026-11-20: 补 C++ 出处（``bond_ty::get_flu``）、返回 Optional 与
+            Modified by DeepSeek, 2026-11-20: 补实现出处（``bond_ty::get_flu``）、返回 Optional 与
             「不拥有句柄」。"""
             handle = core.frac_bd_get_flu(self.handle)
             if handle:
@@ -1553,7 +1540,7 @@ class FractureNetwork(HasHandle):
     class Vertex(VertexData):
         """顶点（网络里的一个节点）。
 
-        C++ 对应：``zml::frac::node_ty``。本类是「节点 + 它在网络里的下标」的组合，
+        实现说明：``zml::frac::node_ty``。本类是「节点 + 它在网络里的下标」的组合，
         节点地址由 ``frac_nt_get_nd(network, index)`` 给出 —— 是网络内部
         ``std::vector`` 的元素地址，**不拥有**内存，网络结构一变即失效。
 
@@ -1561,7 +1548,7 @@ class FractureNetwork(HasHandle):
             network (FractureNetwork): 所属网络。
             index (int): 在所属网络里的下标（**结构变化后会变**）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、句柄来源与失效条件、Attributes。"""
+        Modified by DeepSeek, 2026-11-20: 补实现出处、句柄来源与失效条件、Attributes。"""
         core.use(c_void_p, 'frac_nt_get_nd', c_void_p, c_size_t)
 
         def __init__(self, network: "FractureNetwork", index: int):
@@ -1609,7 +1596,7 @@ class FractureNetwork(HasHandle):
             Notes:
                 这是**度**（连了几条边），不是邻接顶点数 —— 见 :attr:`vertex_number`。
 
-            Modified by DeepSeek, 2026-11-20: 补 C++ 出处与「是度、不是邻接顶点数」。"""
+            Modified by DeepSeek, 2026-11-20: 补实现出处与「是度、不是邻接顶点数」。"""
             return core.frac_nt_nd_get_bd_n(self.network.handle, self.index)
 
         core.use(c_size_t, 'frac_nt_nd_get_bd_i', c_void_p, c_size_t, c_size_t)
@@ -1694,7 +1681,7 @@ class FractureNetwork(HasHandle):
     class Fracture(FractureData):
         """裂缝（裂缝网络里的一条**边 / 单元 / 线段**）。
 
-        C++ 对应：``zml::frac::bond_ty``。本类 = 「bond 数据 + 所属网络 + 下标」，bond
+        实现说明：``zml::frac::bond_ty``。本类 = 「bond 数据 + 所属网络 + 下标」，bond
         地址由 ``frac_nt_get_bd(network, index)`` 给出 —— 是网络内部 ``std::vector``
         的元素地址，**不拥有**内存，网络结构一变即失效。
 
@@ -1702,7 +1689,7 @@ class FractureNetwork(HasHandle):
             network (FractureNetwork): 所属网络。
             index (int): 在所属网络里的下标（**结构变化后会变**）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、句柄来源与失效条件、Attributes。"""
+        Modified by DeepSeek, 2026-11-20: 补实现出处、句柄来源与失效条件、Attributes。"""
         core.use(c_void_p, 'frac_nt_get_bd', c_void_p, c_size_t)
 
         def __init__(self, network: "FractureNetwork", index: int):
@@ -1746,7 +1733,7 @@ class FractureNetwork(HasHandle):
             """裂缝顶点的数量。
 
             Returns:
-                int: 恒为 2（C++ ``bond_ty`` 就是两个端点）。
+                int: 恒为 2（内核 ``bond_ty`` 就是两个端点）。
 
             Modified by DeepSeek, 2026-11-20: 补「恒为 2」的原因。"""
             return 2
@@ -1882,7 +1869,7 @@ class FractureNetwork(HasHandle):
 
             Returns:
                 float: 单位**弧度**，取值 ``[-pi, pi)``
-                （C++ ``frac_nt_get_bd_angle`` → ``get_angle(second - first)``）。
+                （内核 ``frac_nt_get_bd_angle`` → ``get_angle(second - first)``）。
 
             Notes:
                 方向是「第一个端点 → 第二个端点」，所以同一条几何线段换个建边顺序会差
@@ -1935,18 +1922,18 @@ class FractureNetwork(HasHandle):
     def save(self, path: str):
         """序列化保存整个裂缝网络（顶点位置/属性 + 裂缝数据/属性 + 每个裂缝的流体映射）。
 
-        格式按扩展名推断（``zml/archive.h::get_format``：``txt``/``text`` → 文本，
-        ``xml`` → XML，其余 → 二进制）。C++: ``frac_nt_save`` → ``zml::archive::write``。
+        格式按扩展名推断（内核：``txt``/``text`` → 文本，
+        ``xml`` → XML，其余 → 二进制）。内核: ``frac_nt_save`` → ``zml::archive::write``。
 
         Args:
             path (str): 保存路径；父目录会自动创建。不是 ``str`` 时静默不做。
 
         Notes:
             * 二进制格式跨平台不可互读。
-            * C++ 的 ``serialize`` 存的是 ``vertexdata`` + ``links`` + ``fracturedata``，
+            * 内核的 ``serialize`` 存的是 ``vertexdata`` + ``links`` + ``fracturedata``，
               其中 ``flu`` 需要 ``ZML_CLASS_VERSION >= 1``（2024-12-23 加的）。
 
-        Modified by DeepSeek, 2026-11-20: 补保存内容、格式规则与 C++ 序列化字段。"""
+        Modified by DeepSeek, 2026-11-20: 补保存内容、格式规则与内核序列化字段。"""
         if isinstance(path, str):
             make_parent(path)
             core.frac_nt_save(self.handle, make_c_char_p(path))
@@ -2036,9 +2023,9 @@ class FractureNetwork(HasHandle):
         """顶点（节点）数量。
 
         Returns:
-            int: C++ ``frac_nt_get_nd_n`` → ``get_node_number()``。
+            int: 内核 ``frac_nt_get_nd_n`` → ``get_node_number()``。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处。"""
+        Modified by DeepSeek, 2026-11-20: 补实现出处。"""
         return core.frac_nt_get_nd_n(self.handle)
 
     def get_vertex(self, index: Optional[int]) -> Optional['FractureNetwork.Vertex']:
@@ -2065,9 +2052,9 @@ class FractureNetwork(HasHandle):
         """裂缝单元（线段 / 边）的数量。
 
         Returns:
-            int: C++ ``frac_nt_get_bd_n`` → ``get_bond_number()``。
+            int: 内核 ``frac_nt_get_bd_n`` → ``get_bond_number()``。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处。"""
+        Modified by DeepSeek, 2026-11-20: 补实现出处。"""
         return core.frac_nt_get_bd_n(self.handle)
 
     def get_fracture(self, index: Optional[int]) -> Optional['FractureNetwork.Fracture']:
@@ -2092,7 +2079,7 @@ class FractureNetwork(HasHandle):
     def add_vertex(self, x, y) -> 'FractureNetwork.Vertex':
         """添加一个顶点（要加裂缝单元，必须先有顶点）。
 
-        C++: ``frac_nt_add_nd`` → ``network_ty::add_node(node_ty(array2_ty(x, y)))``。
+        内核: ``frac_nt_add_nd`` → ``network_ty::add_node(node_ty(array2_ty(x, y)))``。
 
         Args:
             x (float): x 坐标，单位 m。
@@ -2108,7 +2095,7 @@ class FractureNetwork(HasHandle):
             ⚠️ **不去重**：同一位置可以加多次，得到多个顶点。
             ⚠️ 结构变化会让此前拿到的所有 ``Vertex`` / ``Fracture`` 失效（见模块文档）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、单位、不去重与句柄失效。"""
+        Modified by DeepSeek, 2026-11-20: 补实现出处、单位、不去重与句柄失效。"""
         index = core.frac_nt_add_nd(self.handle, x, y)
         res = self.get_vertex(index)
         assert res is not None
@@ -2130,7 +2117,7 @@ class FractureNetwork(HasHandle):
         * 不做任何吸附 / 分割 / 交点处理（内核不校验下标，越界由随后取裂缝时暴露）。
 
         **分支 B：给 ``lave``** → 按「平均单元长度」自动铺一条裂缝
-        （``frac_nt_add_frac`` → ``zml::frac::add_frac``，``zml/frac/add_frac.h``）：
+        （``frac_nt_add_frac`` → ``zml::frac::add_frac``）：
 
         * ``first`` / ``second`` 是**坐标** ``(x, y)``，单位 m（也可以是 ``pos`` 切出来的）；
         * ``lave`` 是**平均单元长度**（m），内核据此定三个尺度：
@@ -2138,7 +2125,7 @@ class FractureNetwork(HasHandle):
           ``lmin = 0.2 * lave``、``lmax = 2 * lave``；
         * 会把线段与已有裂缝的**交点**切成新顶点，并把过短的单元合并掉；
         * ``data`` 作为新单元的初始数据（分割时按长度比例继承，
-          C++ ``bond_ty::get_copy(ratio)`` 会把 ``flu`` 按比例缩放）；
+          内核 ``bond_ty::get_copy(ratio)`` 会把 ``flu`` 按比例缩放）；
         * ⚠️ 这条分支**返回 None** —— 内核不告诉你是哪一条（或哪几条）。
 
         Args:
@@ -2187,14 +2174,14 @@ class FractureNetwork(HasHandle):
     def clear(self):
         """清除网络中的所有顶点和裂缝（核心里是同一个 ``clear()``）。
 
-        C++: ``frac_nt_clear`` → ``network_ty::clear()``：先清空每个节点的邻接表，
+        内核: ``frac_nt_clear`` → ``network_ty::clear()``：先清空每个节点的邻接表，
         再清空节点表与裂缝表。
 
         Notes:
             之前的 ``Vertex`` / ``Fracture`` 视图全部失效；``InfMatrix`` 也随之过期
             （需要重新 :meth:`InfMatrix.update`）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 语义与「视图/InfMatrix 都要重建」。"""
+        Modified by DeepSeek, 2026-11-20: 补内核语义与「视图/InfMatrix 都要重建」。"""
         core.frac_nt_clear(self.handle)
 
     @property
@@ -2234,14 +2221,14 @@ class FractureNetwork(HasHandle):
 
         * ``fa_xy`` / ``fa_yy`` 是**属性 ID**（``int``），不是应力值 —— 内核把
           ``stress.xy`` 写进 ``fa_xy``、``stress.yy`` 写进 ``fa_yy``；
-        * C++: ``frac_nt_get_induced`` → ``zml::frac::get_induced(network, fa_xy, fa_yy,
+        * 内核: ``frac_nt_get_induced`` → ``zml::frac::get_induced(network, fa_xy, fa_yy,
           vvic)``，内部 ``parallel_for`` 遍历所有裂缝；
         * 返回 **None**。
 
         **用法 2（给 ``pos`` / ``sol2``）**：算某个位置上的诱导应力。
 
         * ``len(pos) == 2`` → ``(x, y)`` 点；``len(pos) == 4`` → 线段
-          ``(x0, y0, x1, y1)``（C++ 的 ``get_induced_along``）；
+          ``(x0, y0, x1, y1)``（内核的 ``get_induced_along``）；
         * 结果写进 ``buf``（不给就新建），并返回它。
 
         Args:
@@ -2268,7 +2255,7 @@ class FractureNetwork(HasHandle):
               详见 :meth:`DDMSolution2.get_induced`。
 
         Modified by DeepSeek, 2026-11-20: 纠正 ``fa_xy``/``fa_yy`` 的语义（属性 ID，而非应力
-        分量）、补两种用法各自的 C++ 入口与返回、补 Raises、并指出点/线段的坐标系差异。"""
+        分量）、补两种用法各自的内核入口与返回、补 Raises、并指出点/线段的坐标系差异。"""
         if fa_xy is not None and fa_yy is not None and matrix is not None:
             assert isinstance(matrix, InfMatrix)
             assert self.fracture_number == matrix.size
@@ -2299,8 +2286,8 @@ class FractureNetwork(HasHandle):
                     dn_max=1e100, ds_max=1e100):
         """更新位移（DDM 计算里最核心的一步）：迭代求解每条裂缝的 ``dn`` / ``ds``。
 
-        C++: ``frac_nt_update_disp`` → ``zml::frac::update_disp``
-        （``zml/frac/update_disp.h``）。流程：
+        内核: ``frac_nt_update_disp`` → ``zml::frac::update_disp``
+。流程：
 
         1. ``split_near_far_fields``：按 **裂缝中心距** 把影响矩阵拆成近场（实时迭代）
            与远场（当作常量，一次算完）；
@@ -2348,7 +2335,7 @@ class FractureNetwork(HasHandle):
             * 返回值是**迭代次数**，不是残差，也不是是否收敛。
             * 这是有状态操作：会就地改写所有裂缝的 ``dn`` / ``ds``。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处与三步流程、``fa_yy``/``fa_xy`` 是属性 ID
+        Modified by DeepSeek, 2026-11-20: 补实现出处与三步流程、``fa_yy``/``fa_xy`` 是属性 ID
         且只对已定义者生效、各参数的物理含义与量纲、返回值是迭代次数、以及 ``dn_max``/
         ``ds_max`` 的夹取区间。"""
         assert isinstance(matrix, InfMatrix)
@@ -2364,11 +2351,11 @@ class FractureNetwork(HasHandle):
                    lave=-1.0):
         """尝试让裂缝尖端扩展（按 ``KIC`` 判据）。
 
-        C++: ``frac_nt_extend_tip`` → ``zml::frac::extend_tip``
-        （``zml/frac/extend_tip.h``）。对**每个尖端**（只连一条裂缝的顶点）：
+        内核: ``frac_nt_extend_tip`` → ``zml::frac::extend_tip``
+。对**每个尖端**（只连一条裂缝的顶点）：
 
         1. 用 ``get_sif`` 算 ``K1`` / ``K2``，在 ``[-angle_max, +angle_max]`` 内以
-           **0.01 rad** 步长搜索，找 ``K / KIC`` 最大的方向（C++ 会把
+           **0.01 rad** 步长搜索，找 ``K / KIC`` 最大的方向（内核会把
            ``angle_max`` 先夹到 ``[0, 1.5]``，见下）；
         2. 只有 ``max(K / KIC) >= 1`` 才真的扩展；
         3. ``lave <= 0`` → 直接在尖端**加新单元**；``lave > 0`` → 先把尖端单元拉长，
@@ -2383,7 +2370,7 @@ class FractureNetwork(HasHandle):
                 宽度小于它的尖端不扩展；``IDX_INF``（默认）表示「没这个属性」，
                 内核于是取 0（= 只要 ``|dn| > 0`` 就允许）。默认为 ``IDX_INF``。
             angle_max (float, optional): 最大搜索偏转角，单位**弧度**，默认 0.6。
-                C++ 会先夹到 ``[0, 1.5]``。
+                内核会先夹到 ``[0, 1.5]``。
             lave (float, optional): 平均单元长度（m）：``<= 0`` 表示「只在尖端加新单元」，
                 ``> 0`` 才走「先拉长、必要时分割」。默认为 -1.0（2025-1-8 新增）。
 
@@ -2396,9 +2383,9 @@ class FractureNetwork(HasHandle):
               扩展了几个请自己比较 ``fracture_number``。
             * 扩展会新增/移动顶点与裂缝，之前的 ``Vertex`` / ``Fracture`` 视图失效，
               ``InfMatrix`` 也过期。
-            * C++ 里 ``angle_max`` 上限是 1.5 rad（≈ 86°），给更大的值会被静默截断。
+            * 内核里 ``angle_max`` 上限是 1.5 rad（≈ 86°），给更大的值会被静默截断。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处与判据流程、``l_extend`` 是绝对长度
+        Modified by DeepSeek, 2026-11-20: 补实现出处与判据流程、``l_extend`` 是绝对长度
         （对比 hf2 的 ``lex``）、``va_wmin`` 是属性 ID 及缺省等价于 0、``angle_max`` 单位与
         1.5 rad 上限、``lave`` 的两条分支，以及「返回 None」和句柄失效。"""
         assert isinstance(kic, Tensor2)
@@ -2410,8 +2397,8 @@ class FractureNetwork(HasHandle):
     def get_sub_network(self, fa_key: int, sub: 'FractureNetwork' = None) -> 'FractureNetwork':
         """按某个裂缝属性的筛选结果，生成一个子网络。
 
-        C++: ``frac_nt_get_sub_network`` → ``zml::frac::get_sub_network``
-        （``zml/frac/sub_network.h``）。保留条件是：裂缝**有**该属性，且
+        内核: ``frac_nt_get_sub_network`` → ``zml::frac::get_sub_network``
+。保留条件是：裂缝**有**该属性，且
         ``abs(属性值) >= 0.5``（⚠️ 取的是**绝对值**，所以 ``-1`` 也算保留）；
         顶点只要被保留的裂缝用到就保留，其余丢掉。
 
@@ -2428,7 +2415,7 @@ class FractureNetwork(HasHandle):
             * 与 :meth:`copy_fracture_from_sub_network` 是**一对**：这里按同一个
               ``fa_key`` 抠出子网络，那边再把子网络的数据写回原网络对应的裂缝。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、筛选条件是 ``abs(值) >= 0.5``
+        Modified by DeepSeek, 2026-11-20: 补实现出处、筛选条件是 ``abs(值) >= 0.5``
         （原文写「大于 0.5」）、会清空 ``sub``，以及与「写回」方法的配对关系。"""
         if not isinstance(sub, FractureNetwork):
             sub = FractureNetwork()
@@ -2440,7 +2427,7 @@ class FractureNetwork(HasHandle):
     def copy_fracture_from_sub_network(self, fa_key: int, sub: 'FractureNetwork'):
         """把子网络里的裂缝数据按同一个筛选条件写回本网络。
 
-        C++: ``frac_nt_copy_fracture_from_sub_network`` →
+        内核: ``frac_nt_copy_fracture_from_sub_network`` →
         ``zml::frac::copy_fracture_from_sub_network``：按**本网络**的顺序遍历裂缝，
         凡是「有 ``fa_key`` 属性且 ``abs(值) >= 0.5``」的，就依次取子网络里的下一条
         bond 数据 ``set_bond`` 过来。
@@ -2456,7 +2443,7 @@ class FractureNetwork(HasHandle):
             这是「按标记的顺序逐个覆盖」，**不做几何匹配**：``fa_key`` 不一致或子网络
             少了几条，就会错位或报错。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、写回是「按顺序覆盖而非几何匹配」、
+        Modified by DeepSeek, 2026-11-20: 补实现出处、写回是「按顺序覆盖而非几何匹配」、
         ``fa_key`` 必须一致、以及数量不足时的内核错误。"""
         if isinstance(sub, FractureNetwork):
             core.frac_nt_copy_fracture_from_sub_network(self.handle, fa_key, sub.handle)
@@ -2466,7 +2453,7 @@ class FractureNetwork(HasHandle):
     def get_nearest_vertex(self, pos: Union[Tuple[float, float], List[float]]) -> Optional["FractureNetwork.Vertex"]:
         """返回与给定位置距离最近的顶点。
 
-        C++: ``frac_nt_get_nearest_vertex_id`` → ``zml::get_nearest_index``（线性扫描）。
+        内核: ``frac_nt_get_nearest_vertex_id`` → ``zml::get_nearest_index``（线性扫描）。
 
         Args:
             pos (tuple | list): ``(x, y)``，单位 m。其中的 ``None`` 会被替换成
@@ -2480,7 +2467,7 @@ class FractureNetwork(HasHandle):
             * 复杂度 O(顶点数)，每次都全扫，别放热点循环里。
             * ``None`` 替换是 Python 侧的 hack，不是内核能力。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、复杂度、空网络返回 None，以及
+        Modified by DeepSeek, 2026-11-20: 补实现出处、复杂度、空网络返回 None，以及
         ``None`` 坐标被替换成 1e210 的实现细节。"""
         if self.vertex_number > 0:
             pos = [1.0e210 if pos[i] is None else pos[i] for i in range(2)]
@@ -2492,8 +2479,8 @@ class FractureNetwork(HasHandle):
 class InfMatrix(HasHandle):
     """DDM 的影响系数矩阵：记录「哪条裂缝的 ``ds`` / ``dn`` 会影响哪条裂缝」。
 
-    C++ 对应：``std::vector<std::vector<zml::frac::inf_coeff_ty>>``
-    （``zml/frac/inf_matrix.h``），导出见 ``zml/dll/exports/frac_mat.h``
+    实现说明：``std::vector<std::vector<zml::frac::inf_coeff_ty>>``
+    导出
     （``new_frac_mat`` / ``del_frac_mat`` / ``frac_mat_create`` / ``frac_mat_size``）。
 
     ⚠️ 它**不是**稠密矩阵，而是「按目标裂缝分组」的稀疏表：
@@ -2508,7 +2495,7 @@ class InfMatrix(HasHandle):
     增删裂缝，旧矩阵里的项就被跳过 —— 不会崩，但结果**不是**新的。所以网络一变就
     必须重新 :meth:`update`。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 出处、稀疏结构（外层 dest、首项是自身、
+    Modified by DeepSeek, 2026-11-20: 补实现出处、稀疏结构（外层 dest、首项是自身、
     近邻判据）、以及「网络变了必须重建」的失效规则。"""
     core.use(c_void_p, 'new_frac_mat')
     core.use(None, 'del_frac_mat', c_void_p)
@@ -2554,7 +2541,7 @@ class InfMatrix(HasHandle):
             它应当等于 :attr:`FractureNetwork.fracture_number`；
             :meth:`FractureNetwork.update_disp` 与 ``get_induced`` 都按这个等式做断言。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处与「应等于 fracture_number」的约束。"""
+        Modified by DeepSeek, 2026-11-20: 补实现出处与「应等于 fracture_number」的约束。"""
         return core.frac_mat_size(self.handle)
 
     core.use(None, 'frac_mat_create', c_void_p, c_void_p, c_void_p)
@@ -2562,7 +2549,7 @@ class InfMatrix(HasHandle):
     def update(self, network, sol2):
         """重建影响系数矩阵（会清掉旧内容）。
 
-        C++: ``frac_mat_create`` → ``zml::frac::create_vvic``：对每条目标裂缝，先算它
+        内核: ``frac_mat_create`` → ``zml::frac::create_vvic``：对每条目标裂缝，先算它
         自身的系数，再遍历所有其它裂缝算系数；中心距 ``>= h_source * dc`` 的**不入表**
         （当作无实时影响）。
 
@@ -2573,14 +2560,14 @@ class InfMatrix(HasHandle):
         Raises:
             AssertionError: ``network`` 不是 ``FractureNetwork``，或 ``sol2`` 不是
                 ``DDMSolution2``。
-            RuntimeError: 内核报错（例如某条裂缝的 ``h <= 1e-20``，C++ 里
+            RuntimeError: 内核报错（例如某条裂缝的 ``h <= 1e-20``，内核里
                 ``ZML_VERIFY(_source_h > 1.0e-20)``）。
 
         Notes:
             * 复杂度 O(N²)（内部 ``parallel_for``），裂缝多了会明显变慢。
             * 每次网络结构变化后都要调一次；只改 ``dn`` / ``ds`` 不需要重建。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处与近邻判据、复杂度、``h`` 必须为正的
+        Modified by DeepSeek, 2026-11-20: 补实现出处与近邻判据、复杂度、``h`` 必须为正的
         内核断言，以及「何时需要重建」。"""
         assert isinstance(network, FractureNetwork)
         assert isinstance(sol2, DDMSolution2)
@@ -2590,8 +2577,8 @@ class InfMatrix(HasHandle):
 class FracAlg:
     """提供一些裂缝相关的**基础/遗留**算法（静态方法集合）。
 
-    C++ 对应：``zml/frac/*.h`` 里的自由函数，导出头
-    ``zml/dll/exports/frac_alg.h``（本类只绑了 ``frac_alg_update_topology`` 一个；
+    实现说明：内核里的自由函数，导出头
+    内核（本类只绑了 ``frac_alg_update_topology`` 一个；
     其余四个方法是**纯 Python** 的转发，见下）。
 
     成员状态：
@@ -2599,7 +2586,7 @@ class FracAlg:
     ==============================  ================================================
     方法                            状态
     ==============================  ================================================
-    :meth:`update_topology`         ✅ 正式入口（C++ ``zml::frac::update_topology``）
+    :meth:`update_topology`         ✅ 正式入口（内核 ``zml::frac::update_topology``）
     :meth:`update_disp`             ⚠️ 已弃用 → 用 ``FractureNetwork.update_disp``
     :meth:`add_frac`                ⚠️ 已弃用 → 用 ``FractureNetwork.add_fracture``
     :meth:`extend_tip`              ⚠️ 已弃用 → 用 ``FractureNetwork.extend_tip``
@@ -2609,7 +2596,7 @@ class FracAlg:
     弃用的四个每次调用都发 ``DeprecationWarning``（文案写「2026-2-11 之后移除」），
     然后原样转发到网络对象的同名方法。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 出处、逐成员状态表，并点明只有
+    Modified by DeepSeek, 2026-11-20: 补实现出处、逐成员状态表，并点明只有
     ``update_topology`` 是正式入口、其余四个是纯 Python 转发。"""
 
     @staticmethod
@@ -2717,8 +2704,8 @@ class FracAlg:
                         fa_dist=IDX_INF):
         """按裂缝网络更新 ``Seepage`` 的拓扑（分层切割法）。
 
-        C++: ``frac_alg_update_topology`` → ``zml::frac::update_topology``
-        （``zml/frac/update_topology.h``）。对每条裂缝的每一层建一个 Cell：
+        内核: ``frac_alg_update_topology`` → ``zml::frac::update_topology``
+。对每条裂缝的每一层建一个 Cell：
 
         * Cell 位置 = 裂缝中点 + 该层中面的 z；
         * Cell 的 ``ca_area`` 属性 = ``layer_h * 裂缝长度``；
@@ -2727,7 +2714,7 @@ class FracAlg:
           ``fa_dist = (两条裂缝长度) / 2``。
 
         Args:
-            seepage (Seepage): 渗流模型（C++ 是 ``seepage::model_ty``）。
+            seepage (Seepage): 渗流模型（内核是 ``seepage::model_ty``）。
             network (FractureNetwork): 裂缝网络。
             layer_n (int, keyword-only, optional): 每条裂缝在 z 方向分几层，
                 ``>= 1``。默认为 1。
@@ -2746,16 +2733,16 @@ class FracAlg:
             RuntimeError: 内核校验失败（``layer_n < 1``、``z_min >= z_max``）。
 
         Notes:
-            * ⚠️ C++ 注释明确写了前提：**「只允许新增裂缝单元，不允许修改已有单元」**，
+            * ⚠️ 内核注释明确写了前提：**「只允许新增裂缝单元，不允许修改已有单元」**，
               否则这个「按编号顺序追加 Cell」的策略就是错的（注释日期 2024-12-20）。
             * 只**增**不删：实现是 ``while model.node_number < 裂缝数 * layer_n``，
               多出来的 Cell 不会被回收。
             * 三个属性 ID 给默认值 ``IDX_INF`` 时，``set_attr`` 因 ID ``>= 1000``
               被内核忽略 —— 也就是**只建拓扑、不记属性**。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、逐项几何量的写入规则（fa_width /
+        Modified by DeepSeek, 2026-11-20: 补实现出处、逐项几何量的写入规则（fa_width /
         fa_dist 在跨层与同层之间是**互换**的）、默认 ``IDX_INF`` 等于不记属性、只增不删，
-        以及 C++ 注释里的「只许新增单元」前提。"""
+        以及内核注释里的「只许新增单元」前提。"""
         assert isinstance(seepage, Seepage)
         assert isinstance(network, FractureNetwork)
         core.frac_alg_update_topology(seepage.handle, network.handle,

@@ -15,9 +15,9 @@
 ⚠ 代码自己认为这条密度公式的结果可疑（函数里每次都 ``warn`` 提示「密度的数值
 看上去还不对」），不要用于正式计算 —— 常规用途请用 :mod:`zmlx.fluids.ch4_hydrate`。
 
-**C++ 对应**：**内核无对应实现**。``zml/data/`` 只有水与甲烷的关联式
-（``h2o.h`` / ``ch4.h``），没有 Tough+Hydrate 的任何公式；内核只消费本模块生成的
-``den`` 插值表（``zml/fluid.h`` 的 ``fludef_ty``，``linterp2d``）。注意
+**实现说明**：**内核无对应实现**。内核只有水与甲烷的关联式
+（内核），没有 Tough+Hydrate 的任何公式；内核只消费本模块生成的
+``den`` 插值表（的 ``fludef_ty``，``linterp2d``）。注意
 ``v0`` 里的 ``MH`` 是**按调用方约定**的量（示例传 100），并非从分子量算出，
 所以本公式的密度量纲完全取决于 ``MH`` 的单位 —— 这也是它“看上去还不对”的
 可能原因之一。
@@ -26,15 +26,14 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 
 Modified by DeepSeek, 2026-11-20: 补相态/公式来源/「勿用」提示/默认采样范围。
 
-Modified by DeepSeek, 2026-11-20: 补完整公式与常数、C++ 无对应实现的说明，以及
+Modified by DeepSeek, 2026-11-20: 补完整公式与常数、内核无对应实现的说明，以及
 ``MH`` 单位依赖这个可疑点（不臆断具体错在哪）。
 """
 
-from zmlx.system import warn
 import math
 
-
 from zmlx.exts import FluDef, Interp2
+from zmlx.system import warn
 
 
 def create(MH, NH=6, t_min=270, t_max=290, p_min=1e6, p_max=40e6, name=None):

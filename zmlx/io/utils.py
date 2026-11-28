@@ -2,8 +2,17 @@
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
+from zmlx.io.base import TaskFolder, append_file, get_text_back, load_col, load_txt
 from zmlx.system import warn
-from zmlx.io.base import *
+
+__all__ = [
+    "TaskFolder",
+    "append_file",
+    "get_text_back",
+    "load_col",
+    "load_txt",
+    "warn",
+]
 
 _ = [load_txt]
 

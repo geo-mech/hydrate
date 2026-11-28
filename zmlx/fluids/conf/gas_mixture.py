@@ -6,14 +6,13 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 # -*- coding: utf-8 -*-
 
+from zmlx.exts import FluDef, Interp2
 from zmlx.system import warn
-from zmlx.exts import Interp2, FluDef
 
 'gas mixture'
 "gas mixture density, viscosity the same C2h6(ethane)"
 from zmlx.fluids.conf.gas_density.gas_mixture_density import GAS_den
 from zmlx.fluids.conf.gas_viscosity.c2h6 import gas_vis_c2h6
-
 
 "Gas Mixture"
 

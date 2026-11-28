@@ -11,7 +11,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.alg.image`` 已弃用（2026-10-16）：算法包已改名为 ``zmlx.algs``；'
     '本转发层将于 **2027-10-16** 删除。请改用 ``from zmlx.algs.image import ...``。',
@@ -19,11 +18,23 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.algs.image import *  # noqa: F401,F403
-from zmlx.algs.image import (  # noqa: F401
+from zmlx.algs.image import (
+    Image,
+    NearestNDInterpolator,
     convert_png_to_jpg,
     crop_image,
     get_data,
     load_field,
-    make_video
+    make_video,
 )
+
+__all__ = [
+    "Image",
+    "NearestNDInterpolator",
+    "convert_png_to_jpg",
+    "crop_image",
+    "get_data",
+    "load_field",
+    "make_video",
+    "warn",
+]

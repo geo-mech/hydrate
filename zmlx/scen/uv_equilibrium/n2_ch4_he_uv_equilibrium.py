@@ -39,7 +39,7 @@
 """
 
 """
-from typing import Optional, List
+from typing import List, Optional
 
 import reaktoro as rtk
 
@@ -117,7 +117,7 @@ class GasWaterUVEquilibrium:
 
         # 最终，要使用setSpeciesAmounts来设置质量
         for name in self.names:   # 最好是直接设置对应index的物质的质量    输入参数的检查，并且明显问题的时候报错
-            index = self.indexes.get(name)  ##??
+            self.indexes.get(name)  ##??
             state.set(name, max(1.0e-30, masses.get(name, 0.0)), "kg")
         props = rtk.ChemicalProps(state)
         self.conditions.volume(props.volume())

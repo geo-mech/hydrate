@@ -9,7 +9,17 @@
 # dt_max=最大时间步长，并通过 texts 参数传入求解器配置。
 # 可视化方法：使用图函数 plot() + on_figure 回调方式展示温度场。
 
-from zmlx import *
+from zmlx import (
+    Seepage,
+    add_axes2,
+    add_tricontourf,
+    create_cube,
+    gui,
+    np,
+    plot,
+    point_distance,
+    tfc,
+)
 
 
 def create(jx=50, jy=50,

@@ -10,7 +10,6 @@
 
 import numpy as np
 
-
 # ── 以下常量 / 辅助函数从 demo 复制，只供界面示意使用 ──
 
 WELL_HEAT_CAPACITY_BOOST = 1.0e6

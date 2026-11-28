@@ -8,10 +8,10 @@
 是吸收的热量，经 :func:`zmlx.reactions.endothermic.create` 取负）；不可逆由
 ``t2q`` 在 dT < 0 一侧被**置 0** 表达（``r2l=False``），内核里没有"不可逆"标志位。
 
-**C++ 对应**：产出的 dict 只是一条通用 ``reaction_ty``（``zml/seepage/reaction.h``）：
+**实现说明**：产出的 dict 只是一条通用 ``reaction_ty``：
 ``components``（左侧 1 项 −1、右侧各项按质量权重）、常数 ``p2t``
 （``([0.01e6, 100e6], [temp, temp])``）、``t2q``、``dheat``（< 0）、``t0 = temp``。
-**分解动力学/裂解曲线 C++ 里没有对应实现**，速率完全由 Python 给的 ``t2q``（或
+**分解动力学/裂解曲线内核里没有对应实现**，速率完全由 Python 给的 ``t2q``（或
 ``rate`` 造的线性曲线）决定。
 
 Modified by Claude, 2026-08-12
@@ -24,7 +24,7 @@ Modified by DeepSeek, 2026-11-20: 补模块说明（不可逆、吸热与调用�
 平衡温度，**K**）、y 是速率 **1/s**；``components`` 的 ``weight`` 是**质量权重**
 （左侧为负、右侧为正，同侧之和归一到 ±1）。
 
-Modified by DeepSeek, 2026-11-20: 补「C++ 对应」—— 吸热 = ``dheat < 0``、不可逆 =
+Modified by DeepSeek, 2026-11-20: 补「实现说明」—— 吸热 = ``dheat < 0``、不可逆 =
     ``t2q`` 负侧置 0；内核没有"不可逆"标志，也没有裂解动力学；并补模块级参数单位约定。
 """
 from zmlx.reactions import endothermic
@@ -53,7 +53,7 @@ def create(left, right, temp, heat, rate, fa_t=None, fa_c=None):
         无关、速率用 ``rate`` 造出的线性曲线。
         落到内核是 ``reaction_ty``：``t2q`` 在 dT < 0 一侧**全是 0**（这就是"不可逆"
         的全部实现），``p2t`` = ``([0.01e6, 100e6], [temp, temp])``、
-        ``dheat = −heat``（< 0）、``t0 = temp``；C++ 侧没有"分解"的专门逻辑。
+        ``dheat = −heat``（< 0）、``t0 = temp``；内核侧没有"分解"的专门逻辑。
 
     Modified by DeepSeek, 2026-11-20: 补 Args/Returns/Notes（单位与不可逆性）。
 

@@ -8,15 +8,15 @@
     err = solver.solve(rows, cols, vals, x, b)
 
     # 作为 FuncSol callback 使用:
-    # solver.fn  → C 函数指针 (ctypes CFUNCTYPE)
+    # solver.fn  → 内核函数指针 (ctypes CFUNCTYPE)
     # solver.ctx → 上下文指针 (solver 实例 id)
 
-C++ 对应:
-    **没有** —— 本模块不调用任何 C++ 内核求解器（``zml/linear_eqs/*.h`` 里也没有
+实现说明:
+    **没有** —— 本模块不调用任何内核求解器（内核里也没有
     SciPy 求解器），完全由 Python + SciPy 实现。它只是把自己做成
     ``zmlx.exts._sol.FuncSol`` 的形状：回调签名
     ``fn(ctx, n, nnz, rows, cols, vals, x, b, with_guess)`` 与
-    ``zml/linear_eqs/c_solver.h`` 的 ``c_solve_fn`` 一致，因此可以传给
+    ``c_solve_fn`` 一致，因此可以传给
     ``FlowSol.iterate(..., solver=...)`` / ``ThermalSol.iterate(..., solver=...)`` /
     ``DynSys.iterate(dt, solver=...)``（``Seepage.iterate`` 会转发给 ``FlowSol``）。
     ⚠️ 这些 ``iterate`` 只要求对象有 ``fn`` / ``ctx`` 两个属性，不检查求解器类型，
@@ -58,26 +58,25 @@ C++ 对应:
 
 Modified by Claude, 2026-08-12
 
-Modified by DeepSeek, 2026-11-20: 补模块文档 —— 没有 C++ 内核对应但复用
+Modified by DeepSeek, 2026-11-20: 补模块文档 —— 没有内核对应但复用
 ``c_solve_fn`` 的 ABI、COO / 0 基 / 重复项求和、直接法无容差、只有 real float64、
 回调必须保活、``ctx`` 实际未被使用、失败只返回 -1 且不回退、SciPy 缺失时导入即失败。
 """
 
 
 import sys
-from ctypes import c_double, c_int, c_void_p, cast, CFUNCTYPE, POINTER
+from ctypes import CFUNCTYPE, POINTER, c_double, c_int, c_void_p
 
 import numpy as np
 import scipy.sparse as sp
 from scipy.sparse.linalg import spsolve
-
 
 # ── C callback 生成 ───────────────────────────────────────────────────
 
 def _make_solve_callback(solver_instance):
     """生成一个 C 兼容的回调函数，在回调内部完成 COO → CSR → SuperLU 求解.
 
-    CFUNCTYPE 工厂函数会将 Python 函数包装为 C 函数指针.
+    CFUNCTYPE 工厂函数会将 Python 函数包装为内核函数指针.
 
     Args:
         solver_instance (SciPySolver): 被闭包捕获的求解器实例。⚠️ 回调里**并未使用**
@@ -85,7 +84,7 @@ def _make_solve_callback(solver_instance):
 
     Returns:
         CFUNCTYPE: 签名为 ``int(ctx, n, nnz, rows, cols, vals, x, b, with_guess)``
-        的 C 函数指针对象。调用方**必须**保持它的引用（本模块存在 ``self._fn`` 里），
+        的内核函数指针对象。调用方**必须**保持它的引用（本模块存在 ``self._fn`` 里），
         否则被 GC 回收后 C 侧再调用就会崩溃。
 
     Notes:
@@ -136,13 +135,13 @@ class SciPySolver:
     """基于 scipy.sparse.linalg.spsolve (SuperLU) 的稀疏直接求解器.
 
     特点:
-    - 纯 Python 实现，无需编译
+    - 纯 Python 实现，无需构建
     - COO 三元组输入（与 FuncSol 兼容）
     - 适用于一般稀疏方阵（自动 SuperLU 分解）
     - 小到中等规模（n < 5e4），大规模用迭代法
 
-    与 C++ 求解器的关系:
-        本类**没有**对应的 C++/DLL 实现（``zml/linear_eqs/`` 里没有 SciPy 求解器）。
+    与内核求解器的关系:
+        本类**没有**对应的 实现 实现（内核里没有 SciPy 求解器）。
         它只提供 ``fn`` / ``ctx`` 两个属性，让需要 ``FuncSol`` 的 C 接口
         （``FlowSol.iterate`` / ``ThermalSol.iterate`` / ``DynSys.iterate``）也能用
         SciPy 求解。矩阵格式（COO、0 基）与返回码约定都跟 ``zmlx.exts._sol`` 一致。
@@ -153,7 +152,7 @@ class SciPySolver:
         - 没有容差，也没有 ``set_tolerance`` / ``get_tolerance``（直接法）。
         - 不继承 ``HasHandle``，不持有任何 C 句柄，因此也没有 ``__del__``。
 
-    Modified by DeepSeek, 2026-11-20: 补与 C++ 求解器的关系（无对应实现）、
+    Modified by DeepSeek, 2026-11-20: 补与内核求解器的关系（无对应实现）、
     ``fn``/``ctx`` 的用途、``_fn`` 保活与"没有容差接口"。
     """
 
@@ -233,7 +232,7 @@ class SciPySolver:
 
     @property
     def fn(self):
-        """FuncSol C 函数指针.
+        """FuncSol 内核函数指针.
 
         Returns:
             CFUNCTYPE: 构造时生成并保存在 ``self._fn`` 的回调对象

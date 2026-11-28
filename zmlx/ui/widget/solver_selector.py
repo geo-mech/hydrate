@@ -35,7 +35,6 @@ Modified by DeepSeek, 2026-10-22: 目标改为插件 ``plugins/solver_menu.py`` 
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.ui.widgets.solver_selector`` 已弃用（2026-10-16）：控件 ``SolverSelector`` 已迁至插件 '
     '``zmlx.ui.plugins.solver_menu``（2026-10-22 起）；本转发层将于 '

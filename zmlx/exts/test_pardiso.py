@@ -1,7 +1,6 @@
 #!/usr/bin/env python
 """PARDISO 求解器测试（正确性验证）."""
 
-import time
 from ctypes import c_double, c_int
 
 import numpy as np
@@ -29,10 +28,14 @@ def _poisson2d_triplets(gx, gy):
         for j in range(gy):
             k = idx(i, j)
             triplets.append((k, k, 4.0))
-            if i > 0: triplets.append((k, idx(i - 1, j), -1.0))
-            if i < gx - 1: triplets.append((k, idx(i + 1, j), -1.0))
-            if j > 0: triplets.append((k, idx(i, j - 1), -1.0))
-            if j < gx - 1: triplets.append((k, idx(i, j + 1), -1.0))
+            if i > 0:
+                triplets.append((k, idx(i - 1, j), -1.0))
+            if i < gx - 1:
+                triplets.append((k, idx(i + 1, j), -1.0))
+            if j > 0:
+                triplets.append((k, idx(i, j - 1), -1.0))
+            if j < gx - 1:
+                triplets.append((k, idx(i, j + 1), -1.0))
     return n, triplets
 
 
@@ -55,7 +58,8 @@ def test_small_spd():
     n = 2
     triplets = [(0, 0, 4.0), (0, 1, -1.0), (1, 0, -1.0), (1, 1, 4.0)]
     rows, cols, vals, x, b = _make_arrays(n, triplets)
-    b[0] = 1.0; b[1] = 2.0
+    b[0] = 1.0
+    b[1] = 2.0
 
     par = PARDISOSolver(mtype=-2)
     err = par.solve(rows, cols, vals, x, b)

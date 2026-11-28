@@ -5,10 +5,10 @@ Modified by Claude, 2026-08-12
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
 
-from zmlx.system import warn
 from zmlx.geometries import rect_3d as rect3
 from zmlx.plt.cmap import get_cm
 from zmlx.plt.on_axes._cbar import add_cbar
+from zmlx.system import warn
 
 
 def add_rc3(
@@ -33,9 +33,9 @@ def add_rc3(
     Returns:
         Poly3DCollection
     """
+    import numpy as np
     from matplotlib.colors import Normalize
     from mpl_toolkits.mplot3d.art3d import Poly3DCollection
-    import numpy as np
 
     # 旧参数 color/alpha/cmap 的兼容：只要调用方还在用旧名字就发告警；新参数优先。
     # ⚠️ 2026-10-21 前的写法恰好在"只有旧参数"时**不告警**、在"新旧都给"时才告警，

@@ -18,7 +18,7 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 
 
-from typing import List, Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from zmlx.exts import Seepage, ThreadPool
 from zmlx.system import warn
@@ -39,7 +39,7 @@ def create_group(models: List[Seepage], cell_copy: Optional[CellCopyTask] = None
 
     Modified by DeepSeek, 2026-11-20: 补 Args / Returns（原为 35 字）。
     """
-    assert isinstance(models, list), f'models must be a list'
+    assert isinstance(models, list), 'models must be a list'
     assert len(models) > 0, "models must be a non-empty list of Seepage objects"
     for model in models:
         assert isinstance(model, Seepage), "models must be a list of Seepage objects"

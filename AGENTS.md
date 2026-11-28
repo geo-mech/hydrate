@@ -159,7 +159,12 @@ Produce figures via a callback + `zmlx.ui.plot(on_figure, caption="...")` (the c
 
 ## Coding style
 
-- **Imports**: stdlib → typing → zmlx → local.
+- **Imports**: stdlib → typing → zmlx → local. 排序由 **Ruff 的 isort 规则（I001）** 强制，
+  配置在 `pyproject.toml` 的 `[tool.ruff]`（PyCharm 的 Ruff 检查读的就是那一节）；
+  改完 import 后跑 `ruff check zmlx --select I --fix` 即可。
+- **星号导入（2026-11-24 起）**: 只有**包的 `__init__.py`**（再导出层）允许
+  `from x import *`，且必须带 `# noqa: F401,F403`；其余文件一律**显式导入用到的名字**
+  （转发层用 `__all__` 声明再导出，不要靠 `*`）。
 - **Docstrings**: Google-style, Chinese module docs. `"""简述。\n\nArgs:\n    p: 说明\n\nReturns:\n    值\n"""`
 - **AI 署名与修改记录（2026-11-15 起，硬要求）**: AI **新建**的函数在 docstring **末尾**写
   `Created by <AI 名字>, <YYYY-MM-DD>`。AI **修改**已有函数时，必须在 docstring 末尾留下

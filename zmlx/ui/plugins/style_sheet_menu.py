@@ -74,7 +74,6 @@ Modified by DeepSeek, 2026-10-22: `show_style_sheet` 与 `StyleSheetEdit` 控件
 
 import contextlib
 import json
-import os
 import sys
 
 from zmlx.system import app_data, execute_once, read_text, write_text

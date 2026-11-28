@@ -28,7 +28,6 @@ Modified by DeepSeek, 2026-10-21: 目标改为 ``zmlx.ui.widgets.editors``；转
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.ui.widget.float_edit`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.ui.widgets.editors``（``Slider`` / ``Dial``）；'
@@ -37,10 +36,12 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.ui.widgets.float_edit import *  # noqa: F401,F403
-from zmlx.ui.widgets.float_edit import (  # noqa: F401
-    Dial,
-    Slider,
-    test_dial,
-    test_slider
-)
+from zmlx.ui.widgets.float_edit import Dial, Slider, test_dial, test_slider
+
+__all__ = [
+    "Dial",
+    "Slider",
+    "test_dial",
+    "test_slider",
+    "warn",
+]

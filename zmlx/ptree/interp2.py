@@ -2,10 +2,10 @@
 
 Modified by Claude, 2026-08-12
 """
-from scipy.interpolate import NearestNDInterpolator, LinearNDInterpolator
+from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
 
 from zmlx.algs.base import join_cols
-from zmlx.algs.fsys import *
+from zmlx.algs.fsys import isfile
 from zmlx.exts import Interp2, np
 from zmlx.ptree.array import array
 from zmlx.ptree.box import box2

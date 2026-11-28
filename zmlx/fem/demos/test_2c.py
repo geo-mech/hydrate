@@ -1,4 +1,4 @@
-from zmlx.fem.xy import FemModel, Mesh3, LinkType
+from zmlx.fem.xy import FemModel, LinkType, Mesh3
 
 
 def create_mesh():

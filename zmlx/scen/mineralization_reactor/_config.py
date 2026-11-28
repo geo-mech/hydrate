@@ -3,7 +3,6 @@ from functools import lru_cache
 
 import reaktoro as rkt
 
-
 DEFAULT_DATABASE = 'supcrtbl'
 DEFAULT_SCENE = 'permafrost'
 

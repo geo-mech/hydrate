@@ -27,16 +27,16 @@
 
 Modified by Claude, 2026-08-12
 
-C++ 对应：``zml/seepage/heating.h``（按 Cell 的功率给**流体**加热）；
-点加热/注热走 ``zml/seepage/injector.h``，不要和本模块混用。
+实现说明：内核（按 Cell 的功率给**流体**加热）；
+点加热/注热走，不要和本模块混用。
 
-Modified by DeepSeek, 2026-11-20: 补 C++ 对应头文件。
+Modified by DeepSeek, 2026-11-20: 补内核头文件出处。
 """
 
 
 from zmlx.algs.vec import to_numpy
-from zmlx.exts import Seepage, np, clock
-from zmlx.tfc._base import get_dt, as_numpy, get_configs, add_config
+from zmlx.exts import Seepage, clock, np
+from zmlx.tfc._base import add_config, as_numpy, get_configs, get_dt
 
 text_key = 'fluid_heating'
 

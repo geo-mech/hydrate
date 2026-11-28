@@ -11,49 +11,91 @@
 # 结果绘制压力沿x轴的分布曲线，理论上应为一条直线，
 # 验证达西定律的正确性和求解器的稳定性。
 
-from zmlx import *
+from zmlx import Seepage, as_numpy, create_cube, gui, h2o, np, plot_xy, tfc
 
 
-def create():
+def create(n=50, length=50.0, p_left=3.0e6, p_right=1.0e6,
+           porosity=0.2, pore_modulus=200.0e6, perm=1.0e-14, cfl=0.2,
+           density=1000.0, viscosity=1.0e-3, time_days=30.0):
     """
     创建一维达西流动模型。
 
-    模型为沿x方向的细长管道（50m长，截面1m×1m），
-    两端分别施加3MPa和1MPa的恒定压力，模拟达西流动。
-    采用50个网格沿x方向均匀剖分。
+    模型为沿x方向的细长管道（长度 ``length``，截面1m×1m），
+    两端分别施加 ``p_left`` / ``p_right`` 的恒定压力，模拟达西流动。
+    沿x方向均匀剖分为 ``n`` 个节点。
+
+    Args:
+        n: x 方向节点数。
+        length: 管道长度，m。
+        p_left: 左半部分（x < 0）的初始压力，Pa（大孔隙固定压力边界）。
+        p_right: 右半部分（x > 0）的初始压力，Pa。
+        porosity: 内部孔隙度。
+        pore_modulus: 孔隙模量，Pa。
+        perm: 渗透率，m²。
+        cfl: 时间步长的 CFL 限制。
+        density: 水的常数密度，kg/m³。
+        viscosity: 水的常数粘度，Pa·s。
+        time_days: 求解终止时间，天。
 
     Returns:
         返回创建的Seepage模型对象，包含网格、流体定义和边界条件。
+
+    Raises:
+        ValueError: 任一参数越界。
+
+    Modified by DeepSeek, 2026-11-26: 把节点数、管道长度、两端压力、孔隙度 /
+        孔隙模量 / 渗透率、CFL、水密度 / 粘度与求解时长提成带默认值的参数；默认值
+        与改前逐项一致（50 / 50 m / 3 MPa / 1 MPa / 0.2 / 200 MPa / 1e-14 m² /
+        0.2 / 1000 kg/m³ / 1e-3 Pa·s / 30 天），并补 ValueError 校验。
     """
+    if n < 3:
+        raise ValueError(f'节点数必须 >= 3，实际 {n}')
+    if length <= 0:
+        raise ValueError(f'管道长度必须为正，实际 {length}')
+    if p_left <= 0 or p_right <= 0:
+        raise ValueError(f'边界压力必须为正，实际 {p_left}, {p_right}')
+    if not 0.0 < porosity < 1.0:
+        raise ValueError(f'孔隙度必须在 (0, 1)，实际 {porosity}')
+    if pore_modulus <= 0 or perm <= 0:
+        raise ValueError(f'孔隙模量 / 渗透率必须为正，实际 {pore_modulus}, {perm}')
+    if cfl <= 0:
+        raise ValueError(f'CFL 数必须为正，实际 {cfl}')
+    if not 900.0 <= density <= 1100.0:
+        raise ValueError(f'水的密度必须在 [900, 1100] kg/m³，实际 {density}')
+    if not 1.0e-5 <= viscosity <= 1.0e-2:
+        raise ValueError(f'水的粘度必须在 [1e-5, 1e-2] Pa·s，实际 {viscosity}')
+    if time_days <= 0:
+        raise ValueError(f'模拟时长必须为正，实际 {time_days}')
+
     mesh = create_cube(
-        x=np.linspace(-25, 25, 50),  # x方向：-25到25m，50个网格
+        x=np.linspace(-0.5 * length, 0.5 * length, n),  # 沿 x 方向的一维管道
         y=[-0.5, 0.5],  # y方向：仅1个单元
         z=[-0.5, 0.5])  # z方向：仅1个单元（形成一维流动通道）
     x_min, x_max = mesh.get_pos_range(0)
 
     def get_fai(x, y, z):
         """定义孔隙度：两端设极大值以固定压力边界条件"""
-        return 1.0e10 if abs(x - x_max) < 0.1 or abs(x - x_min) < 0.1 else 0.2  # 边界10^10，内部0.2
+        return 1.0e10 if abs(x - x_max) < 0.1 or abs(x - x_min) < 0.1 else porosity
 
     def get_p(x, y, z):
-        """定义初始压力：左端3MPa，右端1MPa"""
-        return 3e6 if x < 0 else 1e6  # 左半部分3MPa，右半部分1MPa
+        """定义初始压力：左半部分与右半部分各取边界压力"""
+        return p_left if x < 0 else p_right
 
     model = tfc.create(
         mesh=mesh,
-        cfl=0.2,  # 体积相对变化率限制（时间步长控制）
+        cfl=cfl,  # 体积相对变化率限制（时间步长控制）
         fludefs=[h2o.create(name='h2o',  # 使用水作为流体
-                            density=1000.0,  # 密度1000 kg/m^3
-                            viscosity=1.0e-3)],  # 粘度1e-3 Pa·s
+                            density=density,  # 密度 kg/m^3
+                            viscosity=viscosity)],  # 粘度 Pa·s
         porosity=get_fai,  # 函数定义：两端大孔隙固定压力
-        pore_modulus=200e6,  # 孔隙模量200MPa
+        pore_modulus=pore_modulus,  # 孔隙模量 Pa
         p=get_p,  # 初始压力分布
         s=1.0,  # 初始饱和度：100%水
-        perm=1e-14  # 渗透率1e-14 m^2
+        perm=perm  # 渗透率 m^2
     )
     tfc.set_solve(
         model,
-        time_max=3600 * 24 * 30  # 模拟总时长30天
+        time_max=3600 * 24 * time_days  # 模拟总时长
     )
     return model
 
@@ -73,20 +115,45 @@ def show_model(model: Seepage):
     plot_xy(x=x, y=p, xlabel='x', ylabel='p')  # 绘制压力沿x轴的分布
 
 
-def main():
+def main(n=50, length=50.0, p_left=3.0e6, p_right=1.0e6, porosity=0.2,
+         pore_modulus=200.0e6, perm=1.0e-14, cfl=0.2, density=1000.0,
+         viscosity=1.0e-3, time_days=30.0, logger=print):
     """
     主函数：创建一维达西流动模型并求解。
 
-    使用tfc.solve进行瞬态求解，总时长30天，足以达到稳态。
-    求解过程中实时显示压力分布曲线，验证达西定律。
+    使用tfc.solve进行瞬态求解，求解过程中实时显示压力分布曲线，
+    验证达西定律。
+
+    Args:
+        n: x 方向节点数。
+        length: 管道长度，m。
+        p_left: 左半部分的初始压力，Pa。
+        p_right: 右半部分的初始压力，Pa。
+        porosity: 内部孔隙度。
+        pore_modulus: 孔隙模量，Pa。
+        perm: 渗透率，m²。
+        cfl: 时间步长的 CFL 限制。
+        density: 水的常数密度，kg/m³。
+        viscosity: 水的常数粘度，Pa·s。
+        time_days: 求解终止时间，天。
+        logger: 打印函数，传 None 则不打印。
 
     Returns:
         无返回值。
+
+    Modified by DeepSeek, 2026-11-26: 改为直接调用 tfc.solve（不再在函数体里
+        嵌套 gui.execute），全部参数透传给 create()，打印统一走 logger。
     """
-    model = create()
-    gui.execute(lambda: tfc.solve(model,
-              extra_plot=lambda: show_model(model)),  # 求解过程中实时显示压力分布
-              close_after_done=False)
+    model = create(n=n, length=length, p_left=p_left, p_right=p_right,
+                   porosity=porosity, pore_modulus=pore_modulus, perm=perm,
+                   cfl=cfl, density=density, viscosity=viscosity,
+                   time_days=time_days)
+    if logger is not None:
+        logger(f'一维达西流动：{n} 个节点 / {length:g} m，'
+               f'{p_left / 1e6:g} MPa → {p_right / 1e6:g} MPa，'
+               f'模拟 {time_days:g} 天。')
+    tfc.solve(model,
+              extra_plot=lambda: show_model(model))  # 求解过程中实时显示压力分布
 
 
 if __name__ == '__main__':

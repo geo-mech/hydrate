@@ -12,7 +12,7 @@
 #   5. 通过修改节点力（p2f）施加外力荷载
 #   6. 使用ConjugateGradientSolver一次性求解静态平衡
 
-from zmlx import *
+from zmlx import ConjugateGradientSolver, FemAlg, gui, plot
 from zmlx.fem.compute_face_stiff2 import compute_face_stiff2
 from zmlx.meshes.triangle import layered_triangles
 from zmlx.plt import add_tricontourf

@@ -12,14 +12,17 @@ from torch.utils.data import DataLoader, TensorDataset
 
 from zmlx.scen.uv_equilibrium.generate_gas_aq_uv_dataset import (
     DEFAULT_SAMPLE_COUNT as DATASET_SAMPLE_COUNT,
+)
+from zmlx.scen.uv_equilibrium.generate_gas_aq_uv_dataset import (
     DEFAULT_SEED as DATASET_SEED,
+)
+from zmlx.scen.uv_equilibrium.generate_gas_aq_uv_dataset import (
     EQUILIBRIUM_PRESSURE_RANGE_MPA,
     EQUILIBRIUM_TEMPERATURE_RANGE_K,
     PRESSURE_RANGE_MPA,
     SPECIES_NAMES,
     TEMPERATURE_RANGE_K,
 )
-
 
 DEFAULT_DATASET = Path(__file__).parent / "data" / "gas_aq_uv_equilibrium" / (
     f"gas_aq_uv_equilibrium_{DATASET_SAMPLE_COUNT}_seed{DATASET_SEED}.npz"

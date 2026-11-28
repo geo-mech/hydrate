@@ -1,7 +1,7 @@
 """
 用以构建有限元问题等价的DynSys对象
 """
-from typing import Optional, List
+from typing import List, Optional
 
 from zmlx.exts import DynSys, LinearExpr
 

@@ -18,7 +18,6 @@
     300 K, 0.1 MPa  │  300 K, 10 MPa  │  400 K, 15 MPa
 """
 
-import sys
 
 
 def _compare():
@@ -115,7 +114,7 @@ def _compare():
 
     # 总体统计
     print(f"\n{'=' * 92}")
-    print(f"  总体统计")
+    print("  总体统计")
     print(f"{'=' * 92}")
     print(f"  密度平均误差: {np.mean(all_d_errors):.1f}%")
     print(f"  密度最大误差: {max(all_d_errors):.1f}%")
@@ -139,6 +138,7 @@ def _visualize():
     """绘制 rkt vs cp 散点对比图."""
     import matplotlib.pyplot as plt
     import numpy as np
+
     import zmlx.fluids.cp as cp
     import zmlx.fluids.rkt as rkt
 

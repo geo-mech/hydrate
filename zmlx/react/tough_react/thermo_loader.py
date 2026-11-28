@@ -23,7 +23,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.react.tough_react.thermo_loader`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.reactions.tough_react.thermo_loader``；本转发层将于 **2027-10-16** 删除。',
@@ -31,8 +30,75 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.reactions.tough_react.thermo_loader import *  # noqa: F401,F403
-from zmlx.reactions.tough_react.thermo_loader import (  # noqa: F401
+from zmlx.reactions.tough_react.thermo_loader import (
+    T_C,
+    T_K,
+    K_query,
+    K_vals,
+    Kv,
+    T_query,
+    Tc,
+    f,
+    i,
+    intercept,
+    invT,
+    k,
+    k_norm,
+    kn,
+    line,
+    lines,
+    lnK,
+    lnK_query,
+    lnKv,
+    log10K,
+    log10K_values,
+    m,
+    n,
+    name_line,
+    names,
+    nums,
+    parts,
     reactants,
-    target_block
+    slope,
+    species,
+    species_tokens,
+    target_block,
+    tokens,
 )
+
+__all__ = [
+    "K_query",
+    "K_vals",
+    "Kv",
+    "T_C",
+    "T_K",
+    "T_query",
+    "Tc",
+    "f",
+    "i",
+    "intercept",
+    "invT",
+    "k",
+    "k_norm",
+    "kn",
+    "line",
+    "lines",
+    "lnK",
+    "lnK_query",
+    "lnKv",
+    "log10K",
+    "log10K_values",
+    "m",
+    "n",
+    "name_line",
+    "names",
+    "nums",
+    "parts",
+    "reactants",
+    "slope",
+    "species",
+    "species_tokens",
+    "target_block",
+    "tokens",
+    "warn",
+]

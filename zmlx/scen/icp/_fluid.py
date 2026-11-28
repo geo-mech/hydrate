@@ -1,8 +1,5 @@
 from zmlx.exts import FluDef
-from zmlx.fluids import c11h24
-from zmlx.fluids import char
-from zmlx.fluids import kerogen
-from zmlx.fluids import oil
+from zmlx.fluids import c11h24, char, kerogen, oil
 from zmlx.fluids.ch4 import create as create_ch4
 from zmlx.fluids.h2o import create as create_h2o
 from zmlx.fluids.h2o_gas import create as create_steam

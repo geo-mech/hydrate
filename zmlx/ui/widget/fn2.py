@@ -28,7 +28,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.ui.widgets.fn2`` 已弃用（2026-10-16）：控件 ``Fn2Widget`` 已随插件搬到 '
     '``zmlx.ui.plugins.fn2_view``；本转发层将于 **2027-10-16** 删除。'
@@ -37,11 +36,23 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.ui.plugins.fn2_view import *  # noqa: F401,F403
-from zmlx.ui.plugins.fn2_view import (  # noqa: F401
+from zmlx.ui.plugins.fn2_view import (
     Fn2Widget,
     GraphicsView,
     Hf2ColorMap,
     Hf2Data,
-    Hf2FracView
+    Hf2FracView,
+    setup_ui,
+    show_fn2,
 )
+
+__all__ = [
+    "Fn2Widget",
+    "GraphicsView",
+    "Hf2ColorMap",
+    "Hf2Data",
+    "Hf2FracView",
+    "setup_ui",
+    "show_fn2",
+    "warn",
+]

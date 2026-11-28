@@ -11,7 +11,7 @@
 
 from time import sleep
 
-from zmlx import *
+from zmlx import clock, gui, timer
 
 
 # 利用zml.clock修饰的函数在调用的时候会被自动纳入计时

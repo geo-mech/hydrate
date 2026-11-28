@@ -4,12 +4,12 @@
 如需此功能可用 numpy 实现。``set_v0`` / ``set_g0`` / ``set_s1`` / ``set_fk``
 等初始化方法仍可正常使用（能取值，但没人消费）。
 
-⚠️ **为什么废弃：它的数据模型与现在的 C++ 接口对不上。** 本类把
+⚠️ **为什么废弃：它的数据模型与现在的内核接口对不上。** 本类把
 "基准"存成 Python 侧的 :class:`Vector` —— ``v0`` 是每个 Cell 的流体体积、
 ``g0`` 是每个 Face 的 cond 值、``s1`` 是 ``area/length``、``fk`` 是反算的渗透率。
 而现在的 ``Seepage.update_cond(ca_v0, fa_g0, fa_igr, ...)`` 要的是**属性 ID（int）**，
 基准值必须作为**模型内的自定义属性**存在（``tfc`` 里分别是 ``fv0`` / ``g0`` / ``igr``），
-由 C++ ``update_cond`` 逐 bond 读取。两者不兼容，因此 ``__call__`` 里那行
+由内核 ``update_cond`` 逐 bond 读取。两者不兼容，因此 ``__call__`` 里那行
 ``model.update_cond(ca_v0=self.v0, fa_g0=self.g0, fa_igr=self.krf)`` 传的是 Vector，
 **即使不 raise 也会在 ctypes 层报类型错误**。
 
@@ -39,7 +39,7 @@ class CondUpdater:
                 对应现在模型里的 ``fv0`` **属性**，而不是一个 Vector。
             g0: 基准导流系数（Vector，每个 Face 一个值）。
                 对应现在模型里的 ``g0`` **属性**；注意它只是 Face 自定义属性数组里的
-                一个槽位（C++ 未设置时是哨兵 ``1e200``），不是 bond 的专用字段。
+                一个槽位（内核未设置时是哨兵 ``1e200``），不是 bond 的专用字段。
             krf: 渗透率折减因子（本类里当"gr 编号"用，可能是一个 Interp1 或编号）。
         """
         self.v0 = v0
@@ -114,7 +114,7 @@ class CondUpdater:
 
         原本打算 ``g0 = fk * s1``（渗透率 × area/length）再写回模型。
         现在这个功能的**正规入口**是 :meth:`Seepage.update_g0
-        <zmlx.exts.Seepage.update_g0>`（C++ ``zml::seepage::update_g0``，
+        <zmlx.exts.Seepage.update_g0>`（内核 ``zml::seepage::update_g0``，
         ``g0 = (area/length) * perm``，只写 g0 属性、不动 cond），
         或者直接用 numpy 批量算好再走 ``faces`` 通道写属性。
 

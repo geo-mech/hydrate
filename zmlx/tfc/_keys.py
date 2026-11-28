@@ -7,8 +7,8 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 
 
-from zmlx.system import warn
 from zmlx.exts import Seepage
+from zmlx.system import warn
 
 
 class DynKeys:
@@ -116,7 +116,7 @@ class DynKeys:
         返回模型上已注册的全部键（原样转给 ``model.get_keys()``）。
 
         Returns:
-            dict: 键信息（由 C++ 侧返回，结构与 ``Seepage.get_keys`` 一致）
+            dict: 键信息（由内核侧返回，结构与 ``Seepage.get_keys`` 一致）
 
         Modified by DeepSeek, 2026-11-20: 补 docstring（此前无文档）。
         """

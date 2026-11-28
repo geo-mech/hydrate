@@ -22,7 +22,7 @@
 # 饱和度: 1.0 (单相)
 # 重力加速度: [0, 0, -10] m/s^2
 
-from zmlx import *
+from zmlx import FluDef, create_cube, fig, gui, linspace, np, point_distance, tfc
 
 
 def create(jx=50, jz=100, porosity=0.2, perm=1.0e-14, p=2.0e6, s=1.0,

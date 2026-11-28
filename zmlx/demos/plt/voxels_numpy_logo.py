@@ -6,7 +6,7 @@
 # 模拟"像素风"三维字母效果。体素图在三维地质建模中可用于显示岩性分布、
 # 矿体形状、孔隙结构等离散属性体。
 
-from zmlx import *
+from zmlx import np, plot
 
 
 def on_figure(fig):

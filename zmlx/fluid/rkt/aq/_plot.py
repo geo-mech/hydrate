@@ -23,7 +23,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.fluid.rkt.aq._plot`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.fluids.rkt.aq._plot``；本转发层将于 **2027-10-16** 删除。',
@@ -31,7 +30,9 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.fluids.rkt.aq._plot import *  # noqa: F401,F403
-from zmlx.fluids.rkt.aq._plot import (  # noqa: F401
-    plot_density_ratio
-)
+from zmlx.fluids.rkt.aq._plot import plot_density_ratio
+
+__all__ = [
+    "plot_density_ratio",
+    "warn",
+]

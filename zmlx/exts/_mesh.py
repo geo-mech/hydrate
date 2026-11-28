@@ -1,30 +1,9 @@
 """网格绑定：Mesh3 / SeepageMesh / ElementMap / Groups.
 
-发布包里只有 Python（不含 C++），本模块是 C++ 内核的绑定层，所以下面把
+发布包里只有 Python（不含内核），本模块是内核的绑定层，所以下面把
 内核的数据结构、单位与索引规则写清楚——只看 docstring 也能理解语义。
 
-C++ 对应关系（仓库根 ``zml/`` 下）::
-
-    Mesh3        zml/mesh/mesh3.h              mesh3_ty
-                 zml/mesh/data.h               data_ty<node, link, face, body>
-                 zml/mesh/topology.h           topology_ty（邻接表）
-                 zml/mesh/create_cubic.h       长方体结构网格
-                 zml/mesh/create_tri.h         平面三角网格
-                 zml/mesh/create_tetra.h       四面体网格
-                 zml/mesh/get_face_area.h      面面积（派生量）
-                 zml/mesh/get_body_volume.h    体体积（派生量）
-                 zml/attr.h                    has_attrs_ty（自定义属性）
-                 zml/has_keys.h                has_keys_ty（属性名 → 整数 id）
-                 zml/dll/exports/mesh3.h       全部 mesh3_* 导出
-    SeepageMesh  zml/pnw/geometry.h            geometry_ty = data_ty<node, bond>
-                 zml/pnw/data.h                node = Cell，bond = Face
-                 zml/pnw/topology.h            端点对列表 + 邻接
-                 zml/pnw/find_links.h          find_inner_face_ids
-                 zml/mesh/mesh3_to_pnw.h       from_mesh3
-                 zml/dll/exports/seepage_mesh.h
-    ElementMap   zml/alpha/element_map.h       element_map_ty
-                 zml/dll/exports/element_map.h
-    Groups       zml/dll/exports/groups.h      groups_ty = vector<vector<size_t>>
+实现：内核（内核库），源码不随 pip 包发布；下面只写数据结构与语义。
 
 数据布局
 --------
@@ -72,12 +51,12 @@ Face 恒连接 2 个 Cell，两个 Cell 之间最多一条 Face（重复连接�
   要全局 id 请读返回对象的 ``.index``。
 * 内核哨兵：``std::numeric_limits<size_t>::max()`` 表示"没有/失败"（本层经
   ``get_index`` 变成 ``None``）；自定义属性的"无效"值是 ``1.0e200``
-  （``ZML_ATTR_INF``，见 ``zml/attr.h``）。
+  （``ZML_ATTR_INF``）。
 
 所有权与生命周期
 ----------------
 * ``Mesh3()`` / ``SeepageMesh()`` / ``ElementMap()`` / ``Groups()`` /
-  ``HasKeys()`` 自己 ``new`` 一个 C++ 对象，``__del__`` 时 ``del_*`` 释放。
+  ``HasKeys()`` 自己 ``new`` 一个内核对象，``__del__`` 时 ``del_*`` 释放。
 * 传 ``handle=`` 构造的对象是**借用**（``HasHandle`` 不再释放它）：
   ``Groups.get`` 的 ``UintVector``、``Mesh3._get_keys`` 的 ``HasKeys``、
   ``FileMap.buffer`` 返回的 ``String`` 都属于这一类。宿主被释放或重新分配后，
@@ -98,8 +77,8 @@ Mesh3 / SeepageMesh **会数据竞争**；并发请每个线程用自己的对�
 
 未绑定项
 --------
-C++ 里还有 ``create_rect``（``zml/mesh/create_rect.h``）和
-``create_trimesh2_in_rect``（``zml/mesh/create_trimesh2_in_rect.h``，返回
+内核里还有 ``create_rect``和
+``create_trimesh2_in_rect``（返回
 ``trimesh2_ty``），本模块**没有**对应绑定；``Mesh3`` 的 5 面体导出
 ``mesh3_add_body5`` 也没有在这里绑定（见 :meth:`Mesh3.add_body`）。
 
@@ -107,16 +86,15 @@ Modified by Claude, 2026-08-12
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 
-Modified by DeepSeek, 2026-11-20: 补模块级文档 —— C++ 头文件对应关系、四类
+Modified by DeepSeek, 2026-11-20: 补模块级文档 —— 内核头文件对应关系、四类
 对象的数据布局（数组 + 邻接表、派生量不缓存）、单位（m / m² / m³）、索引
 规则（0 起、负索引、邻接表下标 vs 全局 id、内核哨兵）、所有权与生命周期
-（借用句柄、视图失效、keys 是否随序列化保存）、线程安全，以及 C++ 有但本
+（借用句柄、视图失效、keys 是否随序列化保存）、线程安全，以及内核有但本
 模块未绑定的函数。
 """
 
-from zmlx.system import warn
-from ctypes import c_double, c_void_p, c_size_t, c_bool, c_char_p, CFUNCTYPE
-from typing import Optional, Iterable, Tuple, List, Union
+from ctypes import CFUNCTYPE, c_bool, c_char_p, c_double, c_size_t, c_void_p
+from typing import Iterable, List, Optional, Tuple, Union
 
 from zmlx.exts._ary import Array3
 from zmlx.exts._coord import Coord3
@@ -124,20 +102,30 @@ from zmlx.exts._dll import core, make_c_char_p
 from zmlx.exts._hk import HasKeys
 from zmlx.exts._str import String
 from zmlx.exts._utils import (
-    HasCells, HasHandle, Iterator, Object, attr_in_range, get_distance, get_index, IDX_INF, log, make_parent,
-    check_ipath
+    IDX_INF,
+    HasCells,
+    HasHandle,
+    Iterator,
+    Object,
+    attr_in_range,
+    check_ipath,
+    get_distance,
+    get_index,
+    log,
+    make_parent,
 )
-from zmlx.exts._vec import UintVector, Vector, IntVector
+from zmlx.exts._vec import IntVector, UintVector, Vector
+from zmlx.system import warn
 
 
 class Mesh3(HasHandle):
     """
     三维网格：由点（Node）、线（Link）、面（Face）、体（Body）组成的网络。
 
-    对应 C++ ``zml::mesh::mesh3_ty``（``zml/mesh/mesh3.h``），它继承
-    ``data_ty<node_ty, link_ty, face_ty, body_ty>``（``zml/mesh/data.h``）：
+    对应内核 ``zml::mesh::mesh3_ty``，它继承
+    ``data_ty<node_ty, link_ty, face_ty, body_ty>``：
     四张 ``std::vector`` 存元素本体，另有一张邻接表 ``topology_ty``
-    （``zml/mesh/topology.h``）存"谁连着谁"。元素之间只存下标，没有任何
+    存"谁连着谁"。元素之间只存下标，没有任何
     指针或缓存：
 
     * 唯一可写的几何数据是 :attr:`Node.pos`（3 个 double，单位 m）；
@@ -145,8 +133,8 @@ class Mesh3(HasHandle):
       都是**调用时现算**的派生量（面是扇形三角剖分、体是"面三角形 + 体中心"
       的四面体求和），改节点坐标即改这些值；
     * 每个 Node / Link / Face / Body 另有一组 ``vector<double>`` 自定义属性
-      （``zml/attr.h``），用整数 id 读写；id 由属性名经 :meth:`reg_node_key`
-      等注册得到（``has_keys_ty``，``zml/has_keys.h``，随网格一起序列化）。
+      用整数 id 读写；id 由属性名经 :meth:`reg_node_key`
+      等注册得到（``has_keys_ty``，随网格一起序列化）。
 
     拓扑关系（各层由内核在添加/删除时维护，本层只读）：
 
@@ -160,18 +148,18 @@ class Mesh3(HasHandle):
     再用之前缓存的 ``Node / Link / Face / Body``——它们只有 ``(model, index)``。
     内核不加锁，多线程同时改同一个网格会数据竞争（见模块文档）。
 
-    Modified by DeepSeek, 2026-11-20: 补类文档 —— C++ 结构（四张表 + 邻接表）、
+    Modified by DeepSeek, 2026-11-20: 补类文档 —— 内核结构（四张表 + 邻接表）、
     派生量不缓存、自定义属性 id 机制、拓扑关系、索引压缩与视图失效、线程安全。
     """
 
     class Node(Object):
         """
-        三维网格中的节点（C++ ``mesh3__::node_ty``，``zml/mesh/mesh3.h``）。
+        三维网格中的节点（内核 ``mesh3__::node_ty``）。
 
         内核结构只有两项：``array3 pos``（3 个 double，[m]）和
         ``vector<double> attrs``。"节点连着哪些 line / face / body"不在节点
         里，而在 ``topology_ty::node_ty`` 的三张 id 列表里
-        （``zml/mesh/topology.h``），由内核在添加/删除 Link、Face、Body 时
+        由内核在添加/删除 Link、Face、Body 时
         维护，本类只读。
 
         本对象是 ``(model, index)`` 的轻量视图：不持有内核内存、不增加引用
@@ -181,7 +169,7 @@ class Mesh3(HasHandle):
             model (Mesh3): 节点所属的网格模型。
             index (int): 节点索引（0 起）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 结构（pos + attrs）、邻接信息
+        Modified by DeepSeek, 2026-11-20: 补内核结构（pos + attrs）、邻接信息
         存在 topology 里且只读、视图会失效。
         """
 
@@ -220,7 +208,7 @@ class Mesh3(HasHandle):
 
             Notes:
                 内核 ``mesh3_get_node_pos`` → ``node.get_pos(i_dim)``
-                （``zml/mesh/mesh3.h``）；维度越界时内核 ``array3::at`` 抛
+                ；维度越界时内核 ``array3::at`` 抛
                 异常 → ``RuntimeError``。
 
             Modified by DeepSeek, 2026-11-20: 补单位、维度序号与越界行为。
@@ -273,7 +261,7 @@ class Mesh3(HasHandle):
 
             Returns:
                 int: ``topology_ty::node_ty`` 中 link id 列表的长度
-                    （``zml/mesh/topology.h``）。
+。
 
             Notes:
                 这个数量是内核维护的邻接表长度，不是"全局扫描"的结果；
@@ -448,7 +436,7 @@ class Mesh3(HasHandle):
                     ``default_val``。
 
             Notes:
-                内核里属性就是 ``vector<double>``（``zml/attr.h``）：下标超出
+                内核里属性就是 ``vector<double>``：下标超出
                 当前长度读到 ``1.0e200``；id ≥ ``ZML_ATTR_NMAX``（1000）的写入
                 会被内核**静默忽略**。所以普通读法（不传 ``right``）拿到的
                 ``default_val`` 既可能是"没这个属性"也可能是"值是 1e200"。
@@ -494,11 +482,11 @@ class Mesh3(HasHandle):
 
     class Link(Object):
         """
-        三维网格中的线（C++ ``mesh3__::link_ty``，``zml/mesh/mesh3.h``）。
+        三维网格中的线（内核 ``mesh3__::link_ty``）。
 
         内核里 Link **只存** ``vector<double> attrs``——没有任何几何字段；两端
         节点（恒 2 个）记在 ``topology_ty::link_ty`` 的 node id 列表里
-        （``zml/mesh/topology.h``）。所以 :attr:`length` / :attr:`pos` 每次都
+。所以 :attr:`length` / :attr:`pos` 每次都
         由端点坐标现算，改 :attr:`Mesh3.Node.pos` 会立即改变它们。
 
         本对象是 ``(model, index)`` 视图，删除/压缩/加载后可能失效。
@@ -507,7 +495,7 @@ class Mesh3(HasHandle):
             model (Mesh3): 线所属的网格模型。
             index (int): 线的索引（0 起）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 结构（只有 attrs、端点存在
+        Modified by DeepSeek, 2026-11-20: 补内核结构（只有 attrs、端点存在
         topology 里）与派生量现算、视图会失效。
         """
 
@@ -691,7 +679,7 @@ class Mesh3(HasHandle):
 
             Notes:
                 由本层用 :func:`zmlx.exts._utils.get_distance` 现算，不是内核
-                缓存值（内核另有 ``zml/mesh/get_link_length.h``，未绑定）。
+                缓存值（内核另有，未绑定）。
                 改端点坐标后立刻变化。
 
             Modified by DeepSeek, 2026-11-20: 补单位、断言、计算方式与"不缓存"。
@@ -778,15 +766,15 @@ class Mesh3(HasHandle):
 
     class Face(Object):
         """
-        三维网格中的面（C++ ``mesh3__::face_ty``，``zml/mesh/mesh3.h``）。
+        三维网格中的面（内核 ``mesh3__::face_ty``）。
 
         与 Link 一样，内核里 Face **只存** ``vector<double> attrs``；围成它的
         3~4 个节点、构成它的 link、所属的 body 都在
-        ``topology_ty::face_ty`` 的三张 id 列表里（``zml/mesh/topology.h``）。
+        ``topology_ty::face_ty`` 的三张 id 列表里。
         因此 :attr:`area` 与 :attr:`pos` 都是现算的派生量：
 
         * :attr:`area` 由内核把面按第一个节点做扇形三角剖分求和
-          （``zml/mesh/get_face_area.h``）；
+          ；
         * :attr:`pos` 是**节点坐标的算术平均**（顶点平均，不是面积重心），
           本层用 Python 算。
 
@@ -796,7 +784,7 @@ class Mesh3(HasHandle):
             model (Mesh3): 面所属的网格模型。
             index (int): 面的索引（0 起）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 结构（只有 attrs、拓扑在
+        Modified by DeepSeek, 2026-11-20: 补内核结构（只有 attrs、拓扑在
         topology 里）、area 与 pos 的计算方式、视图会失效。
         """
 
@@ -984,10 +972,10 @@ class Mesh3(HasHandle):
 
             Notes:
                 内核 ``mesh3_get_face_area`` → ``get_face_area``
-                （``zml/mesh/get_face_area.h``）：以环上第 0 个节点为公共顶点
+                ：以环上第 0 个节点为公共顶点
                 做扇形三角剖分，``Σ triangle_area(node0, node_i, node_{i+1})``，
                 ``i = 1 .. n-2``；不是缓存值，节点一动面积就变。
-                面节点少于 3 时内核断言（Release 构建下该断言被编译掉，结果为 0）。
+                面节点少于 3 时内核断言（Release 构建下该断言被构建掉，结果为 0）。
 
             Modified by DeepSeek, 2026-11-20: 补单位、扇形三角剖分的算法、非缓存
             与节点不足时的行为。
@@ -1043,7 +1031,7 @@ class Mesh3(HasHandle):
                     过滤后返回 ``default_val``。
 
             Notes:
-                机制与 :meth:`Mesh3.Node.get_attr` 相同（``zml/attr.h``）：
+                机制与 :meth:`Mesh3.Node.get_attr` 相同：
                 id ≥ 1000 无效，属性数组按需扩容。
 
             Modified by DeepSeek, 2026-11-20: 补属性 id 来源、1e200 哨兵、区间
@@ -1082,15 +1070,15 @@ class Mesh3(HasHandle):
 
     class Body(Object):
         """
-        三维网格中的体（C++ ``mesh3__::body_ty``，``zml/mesh/mesh3.h``）。
+        三维网格中的体（内核 ``mesh3__::body_ty``）。
 
         内核里 Body **只存** ``vector<double> attrs``；围成它的 4~6 个 face、
         以及这些 face 并集出的 node / link 都存在
-        ``topology_ty::body_ty`` 的三张 id 列表里（``zml/mesh/topology.h``）。
+        ``topology_ty::body_ty`` 的三张 id 列表里。
         所以 :attr:`volume` 是现算的派生量：
 
         * 内核取体的中心（各节点坐标平均），再把每个面按扇形剖分成三角形，
-          与中心连成四面体，体积求和（``zml/mesh/get_body_volume.h``）；
+          与中心连成四面体，体积求和；
         * 因此体至少要有 4 个面（四面体），否则内核断言失败；
         * :attr:`pos` 是**节点坐标的平均**，正是体积计算用的那个中心。
 
@@ -1100,7 +1088,7 @@ class Mesh3(HasHandle):
             model (Mesh3): 体所属的网格模型。
             index (int): 体的索引（0 起）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 结构（只有 attrs）、volume 的
+        Modified by DeepSeek, 2026-11-20: 补内核结构（只有 attrs）、volume 的
         四面体求和算法与"至少 4 个面"、pos 与体积中心的关系、视图失效。
         """
 
@@ -1294,7 +1282,7 @@ class Mesh3(HasHandle):
                     体没有节点时返回 None。
 
             Notes:
-                与内核 ``get_body_center``（``zml/mesh/get_body_center.h``）
+                与内核 ``get_body_center``
                 的求平均一致，但本层用 Python 算；对非凸体它可能落在体外。
 
             Modified by DeepSeek, 2026-11-20: 补"与体积中心一致"、单位、
@@ -1325,14 +1313,14 @@ class Mesh3(HasHandle):
 
             Notes:
                 内核 ``mesh3_get_body_volume`` → ``get_body_volume``
-                （``zml/mesh/get_body_volume.h``）：先求体中心（节点坐标平均），
+                ：先求体中心（节点坐标平均），
                 再把每个面按扇形剖分成三角形 ``(node0, node_i, node_{i+1})``，
                 与中心连成四面体求和。**不是缓存值**，节点一动体积就变。
 
             Raises:
                 RuntimeError: 体少于 4 个面时内核断言失败（``ZML_ASSERT``；
                     Release 构建若未开启 ``ZML_ENABLE_ASSERT_WHEN_RELEASE``
-                    则该断言被编译掉，结果无意义而不是报错）。
+                    则该断言被构建掉，结果无意义而不是报错）。
 
             Modified by DeepSeek, 2026-11-20: 补单位、四面体求和算法、非缓存，
             以及面数不足时的行为。
@@ -1358,7 +1346,7 @@ class Mesh3(HasHandle):
                     过滤后返回 ``default_val``。
 
             Notes:
-                机制与 :meth:`Mesh3.Node.get_attr` 相同（``zml/attr.h``）：
+                机制与 :meth:`Mesh3.Node.get_attr` 相同：
                 id ≥ 1000 无效，属性数组按需扩容。
 
             Modified by DeepSeek, 2026-11-20: 补属性 id 来源、1e200 哨兵、区间
@@ -1411,7 +1399,7 @@ class Mesh3(HasHandle):
                 AssertionError: ``len(pos) != 3``。
 
             Notes:
-                内核 ``mesh3_body_contains``（``zml/dll/exports/mesh3.h``）的做法是
+                内核 ``mesh3_body_contains``的做法是
                 把该点当作额外的"中心"重算体积 ``v1``，与原体积 ``v0`` 比较：
                 ``v0 > v1 * 0.99999`` 即判定在内。因此是**几何近似**——点落在
                 体表面附近、体非凸或退化时可能误判；它不做逐面内外侧测试。
@@ -1478,7 +1466,7 @@ class Mesh3(HasHandle):
                 ``core.run`` 转成 ``RuntimeError``）。
 
         Notes:
-            格式只由**扩展名**决定（``zml/archive.h::get_format``，转小写后：
+            格式只由**扩展名**决定（转小写后：
             含 ``txt`` / ``text`` → 文本归档；含 ``xml`` → XML 归档；其余或
             无扩展名 → 二进制归档）::
 
@@ -1489,7 +1477,7 @@ class Mesh3(HasHandle):
 
             保存的内容是 ``mesh3_ty`` 全量：topology + nodes/links/faces/bodies
             （各自的 attrs）+ keys（序列化 version ≥ 1 才带，见
-            ``zml/mesh/mesh3.h``）。加载时必须用**同样的格式**（扩展名决定），
+            内核）。加载时必须用**同样的格式**（扩展名决定），
             扩展名与实际内容不符会反序列化失败。
 
         Modified by DeepSeek, 2026-11-20: 补格式判定规则（含 text / 无扩展名）、
@@ -1914,7 +1902,7 @@ class Mesh3(HasHandle):
             Mesh3: 新的网格对象（不是 self）。
 
         Notes:
-            内核 ``topology_ty::get_slice``（``zml/mesh/topology.h``）的规则：
+            内核 ``topology_ty::get_slice``的规则：
 
             1. 先按 ``node_kept`` 筛节点；
             2. 只有当一条 link / 一个 face / 一个 body 的**全部节点**都被保留时，
@@ -1983,12 +1971,12 @@ class Mesh3(HasHandle):
         Notes:
             * 判据是**合取**：``should_del(index) and 该节点不属于任何 Link``；
               属于 Link 的节点即使回调返回 True 也不会被删（内核
-              ``topology_ty::del_nodes``，``zml/mesh/topology.h``）。
+              ``topology_ty::del_nodes``）。
               要删就先删线（:meth:`del_links`）再删节点；
             * 删除会**压缩索引**：保留者按原顺序重新编号，link/face/body 里
               引用这些节点的 id 同步改写；删除前缓存的 :class:`Mesh3.Node`
               对象的 ``index`` 可能已指向别的节点；
-            * 回调是 C 函数指针，抛出的 Python 异常不会正常传回本层。
+            * 回调是内核函数指针，抛出的 Python 异常不会正常传回本层。
 
         Modified by DeepSeek, 2026-11-20: 补合取判据（只能删孤立节点）、返回值
             为 None（无法得知删除结果）、索引压缩、回调约束。
@@ -2016,7 +2004,7 @@ class Mesh3(HasHandle):
 
         Notes:
             * 判据是合取：``should_del(index) and 该 link 不属于任何 Face``；
-            * 删除会压缩索引（保留者按原顺序重编号），face/body/node 中引用
+            * 删除会压缩索引（保留者按原顺序重建号），face/body/node 中引用
               这些线的 id 同步改写；缓存的 :class:`Mesh3.Link` 可能已失效；
             * 想真正删掉参与成面的线，必须先删面（:meth:`del_faces`）。
 
@@ -2046,7 +2034,7 @@ class Mesh3(HasHandle):
 
         Notes:
             * 判据是合取：``should_del(index) and 该 face 不属于任何 Body``；
-            * 删除会压缩索引（保留者按原顺序重编号），body/link/node 中引用
+            * 删除会压缩索引（保留者按原顺序重建号），body/link/node 中引用
               这些面的 id 同步改写；缓存的 :class:`Mesh3.Face` 可能已失效。
 
         Modified by DeepSeek, 2026-11-20: 补合取判据、返回 None、索引压缩。
@@ -2104,9 +2092,9 @@ class Mesh3(HasHandle):
         Modified by DeepSeek, 2026-11-20: 补"孤立"的判据（不属于任何 Link）、与
         ``del_nodes(None)`` 的等价关系，以及删除后索引重排的注意事项。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处 —— 导出
+        Modified by DeepSeek, 2026-11-20: 补实现出处 —— 导出
         ``mesh3_del_isolated_nodes`` 内部就是 ``del_nodes(always_true)``
-        （``zml/dll/exports/mesh3.h`` → ``zml/mesh/topology.h``），所以"孤立"
+        （→ 内核），所以"孤立"
         这个附加条件由内核施加，回调恒真也删不掉仍属于 Link 的节点。
         """
         core.mesh3_del_isolated_nodes(self.handle)
@@ -2126,9 +2114,9 @@ class Mesh3(HasHandle):
         Modified by DeepSeek, 2026-11-20: 补"孤立"的判据（不属于任何 Face）、与
         ``del_links(None)`` 的等价关系，以及删除后索引重排的注意事项。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处 —— 导出
+        Modified by DeepSeek, 2026-11-20: 补实现出处 —— 导出
         ``mesh3_del_isolated_links`` 内部就是 ``del_links(always_true)``
-        （``zml/dll/exports/mesh3.h`` → ``zml/mesh/topology.h``）；"不属于任何
+        （→ 内核）；"不属于任何
         Face"由内核附加。
         """
         core.mesh3_del_isolated_links(self.handle)
@@ -2148,9 +2136,9 @@ class Mesh3(HasHandle):
         Modified by DeepSeek, 2026-11-20: 补"孤立"的判据（不属于任何 Body）、与
         ``del_faces(None)`` 的等价关系，以及删除后索引重排的注意事项。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处 —— 导出
+        Modified by DeepSeek, 2026-11-20: 补实现出处 —— 导出
         ``mesh3_del_isolated_faces`` 内部就是 ``del_faces(always_true)``
-        （``zml/dll/exports/mesh3.h`` → ``zml/mesh/topology.h``）；"不属于任何
+        （→ 内核）；"不属于任何
         Body"由内核附加。内核没有 ``del_isolated_bodies`` 导出，所以体只能按
         条件删（:meth:`del_bodies`）。
         """
@@ -2187,7 +2175,7 @@ class Mesh3(HasHandle):
             RuntimeError: 文件打不开（内核 ``ZML_VERIFY_MSG(fout, path)``）。
 
         Notes:
-            * 两个文件用内核的 ``std::ofstream`` 直接写（``zml/io/print_trimesh.h``），
+            * 两个文件用内核的 ``std::ofstream`` 直接写，
               不是 UTF-8 路径安全的 ``boost::nowide``，所以**路径不要含中文**
               （会打不开 → ``RuntimeError``）；
             * 父目录不会自动创建（与 ``save`` 不同），要先自己建好；
@@ -2226,7 +2214,7 @@ class Mesh3(HasHandle):
                 体内一片空，所以 :attr:`Body` 相关操作用不了。
 
         Notes:
-            内核 ``create_tri``（``zml/mesh/create_tri.h``）：先按
+            内核 ``create_tri``：先按
             ``dy = edge·√3/2``、``dx = edge`` 铺点（奇数层在 x 方向错开半格），
             再按距离 ``edge·1.1`` 连点、找三角形、建面。若 ``x1 > x2`` 之类的
             反向范围会先被 ``correct_location_range`` 交换。区域太小时可能一个
@@ -2262,7 +2250,7 @@ class Mesh3(HasHandle):
                 体内外都有面（边界面没有配对的体）。
 
         Notes:
-            内核 ``create_tetra``（``zml/mesh/create_tetra.h``）：按
+            内核 ``create_tetra``：按
             ``dz = edge·√6/3``、``dy = edge·√3/2``、``dx = edge`` 铺点（同样的
             半格错位规则），连点后找三角形建面，再对每个节点枚举"3 个面 → 4 个
             节点"的组合补面并 :meth:`add_body`。反向范围会被交换；区域过小时
@@ -2304,7 +2292,7 @@ class Mesh3(HasHandle):
             dx (float): x 方向**目标**网格尺寸 [m]，必须 > 0。
             dy (float): y 方向目标尺寸 [m]（None 时取 ``dx``）。
             dz (float): z 方向目标尺寸 [m]（None 时取 ``dx``）。
-            lat (Lattice3, optional): 晶格对象（``zml/dsmc`` 的 ``lattice3_ty``）；
+            lat (Lattice3, optional): 晶格对象；
                 给出时忽略 ``x1..z2`` 与 ``dx..dz``，改走
                 ``mesh3_create_cubic_by_lattice3``。晶格矩阵为空时得到**空网格**。
             buffer (Mesh3, optional): 结果写进这个网格对象（内容会被**整体
@@ -2371,7 +2359,7 @@ class Mesh3(HasHandle):
 
         Notes:
             * ``None`` 维度在本层被换成 ``1.0e210``，内核
-              ``point_distance``（``zml/math/point_distance.h``）会跳过差值
+              ``point_distance``会跳过差值
               ``≥ 1e200`` 的维度，于是该维度不影响结果；
             * 内核 ``mesh3_get_nearest_node_id`` 用 ``get_nearest_index`` 线性
               扫描，距离相同取**下标较小**者；复杂度 O(n)，不是空间索引。
@@ -2401,7 +2389,7 @@ class Mesh3(HasHandle):
 
         Notes:
             内核用 ``get_link_center``（两端点平均）作为比较点，线性扫描、并列
-            取较小下标（``zml/get_nearest_index.h``），不计算点到线段的距离。
+            取较小下标，不计算点到线段的距离。
 
         Modified by DeepSeek, 2026-11-20: 补单位、比较的是中点、线性扫描、
             空网格返回 None。
@@ -2487,7 +2475,7 @@ class Mesh3(HasHandle):
         Raises:
             RuntimeError: 网格里**没有节点**时 —— 内核
                 ``location_range`` 的 ``ZML_VERIFY(first != last)`` 失败
-                （``zml/location_range.h``）。
+。
 
         Notes:
             内核 ``mesh3_get_loc_range`` → ``get_location_range``：对节点坐标
@@ -2507,7 +2495,7 @@ class Mesh3(HasHandle):
 
     def _get_keys(self):
         """
-        取这个网格的属性名注册表（C++ ``mesh3_ty::get_keys()``，借用句柄）。
+        取这个网格的属性名注册表（内核 ``mesh3_ty::get_keys()``，借用句柄）。
 
         Returns:
             HasKeys: 包装 ``core.mesh3_keys(handle)`` 返回的**内部指针**的
@@ -2515,7 +2503,7 @@ class Mesh3(HasHandle):
                 release 为 None），所以**不要**把它存到网格生命周期之外。
 
         Notes:
-            这张表就是 ``mesh3_ty::_Mykeys``（``zml/mesh/mesh3.h``），随网格
+            这张表就是 ``mesh3_ty::_Mykeys``，随网格
             一起序列化；:meth:`reg_node_key` 等方法每次调用都会重新包一次
             （不会缓存）。``mesh3_keys`` 失败时内核返回 ``nullptr``，
             ``HasKeys(handle=None)`` 会退化成"新建一个独立 HasKeys"的行为，
@@ -2547,9 +2535,9 @@ class Mesh3(HasHandle):
         Modified by DeepSeek, 2026-11-20: 补 ``'node_'`` 前缀、返回值、重复注册的
         幂等语义，以及键与 set_attr/get_attr 的配合方式。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处与 id 分配规则 —— 导出
+        Modified by DeepSeek, 2026-11-20: 补实现出处与 id 分配规则 —— 导出
         ``hk_reg_ty_key`` → ``has_keys_ty::reg_key(ty, key)``
-        （``zml/has_keys.h``）：键名就是 ``ty + key`` 的拼接串；新 id 取**同前缀
+        ：键名就是 ``ty + key`` 的拼接串；新 id 取**同前缀
         已有 id 中最小的未用非负整数**（所以 ``del_key`` 之后编号可能被复用），
         不同前缀各成一套编号。这张表随网格一起保存/加载（``mesh3_ty`` 的序列化
         version ≥ 1 才含 keys）。
@@ -2577,8 +2565,8 @@ class Mesh3(HasHandle):
         Modified by DeepSeek, 2026-11-20: 补"不注册、未注册返回 None"的语义，
         以及拿到 None 后的正确处理方式。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处 —— ``hk_get_key`` →
-        ``has_keys_ty::get_key('node_' + key)``（``zml/has_keys.h``）；查不到时
+        Modified by DeepSeek, 2026-11-20: 补实现出处 —— ``hk_get_key`` →
+        ``has_keys_ty::get_key('node_' + key)``；查不到时
         内核返回 ``LLONG_MAX``，本层与 ``hk_inf()`` 比较后转成 None。
         """
         return self._get_keys().get_key(key, ty='node_')
@@ -2603,8 +2591,8 @@ class Mesh3(HasHandle):
         Modified by DeepSeek, 2026-11-20: 补 ``'link_'`` 前缀、返回值、重复注册的
         幂等语义，以及键与 set_attr/get_attr 的配合方式。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处 —— ``hk_reg_ty_key`` →
-        ``has_keys_ty::reg_key('link_', key)``（``zml/has_keys.h``）；新 id 取
+        Modified by DeepSeek, 2026-11-20: 补实现出处 —— ``hk_reg_ty_key`` →
+        ``has_keys_ty::reg_key('link_', key)``；新 id 取
         同前缀里最小的未用非负整数，``link_`` 与其它前缀的编号互不影响。
         """
         return self._get_keys().reg_key(key, ty='link_')
@@ -2628,8 +2616,8 @@ class Mesh3(HasHandle):
         Modified by DeepSeek, 2026-11-20: 补"不注册、未注册返回 None"的语义，
         以及拿到 None 后的正确处理方式。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处 —— ``hk_get_key`` →
-        ``has_keys_ty::get_key('link_' + key)``（``zml/has_keys.h``）；查不到时
+        Modified by DeepSeek, 2026-11-20: 补实现出处 —— ``hk_get_key`` →
+        ``has_keys_ty::get_key('link_' + key)``；查不到时
         内核返回 ``LLONG_MAX``，本层与 ``hk_inf()`` 比较后转成 None。
         """
         return self._get_keys().get_key(key, ty='link_')
@@ -2654,8 +2642,8 @@ class Mesh3(HasHandle):
         Modified by DeepSeek, 2026-11-20: 补 ``'face_'`` 前缀、返回值、重复注册的
         幂等语义，以及键与 set_attr/get_attr 的配合方式。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处 —— ``hk_reg_ty_key`` →
-        ``has_keys_ty::reg_key('face_', key)``（``zml/has_keys.h``）；新 id 取
+        Modified by DeepSeek, 2026-11-20: 补实现出处 —— ``hk_reg_ty_key`` →
+        ``has_keys_ty::reg_key('face_', key)``；新 id 取
         同前缀里最小的未用非负整数，``face_`` 与其它前缀的编号互不影响。
         """
         return self._get_keys().reg_key(key, ty='face_')
@@ -2679,8 +2667,8 @@ class Mesh3(HasHandle):
         Modified by DeepSeek, 2026-11-20: 补"不注册、未注册返回 None"的语义，
         以及拿到 None 后的正确处理方式。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处 —— ``hk_get_key`` →
-        ``has_keys_ty::get_key('face_' + key)``（``zml/has_keys.h``）；查不到时
+        Modified by DeepSeek, 2026-11-20: 补实现出处 —— ``hk_get_key`` →
+        ``has_keys_ty::get_key('face_' + key)``；查不到时
         内核返回 ``LLONG_MAX``，本层与 ``hk_inf()`` 比较后转成 None。
         """
         return self._get_keys().get_key(key, ty='face_')
@@ -2705,8 +2693,8 @@ class Mesh3(HasHandle):
         Modified by DeepSeek, 2026-11-20: 补 ``'body_'`` 前缀、返回值、重复注册的
         幂等语义，以及键与 set_attr/get_attr 的配合方式。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处 —— ``hk_reg_ty_key`` →
-        ``has_keys_ty::reg_key('body_', key)``（``zml/has_keys.h``）；新 id 取
+        Modified by DeepSeek, 2026-11-20: 补实现出处 —— ``hk_reg_ty_key`` →
+        ``has_keys_ty::reg_key('body_', key)``；新 id 取
         同前缀里最小的未用非负整数，``body_`` 与其它前缀的编号互不影响。
         """
         return self._get_keys().reg_key(key, ty='body_')
@@ -2730,8 +2718,8 @@ class Mesh3(HasHandle):
         Modified by DeepSeek, 2026-11-20: 补"不注册、未注册返回 None"的语义，
         以及拿到 None 后的正确处理方式。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处 —— ``hk_get_key`` →
-        ``has_keys_ty::get_key('body_' + key)``（``zml/has_keys.h``）；查不到时
+        Modified by DeepSeek, 2026-11-20: 补实现出处 —— ``hk_get_key`` →
+        ``has_keys_ty::get_key('body_' + key)``；查不到时
         内核返回 ``LLONG_MAX``，本层与 ``hk_inf()`` 比较后转成 None。
         """
         return self._get_keys().get_key(key, ty='body_')
@@ -2741,8 +2729,8 @@ class SeepageMesh(HasHandle, HasCells):
     """
     渗流计算用的网格：由 Cell（控制体）与 Face（过流面）组成。
 
-    C++ 侧它其实是**孔隙网络几何** ``zml::pnw::geometry_ty``
-    （``zml/pnw/geometry.h``），导出在 ``zml/dll/exports/seepage_mesh.h``：
+    内核侧它其实是**孔隙网络几何** ``zml::pnw::geometry_ty``
+    导出：
 
     * ``nodes`` 就是 **Cell**：``array3 pos``（中心坐标 [m]）+ ``double
       volume``（体积 [m³]）+ 自定义属性；新节点的默认值是 ``pos = (0,0,0)``、
@@ -2750,7 +2738,7 @@ class SeepageMesh(HasHandle, HasCells):
     * ``bonds`` 就是 **Face**：``double length``（两端 Cell 的过流距离 [m]）+
       ``double area``（过流面积 [m²]）+ 自定义属性；新建时 ``length = area =
       -1``；
-    * 拓扑 ``zml/pnw/topology.h`` 只存 ``vector<pair<size,size>>`` 的端点对和
+    * 拓扑内核只存 ``vector<pair<size,size>>`` 的端点对和
       每个 Cell 的邻接 cell/link 下标，所以一条 Face 恰连 2 个 Cell，两个 Cell
       之间最多一条 Face（重复连接返回已有的）。
 
@@ -2765,12 +2753,12 @@ class SeepageMesh(HasHandle, HasCells):
     与 :class:`Mesh3` 的差别：这里**没有**属性名注册表（``pnw::data_ty`` 里没有
     ``has_keys_ty``），``get_attr`` / ``set_attr`` 用的整数 id 要调用方自己约定
     （例如 ``tfc.cell_keys(model)`` 那套是给 ``Seepage`` 的，不适用于本类型）；
-    也**没有删除单个 Cell/Face 的接口**（C++ 的 ``remove_bond`` / ``remove_node``
+    也**没有删除单个 Cell/Face 的接口**（内核的 ``remove_bond`` / ``remove_node``
     未导出），只有 :meth:`clear` 整体清空。Cell / Face 只是
     ``(model, index)`` 视图，``clear`` / ``load`` / ``from_mesh3(buffer=...)``
     之后旧视图的 ``index`` 会指向别的元素。
 
-    Modified by DeepSeek, 2026-11-20: 补类文档 —— C++ 是 ``pnw::geometry_ty``、
+    Modified by DeepSeek, 2026-11-20: 补类文档 —— 内核里是 ``pnw::geometry_ty``、
     Cell/Face 的字段与默认值（vol/area/length = -1）、拓扑结构、与
     ``tfc.create(mesh=...)`` 的追加语义（只抄 pos/vol/area/length）、没有属性名
     注册表、没有单元素删除接口、视图失效。
@@ -2778,7 +2766,7 @@ class SeepageMesh(HasHandle, HasCells):
 
     class Cell(Object):
         """
-        渗流网格中的一个控制体积单元（C++ ``pnw::__geometry::node_ty``）。
+        渗流网格中的一个控制体积单元（内核 ``pnw::__geometry::node_ty``）。
 
         内核字段只有三样：``array3 pos``（中心坐标 [m]，默认 ``(0,0,0)``）、
         ``double volume``（体积 [m³]，**新建时默认 -1**）、``vector<double>
@@ -2792,7 +2780,7 @@ class SeepageMesh(HasHandle, HasCells):
         本对象是 ``(model, index)`` 视图：``clear`` / ``load`` /
         ``from_mesh3(buffer=...)`` 之后 ``index`` 可能指向别的 Cell。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 结构、默认值（vol = -1、pos 原点）、
+        Modified by DeepSeek, 2026-11-20: 补内核结构、默认值（vol = -1、pos 原点）、
         邻接表只读、属性 id 由调用方约定、视图失效。
         """
 
@@ -2838,7 +2826,7 @@ class SeepageMesh(HasHandle, HasCells):
 
             Notes:
                 内核 ``seepage_mesh_get_cell_pos`` → ``node.get_pos().at(dim)``
-                （``zml/pnw/geometry.h``）。新建 Cell 的默认坐标是 ``(0,0,0)``。
+。新建 Cell 的默认坐标是 ``(0,0,0)``。
                 改坐标**不会**自动更新相邻 Face 的 :attr:`Face.length`——后者
                 是存在 bond 里的独立数值（见 :attr:`Face.length` 的 Note）。
 
@@ -2945,7 +2933,7 @@ class SeepageMesh(HasHandle, HasCells):
 
             Returns:
                 float | Any: 属性值；未赋值时内核返回 ``1.0e200``
-                    （``ZML_ATTR_INF``，``zml/attr.h``），被默认区间过滤掉后
+                    （``ZML_ATTR_INF``），被默认区间过滤掉后
                     返回 ``default_val``。
 
             Notes:
@@ -2997,7 +2985,7 @@ class SeepageMesh(HasHandle, HasCells):
 
             Returns:
                 int: ``pnw::topology_ty::node_ty.get_link_number()``
-                    （``zml/pnw/topology.h``）。
+。
 
             Modified by DeepSeek, 2026-11-20: 补数据来源与"等于相邻 Cell 数"。
             """
@@ -3092,12 +3080,12 @@ class SeepageMesh(HasHandle, HasCells):
 
     class Face(Object):
         """
-        连接两个相邻 Cell 的过流面（C++ ``pnw::__geometry::bond_ty``）。
+        连接两个相邻 Cell 的过流面（内核 ``pnw::__geometry::bond_ty``）。
 
         内核字段只有 ``double length``（过流距离 [m]）、``double area``（过流
         面积 [m²]）和 ``vector<double> attrs``，**新建时 length 与 area 都是
         -1**；两端的 Cell 索引存在 ``pnw::topology_ty`` 的
-        ``vector<pair<size,size>>`` 里（``zml/pnw/topology.h``），本类只读。
+        ``vector<pair<size,size>>`` 里，本类只读。
 
         :attr:`length` 与 :attr:`dist` 是同一个字段的两个名字（后者更直观）。
         它**不会**随 Cell 坐标自动更新：:meth:`SeepageMesh.add_face` 建面时按
@@ -3107,7 +3095,7 @@ class SeepageMesh(HasHandle, HasCells):
         本对象是 ``(model, index)`` 视图：``clear`` / ``load`` /
         ``from_mesh3(buffer=...)`` 之后 ``index`` 可能指向别的 Face。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 结构、默认值 -1、端点存在
+        Modified by DeepSeek, 2026-11-20: 补内核结构、默认值 -1、端点存在
         topology 里、length 不随坐标自动更新、length 与 dist 同义、视图失效。
         """
 
@@ -3278,7 +3266,7 @@ class SeepageMesh(HasHandle, HasCells):
 
             Returns:
                 int: 内核 ``topology_ty::get_link(bond_id).first``
-                    （``zml/pnw/topology.h``）；就是建面时
+                    ；就是建面时
                     :meth:`SeepageMesh.add_face` 的第一个参数。
 
             Modified by DeepSeek, 2026-11-20: 补数据来源与"建面时的第一个参数"。
@@ -3512,7 +3500,7 @@ class SeepageMesh(HasHandle, HasCells):
                 ``core.run`` 抛 ``RuntimeError``）。
 
         Notes:
-            格式只由扩展名决定（``zml/archive.h::get_format``，转小写后：含
+            格式只由扩展名决定（转小写后：含
             ``txt`` / ``text`` → 文本归档；含 ``xml`` → XML 归档；其余或无扩展名
             → 二进制归档）::
 
@@ -3568,8 +3556,8 @@ class SeepageMesh(HasHandle, HasCells):
         Modified by DeepSeek, 2026-11-20: 补清空范围（cell/face 及其属性）与对象
         仍可继续使用。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处 —— ``seepage_mesh_clear``
-        → ``pnw::data_ty::clear()``（``zml/pnw/data.h``），清 topology + nodes +
+        Modified by DeepSeek, 2026-11-20: 补实现出处 —— ``seepage_mesh_clear``
+        → ``pnw::data_ty::clear()``，清 topology + nodes +
         bonds；之前取到的 Cell/Face 视图全部失效。
         """
         core.seepage_mesh_clear(self.handle)
@@ -3601,8 +3589,8 @@ class SeepageMesh(HasHandle, HasCells):
 
         Modified by DeepSeek, 2026-11-20: 补负索引支持与越界返回 None。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处 —— 只取索引，不看别的：
-        内核 ``get_node(id)`` 用 ``ZML_ASSERT_LESS`` 检查范围（Release 下被编译
+        Modified by DeepSeek, 2026-11-20: 补实现出处 —— 只取索引，不看别的：
+        内核 ``get_node(id)`` 用 ``ZML_ASSERT_LESS`` 检查范围（Release 下被构建
         掉），真正的越界保护来自 Python 侧的 ``get_index``。
         """
         ind = get_index(ind, self.cell_number)
@@ -3627,7 +3615,7 @@ class SeepageMesh(HasHandle, HasCells):
         Notes:
             * ``None`` 维度在本层被替换成 ``1.0e210``，内核
               ``point_distance`` 会跳过差值 ``≥ 1e200`` 的维度
-              （``zml/math/point_distance.h``），于是该维度不参与比较；
+              于是该维度不参与比较；
             * 内核 ``seepage_mesh_get_nearest_cell_id`` 用
               ``get_nearest_index`` 线性扫描（O(n)），并列取较小下标。
 
@@ -3726,9 +3714,9 @@ class SeepageMesh(HasHandle, HasCells):
         Modified by DeepSeek, 2026-11-20: 补 pos/vol 的单位与默认值、返回值的索引
         规律，以及它与 ``tfc.create(mesh=...)`` 的关系。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处与具体默认值 ——
+        Modified by DeepSeek, 2026-11-20: 补实现出处与具体默认值 ——
         ``seepage_mesh_add_cell`` → ``pnw::data_ty::add_node()``
-        （``zml/pnw/data.h``）：新 node 的 ``pos = (0,0,0)``、``volume = -1``，
+        ：新 node 的 ``pos = (0,0,0)``、``volume = -1``，
         所以不传 ``pos`` / ``vol`` 时读到的是这两个值（``vol`` 是 -1 而不是 0）。
         """
         cell = self.get_cell(core.seepage_mesh_add_cell(self.handle))
@@ -3767,9 +3755,9 @@ class SeepageMesh(HasHandle, HasCells):
         Modified by DeepSeek, 2026-11-20: 补重复连接的语义（复用已有 Face、不覆盖
         属性）、dist 的自动计算与有效范围、单位，以及与 ``tfc`` 的分工。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处 —— 内核
+        Modified by DeepSeek, 2026-11-20: 补实现出处 —— 内核
         ``seepage_mesh_add_face`` → ``add_bond`` → ``pnw::topology_ty::add_link``
-        （``zml/pnw/topology.h``）：``cell_0 == cell_1`` 或索引越界时返回
+        ：``cell_0 == cell_1`` 或索引越界时返回
         ``SIZE_MAX``，本层随后 ``get_face`` 得到 None、``assert`` 抛
         ``AssertionError``；已连接时返回**原来那条** bond 的 id，因此代码里那句
         ``self.face_number > face_n`` 判断为假、不会写 area/dist。
@@ -3998,7 +3986,7 @@ class SeepageMesh(HasHandle, HasCells):
 
         Notes:
             内核 ``seepage_mesh_find_inner_face_ids`` → ``pnw::find_links``
-            （``zml/pnw/find_links.h``）：先把 ``cell_ids`` 收进 ``std::set``
+            ：先把 ``cell_ids`` 收进 ``std::set``
             （自动去重、跳过 ≥ cell 数的非法 id），再对每个 cell 遍历邻接，
             只取 ``i0 < i1`` 的那一侧，所以每条 Face 恰好出现一次。返回的
             顺序是"按 set 里 cell 索引升序 + 邻接表顺序"，**不是** face id 排序。
@@ -4037,7 +4025,7 @@ class SeepageMesh(HasHandle, HasCells):
 
         Notes:
             内核 ``seepage_mesh_from_mesh3`` → ``create_pnw_by_mesh3``
-            （``zml/mesh/mesh3_to_pnw.h``），规则是：
+            规则是：
 
             * 先 ``clear()`` 目标网格；
             * 每个 **body** 生成一个 Cell（顺序与 body 索引一致）：``pos`` =
@@ -4076,9 +4064,9 @@ class ElementMap(HasHandle):
     Modified by DeepSeek, 2026-11-20: 补类说明（元素结构、权重归一化、编号方式、
     典型用途与序列化入口）。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 出处与存储细节 —— 内核是
-    ``zml::alpha::element_map_ty``（``zml/alpha/element_map.h``，导出在
-    ``zml/dll/exports/element_map.h``），底层 ``std::vector<element_ty>``，
+    Modified by DeepSeek, 2026-11-20: 补实现出处与存储细节 —— 内核是
+    ``zml::alpha::element_map_ty``（导出在
+    内核），底层 ``std::vector<element_ty>``，
     每个 ``element_ty`` 是 ``vector<pair<size_t, double>>``。元素编号就是数组
     下标（0 起、无空洞），只能用 :meth:`add_element` 追加，没有"插入/删除单个
     元素"的接口；文本格式是每行 ``元素序号 \\t 源索引 \\t 权重``。
@@ -4086,7 +4074,7 @@ class ElementMap(HasHandle):
 
     class Element(Object):
         """
-        映射表中的一个元素（C++ ``element_map_ty::element_ty``）。
+        映射表中的一个元素（内核 ``element_map_ty::element_ty``）。
 
         内核结构就是 ``std::vector<std::pair<std::size_t, double>>``：一串
         ``(源索引, 权重)``。权重在写入时已归一化（见
@@ -4097,7 +4085,7 @@ class ElementMap(HasHandle):
             model (ElementMap): 元素所属的ElementMap实例。
             index (int): 元素的索引。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 结构（pair 数组）、权重已归一化
+        Modified by DeepSeek, 2026-11-20: 补内核结构（pair 数组）、权重已归一化
             但不保证和为 1。
         """
 
@@ -4225,7 +4213,7 @@ class ElementMap(HasHandle):
             RuntimeError: 文件打不开或 boost 序列化失败。
 
         Notes:
-            格式只由扩展名决定（``zml/archive.h::get_format``：含 ``txt`` /
+            格式只由扩展名决定（内核：含 ``txt`` /
             ``text`` → 文本归档；含 ``xml`` → XML 归档；其余或无扩展名 →
             二进制归档）::
 
@@ -4280,7 +4268,7 @@ class ElementMap(HasHandle):
                 （内核用 ``SIZE_MAX`` 标记"这个元素没有关联"）。
 
         Notes:
-            内核 ``element_map_to_str`` 走 ``operator<<``（``zml/alpha/element_map.h``），
+            内核 ``element_map_to_str`` 走 ``operator<<``，
             输出的是一行一条 pair，可直接被 :meth:`from_str` 读回（会重新归一化）。
 
         Modified by DeepSeek, 2026-11-20: 补文本格式、空元素的 ``SIZE_MAX`` 行、
@@ -4306,7 +4294,7 @@ class ElementMap(HasHandle):
                 失败，或解析异常）。
 
         Notes:
-            内核 ``operator>>``（``zml/alpha/element_map.h``）：按行读
+            内核 ``operator>>``：按行读
             ``序号 源索引 权重``，**只收权重 > 0 的项**，然后重新
             :meth:`~ElementMap.add_element` 式的归一化（丢弃归一化后 ≤ 1e-3 的
             项）；元素个数由出现过的最大序号决定，中间缺的序号是空元素。
@@ -4360,7 +4348,7 @@ class ElementMap(HasHandle):
             None: 新元素的索引就是调用前的 :attr:`size`。
 
         Notes:
-            内核 ``element_map_add``（``zml/dll/exports/element_map.h``）：
+            内核 ``element_map_add``：
 
             * 只取 ``min(len(vi), len(vw))`` 项，多出来的被**静默忽略**；
             * 负权重按 0 处理；对每个 ``w_i = max(0, vw[i])`` 求总和，
@@ -4419,7 +4407,7 @@ class ElementMap(HasHandle):
                 （内核 ``std::vector::at`` 越界 → ``invalid vector subscript``）。
 
         Notes:
-            内核 ``element_map_get``（``zml/dll/exports/element_map.h``）：先
+            内核 ``element_map_get``：先
             ``px->resize(self->size())``，再对每个元素并行取值；元素为空就写
             ``default_value``，否则调 ``element_ty::get_average``（按实际权重和
             相除，所以丢过小权重后结果仍正确）。注意源索引是**从 0 开始的位置
@@ -4440,7 +4428,7 @@ class ElementMap(HasHandle):
 
 class Groups(HasHandle):
     """
-    索引分组容器（C++ 侧是 ``std::vector<std::vector<std::size_t>>``）。
+    索引分组容器（内核侧是 ``std::vector<std::vector<std::size_t>>``）。
 
     每个分组是一组元素 id（例如 cell 或 face 的索引）；分组从 0 开始编号，
     :attr:`size` 是分组数，:meth:`get` 返回该分组的 :class:`UintVector`
@@ -4450,9 +4438,9 @@ class Groups(HasHandle):
     Modified by DeepSeek, 2026-11-20: 补类说明（底层类型、分组编号、get 返回视图、
     典型来源）。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 出处与边界 —— 内核里它**不是**一个
+    Modified by DeepSeek, 2026-11-20: 补实现出处与边界 —— 内核里它**不是**一个
     类，就是 ``using groups_ty = std::vector<std::vector<std::size_t>>``
-    （``zml/dll/exports/groups.h``）；本层只有 new/del/save/load/size/get 六个
+    ；本层只有 new/del/save/load/size/get 六个
     导出，**没有**增删分组的接口——分组内容由内核别的函数（如
     ``Seepage.get_cell_groups()``）填充。``get`` 返回的 ``UintVector`` 借用内部
     指针，所以 ``Groups`` 被释放、或内部 vector 被重新分配（load / 重新分区）
@@ -4495,7 +4483,7 @@ class Groups(HasHandle):
             RuntimeError: 文件打不开或 boost 序列化失败。
 
         Notes:
-            格式只由扩展名决定（``zml/archive.h::get_format``：含 ``txt`` /
+            格式只由扩展名决定（内核：含 ``txt`` /
             ``text`` → 文本归档；含 ``xml`` → XML 归档；其余或无扩展名 →
             二进制归档）::
 
@@ -4568,8 +4556,8 @@ class Groups(HasHandle):
         Modified by DeepSeek, 2026-11-20: 澄清返回的是"一个分组"（id 视图、
         不拥有句柄）而不是单个元素，并补 index 的有效范围。
 
-        Modified by DeepSeek, 2026-11-20: 补越界行为与 C++ 出处 —— 内核
-        ``groups_get`` 做 ``&p_self->at(index)``（``zml/dll/exports/groups.h``），
+        Modified by DeepSeek, 2026-11-20: 补越界行为与 实现出处 —— 内核
+        ``groups_get`` 做 ``&p_self->at(index)``，
         越界时 ``std::vector::at`` 抛异常 → ``RuntimeError``（不会返回 None）；
         返回的 ``UintVector(handle=...)`` 是借用视图，写它等于改 Groups 里的分组。
         """

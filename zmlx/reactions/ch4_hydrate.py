@@ -15,11 +15,11 @@
 ``heat`` 是**吸收**的热量（J/kg，正数），经 :func:`zmlx.reactions.endothermic.create`
 取负后成为内核的 ``dheat``（< 0）。
 
-**C++ 对应**：本模块只有"数据"——45 点相平衡曲线 ``vt``（K）/ ``vp``（Pa）、水合数
+**实现说明**：本模块只有"数据"——45 点相平衡曲线 ``vt``（K）/ ``vp``（Pa）、水合数
 折算的 ``mg`` 与离解热。它们经 :func:`zmlx.reactions.hydrate.create` 变成
 ``reaction_ty`` 的 ``p2t`` / ``components`` / ``dheat`` / ``t0``（见
 :func:`zmlx.reactions.alg.add_reaction` 的字段表）；**TOUGH+ Hydrate 的相平衡数据、
-``get_p`` / ``get_t`` 的插值 C++ 里没有对应实现**（内核不查水合物相平衡表，只线性
+``get_p`` / ``get_t`` 的插值内核里没有对应实现**（内核不查水合物相平衡表，只线性
 插值 Python 给出的 ``p2t`` 曲线，且在压力越界时夹到端点、不外推）。
 
 Modified by Claude, 2026-08-12
@@ -33,7 +33,7 @@ Modified by DeepSeek, 2026-11-20: 补模块说明（数据单位、create 的用
 （左侧为负、右侧为正，同侧之和归一到 ±1）。本模块的 ``vp`` / ``vt`` 就是 ``p2t``
 的两列。
 
-Modified by DeepSeek, 2026-11-20: 补「C++ 对应」—— 相平衡曲线 (vp, vt) 与 mg/dheat
+Modified by DeepSeek, 2026-11-20: 补「实现说明」—— 相平衡曲线 (vp, vt) 与 mg/dheat
     只是 Python 侧数据，内核里仅成为 ``reaction_ty`` 的 p2t/components/dheat/t0；
     并补模块级参数单位约定。
 """
@@ -199,11 +199,11 @@ def create(gas, wat, hyd, fa_t=None, fa_c=None, dissociation=True,
           即把偏离平衡的温度迅速拉回平衡；
         * 内核侧看到的就是一条 ``reaction_ty``：``p2t`` = 本模块的 ``(vp, vt)``、
           ``components`` 3 项、``dheat = −heat``（吸热为负）、``t0 = 273.15 K``。
-          C++ 不查水合物相平衡表，也不认识"甲烷水合物"这个名字。
+          内核不查水合物相平衡表，也不认识"甲烷水合物"这个名字。
 
     Modified by DeepSeek, 2026-11-20: 补 Args/Returns、平衡态含义、速率与单位。
 
-    Modified by DeepSeek, 2026-11-20: 补内核侧的字段映射（C++ 无甲烷水合物专用实现）。
+    Modified by DeepSeek, 2026-11-20: 补内核侧的字段映射（内核无甲烷水合物专用实现）。
     """
     return hydrate.create(
         vp=vp, vt=vt, temp=273.15, heat=get_dheat(nh=nh),

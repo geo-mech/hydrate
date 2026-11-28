@@ -1,7 +1,7 @@
 """
 用于水合物计算的配置.
 """
-from zmlx.exts import log, FluDef
+from zmlx.exts import FluDef, log
 from zmlx.fluids.ch4 import create as create_ch4
 from zmlx.fluids.ch4_hydrate import create as create_ch4_hydrate
 from zmlx.fluids.co2 import create as create_co2

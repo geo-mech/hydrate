@@ -5,11 +5,11 @@ Modified by Claude, 2026-08-12
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
 
-from zmlx.system import warn
 from zmlx.geometries.base import point_distance
 from zmlx.pg.colormap import coolwarm
 from zmlx.pg.get_color import get_color
-from zmlx.pg.plot3 import *
+from zmlx.pg.plot3 import Scatter, add_box, add_item, get_widget, gui, np, set_center, set_distance
+from zmlx.system import warn
 
 
 def show_scatter3(pos=None, size=None, color=None, alpha=None, pxMode=True,

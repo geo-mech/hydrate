@@ -202,7 +202,7 @@ class _PlotWorker(QtCore.QThread):
         """把「程序退出」接到 :meth:`_stop_all`（进程内只接一次）.
 
         ⚠️ 本线程**长命**（开一个图标签就一直活着）且**不设 parent**，所以关主窗口时没有
-        任何东西会通知它停下 —— 解释器退出时 Python 包装对象被回收，C++ 侧 ``~QThread()``
+        任何东西会通知它停下 —— 解释器退出时 Python 包装对象被回收，内核侧 ``~QThread()``
         发现线程还在跑，直接 ``qFatal`` → 进程 abort。接上 ``aboutToQuit`` 才能避免。
         """
         if cls._QUIT_HOOKED:

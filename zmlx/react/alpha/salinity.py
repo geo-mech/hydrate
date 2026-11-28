@@ -23,7 +23,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.react.alpha.salinity`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.reactions.alpha.salinity``；本转发层将于 **2027-10-16** 删除。',
@@ -31,13 +30,23 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.reactions.alpha.salinity import *  # noqa: F401,F403
-from zmlx.reactions.alpha.salinity import (  # noqa: F401
+from zmlx.reactions.alpha.salinity import (
     data,
     get_ch4_hydrate_p,
     get_ch4_hydrate_t,
     test_1,
     test_2,
     vs,
-    vt
+    vt,
 )
+
+__all__ = [
+    "data",
+    "get_ch4_hydrate_p",
+    "get_ch4_hydrate_t",
+    "test_1",
+    "test_2",
+    "vs",
+    "vt",
+    "warn",
+]

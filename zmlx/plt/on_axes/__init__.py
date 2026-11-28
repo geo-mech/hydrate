@@ -5,18 +5,22 @@ Modified by Claude, 2026-08-12
 """
 
 from zmlx.plt.on_axes._cbar import add_cbar
-from zmlx.plt.on_axes._contourf import add_contourf as contourf, add_contourf
+from zmlx.plt.on_axes._contourf import add_contourf
+from zmlx.plt.on_axes._contourf import add_contourf as contourf
 from zmlx.plt.on_axes._dfn2 import add_dfn2
 from zmlx.plt.on_axes._field2 import add_field2
 from zmlx.plt.on_axes._fn2 import add_fn2
 from zmlx.plt.on_axes._legend import add_legend
 from zmlx.plt.on_axes._rc3 import add_rc3
-from zmlx.plt.on_axes._scatter import add_scatter as scatter3, add_scatter
+from zmlx.plt.on_axes._scatter import add_scatter
+from zmlx.plt.on_axes._scatter import add_scatter as scatter3
 from zmlx.plt.on_axes._seepage_mesh import add_seepage_mesh
 from zmlx.plt.on_axes._surf import add_surf
-from zmlx.plt.on_axes._tricontourf import add_tricontourf as tricontourf, add_tricontourf
+from zmlx.plt.on_axes._tricontourf import add_tricontourf
+from zmlx.plt.on_axes._tricontourf import add_tricontourf as tricontourf
 from zmlx.plt.on_axes._trimesh import add_trimesh
-from zmlx.plt.on_axes._trisurf import add_trisurf as trisurf3, add_trisurf
+from zmlx.plt.on_axes._trisurf import add_trisurf
+from zmlx.plt.on_axes._trisurf import add_trisurf as trisurf3
 
 _keep = [contourf, trisurf3, tricontourf, scatter3]
 

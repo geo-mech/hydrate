@@ -24,7 +24,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.geometry.rect_3d`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.geometries.rect_3d``；本转发层将于 **2027-10-16** 删除。',
@@ -32,8 +31,7 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.geometries.rect_3d import *  # noqa: F401,F403
-from zmlx.geometries.rect_3d import (  # noqa: F401
+from zmlx.geometries.rect_3d import (
     del_rc3,
     from_v3,
     get_area,
@@ -46,5 +44,22 @@ from zmlx.geometries.rect_3d import (  # noqa: F401
     rc3_ok,
     set_rc3,
     set_v3,
-    to_v3
+    to_v3,
 )
+
+__all__ = [
+    "del_rc3",
+    "from_v3",
+    "get_area",
+    "get_cent",
+    "get_p0",
+    "get_p1",
+    "get_rc3",
+    "get_v3",
+    "get_vertexes",
+    "rc3_ok",
+    "set_rc3",
+    "set_v3",
+    "to_v3",
+    "warn",
+]

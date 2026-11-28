@@ -9,9 +9,8 @@ Modified by Claude, 2026-08-12
 """
 
 
-from zmlx.exts import Seepage, Interp1, np, Vector, const_f64_ptr, f64_ptr
-from zmlx.exts import clock
-from zmlx.tfc._base import get_face_sum, get_face_diff, get_dt, as_numpy
+from zmlx.exts import Interp1, Seepage, Vector, clock, const_f64_ptr, f64_ptr, np
+from zmlx.tfc._base import as_numpy, get_dt, get_face_diff, get_face_sum
 
 # 用于存储毛管压力驱动下的流动设置（不可以修改，否则之前的设置失效）
 text_key = 'cap_settings'

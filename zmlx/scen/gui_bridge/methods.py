@@ -21,7 +21,6 @@ import time
 
 from zmlx.scen.gui_bridge import protocol
 
-
 #: 进程启动时刻（算 uptime 用）
 _STARTED = time.time()
 

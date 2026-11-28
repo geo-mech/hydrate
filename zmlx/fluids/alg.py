@@ -11,21 +11,21 @@
 
 返回的 ``FluDef`` 可直接用于 ``tfc.create(fludefs=[...])``。
 
-**C++ 对应**：``FluDef`` 绑定 ``zml/fluid.h`` 的 ``fludef_ty``：``den`` / ``vis`` 是
-``linterp2d``（P-T 二维线性插值），``specific_heat`` 是常数（C++ 默认 4200 J/(kg·K)），
-``components`` 是组分树。存档/读取走 C++ 的 archive（``.txt`` / ``.xml`` / 二进制由
+**实现说明**：``FluDef`` 绑定 ``fludef_ty``：``den`` / ``vis`` 是
+``linterp2d``（P-T 二维线性插值），``specific_heat`` 是常数（内核默认 4200 J/(kg·K)），
+``components`` 是组分树。存档/读取走内核的 archive（``.txt`` / ``.xml`` / 二进制由
 扩展名决定，见 ``FluDef`` 的 ``save``/``load``）。本模块的 ``from_data`` /
 ``from_file`` 就是往这三个字段里填数据。
 
 Modified by DeepSeek, 2026-11-20: 新增模块 docstring（原先没有）。
 
-Modified by DeepSeek, 2026-11-20: 补 C++ 对应（``fludef_ty`` 的 den/vis 插值表、
+Modified by DeepSeek, 2026-11-20: 补实现说明（``fludef_ty`` 的 den/vis 插值表、
 specific_heat 常数、components 与 archive 存档）。
 """
 
 import os
 
-from zmlx.exts import Interp2, FluDef, np
+from zmlx.exts import FluDef, Interp2, np
 from zmlx.io import json_ex
 from zmlx.utils.interp import Interp2 as Interpolator
 

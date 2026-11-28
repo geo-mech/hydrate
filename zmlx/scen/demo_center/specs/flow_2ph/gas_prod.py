@@ -10,7 +10,6 @@
 
 import numpy as np
 
-
 OPTIONS = {
     'jx': dict(label='水平网格数', group='网格', range=(10, 300)),
     'jz': dict(label='垂直网格数', group='网格', range=(10, 200)),
@@ -47,7 +46,6 @@ def draw_sketch(options):
         callable: ``on_figure(fig)``，可直接交给 ``MatplotWidget.plot_on_figure``。
     """
     def on_figure(fig):
-        from matplotlib.patches import Polygon
 
         fig.clear()
         ax = fig.add_subplot(1, 1, 1)

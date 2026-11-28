@@ -13,13 +13,13 @@
 注意：本模块用 ``from zmlx import *`` 取得 ``create_cube`` / ``create_kr`` /
 ``create_krf`` / ``hydrate`` / ``seepage`` 等符号；数据库路径默认相对**当前工作目录**。
 
-**C++ 对应**：建模部分（:func:`create` / :func:`create_xz_half`）与反应无关；真正进内核
+**实现说明**：建模部分（:func:`create` / :func:`create_xz_half`）与反应无关；真正进内核
 的只有 :func:`add_caco3_reaction` 里 ``alg.create_reaction`` 建的那一条 ``reaction_ty``
-（``zml/seepage/reaction.h``）—— ``components``（质量权重）+ ``t2q`` / ``t2qr`` +
+—— ``components``（质量权重）+ ``t2q`` / ``t2qr`` +
 ``dheat`` + ``p2t = ([0, 100e6], [0, 0])``。``t2q`` / ``t2qr`` 的 x 轴能用**绝对温度**
 仅因为 ``p2t`` 恒为 0 K（dT = T − 0）；``heat`` 直接写进 ``dheat``（**不取负**）。
-**ToughReact 数据库解析与 Arrhenius 拟合 C++ 里没有对应实现**。另外
-:func:`create` 用 ``irate`` 关掉海床上方的水合物反应 —— 那就是 C++ 的
+**ToughReact 数据库解析与 Arrhenius 拟合内核里没有对应实现**。另外
+:func:`create` 用 ``irate`` 关掉海床上方的水合物反应 —— 那就是内核的
 ``na_rate_times``（内核把它夹到 ``[-1, 1e3]``，为 0 的 Cell 不反应）。
 
 Modified by Claude, 2026-08-12
@@ -31,15 +31,19 @@ Modified by DeepSeek, 2026-11-20: 补模块说明（模型/数据库两条链路
     load_mol_weights / build_components / add_caco3_reaction /
     create_with_reaction 的 Args、Returns 与单位。
 
-Modified by DeepSeek, 2026-11-20: 补「C++ 对应」—— 只有 add_caco3_reaction 产出
+Modified by DeepSeek, 2026-11-20: 补「实现说明」—— 只有 add_caco3_reaction 产出
     reaction_ty；t2q 用绝对温度的前提、heat 不取负、irate = na_rate_times。
 """
 # co2_react.py  ───────────────────────────────────────────
 # --------------------------------------------------------
 
-from zmlx.system import warn
-from zmlx import *  # 网格/水合物建模
+from typing import Dict, List
+
+import numpy as np
+
+from zmlx import create_cube, create_kr, create_krf, hydrate, seepage
 from zmlx.reactions import alg  # 反应模块
+from zmlx.system import warn
 
 
 def create_xz_half(x_max=300.0, depth=300.0, height=100.0,
@@ -153,14 +157,14 @@ def create(mass_rate=50.0 / (3600 * 24), years_inj=20,
         * 顶部/底部用极端的 ``denc`` / ``porosity`` 值构造边界 Cell；
         * 注入器的流量是体积流量（``质量流量 / flu_in.den``），注入结束时置 0；
         * 时间单位是秒，参数里的年/天都已在内部换算；
-        * ``hyd_rate`` 通过 ``r.irate`` 挂到模型里已有的反应上 —— 那就是 C++ 的
+        * ``hyd_rate`` 通过 ``r.irate`` 挂到模型里已有的反应上 —— 那就是内核的
           ``na_rate_times``：内核按 Cell 读倍率、夹到 ``[-1, 1e3]``，``<= 1e-30`` 的
           Cell 完全不反应（所以海床上方 ``hyd_rate = 0`` 的 Cell 不会生成水合物）。
 
     Modified by DeepSeek, 2026-11-20: 补 Args/Returns/Notes（单位、默认网格与注入曲线，
         此前无 docstring）。
 
-    Modified by DeepSeek, 2026-11-20: 补 ``irate`` ↔ C++ ``na_rate_times`` 的对应与
+    Modified by DeepSeek, 2026-11-20: 补 ``irate`` ↔ 内核 ``na_rate_times`` 的对应与
         ``hyd_rate = 0`` 的实际效果。
     """
     if mesh is None:
@@ -291,7 +295,7 @@ def extract_reaction(filepath: str, target_species: List[str]) -> Dict:
         if i >= len(lines):
             break
 
-        num = int(lines[i].split()[0]);
+        num = int(lines[i].split()[0])
         i += 1
         sp, st = [], []
         while len(sp) < num and i < len(lines):
@@ -445,7 +449,7 @@ def add_caco3_reaction(model: seepage.Seepage,
           都是示意值，实际使用应按反应焓与相平衡数据替换；
         * ``t2q`` / ``t2qr`` 分别用 :func:`fit_kinetics` 给出的 ``k_f`` / ``k_r``；
         * 与工厂函数（``endothermic`` 等）不同，``create_reaction`` 的 ``heat``
-          **直接**写进 C++ 的 ``dheat``、不取负 —— 这里的 ``+2.73e5`` 表示"放热"，
+          **直接**写进内核的 ``dheat``、不取负 —— 这里的 ``+2.73e5`` 表示"放热"，
           单位 J/kg；
         * ``t2q`` / ``t2qr`` 的 x 轴是 ``T_dense``（**绝对温度** K），能这么写只因为
           ``p2t`` 恒为 0 K（内核 dT = T − 0）。

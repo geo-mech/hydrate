@@ -14,7 +14,19 @@
 # 5. 扩散计算与达西流动计算交替进行（先渗流后扩散），时间步取两者最小值
 # 6. Cell体积不变（不设大体积边界），因此所有单元压力会缓慢均衡
 
-from zmlx import *
+from zmlx import (
+    Seepage,
+    as_numpy,
+    create_cube,
+    diffusion,
+    fig,
+    get_distance,
+    gui,
+    linspace,
+    np,
+    tfc,
+    time2str,
+)
 
 
 def set_cell(c: Seepage.CellData, x, y, v, p, s=0.0, dv_ratio=0.1, vis=1.0e-3):

@@ -132,9 +132,9 @@ def test():
 
     Modified by DeepSeek, 2026-11-20: 补缺失的 docstring。
     """
+    from zmlx.exts import Mesh3
     from zmlx.meshes._cube import create_cube_mesh
     from zmlx.meshes._filter import filter_mesh
-    from zmlx.exts import Mesh3
 
     # --- Full mesh: should be unchanged ---
     mesh = create_cube_mesh(xs=[0, 1, 2], ys=[0, 2, 4], zs=[0, 3, 6])
@@ -154,13 +154,25 @@ def test():
     # --- Manual mesh with orphan elements (no bodies) ---
     m = Mesh3()
     # Connected region (0,0)-(1,1)
-    m.add_node(0, 0, 0); m.add_node(1, 0, 0); m.add_node(0, 1, 0); m.add_node(1, 1, 0)
+    m.add_node(0, 0, 0)
+    m.add_node(1, 0, 0)
+    m.add_node(0, 1, 0)
+    m.add_node(1, 1, 0)
     # Orphan region (9,9)-(10,10)
-    m.add_node(9, 9, 0); m.add_node(10, 9, 0); m.add_node(9, 10, 0); m.add_node(10, 10, 0)
+    m.add_node(9, 9, 0)
+    m.add_node(10, 9, 0)
+    m.add_node(9, 10, 0)
+    m.add_node(10, 10, 0)
     # Connected links
-    m.add_link([0, 1]); m.add_link([1, 3]); m.add_link([0, 2]); m.add_link([2, 3])
+    m.add_link([0, 1])
+    m.add_link([1, 3])
+    m.add_link([0, 2])
+    m.add_link([2, 3])
     # Orphan links
-    m.add_link([4, 5]); m.add_link([5, 7]); m.add_link([4, 6]); m.add_link([6, 7])
+    m.add_link([4, 5])
+    m.add_link([5, 7])
+    m.add_link([4, 6])
+    m.add_link([6, 7])
     # Connected face + orphan face
     m.add_face([0, 1, 3, 2])
     m.add_face([4, 5, 7, 6])
@@ -195,11 +207,24 @@ def test():
 
     # --- Chain cleanup on mesh without bodies ---
     m4 = Mesh3()
-    m4.add_node(0, 0, 0); m4.add_node(1, 0, 0); m4.add_node(0, 1, 0); m4.add_node(1, 1, 0)
-    m4.add_node(9, 9, 0); m4.add_node(10, 9, 0); m4.add_node(9, 10, 0); m4.add_node(10, 10, 0)
-    m4.add_link([0, 1]); m4.add_link([1, 3]); m4.add_link([0, 2]); m4.add_link([2, 3])
-    m4.add_link([4, 5]); m4.add_link([5, 7]); m4.add_link([4, 6]); m4.add_link([6, 7])
-    m4.add_face([0, 1, 3, 2]); m4.add_face([4, 5, 7, 6])
+    m4.add_node(0, 0, 0)
+    m4.add_node(1, 0, 0)
+    m4.add_node(0, 1, 0)
+    m4.add_node(1, 1, 0)
+    m4.add_node(9, 9, 0)
+    m4.add_node(10, 9, 0)
+    m4.add_node(9, 10, 0)
+    m4.add_node(10, 10, 0)
+    m4.add_link([0, 1])
+    m4.add_link([1, 3])
+    m4.add_link([0, 2])
+    m4.add_link([2, 3])
+    m4.add_link([4, 5])
+    m4.add_link([5, 7])
+    m4.add_link([4, 6])
+    m4.add_link([6, 7])
+    m4.add_face([0, 1, 3, 2])
+    m4.add_face([4, 5, 7, 6])
     c = remove_orphan_nodes(remove_orphan_links(remove_orphan_faces(m4)))
     assert c.node_number == 0
     print('  OK  chain cleanup (no body): all cleared')

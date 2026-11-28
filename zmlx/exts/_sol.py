@@ -4,8 +4,8 @@
 - 直接法: SparseLU, SimplicialLDLT
 - 迭代法: ConjugateGradient, ICCG (预条件 CG), BiCGSTAB, ILU-BiCGSTAB
 
-所有求解器统一通过 C callback 模式与 zml.dll 通信:
-  solver.fn   → C 函数指针 (FuncSol 类型)
+所有求解器统一通过回调与内核通信:
+  solver.fn   → 内核函数指针 (FuncSol 类型)
   solver.ctx  → 上下文指针 (传递给 fn 的第一个参数)
 
 使用示例:
@@ -13,36 +13,23 @@
     err = solver.solve(rows, cols, vals, x, b)
     # 或将 fn/ctx 传递给需要 solver callback 的底层函数
 
-C++ 对应（内核只读，定义在仓库根的 ``zml/`` 下）:
-    抽象基类
-        ``zml/linear_eqs/solver.h`` 的 ``solver_ty``：
-        ``solve(n, nnz, rows, cols, vals, x, b, with_guess)``，返回 0 = 成功。
-    fn/ctx 适配层
-        ``zml/linear_eqs/c_solver.h`` 的 ``c_solver_ty``；它的 ``c_solve_fn`` 就是本模块
-        的 :data:`FuncSol`。C++ 侧把 ``fn(ctx, ...)`` 原样转发给用户回调，``_Myfn`` 为空
-        时返回 -1。⚠️ 内核里**没有**名为 ``C_Solver`` 的类，Python 侧也不需要对应类 ——
-        直接把求解器实例的 :attr:`fn` / :attr:`ctx` 交给
-        ``FlowSol.iterate(..., solver=...)`` / ``ThermalSol.iterate(..., solver=...)`` /
-        ``DynSys.iterate(dt, solver=...)``（``Seepage.iterate`` 会转发给 ``FlowSol``）。
-    具体实现（每个类一个头文件）
-        ``sparse_lu_solver.h`` / ``simplicial_ldlt_solver.h`` / ``bicgstab_solver.h`` /
-        ``cg_solver.h`` / ``iccg_solver.h`` / ``ilu_bicgstab_solver.h``。
-    DLL 导出（``zml/dll/exports/``）
-        ``lu_sol.h`` / ``ldlt_sol.h`` / ``bicgstab_sol.h`` / ``cg_sol.h`` / ``iccg_sol.h`` /
-        ``ilu_bicgstab_sol.h``：``new_*_sol`` / ``del_*_sol`` / ``*_sol_solve``；迭代法另有
-        ``*_sol_set_tolerance`` / ``*_sol_get_tolerance``，ICCG 另有 ``iccg_sol_set_shift``，
-        ILU-BiCGSTAB 另有 ``ilu_bicgstab_sol_set_droptol`` /
-        ``ilu_bicgstab_sol_set_fillfactor``。直接法（SparseLU / SimplicialLDLT）**没有**
-        容差导出，所以本模块的这两个类也没有 ``set_tolerance`` / ``get_tolerance``。
+实现说明：6 个类各对应内核里的一个求解器类型（SparseLU / SimplicialLDLT / CG /
+ICCG / BiCGSTAB / ILU-BiCGSTAB），统一通过 ``fn`` / ``ctx`` 回调与内核通信；内核里
+没有名为 ``C_Solver`` 的类，Python 侧也不需要 —— 直接把求解器实例的 :attr:`fn` /
+:attr:`ctx` 交给 ``FlowSol.iterate(..., solver=...)`` /
+``ThermalSol.iterate(..., solver=...)`` / ``DynSys.iterate(dt, solver=...)``
+（``Seepage.iterate`` 会转发给 ``FlowSol``）。直接法（SparseLU / SimplicialLDLT）
+**没有**容差接口，所以本模块的这两个类也没有 ``set_tolerance`` /
+``get_tolerance``。
 
 稀疏矩阵格式（重要，别按 CSR 理解）:
     传给 :meth:`solve` 的是**三元组 (COO)**，不是 CSR：``rows[k]`` / ``cols[k]`` /
     ``vals[k]`` 分别是第 k 个非零元的行号、列号、数值，三个数组长度**都等于** ``nnz``；
     ``n`` 由 ``len(b)`` 给出、``nnz`` 由 ``len(rows)`` 给出。
-    - 行/列索引是 **0 基**：C++ 直接 ``emplace_back(rows[i], cols[i], vals[i])`` 交给
+    - 行/列索引是 **0 基**：内核直接 ``emplace_back(rows[i], cols[i], vals[i])`` 交给
       ``Eigen::SparseMatrix::setFromTriplets``，没有做 ``-1`` 偏移。
     - 同一 ``(i, j)`` 出现多次时，``setFromTriplets`` 会**求和**（不是后者覆盖前者）。
-    - 越界索引（``< 0`` 或 ``>= n``）C++ **不做检查**，后果未定义 —— 必须由调用方保证。
+    - 越界索引（``< 0`` 或 ``>= n``）内核 **不做检查**，后果未定义 —— 必须由调用方保证。
     - 数组必须是 ctypes 能当指针传的对象：典型是 ``(c_int*nnz)()`` / ``(c_double*nnz)()``
       这类 ctypes 数组（也可以 ``np.ctypeslib.as_ctypes(arr)`` 或
       ``arr.ctypes.data_as(POINTER(c_int))``）。⚠️ **直接传 ``numpy.ndarray`` 会抛
@@ -58,11 +45,11 @@ C++ 对应（内核只读，定义在仓库根的 ``zml/`` 下）:
     - 迭代法（CG / ICCG / BiCGSTAB / ILU-BiCGSTAB）的 ``tolerance`` 直接透传给 Eigen 迭代
       求解器的 ``setTolerance`` / ``tolerance()``；未设置时就是 **Eigen 的内置默认**（内核
       没有设过，本模块也不写具体数字）。
-    - **没有**「最大迭代次数」的导出：C++ 既没有 set 也没有 get，用 Eigen 迭代器默认值。
+    - **没有**「最大迭代次数」的导出：内核既没有 set 也没有 get，用 Eigen 迭代器默认值。
     - 直接法（SparseLU / SimplicialLDLT）没有容差，一次分解得到机器精度解。
 
 复数 / 浮点:
-    只支持 **real double**（``c_double`` / C++ ``double``）：``vals`` / ``x`` / ``b`` 都是
+    只支持 **real double**（``c_double`` / 内核 ``double``）：``vals`` / ``x`` / ``b`` 都是
     8 字节浮点，矩阵是 ``Eigen::SparseMatrix<double>``。**没有**复数或单精度版本。
 
 线程安全:
@@ -75,7 +62,7 @@ C++ 对应（内核只读，定义在仓库根的 ``zml/`` 下）:
 失败行为:
     :meth:`solve` 用返回码表示结果、不抛异常：``0`` = 成功；``1`` = ``compute()`` 失败
     （分解 / 预条件器构造失败）；``2`` = ``solve()`` 之后 ``info() != Success``（迭代法
-    不收敛、直接法数值问题）；``-1`` = 内核捕获到 C++ 异常（``ZML_TRY/ZML_CATCH``）。
+    不收敛、直接法数值问题）；``-1`` = 内核捕获到异常（``ZML_TRY/ZML_CATCH``）。
     这些导出都经 ``zmlx.exts._dll.DllCore.run`` 包装（调用后 ``check_error()``），内核错误
     队列非空时仍会抛 ``RuntimeError``。若 zml.dll 根本没加载，``core.new_*_sol`` 为 None，
     构造实例会因 ``HasHandle`` 里的 ``assert callable(create)`` 抛 ``AssertionError``；
@@ -83,14 +70,14 @@ C++ 对应（内核只读，定义在仓库根的 ``zml/`` 下）:
 
 Modified by Claude, 2026-08-12
 
-Modified by DeepSeek, 2026-11-20: 补模块文档 —— C++ 出处（``linear_eqs/*.h`` 与
-``dll/exports/*_sol.h``）、矩阵格式纠正（是 COO 三元组 / 0 基 / 重复项求和，原来注释里的
+Modified by DeepSeek, 2026-11-20: 补模块文档 —— 实现出处（``linear_eqs/*.h`` 与
+导出的求解器声明）、矩阵格式纠正（是 COO 三元组 / 0 基 / 重复项求和，原来注释里的
 "CSR 行偏移数组"是错的）、容差与最大迭代的真实来源、只支持 real double、同一实例不可并发、
 返回码 0/1/2/-1 与 ``RuntimeError`` 的含义，以及 ``C_Solver`` 在内核里对应 ``c_solver_ty``。
 """
 
 
-from ctypes import c_double, c_int, c_void_p, cast, CFUNCTYPE, POINTER
+from ctypes import CFUNCTYPE, POINTER, c_double, c_int, c_void_p, cast
 
 from zmlx.exts._dll import core
 from zmlx.exts._utils import HasHandle
@@ -99,9 +86,8 @@ from zmlx.exts._utils import HasHandle
 # C callback 类型定义
 # ===========================================================================
 
-# FuncSol 是 zml.dll 中 c_solver_ty 对应的 C 函数指针类型
-# （C++ 定义见仓库根 zml/linear_eqs/c_solver.h 的 c_solve_fn；
-#   各 *_sol_solve 导出见 zml/dll/exports/*_sol.h）.
+# FuncSol 是 zml.dll 中 c_solver_ty 对应的内核函数指针类型
+# （内核定义见内核的 c_solve_fn；各 *_sol_solve 由内核导出）.
 #
 # C 侧签名:
 #   int solve(void* ctx,           // 求解器实例指针 (solver.handle)
@@ -118,10 +104,10 @@ from zmlx.exts._utils import HasHandle
 #
 # ⚠️ rows/cols 是"逐非零元的行号/列号"(COO 三元组), 不是 CSR 的行偏移数组
 #    (CSR 的偏移数组长度应为 n+1, 而这里的 rows 长度是 nnz).
-#    C++ 侧用 Eigen::Triplet + setFromTriplets 组装矩阵, 索引为 0 基, 重复项会被求和.
+#    内核侧用 Eigen::Triplet + setFromTriplets 组装矩阵, 索引为 0 基, 重复项会被求和.
 #
 # 通过 solver.fn 获取该类型的函数指针, solver.ctx 获取上下文指针,
-# 二者组成一对传递给需要 solver callback 的底层 C 函数.
+# 二者组成一对传递给需要 solver callback 的底层内核函数.
 
 FuncSol = CFUNCTYPE(
     c_int,                  # 返回值: 0=成功
@@ -156,26 +142,24 @@ class SparseLUSolver(HasHandle):
     - 直接法: 一次分解, 精确求解, 内存占用大
     - 迭代法: 逐步逼近, 速度快, 但依赖矩阵条件和初值
 
-    C++ 对应:
-        ``zml/linear_eqs/sparse_lu_solver.h`` 的 ``sparse_lu_solver_ty``
-        （内部是 ``Eigen::SparseLU<Eigen::SparseMatrix<double>>``）；
-        DLL 导出在 ``zml/dll/exports/lu_sol.h``（``new_lu_sol`` / ``del_lu_sol`` /
-        ``lu_sol_solve``）。
+    实现说明:
+        ``sparse_lu_solver_ty``
+        （内部是 ``Eigen::SparseLU<Eigen::SparseMatrix<double>>``）。
 
-    实现细节（来自 C++）:
+    实现细节（来自内核）:
         - 每次 :meth:`solve` 都用传入的三元组重建稀疏矩阵并重新 ``compute()``，
           不复用上一次的 LU 分解；
         - 输入是 **COO 三元组**（``rows``/``cols``/``vals`` 长度都是 ``nnz``，0 基），
           重复项按 ``setFromTriplets`` 的规则**求和**；
-        - ``with_guess`` 在 C++ 里写成 ``int /*with_guess*/``，**确实被完全忽略**；
-        - C++ 没有导出容差接口（直接法不需要），所以本类也没有
+        - ``with_guess`` 在内核里写成 ``int /*with_guess*/``，**确实被完全忽略**；
+        - 内核没有导出容差接口（直接法不需要），所以本类也没有
           ``set_tolerance`` / ``get_tolerance``。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 出处、COO 三元组格式与重复项求和、
+    Modified by DeepSeek, 2026-11-20: 补实现出处、COO 三元组格式与重复项求和、
     为何没有容差接口。
     """
 
-    # DLL 函数注册
+    # 内核库函数注册
     core.use(c_void_p, 'new_lu_sol')           # 创建 SparseLU 实例
     core.use(None, 'del_lu_sol', c_void_p)     # 销毁实例
 
@@ -183,7 +167,7 @@ class SparseLUSolver(HasHandle):
         """创建 LU 直接求解器.
 
         Args:
-            handle: 已存在的 C 侧求解器句柄 (通常由 DLL 内部创建).
+            handle: 已存在的 C 侧求解器句柄 (通常由内核库内部创建).
                     为 None 时自动创建新实例 (调用 ``new_lu_sol``).
                     传入 handle 时**不接管所有权**：``HasHandle`` 会把释放函数置空，
                     析构时**不会**调用 ``del_lu_sol``，由调用方负责释放。
@@ -194,7 +178,7 @@ class SparseLUSolver(HasHandle):
                 传入的 ``handle`` 为假值时（``assert handle``）也会失败。
 
         Modified by DeepSeek, 2026-11-20: 补句柄所有权语义（传入 handle 时不释放）
-        与 DLL 缺失时的 ``AssertionError``。
+        与内核库缺失时的 ``AssertionError``。
         """
         super().__init__(handle, core.new_lu_sol, core.del_lu_sol)
 
@@ -227,13 +211,13 @@ class SparseLUSolver(HasHandle):
 
         Returns:
             int: ``0`` 成功; ``1`` = ``compute()`` 失败 (LU 分解失败);
-                ``2`` = 求解后 ``info() != Success``; ``-1`` = 内核捕获到 C++ 异常
+                ``2`` = 求解后 ``info() != Success``; ``-1`` = 内核捕获到异常
                 (``ZML_TRY/ZML_CATCH``).
 
         Notes:
-            - ``n`` 取 ``len(b)``、``nnz`` 取 ``len(rows)``，C++ 只按这两个数读数组，
+            - ``n`` 取 ``len(b)``、``nnz`` 取 ``len(rows)``，内核只按这两个数读数组，
               所以两者必须与数组实际长度一致。
-            - 索引必须落在 ``[0, n)``；C++ 不做越界检查。
+            - 索引必须落在 ``[0, n)``；内核不做越界检查。
             - 同一 ``(i, j)`` 重复出现时会被求和。
             - 数组在调用期间必须保持存活（ctypes 只传指针，不复制）。
 
@@ -259,11 +243,11 @@ class SparseLUSolver(HasHandle):
         直接法会忽略 ``with_guess``。
 
         Returns:
-            FuncSol: ``CFUNCTYPE`` 形式的 C 函数指针，指向内核导出的
+            FuncSol: ``CFUNCTYPE`` 形式的内核函数指针，指向内核导出的
                 ``lu_sol_solve``，不是 Python 方法。
 
         Notes:
-            ``fn`` 本身是 DLL 里的静态函数，但 ``ctx`` 指向本实例；实例释放后不要
+            ``fn`` 本身是内核库里的静态函数，但 ``ctx`` 指向本实例；实例释放后不要
             再把这对指针交给 C 侧使用。
 
         Modified by DeepSeek, 2026-11-20: 补与 ``ctx`` 的配对用法、C 侧调用签名、
@@ -275,7 +259,7 @@ class SparseLUSolver(HasHandle):
     def ctx(self):
         """返回与 :attr:`fn` 配对的上下文指针（求解器实例句柄）。
 
-        值就是 ``self.handle``，即 C++ 侧 ``lu_sol_ty*`` 实例的地址；C 侧把它作为
+        值就是 ``self.handle``，即内核侧 ``lu_sol_ty*`` 实例的地址；C 侧把它作为
         ``fn`` 的第一个参数原样回传，用来定位具体的求解器实例。
 
         Returns:
@@ -308,22 +292,20 @@ class SimplicialLDLTSolver(HasHandle):
     - 矩阵必须是对称正定的, 否则分解失败或结果错误
     - 同样适用于小到中等规模 (n < 1e4)
 
-    C++ 对应:
-        ``zml/linear_eqs/simplicial_ldlt_solver.h`` 的 ``simplicial_ldlt_solver_ty``
-        （内部是 ``Eigen::SimplicialLDLT<Eigen::SparseMatrix<double>>``）；
-        DLL 导出在 ``zml/dll/exports/ldlt_sol.h``（``new_ldlt_sol`` / ``del_ldlt_sol`` /
-        ``ldlt_sol_solve``）。
+    实现说明:
+        ``simplicial_ldlt_solver_ty``
+        （内部是 ``Eigen::SimplicialLDLT<Eigen::SparseMatrix<double>>``）。
 
-    实现细节（来自 C++）:
+    实现细节（来自内核）:
         - 每次 :meth:`solve` 都重建矩阵并重新分解；输入是 **COO 三元组**（长度 nnz，
           0 基，重复项求和）；
-        - ``with_guess`` 在 C++ 里是 ``int /*with_guess*/``，被完全忽略；
+        - ``with_guess`` 在内核里是 ``int /*with_guess*/``，被完全忽略；
         - 非正定 / 分解失败时不会抛异常，而是由 :meth:`solve` 返回 ``1``；
-        - ⚠️ 对称性：C++ 没有显式指定 ``UpLo``，沿用 ``Eigen::SimplicialLDLT`` 的默认
+        - ⚠️ 对称性：内核没有显式指定 ``UpLo``，沿用 ``Eigen::SimplicialLDLT`` 的默认
           ``Lower``（只读**下三角**）。所以传入的 COO 至少要包含下三角（含对角线）项；
           只给上三角时结果可能错误。给完整对称矩阵最稳妥（上三角部分不会被用到）。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 出处、COO 格式、失败返回 1、
+    Modified by DeepSeek, 2026-11-20: 补实现出处、COO 格式、失败返回 1、
     以及"只读下三角（Eigen 默认 UpLo=Lower）"这一容易踩的坑。
     """
 
@@ -343,7 +325,7 @@ class SimplicialLDLTSolver(HasHandle):
             AssertionError: ``handle`` 为假值，或 zml.dll 未加载导致
                 ``core.new_ldlt_sol`` 为 None（``assert callable(create)``）。
 
-        Modified by DeepSeek, 2026-11-20: 补句柄所有权与 DLL 缺失时的行为。
+        Modified by DeepSeek, 2026-11-20: 补句柄所有权与内核库缺失时的行为。
         """
         super().__init__(handle, core.new_ldlt_sol, core.del_ldlt_sol)
 
@@ -373,10 +355,10 @@ class SimplicialLDLTSolver(HasHandle):
 
         Returns:
             int: ``0`` 成功; ``1`` = 分解 (``compute``) 失败 (例如矩阵非正定);
-                ``2`` = 求解后 ``info() != Success``; ``-1`` = 内核捕获到 C++ 异常.
+                ``2`` = 求解后 ``info() != Success``; ``-1`` = 内核捕获到异常.
 
         Notes:
-            - ``n = len(b)``、``nnz = len(rows)``；索引须在 ``[0, n)`` 内 (C++ 不检查)。
+            - ``n = len(b)``、``nnz = len(rows)``；索引须在 ``[0, n)`` 内 (内核不检查)。
             - 三者是 COO 三元组而非 CSR；重复的 ``(i, j)`` 会被求和。
             - 只用到下三角（Eigen 默认 ``UpLo=Lower``），见类文档的说明。
 
@@ -400,11 +382,11 @@ class SimplicialLDLTSolver(HasHandle):
         直接法会忽略 ``with_guess``。
 
         Returns:
-            FuncSol: ``CFUNCTYPE`` 形式的 C 函数指针，指向内核导出的
+            FuncSol: ``CFUNCTYPE`` 形式的内核函数指针，指向内核导出的
                 ``ldlt_sol_solve``，不是 Python 方法。
 
         Notes:
-            ``fn`` 本身是 DLL 里的静态函数，但 ``ctx`` 指向本实例；实例释放后不要
+            ``fn`` 本身是内核库里的静态函数，但 ``ctx`` 指向本实例；实例释放后不要
             再把这对指针交给 C 侧使用。
 
         Modified by DeepSeek, 2026-11-20: 补与 ``ctx`` 的配对用法、C 侧调用签名、
@@ -416,7 +398,7 @@ class SimplicialLDLTSolver(HasHandle):
     def ctx(self):
         """返回与 :attr:`fn` 配对的上下文指针（求解器实例句柄）。
 
-        值就是 ``self.handle``，即 C++ 侧 ``ldlt_sol_ty*`` 实例的地址；C 侧把它作为
+        值就是 ``self.handle``，即内核侧 ``ldlt_sol_ty*`` 实例的地址；C 侧把它作为
         ``fn`` 的第一个参数原样回传，用来定位具体的求解器实例。
 
         Returns:
@@ -448,21 +430,18 @@ class BiCGSTABSolver(HasHandle):
     - CG: 仅适用于 SPD 矩阵, 收敛更快 (对于 SPD)
     - BiCGSTAB: 适用于任意方阵, 但每次迭代代价更高
 
-    C++ 对应:
-        ``zml/linear_eqs/bicgstab_solver.h`` 的 ``bicgstab_solver_ty``
-        （内部是 ``Eigen::BiCGSTAB<Eigen::SparseMatrix<double>>``，无预条件器）；
-        DLL 导出在 ``zml/dll/exports/bicgstab_sol.h``（``new_bicgstab_sol`` /
-        ``del_bicgstab_sol`` / ``bicgstab_sol_solve`` / ``bicgstab_sol_set_tolerance`` /
-        ``bicgstab_sol_get_tolerance``）。
+    实现说明:
+        ``bicgstab_solver_ty``
+        （内部是 ``Eigen::BiCGSTAB<Eigen::SparseMatrix<double>>``，无预条件器）。
 
-    实现细节（来自 C++）:
+    实现细节（来自内核）:
         - 每次 :meth:`solve` 都重建矩阵并重新 ``compute()``（不带预条件器）；
         - 输入是 **COO 三元组**（长度 nnz，0 基，重复项求和），要给出**完整矩阵**
           （不假定对称，两个三角都会被用到）；
         - ``with_guess`` 为真时走 ``solveWithGuess(b, x)``，否则 ``solve(b)``；
         - 不收敛不抛异常，由 :meth:`solve` 的返回码表示（见下）。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 出处、COO 格式、完整矩阵要求、
+    Modified by DeepSeek, 2026-11-20: 补实现出处、COO 格式、完整矩阵要求、
     初值分支与"不收敛靠返回码"。
     """
 
@@ -473,13 +452,13 @@ class BiCGSTABSolver(HasHandle):
         """创建 BiCGSTAB 求解器.
 
         Args:
-            tolerance: 收敛容差 (不指定时用 Eigen 的内置默认值；C++ 侧只在传入非 None
+            tolerance: 收敛容差 (不指定时用 Eigen 的内置默认值；内核侧只在传入非 None
                 时才调用 ``set_tolerance``，否则保持 Eigen 构造时的默认值).
             handle: 已存在的求解器句柄. 如果提供, tolerance 必须为 None.
                 传入 handle 时**不接管所有权**：析构时不会调用 ``del_bicgstab_sol``。
 
         Raises:
-            AssertionError: ``handle`` 与 ``tolerance`` 同时给出（C++ 包装层的
+            AssertionError: ``handle`` 与 ``tolerance`` 同时给出（内核包装层的
                 ``assert tolerance is None``）；或 ``handle`` 为假值；
                 或 zml.dll 未加载（``assert callable(create)``）。
 
@@ -517,18 +496,18 @@ class BiCGSTABSolver(HasHandle):
             tolerance (float): 新的容差阈值，应为正值。
 
         Returns:
-            None. C++ 侧是 ``void``（导出 ``bicgstab_sol_set_tolerance``），
+            None. 内核侧是 ``void``，
             值直接写进内部的 ``Eigen::BiCGSTAB``，无返回值。
 
         Notes:
-            C++ 出处：``zml/linear_eqs/bicgstab_solver.h`` 的 ``set_tolerance``
+            实现出处：``set_tolerance``
             （``_Mysol.setTolerance(tolerance)``）；导出
-            ``zml/dll/exports/bicgstab_sol.h`` 的 ``bicgstab_sol_set_tolerance``。
+            ``bicgstab_sol_set_tolerance``。
             本方法不做取值校验，0 / 负数也照样透传（后果由 Eigen 决定）。
 
         Modified by DeepSeek, 2026-11-20: 补"透传给 Eigen、值越小越精确"以及参数说明。
 
-        Modified by DeepSeek, 2026-11-20: 补 ``Returns``（void）、C++ 出处与"不做校验"。
+        Modified by DeepSeek, 2026-11-20: 补 ``Returns``（void）、实现出处与"不做校验"。
         """
         core.bicgstab_sol_set_tolerance(self.handle, tolerance)
 
@@ -537,24 +516,24 @@ class BiCGSTABSolver(HasHandle):
     def get_tolerance(self):
         """返回当前收敛容差。
 
-        值来自 C++ 侧 ``get_tolerance()``，也就是直接传给 Eigen
+        值来自内核侧 ``get_tolerance()``，也就是直接传给 Eigen
         ``setTolerance`` 的阈值；从未调用过 :meth:`set_tolerance` 时返回 Eigen 的
         内置默认值。
 
         Returns:
-            float: 当前容差阈值 (C++ ``get_tolerance()`` 的返回值)。
+            float: 当前容差阈值 (内核 ``get_tolerance()`` 的返回值)。
 
         Notes:
-            C++ 出处：``bicgstab_solver.h`` 的 ``get_tolerance``
+            实现出处：``get_tolerance``
             （``return _Mysol.tolerance();``）；导出
-            ``zml/dll/exports/bicgstab_sol.h`` 的 ``bicgstab_sol_get_tolerance``。
-            导出层在 C++ 异常时返回 ``0``（``ZML_CATCH; return 0;``），所以拿到 0 时要
+            ``bicgstab_sol_get_tolerance``。
+            导出层在内核异常时返回 ``0``（``ZML_CATCH; return 0;``），所以拿到 0 时要
             怀疑是内核异常而不是真的"零容差"。
 
         Modified by DeepSeek, 2026-11-20: 补来源（Eigen 的 tolerance）与未设置时的
         默认值。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处与异常时返回 0 的约定。
+        Modified by DeepSeek, 2026-11-20: 补实现出处与异常时返回 0 的约定。
         """
         return core.bicgstab_sol_get_tolerance(self.handle)
 
@@ -572,22 +551,22 @@ class BiCGSTABSolver(HasHandle):
             vals: 第 k 个非零元的数值 (长度 nnz; ctypes 数组, c_double)
             x: 解向量 (in/out, 长度 n; ctypes 数组). with_guess=True 时使用其中值作初值.
             b: 右端项 (长度 n)
-            with_guess: 是否使用 x 的当前值作为迭代初值 (C++ 里为真时调
+            with_guess: 是否使用 x 的当前值作为迭代初值 (内核里为真时调
                 ``solveWithGuess``, 否则 ``solve``).
 
         Returns:
             int: ``0`` = 收敛成功; ``1`` = ``compute()`` 失败 (预条件/初始化失败);
-                ``2`` = ``info() != Success`` (不收敛); ``-1`` = 内核捕获到 C++ 异常.
+                ``2`` = ``info() != Success`` (不收敛); ``-1`` = 内核捕获到异常.
 
         Notes:
             - ``n = len(b)``、``nnz = len(rows)``；三者是 COO 三元组（不是 CSR），
-              重复的 ``(i, j)`` 会被求和；索引必须在 ``[0, n)`` 内（C++ 不检查）。
+              重复的 ``(i, j)`` 会被求和；索引必须在 ``[0, n)`` 内（内核不检查）。
             - 需要**完整矩阵**（非对称也可；两个三角都会被用到）。
             - ``with_guess=False`` 时 x 的初值被忽略，但**仍然被覆盖**为解。
             - 不收敛只是返回码，不抛异常；是否可接受由调用方决定。
 
         Modified by DeepSeek, 2026-11-20: 补 COO 格式、返回码 1/2/-1 的区别、
-        ``with_guess`` 在 C++ 里的两个分支与"不抛异常"。
+        ``with_guess`` 在内核里的两个分支与"不抛异常"。
         """
         return core.bicgstab_sol_solve(
             self.handle,
@@ -607,11 +586,11 @@ class BiCGSTABSolver(HasHandle):
         :meth:`solve` 的 C 版本，``ctx`` 取代 ``self``），返回值 0 表示成功。
 
         Returns:
-            FuncSol: ``CFUNCTYPE`` 形式的 C 函数指针，指向内核导出的
+            FuncSol: ``CFUNCTYPE`` 形式的内核函数指针，指向内核导出的
                 ``bicgstab_sol_solve``，不是 Python 方法。
 
         Notes:
-            ``fn`` 本身是 DLL 里的静态函数，但 ``ctx`` 指向本实例；实例释放后不要
+            ``fn`` 本身是内核库里的静态函数，但 ``ctx`` 指向本实例；实例释放后不要
             再把这对指针交给 C 侧使用。
 
         Modified by DeepSeek, 2026-11-20: 补与 ``ctx`` 的配对用法、C 侧调用签名、
@@ -623,7 +602,7 @@ class BiCGSTABSolver(HasHandle):
     def ctx(self):
         """返回与 :attr:`fn` 配对的上下文指针（求解器实例句柄）。
 
-        值就是 ``self.handle``，即 C++ 侧 ``bicgstab_sol_ty*`` 实例的地址；C 侧把它
+        值就是 ``self.handle``，即内核侧 ``bicgstab_sol_ty*`` 实例的地址；C 侧把它
         作为 ``fn`` 的第一个参数原样回传，用来定位具体的求解器实例。
 
         Returns:
@@ -655,23 +634,23 @@ class ILUBiCGSTABSolver(HasHandle):
     典型使用:
         solver = ILUBiCGSTABSolver(tolerance=1e-10, droptol=1e-3, fillfactor=5)
 
-    C++ 对应:
-        ``zml/linear_eqs/ilu_bicgstab_solver.h`` 的 ``ILUbicgstab_solver_ty``
+    实现说明:
+        ``ILUbicgstab_solver_ty``
         （内部是 ``Eigen::BiCGSTAB<Eigen::SparseMatrix<double>,
-        Eigen::IncompleteLUT<double>>``，即 ILUT 预条件）；DLL 导出在
-        ``zml/dll/exports/ilu_bicgstab_sol.h``（``new_ilu_bicgstab_sol`` /
+        Eigen::IncompleteLUT<double>>``，即 ILUT 预条件）；内核导出在
+        内核（``new_ilu_bicgstab_sol`` /
         ``del_ilu_bicgstab_sol`` / ``ilu_bicgstab_sol_solve`` /
         ``ilu_bicgstab_sol_set_tolerance`` / ``ilu_bicgstab_sol_get_tolerance`` /
         ``ilu_bicgstab_sol_set_droptol`` / ``ilu_bicgstab_sol_set_fillfactor``）。
 
-    默认值（来自 C++ 注释，内核未显式设置，沿用 Eigen 的构造默认）:
-        - ``droptol`` 默认 ~1e-10（C++ 注释："default ~1e-10"）；
-        - ``fillfactor`` 默认 ~10（C++ 注释："default ~10"，不是 5）；
-        - ``tolerance`` 默认就是 Eigen 迭代器的内置默认（C++ 注释未给数字）；
+    默认值（来自内核注释，内核未显式设置，沿用 Eigen 的构造默认）:
+        - ``droptol`` 默认 ~1e-10（内核注释："default ~1e-10"）；
+        - ``fillfactor`` 默认 ~10（内核注释："default ~10"，不是 5）；
+        - ``tolerance`` 默认就是 Eigen 迭代器的内置默认（内核注释未给数字）；
         - 不传这些参数时本类不会调用对应的 set 方法，保持内核/Eigen 的默认值。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 出处、ILUT/Eigen 类型，
-    并把 fillfactor 的默认值说法从"~5-10"改为 C++ 注释里的 ~10。
+    Modified by DeepSeek, 2026-11-20: 补实现出处、ILUT/Eigen 类型，
+    并把 fillfactor 的默认值说法从"~5-10"改为内核注释里的 ~10。
     """
 
     core.use(c_void_p, 'new_ilu_bicgstab_sol')
@@ -684,9 +663,9 @@ class ILUBiCGSTABSolver(HasHandle):
             tolerance: 收敛容差。为 None 时不调用 ``set_tolerance``，
                 保持 Eigen 的内置默认值。
             droptol: ILU 丢弃容差, 控制预条件器稀疏度. 典型值 1e-2 ~ 1e-4
-                （C++ 注释称默认 ~1e-10）. 为 None 时保持 Eigen 默认.
+                （内核注释称默认 ~1e-10）. 为 None 时保持 Eigen 默认.
             fillfactor: ILU 填充因子, 控制预条件器内存. 典型值 3~10
-                （C++ 注释称默认 ~10）. 为 None 时保持 Eigen 默认.
+                （内核注释称默认 ~10）. 为 None 时保持 Eigen 默认.
             handle: 已存在的求解器句柄. 提供时三个参数都必须为 None
                 （``assert tolerance is None and droptol is None and fillfactor is None``），
                 且**不接管所有权**（析构时不调用 ``del_ilu_bicgstab_sol``）。
@@ -699,7 +678,7 @@ class ILUBiCGSTABSolver(HasHandle):
             参数只在非 None 时逐个设置，所以可以只改其中一项：
             ``ILUBiCGSTABSolver(fillfactor=20)`` 会保留 droptol 的内核默认。
 
-        Modified by DeepSeek, 2026-11-20: 补默认值来源（C++ 注释 / Eigen 默认）、
+        Modified by DeepSeek, 2026-11-20: 补默认值来源（内核注释 / Eigen 默认）、
         "只在非 None 时设置"、句柄所有权与 AssertionError。
         """
         super().__init__(handle, core.new_ilu_bicgstab_sol,
@@ -735,23 +714,23 @@ class ILUBiCGSTABSolver(HasHandle):
             v (float): 新的容差阈值，应为正值。
 
         Returns:
-            None. C++ 侧是 ``void``，无返回值。
+            None. 内核侧是 ``void``，无返回值。
 
         Notes:
-            C++ 出处：``ilu_bicgstab_solver.h`` 的 ``set_tolerance``
+            实现出处：``set_tolerance``
             （``_Mysol.setTolerance(tolerance)``）；导出
             ``ilu_bicgstab_sol_set_tolerance``。本方法不做取值校验。
 
         Modified by DeepSeek, 2026-11-20: 补"透传给 Eigen、值越小越精确"以及参数说明。
 
-        Modified by DeepSeek, 2026-11-20: 补 ``Returns``（void）与 C++ 出处。
+        Modified by DeepSeek, 2026-11-20: 补 ``Returns``（void）与 实现出处。
         """
         core.ilu_bicgstab_sol_set_tolerance(self.handle, v)
 
     def get_tolerance(self):
         """返回当前收敛容差。
 
-        值来自 C++ 侧 ``get_tolerance()``，也就是直接传给 Eigen
+        值来自内核侧 ``get_tolerance()``，也就是直接传给 Eigen
         ``setTolerance`` 的阈值；从未调用过 :meth:`set_tolerance` 时返回 Eigen 的
         内置默认值。
 
@@ -759,14 +738,13 @@ class ILUBiCGSTABSolver(HasHandle):
             float: 当前容差阈值。
 
         Notes:
-            C++ 出处：``ilu_bicgstab_solver.h`` 的 ``get_tolerance``
-            （``return _Mysol.tolerance();``）；导出 ``ilu_bicgstab_sol_get_tolerance``。
-            导出层在 C++ 异常时返回 ``0``。
+            ``get_tolerance`` 就是 ``return _Mysol.tolerance();``；导出层在内核异常时
+            返回 ``0``。
 
         Modified by DeepSeek, 2026-11-20: 补来源（Eigen 的 tolerance）与未设置时的
         默认值。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处与异常时返回 0 的约定。
+        Modified by DeepSeek, 2026-11-20: 补实现出处与异常时返回 0 的约定。
         """
         return core.ilu_bicgstab_sol_get_tolerance(self.handle)
 
@@ -777,18 +755,18 @@ class ILUBiCGSTABSolver(HasHandle):
 
         Args:
             v (float): ILUT 的 drop tolerance。值越大预条件器越稀疏（更快、更粗）；
-                典型 1e-2 ~ 1e-4。C++ 注释称 Eigen 默认 ~1e-10。
+                典型 1e-2 ~ 1e-4。内核注释称 Eigen 默认 ~1e-10。
 
         Returns:
-            None. C++ 侧是 ``void``，无返回值。
+            None. 内核侧是 ``void``，无返回值。
 
         Notes:
-            C++ 出处：``ilu_bicgstab_solver.h`` 的 ``set_droptol``
+            实现出处：``set_droptol``
             （``_Mysol.preconditioner().setDroptol(tol)``）；导出
             ``ilu_bicgstab_sol_set_droptol``。只影响**下一次** ``compute()``
             （每次 :meth:`solve` 都会重新 compute，所以下一次求解即生效）。
 
-        Modified by DeepSeek, 2026-11-20: 补 Args/Returns/Notes、C++ 出处与生效时机
+        Modified by DeepSeek, 2026-11-20: 补 Args/Returns/Notes、实现出处与生效时机
         （原来只有一句话）。
         """
         core.ilu_bicgstab_sol_set_droptol(self.handle, v)
@@ -800,17 +778,17 @@ class ILUBiCGSTABSolver(HasHandle):
 
         Args:
             v (int): ILUT 的 fill factor（C 侧类型是 ``int``）。越大越精确、越占内存；
-                典型 3~10。C++ 注释称 Eigen 默认 ~10。
+                典型 3~10。内核注释称 Eigen 默认 ~10。
 
         Returns:
-            None. C++ 侧是 ``void``，无返回值。
+            None. 内核侧是 ``void``，无返回值。
 
         Notes:
-            C++ 出处：``ilu_bicgstab_solver.h`` 的 ``set_fillfactor``
+            实现出处：``set_fillfactor``
             （``_Mysol.preconditioner().setFillfactor(n)``）；导出
             ``ilu_bicgstab_sol_set_fillfactor``。同样只影响下一次 ``compute()``。
 
-        Modified by DeepSeek, 2026-11-20: 补 Args/Returns/Notes、C++ 出处与生效时机
+        Modified by DeepSeek, 2026-11-20: 补 Args/Returns/Notes、实现出处与生效时机
         （原来只有一句话）。
         """
         core.ilu_bicgstab_sol_set_fillfactor(self.handle, v)
@@ -833,11 +811,11 @@ class ILUBiCGSTABSolver(HasHandle):
 
         Returns:
             int: ``0`` = 收敛; ``1`` = ``compute()`` 失败 (ILUT 预条件构造失败);
-                ``2`` = ``info() != Success`` (不收敛); ``-1`` = 内核捕获到 C++ 异常.
+                ``2`` = ``info() != Success`` (不收敛); ``-1`` = 内核捕获到异常.
 
         Notes:
             - ``n = len(b)``、``nnz = len(rows)``；COO 三元组（非 CSR），
-              重复项求和，索引须在 ``[0, n)`` 内（C++ 不检查）。
+              重复项求和，索引须在 ``[0, n)`` 内（内核不检查）。
             - 需要完整矩阵（非对称也可）。
             - 每次调用都会重新 ``compute()``，所以 :meth:`set_droptol` /
               :meth:`set_fillfactor` / :meth:`set_tolerance` 在下一次求解即生效。
@@ -862,11 +840,11 @@ class ILUBiCGSTABSolver(HasHandle):
         :meth:`solve` 的 C 版本，``ctx`` 取代 ``self``），返回值 0 表示成功。
 
         Returns:
-            FuncSol: ``CFUNCTYPE`` 形式的 C 函数指针，指向内核导出的
+            FuncSol: ``CFUNCTYPE`` 形式的内核函数指针，指向内核导出的
                 ``ilu_bicgstab_sol_solve``，不是 Python 方法。
 
         Notes:
-            ``fn`` 本身是 DLL 里的静态函数，但 ``ctx`` 指向本实例；实例释放后不要
+            ``fn`` 本身是内核库里的静态函数，但 ``ctx`` 指向本实例；实例释放后不要
             再把这对指针交给 C 侧使用。
 
         Modified by DeepSeek, 2026-11-20: 补与 ``ctx`` 的配对用法、C 侧调用签名、
@@ -878,7 +856,7 @@ class ILUBiCGSTABSolver(HasHandle):
     def ctx(self):
         """返回与 :attr:`fn` 配对的上下文指针（求解器实例句柄）。
 
-        值就是 ``self.handle``，即 C++ 侧 ``ilu_bicgstab_sol_ty*`` 实例的地址；
+        值就是 ``self.handle``，即内核侧 ``ilu_bicgstab_sol_ty*`` 实例的地址；
         C 侧把它作为 ``fn`` 的第一个参数原样回传，用来定位具体的求解器实例。
 
         Returns:
@@ -909,14 +887,12 @@ class ConjugateGradientSolver(HasHandle):
 
     典型应用: 压力泊松方程, 热传导, 扩散方程.
 
-    C++ 对应:
-        ``zml/linear_eqs/cg_solver.h`` 的 ``cg_solver_ty``（内部是
+    实现说明:
+        ``cg_solver_ty``（内部是
         ``Eigen::ConjugateGradient<Eigen::SparseMatrix<double>,
-        Eigen::Lower | Eigen::Upper>``，**不带预条件器**，两个三角都读）；
-        DLL 导出在 ``zml/dll/exports/cg_sol.h``（``new_cg_sol`` / ``del_cg_sol`` /
-        ``cg_sol_solve`` / ``cg_sol_set_tolerance`` / ``cg_sol_get_tolerance``）。
+        Eigen::Lower | Eigen::Upper>``，**不带预条件器**，两个三角都读）。
 
-    实现细节（来自 C++）:
+    实现细节（来自内核）:
         - 每次 :meth:`solve` 都重建矩阵并重新 ``compute()``；
         - 输入是 **COO 三元组**（长度 nnz，0 基，重复项求和）；模板参数显式写了
           ``Lower | Upper``，所以**必须给出完整对称矩阵**——只给上三角或只给下三角，
@@ -924,7 +900,7 @@ class ConjugateGradientSolver(HasHandle):
         - ``with_guess`` 为真时走 ``solveWithGuess``，否则 ``solve``；
         - 不收敛不抛异常，由返回码表示。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 出处、COO 格式、"必须完整对称矩阵"
+    Modified by DeepSeek, 2026-11-20: 补实现出处、COO 格式、"必须完整对称矩阵"
     （来自模板参数 ``Lower | Upper``）与不抛异常。
     """
 
@@ -935,7 +911,7 @@ class ConjugateGradientSolver(HasHandle):
         """创建 CG 求解器.
 
         Args:
-            tolerance: 收敛容差 (不指定时用 Eigen 的内置默认值；C++ 侧只在非 None 时
+            tolerance: 收敛容差 (不指定时用 Eigen 的内置默认值；内核侧只在非 None 时
                 调用 ``set_tolerance``).
             handle: 已存在的求解器句柄. 提供时 ``tolerance`` 必须为 None；
                 且**不接管所有权**（析构时不调用 ``del_cg_sol``）。
@@ -979,16 +955,15 @@ class ConjugateGradientSolver(HasHandle):
             tolerance (float): 新的容差阈值，应为正值。
 
         Returns:
-            None. C++ 侧是 ``void``，无返回值。
+            None. 内核侧是 ``void``，无返回值。
 
         Notes:
-            C++ 出处：``cg_solver.h`` 的 ``set_tolerance``（``_Mysol.setTolerance``）；
-            导出 ``zml/dll/exports/cg_sol.h`` 的 ``cg_sol_set_tolerance``。
+            ``set_tolerance`` 就是 ``_Mysol.setTolerance``；
             本方法不做取值校验。
 
         Modified by DeepSeek, 2026-11-20: 补"透传给 Eigen、值越小越精确"以及参数说明。
 
-        Modified by DeepSeek, 2026-11-20: 补 ``Returns``（void）与 C++ 出处。
+        Modified by DeepSeek, 2026-11-20: 补 ``Returns``（void）与 实现出处。
         """
         core.cg_sol_set_tolerance(self.handle, tolerance)
 
@@ -1001,7 +976,7 @@ class ConjugateGradientSolver(HasHandle):
     def get_tolerance(self):
         """返回当前收敛容差。
 
-        值来自 C++ 侧 ``get_tolerance()``，也就是直接传给 Eigen
+        值来自内核侧 ``get_tolerance()``，也就是直接传给 Eigen
         ``setTolerance`` 的阈值；从未调用过 :meth:`set_tolerance` 时返回 Eigen 的
         内置默认值。
 
@@ -1009,13 +984,13 @@ class ConjugateGradientSolver(HasHandle):
             float: 当前容差阈值。
 
         Notes:
-            C++ 出处：``cg_solver.h`` 的 ``get_tolerance``（``return _Mysol.tolerance();``）；
-            导出 ``cg_sol_get_tolerance``。导出层在 C++ 异常时返回 ``0``。
+            ``get_tolerance`` 就是 ``return _Mysol.tolerance();``；导出层在内核异常时
+            返回 ``0``。
 
         Modified by DeepSeek, 2026-11-20: 补来源（Eigen 的 tolerance）与未设置时的
         默认值。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处与异常时返回 0 的约定。
+        Modified by DeepSeek, 2026-11-20: 补实现出处与异常时返回 0 的约定。
         """
         return core.cg_sol_get_tolerance(self.handle)
 
@@ -1032,17 +1007,17 @@ class ConjugateGradientSolver(HasHandle):
 
         Returns:
             int: ``0`` = 收敛成功; ``1`` = ``compute()`` 失败;
-                ``2`` = ``info() != Success`` (不收敛); ``-1`` = 内核捕获到 C++ 异常.
+                ``2`` = ``info() != Success`` (不收敛); ``-1`` = 内核捕获到异常.
 
         Notes:
             - ``n = len(b)``、``nnz = len(rows)``；COO 三元组（非 CSR），
-              重复项求和，索引须在 ``[0, n)`` 内（C++ 不检查）。
-            - ⚠️ 需要**完整对称矩阵**（C++ 模板参数为 ``Lower | Upper``）；只给一半
+              重复项求和，索引须在 ``[0, n)`` 内（内核不检查）。
+            - ⚠️ 需要**完整对称矩阵**（内核模板参数为 ``Lower | Upper``）；只给一半
               三角会把缺失的一半当成 0，结果错误且不一定报错。
             - 矩阵必须 SPD，否则可能不收敛（返回 2）甚至发散。
 
         Modified by DeepSeek, 2026-11-20: 补 COO 格式、返回码 1/2/-1、
-        "必须完整对称矩阵"（来自 C++ 模板参数）与 SPD 要求。
+        "必须完整对称矩阵"（来自内核模板参数）与 SPD 要求。
         """
         return core.cg_sol_solve(
             self.handle,
@@ -1062,11 +1037,11 @@ class ConjugateGradientSolver(HasHandle):
         :meth:`solve` 的 C 版本，``ctx`` 取代 ``self``），返回值 0 表示成功。
 
         Returns:
-            FuncSol: ``CFUNCTYPE`` 形式的 C 函数指针，指向内核导出的
+            FuncSol: ``CFUNCTYPE`` 形式的内核函数指针，指向内核导出的
                 ``cg_sol_solve``，不是 Python 方法。
 
         Notes:
-            ``fn`` 本身是 DLL 里的静态函数，但 ``ctx`` 指向本实例；实例释放后不要
+            ``fn`` 本身是内核库里的静态函数，但 ``ctx`` 指向本实例；实例释放后不要
             再把这对指针交给 C 侧使用。
 
         Modified by DeepSeek, 2026-11-20: 补与 ``ctx`` 的配对用法、C 侧调用签名、
@@ -1078,7 +1053,7 @@ class ConjugateGradientSolver(HasHandle):
     def ctx(self):
         """返回与 :attr:`fn` 配对的上下文指针（求解器实例句柄）。
 
-        值就是 ``self.handle``，即 C++ 侧 ``cg_sol_ty*`` 实例的地址；C 侧把它作为
+        值就是 ``self.handle``，即内核侧 ``cg_sol_ty*`` 实例的地址；C 侧把它作为
         ``fn`` 的第一个参数原样回传，用来定位具体的求解器实例。
 
         Returns:
@@ -1116,28 +1091,28 @@ class ICCGSolver(HasHandle):
     - FEM 刚度矩阵 (病态时 CG 收敛极慢)
     - 强非均质多孔介质渗流 (渗透率对比度 > 1e6)
 
-    C++ 对应:
-        ``zml/linear_eqs/iccg_solver.h`` 的 ``iccg_solver_ty``（内部是
+    实现说明:
+        ``iccg_solver_ty``（内部是
         ``Eigen::ConjugateGradient<Eigen::SparseMatrix<double>, Eigen::Lower,
-        Eigen::IncompleteCholesky<double>>``）；DLL 导出在
-        ``zml/dll/exports/iccg_sol.h``（``new_iccg_sol`` / ``del_iccg_sol`` /
+        Eigen::IncompleteCholesky<double>>``）；内核导出在
+        内核（``new_iccg_sol`` / ``del_iccg_sol`` /
         ``iccg_sol_solve`` / ``iccg_sol_set_tolerance`` / ``iccg_sol_get_tolerance`` /
         ``iccg_sol_set_shift``）。注意：**ICCG 没有 set/get droptol 或 fillfactor**
         （那是 ILU-BiCGSTAB 的），IC 的可调项只有 ``tolerance`` 和 ``shift``。
 
-    实现细节（来自 C++）:
+    实现细节（来自内核）:
         - 每次 :meth:`solve` 都重建矩阵并重新 ``compute()``（含 IC 分解）；
         - 输入是 **COO 三元组**（长度 nnz，0 基，重复项求和）；
         - ⚠️ 模板参数是 ``Eigen::Lower``：只读**下三角**。所以至少要给下三角
           （含对角线）项；只给上三角会得到错误结果；
         - ``shift`` 是 ``preconditioner().setInitialShift(shift)``，用于近奇异 / 病态
-          矩阵的正则化；C++ 注释写作 "default ~1e-3"，但内核并未显式设置，实际用的是
+          矩阵的正则化；内核注释写作 "default ~1e-3"，但内核并未显式设置，实际用的是
           Eigen 的构造默认（本仓未验证具体数字）；
         - ``with_guess`` 为真时走 ``solveWithGuess``；
         - 不收敛不抛异常，由返回码表示。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 出处、COO 格式、只读下三角、shift 的
-    真实默认值（C++ 注释 vs Eigen 默认）、没有 droptol/fillfactor 的澄清。
+    Modified by DeepSeek, 2026-11-20: 补实现出处、COO 格式、只读下三角、shift 的
+    真实默认值（内核注释 vs Eigen 默认）、没有 droptol/fillfactor 的澄清。
     """
 
     core.use(c_void_p, 'new_iccg_sol')
@@ -1148,7 +1123,7 @@ class ICCGSolver(HasHandle):
 
         Args:
             tolerance: 收敛容差. 为 None 时不调用 ``set_tolerance``，保持 Eigen 默认.
-            shift: IC 正则化参数 (C++ 注释写作 ~1e-3). 分解失败时尝试增大.
+            shift: IC 正则化参数 (内核注释写作 ~1e-3). 分解失败时尝试增大.
                 为 None 时不调用 ``set_shift``，保持 Eigen 的构造默认.
             handle: 已存在的求解器句柄. 提供时 ``tolerance`` 与 ``shift`` 必须都为 None
                 （``assert tolerance is None and shift is None``）；
@@ -1191,22 +1166,21 @@ class ICCGSolver(HasHandle):
             v (float): 新的容差阈值，应为正值。
 
         Returns:
-            None. C++ 侧是 ``void``，无返回值。
+            None. 内核侧是 ``void``，无返回值。
 
         Notes:
-            C++ 出处：``iccg_solver.h`` 的 ``set_tolerance``（``_Mysol.setTolerance``）；
-            导出 ``iccg_sol_set_tolerance``。本方法不做取值校验。
+            ``set_tolerance`` 就是 ``_Mysol.setTolerance``；本方法不做取值校验。
 
         Modified by DeepSeek, 2026-11-20: 补"透传给 Eigen、值越小越精确"以及参数说明。
 
-        Modified by DeepSeek, 2026-11-20: 补 ``Returns``（void）与 C++ 出处。
+        Modified by DeepSeek, 2026-11-20: 补 ``Returns``（void）与 实现出处。
         """
         core.iccg_sol_set_tolerance(self.handle, v)
 
     def get_tolerance(self):
         """返回当前收敛容差。
 
-        值来自 C++ 侧 ``get_tolerance()``，也就是直接传给 Eigen
+        值来自内核侧 ``get_tolerance()``，也就是直接传给 Eigen
         ``setTolerance`` 的阈值；从未调用过 :meth:`set_tolerance` 时返回 Eigen 的
         内置默认值。
 
@@ -1214,14 +1188,13 @@ class ICCGSolver(HasHandle):
             float: 当前容差阈值。
 
         Notes:
-            C++ 出处：``iccg_solver.h`` 的 ``get_tolerance``
-            （``return _Mysol.tolerance();``）；导出 ``iccg_sol_get_tolerance``。
-            导出层在 C++ 异常时返回 ``0``。
+            ``get_tolerance`` 就是 ``return _Mysol.tolerance();``；导出层在内核异常时
+            返回 ``0``。
 
         Modified by DeepSeek, 2026-11-20: 补来源（Eigen 的 tolerance）与未设置时的
         默认值。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处与异常时返回 0 的约定。
+        Modified by DeepSeek, 2026-11-20: 补实现出处与异常时返回 0 的约定。
         """
         return core.iccg_sol_get_tolerance(self.handle)
 
@@ -1231,21 +1204,19 @@ class ICCGSolver(HasHandle):
         """设置 IC 正则化参数.
 
         Args:
-            v (float): shift 值（C 侧 ``double``）。C++ 注释称默认 ~1e-3；
+            v (float): shift 值（C 侧 ``double``）。内核注释称默认 ~1e-3；
                 增大可提高稳定性（近奇异矩阵更不容易分解失败），但降低预条件器精度、
                 可能增加迭代次数。
 
         Returns:
-            None. C++ 侧是 ``void``，无返回值。
+            None. 内核侧是 ``void``，无返回值。
 
         Notes:
-            C++ 出处：``iccg_solver.h`` 的 ``set_shift``
-            （``_Mysol.preconditioner().setInitialShift(shift)``）；导出
-            ``iccg_sol_set_shift``。只影响**下一次** ``compute()``（每次
-            :meth:`solve` 都会重新 compute，所以下一次求解即生效）。
-            本方法没有 getter —— C++ 未导出 ``iccg_sol_get_shift``。
+            ``set_shift`` 就是 ``_Mysol.preconditioner().setInitialShift(shift)``；只影响
+            **下一次** ``compute()``（每次 :meth:`solve` 都会重新 compute，所以下一次
+            求解即生效）。本方法没有 getter —— 内核未提供对应接口。
 
-        Modified by DeepSeek, 2026-11-20: 补 Args/Returns/Notes、C++ 出处、生效时机
+        Modified by DeepSeek, 2026-11-20: 补 Args/Returns/Notes、实现出处、生效时机
         与"无 getter"（原来只有一句话）。
         """
         core.iccg_sol_set_shift(self.handle, v)
@@ -1269,12 +1240,12 @@ class ICCGSolver(HasHandle):
         Returns:
             int: ``0`` = 收敛; ``1`` = ``compute()`` 失败 (IC 分解失败，例如出现负对角线
                 —— 此时可增大 ``shift`` 重试); ``2`` = ``info() != Success`` (不收敛);
-                ``-1`` = 内核捕获到 C++ 异常.
+                ``-1`` = 内核捕获到异常.
 
         Notes:
             - ``n = len(b)``、``nnz = len(rows)``；COO 三元组（非 CSR），
-              重复项求和，索引须在 ``[0, n)`` 内（C++ 不检查）。
-            - 只读**下三角**（C++ 模板参数 ``Eigen::Lower``）；至少要给下三角
+              重复项求和，索引须在 ``[0, n)`` 内（内核不检查）。
+            - 只读**下三角**（内核模板参数 ``Eigen::Lower``）；至少要给下三角
               （含对角线）项。
             - 矩阵应为 SPD；IC 分解失败时返回 1，而不是抛异常。
 
@@ -1298,11 +1269,11 @@ class ICCGSolver(HasHandle):
         :meth:`solve` 的 C 版本，``ctx`` 取代 ``self``），返回值 0 表示成功。
 
         Returns:
-            FuncSol: ``CFUNCTYPE`` 形式的 C 函数指针，指向内核导出的
+            FuncSol: ``CFUNCTYPE`` 形式的内核函数指针，指向内核导出的
                 ``iccg_sol_solve``，不是 Python 方法。
 
         Notes:
-            ``fn`` 本身是 DLL 里的静态函数，但 ``ctx`` 指向本实例；实例释放后不要
+            ``fn`` 本身是内核库里的静态函数，但 ``ctx`` 指向本实例；实例释放后不要
             再把这对指针交给 C 侧使用。
 
         Modified by DeepSeek, 2026-11-20: 补与 ``ctx`` 的配对用法、C 侧调用签名、
@@ -1314,7 +1285,7 @@ class ICCGSolver(HasHandle):
     def ctx(self):
         """返回与 :attr:`fn` 配对的上下文指针（求解器实例句柄）。
 
-        值就是 ``self.handle``，即 C++ 侧 ``iccg_sol_ty*`` 实例的地址；C 侧把它作为
+        值就是 ``self.handle``，即内核侧 ``iccg_sol_ty*`` 实例的地址；C 侧把它作为
         ``fn`` 的第一个参数原样回传，用来定位具体的求解器实例。
 
         Returns:

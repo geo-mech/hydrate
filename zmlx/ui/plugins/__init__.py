@@ -258,17 +258,31 @@ GUI 的插件机制：**发现、记录状态、执行**插件脚本。
 的临时脚本 / 实验文件 / 单测，它就会在启动时被 ``exec`` 执行。
 """
 
-from zmlx.ui.plugins._registry import (
-    add_file, clear_choice, get_choice, get_priority, is_disabled, remove_file,
-    set_disabled, set_priority)
+from zmlx.ui.plugins._alg import _set_default_enabled_resolver as _inject_resolver
 from zmlx.ui.plugins._alg import (
-    _set_default_enabled_resolver as _inject_resolver,
-    get_files, get_load_error, get_meta, is_loaded, is_standard, load_now,
-    rescan, load_all,
+    get_files,
+    get_load_error,
+    get_meta,
+    is_loaded,
+    is_standard,
+    load_all,
+    load_now,
+    rescan,
     # 旧名（**已弃用**）：2026-10-23 改名为 ``load_all``，转发层 2027-10-23 删除。
     # 这里必须继续导出 —— 否则 ``from zmlx.ui.plugins import run_setup`` 会 ImportError，
     # 那比改名本身更伤老调用方（垫片的「发警告 + 仍可用」就白做了）。
-    run_setup)
+    run_setup,
+)
+from zmlx.ui.plugins._registry import (
+    add_file,
+    clear_choice,
+    get_choice,
+    get_priority,
+    is_disabled,
+    remove_file,
+    set_disabled,
+    set_priority,
+)
 
 # ★ 把「读插件自报默认状态」的能力交给 ``_registry``：它不能 import 本模块
 #   （``_alg`` 依赖它），只能由入口在运行时注入。见 _registry.is_disabled。

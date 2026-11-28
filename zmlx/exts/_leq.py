@@ -1,5 +1,5 @@
 """
-默认求解器代码（**纯 Python，无 C++ 对应**）。
+默认求解器代码（**纯 Python，不调用内核**）。
 
 存一段「创建求解器」的 Python 代码字符串；:func:`make_solver` 每次调用都用
 ``exec`` / ``eval`` 在**局部命名空间**里执行它，返回一个新实例（带 ``fn`` / ``ctx``，
@@ -67,8 +67,12 @@ def get_default_solver_code():
 def _make_eval_space():
     """创建 eval 命名空间，包含常见求解器类."""
     from zmlx.exts._sol import (
-        ConjugateGradientSolver, ICCGSolver, SparseLUSolver,
-        SimplicialLDLTSolver, BiCGSTABSolver, ILUBiCGSTABSolver,
+        BiCGSTABSolver,
+        ConjugateGradientSolver,
+        ICCGSolver,
+        ILUBiCGSTABSolver,
+        SimplicialLDLTSolver,
+        SparseLUSolver,
     )
     return {
         'ConjugateGradientSolver': ConjugateGradientSolver,

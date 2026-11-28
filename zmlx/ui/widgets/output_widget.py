@@ -88,10 +88,10 @@ import hashlib
 import os
 import re
 import sys
-from typing import Optional, Tuple, List, Union
+from typing import List, Optional, Tuple, Union
 
 from zmlx.system import app_data
-from zmlx.ui.alg import create_action, get_last_exec_history, clear_exec_history
+from zmlx.ui.alg import clear_exec_history, create_action, get_last_exec_history
 from zmlx.ui.gui_buffer import gui
 from zmlx.ui.pyqt import QtCore, QtGui, QtWidgets
 from zmlx.ui.widgets.attr_view import AttrView

@@ -4,7 +4,7 @@ Modified by Claude, 2026-08-12
 """
 import time
 
-from zmlx.pg.plot3 import *
+from zmlx.pg.plot3 import Grid, Scatter, add_item, gui, np, set_distance
 
 g = Grid()
 

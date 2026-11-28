@@ -59,19 +59,19 @@ Modified by DeepSeek, 2026-10-16: 包名由 ``zmlx.fluid`` 改为 ``zmlx.fluids`
     flu = create_h2o()
     rho = flu.den(1e6, 300)      # ✅ flu 还活着
 
-**C++ 对应**（发布包不含 C++，这里写明哪些流体是内核里也有的）：内核只有水和甲烷
-有硬编码关联式 —— ``zml/data/h2o.h``（``get_h2o_density`` / ``get_h2o_viscosity``，
-Sanchez et al. 2018 Eq. 1/17）与 ``zml/data/ch4.h``（Eq. 2/18）；本包的
+**实现说明**（发布包里不含内核源码，这里写明哪些流体是内核里也有的）：内核只有水和
+甲烷有硬编码关联式 —— ``get_h2o_density`` / ``get_h2o_viscosity``（Sanchez et al.
+2018, Eq. 1/17）与 ``get_ch4_density`` / ``get_ch4_viscosity``（Eq. 2/18）；本包的
 ``h2o.create`` / ``ch4.create`` 与它们逐式一致（见各模块文档）。其余流体（冰、
-水合物、油、CO2、干酪根、CaO/CaOH/char、水溶液……）**C++ 里没有对应实现**：
+水合物、油、CO2、干酪根、CaO/CaOH/char、水溶液……）**内核里没有对应实现**：
 它们只是 Python 侧生成的 p-T 表或常数，内核只通过 ``FluDef`` 的 ``den`` / ``vis``
 插值表消费。因此这些模块的数值来源、适用范围与参考只能写在本包里。
 
 Modified by DeepSeek, 2026-11-20: 补「有哪些流体 / 各 create 的默认范围 / 顶层导出清单」，
 原有改名说明保留。
 
-Modified by DeepSeek, 2026-11-20: 补 C++ 对应 —— 仅 h2o/ch4 有内核关联式
-（``zml/data/*.h``），其余流体是纯 Python 数据表。
+Modified by DeepSeek, 2026-11-20: 补实现说明 —— 仅 h2o/ch4 有内核关联式
+其余流体是纯 Python 数据表。
 
 Modified by DeepSeek, 2026-11-20: **修正错误** —— 原文写“域外查询会被插值器外推”，
 实际 ``Interp2.get`` 默认 ``no_external=True``、内核 ``set_fluid_property`` 用
@@ -88,8 +88,7 @@ Modified by DeepSeek, 2026-11-20: **修正错误** —— ``co2.create`` 原写�
 from zmlx.exts import SelfPath
 from zmlx.fluids._aqueous import create_aqueous
 from zmlx.fluids._mixture import create_mixture
-from zmlx.fluids.alg import from_data, from_file
-from zmlx.fluids.alg import load_fludefs
+from zmlx.fluids.alg import from_data, from_file, load_fludefs
 from zmlx.fluids.ch4 import create as create_ch4
 from zmlx.fluids.ch4_hydrate import create as create_ch4_hydrate
 from zmlx.fluids.co2 import create as create_co2

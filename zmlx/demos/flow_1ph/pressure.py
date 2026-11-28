@@ -15,7 +15,7 @@
 # 6. 使用tfc.set_dt和tfc.set_cfl设置迭代控制参数
 # 7. 使用tfc.iterate_flow进行渗流迭代
 
-from zmlx import *
+from zmlx import Seepage, add_axes3, add_items, as_numpy, get_distance, gui, item, np, plot, tfc
 
 
 def set_cell(c: Seepage.CellData, x, y, v, p, dv_ratio=0.1, vis=1.0e-3):

@@ -19,7 +19,20 @@
 
 import math
 
-from zmlx import *
+from zmlx import (
+    AutoLayout,
+    FluDef,
+    Seepage,
+    SeepageMesh,
+    add_contourf,
+    add_dfn2,
+    create_cube,
+    gui,
+    linspace,
+    np,
+    plot,
+    tfc,
+)
 
 
 def create(jx: int, jy: int, s=None, fid_inj=None,

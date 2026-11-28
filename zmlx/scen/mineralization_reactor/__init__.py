@@ -1,5 +1,3 @@
-from zmlx.scen.mineralization_reactor._create import create, create_state_ini
-from zmlx.scen.mineralization_reactor._fluid import create_fludefs
 from zmlx.scen.mineralization_reactor._config import (
     AQUEOUS_COMPONENTS,
     COMPONENT_SPECIES,
@@ -28,6 +26,8 @@ from zmlx.scen.mineralization_reactor._config import (
     species_molar_mass,
     validate_species,
 )
+from zmlx.scen.mineralization_reactor._create import create, create_state_ini
+from zmlx.scen.mineralization_reactor._fluid import create_fludefs
 from zmlx.scen.mineralization_reactor._mineralization import (
     Co2StorageMineral,
     Mineralization,
@@ -51,7 +51,6 @@ from zmlx.scen.mineralization_reactor.co2_hydrate import (
     state_from_co2_cell,
     write_state_to_co2_cell,
 )
-
 
 __all__ = [
     'AQUEOUS_COMPONENTS',

@@ -11,7 +11,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.alg.search_paths`` 已弃用（2026-10-16）：算法包已改名为 ``zmlx.algs``；'
     '本转发层将于 **2027-10-16** 删除。请改用 ``from zmlx.algs.search_paths import ...``。',
@@ -19,10 +18,12 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.algs.search_paths import *  # noqa: F401,F403
-from zmlx.algs.search_paths import (  # noqa: F401
-    add_path,
-    choose_path,
-    get_paths,
-    save_paths
-)
+from zmlx.algs.search_paths import add_path, choose_path, get_paths, save_paths
+
+__all__ = [
+    "add_path",
+    "choose_path",
+    "get_paths",
+    "save_paths",
+    "warn",
+]

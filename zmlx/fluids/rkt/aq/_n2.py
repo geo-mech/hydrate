@@ -105,8 +105,8 @@ def h2o_n2_solubility(P=10.0e6, T=300.0):
 
 
 if __name__ == "__main__":
-    from zmlx.ui import gui
     from zmlx.fluids.rkt.aq._plot import plot_density_ratio
+    from zmlx.ui import gui
     gui.execute(lambda: plot_density_ratio("N2", h2o_n2_density, w_max=0.003, color="navy",
                                             fn_solubility=h2o_n2_solubility),
                 close_after_done=False)

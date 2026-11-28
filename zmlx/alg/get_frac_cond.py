@@ -2,8 +2,8 @@
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
+from zmlx.alg.frac import g_1cm, get_frac_cond
 from zmlx.system import warn
-from zmlx.alg.frac import get_frac_cond, g_1cm
 
 __all__ = ['get_frac_cond', 'g_1cm']
 

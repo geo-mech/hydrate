@@ -14,10 +14,10 @@
 ``create`` 传入的 ``heat`` 是**吸收**的热量（J/kg，正数），由
 :func:`zmlx.reactions.endothermic.create` 取负写成内核的 ``dheat``（< 0）。
 
-**C++ 对应**：本模块提供的只是数据 —— 22 点相平衡曲线 ``vt``（K）/ ``vp``（Pa）与
+**实现说明**：本模块提供的只是数据 —— 22 点相平衡曲线 ``vt``（K）/ ``vp``（Pa）与
 ``mg`` / ``get_dheat`` 的折算值，经 :func:`zmlx.reactions.hydrate.create` 变成
 ``reaction_ty`` 的 ``p2t`` / ``components`` / ``dheat`` / ``t0``。**CO₂ 水合物相平衡
-数据与文献折算 C++ 里没有对应实现**（内核不认识 CO₂ 水合物，只按 ``reaction_ty``
+数据与文献折算内核里没有对应实现**（内核不认识 CO₂ 水合物，只按 ``reaction_ty``
 的字段消费 Python 给的曲线）。
 
 参考文献：
@@ -35,7 +35,7 @@ Modified by DeepSeek, 2026-11-20: 补模块说明（数据单位与 create 的�
 （左侧为负、右侧为正，同侧之和归一到 ±1）。本模块的 ``vp`` / ``vt`` 就是 ``p2t``
 的两列。
 
-Modified by DeepSeek, 2026-11-20: 补「C++ 对应」—— 相平衡曲线与分解热折算只是 Python
+Modified by DeepSeek, 2026-11-20: 补「实现说明」—— 相平衡曲线与分解热折算只是 Python
     侧数据，内核里仅成为 ``reaction_ty`` 的 p2t/components/dheat/t0；并补模块级参数
     单位约定。
 """
@@ -218,11 +218,11 @@ def create(gas, wat, hyd, fa_t=None, fa_c=None, dissociation=True,
         * 未给 ``t2q``，因此用默认速率 ``rate=1.0``：dT=1 K 时速率约 1 s⁻¹；
         * 内核侧看到的就是一条 ``reaction_ty``：``p2t`` = 本模块的 ``(vp, vt)``、
           ``components`` 3 项、``dheat = −heat``（吸热为负）、``t0 = 273.15 K``。
-          C++ 不查 CO₂ 水合物相平衡表。
+          内核不查 CO₂ 水合物相平衡表。
 
     Modified by DeepSeek, 2026-11-20: 补 Args/Returns、平衡态含义、速率与单位。
 
-    Modified by DeepSeek, 2026-11-20: 补内核侧的字段映射（C++ 无 CO₂ 水合物专用实现）。
+    Modified by DeepSeek, 2026-11-20: 补内核侧的字段映射（内核无 CO₂ 水合物专用实现）。
     """
     return hydrate.create(
         vp=vp, vt=vt, temp=273.15, heat=get_dheat(nh),
@@ -234,9 +234,10 @@ def create(gas, wat, hyd, fa_t=None, fa_c=None, dissociation=True,
 
 if __name__ == '__main__':
     # 和甲烷水合物比较(总的来说，各个参数都在接近的的量级)
-    from zmlx.reactions.ch4_hydrate import vp as vp1, vt as vt1
-    from zmlx.reactions.ch4_hydrate import get_mg_vs_mh as get_mg
     from zmlx.reactions.ch4_hydrate import get_dheat as get_dh
+    from zmlx.reactions.ch4_hydrate import get_mg_vs_mh as get_mg
+    from zmlx.reactions.ch4_hydrate import vp as vp1
+    from zmlx.reactions.ch4_hydrate import vt as vt1
 
     print(f'mg = {get_mg_vs_mh()}, {get_mg()}')
     print(f'dh = {get_dheat()}, {get_dh()}')

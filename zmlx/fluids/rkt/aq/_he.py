@@ -107,8 +107,8 @@ def h2o_he_solubility(P=10.0e6, T=300.0):
 
 
 if __name__ == "__main__":
-    from zmlx.ui import gui
     from zmlx.fluids.rkt.aq._plot import plot_density_ratio
+    from zmlx.ui import gui
     gui.execute(lambda: plot_density_ratio("He", h2o_he_density, w_max=0.0002, color="goldenrod",
                                             fn_solubility=h2o_he_solubility),
                 close_after_done=False)

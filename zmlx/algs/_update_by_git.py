@@ -6,7 +6,6 @@ import os
 import subprocess
 import sys
 
-
 # ============================================================
 # Git CLI 后端
 # ============================================================
@@ -104,7 +103,7 @@ def _pygit2_compare(repo, remote='origin', branch='master'):
         behind = 0
         if local != remote_oid:
             # 用 rev-list 等效逻辑
-            local_commit = repo.get(local)
+            repo.get(local)
             merge_base = repo.merge_base(local, remote_oid)
             if merge_base != local:
                 behind = 1  # 远程有新提交

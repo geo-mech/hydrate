@@ -7,8 +7,21 @@ from threading import local
 
 import numpy as np
 
-from zmlx import *
-
+from zmlx import (
+    FluDef,
+    Seepage,
+    add_contourf,
+    as_numpy,
+    ch4,
+    create_cube,
+    get_distance,
+    gui,
+    h2o,
+    linspace,
+    plot,
+    step_iteration,
+    tfc,
+)
 
 MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / (
     "gas_aq_uv_surrogate_augmented_round5_scale_invariant_h256"
@@ -58,6 +71,7 @@ def _get_surrogate():
     global _surrogate
     if _surrogate is None:
         import torch
+
         from zmlx.scen.uv_equilibrium.train_gas_aq_uv_surrogate import (
             GasAqueousUVSurrogate,
         )

@@ -2,8 +2,8 @@
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
+from zmlx.io.json_ex import read, write
 from zmlx.system import warn
-from zmlx.io.json_ex import *
 
 __all__ = ['read', 'write']
 

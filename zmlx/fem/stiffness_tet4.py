@@ -1,7 +1,7 @@
 
-from zmlx.system import warn
 # Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 from zmlx.fem.elements.c3d4 import stiffness as c3d4_stiffness
+from zmlx.system import warn
 
 
 def stiffness(x0, x1, x2, x3, y0, y1, y2, y3, z0, z1, z2, z3, E, mu):

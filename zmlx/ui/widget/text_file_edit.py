@@ -27,7 +27,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.ui.widgets.text_file_edit`` 已弃用（2026-10-16）：控件 ``TextFileEdit`` 已迁至 '
     '``zmlx.ui.tabs.text_file_edit``；本转发层将于 **2027-10-16** 删除。'
@@ -36,7 +35,9 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.ui.tabs.text_file_edit import *  # noqa: F401,F403
-from zmlx.ui.tabs.text_file_edit import (  # noqa: F401
-    TextFileEdit
-)
+from zmlx.ui.tabs.text_file_edit import TextFileEdit
+
+__all__ = [
+    "TextFileEdit",
+    "warn",
+]

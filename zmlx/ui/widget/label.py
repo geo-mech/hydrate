@@ -22,7 +22,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.ui.widget.label`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.ui.widgets.label``；本转发层将于 **2027-10-16** 删除。',
@@ -30,7 +29,9 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.ui.widgets.label import *  # noqa: F401,F403
-from zmlx.ui.widgets.label import (  # noqa: F401
-    Label
-)
+from zmlx.ui.widgets.label import Label
+
+__all__ = [
+    "Label",
+    "warn",
+]

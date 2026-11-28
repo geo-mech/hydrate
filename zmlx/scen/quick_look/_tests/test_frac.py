@@ -6,8 +6,8 @@ try:
 except ImportError:
     plt = None
 
-from zmlx.scen.quick_look import evaluate
 from zmlx import point_distance
+from zmlx.scen.quick_look import evaluate
 
 
 def main():

@@ -21,7 +21,7 @@ import sys
 import time
 import timeit
 
-from zmlx.system import warn, deprecated, first_execute
+from zmlx.system import deprecated, first_execute, warn
 
 _keep = [warn, deprecated, first_execute]
 
@@ -46,7 +46,7 @@ def type_assert(o, dtype):
     断言给定的数据o是给定的类型dtype. 相对于assert isinstance，使用这个函数，可以显示错误。
     但是，使用此函数，PyCharm无法识别o的类型，从而无法给出类型提示.
     """
-    warn(f'type_assert function will be removed after 2026-4-15',
+    warn('type_assert function will be removed after 2026-4-15',
                   DeprecationWarning,
                   stacklevel=2)
     assert isinstance(o, dtype), (f'type assert failed: {dtype} required, '
@@ -109,7 +109,7 @@ srun     -n 1  -c {c}  python3 """
 
 def py2pyc(ipath: str, opath: str):
     """
-    编译py文件(对于非py文件，则简单复制).
+    构建py文件(对于非py文件，则简单复制).
 
     Args:
         ipath: 输入的路径
@@ -119,7 +119,7 @@ def py2pyc(ipath: str, opath: str):
         None
     """
 
-    if os.path.isfile(ipath):  # 对于Python文件，执行编译操作;
+    if os.path.isfile(ipath):  # 对于Python文件，执行构建操作;
         assert ipath.endswith('.py') and opath.endswith('.pyc')
         try:
             import py_compile
@@ -135,7 +135,7 @@ def py2pyc(ipath: str, opath: str):
         for name in os.listdir(ipath):
             path = os.path.join(ipath, name)
             if os.path.isfile(path):  # 对于文件
-                if name.endswith('.py'):  # 对于Python文件，则尝试编译
+                if name.endswith('.py'):  # 对于Python文件，则尝试构建
                     py2pyc(ipath=path, opath=os.path.join(opath, name + 'c'))
                 else:  # 对于普通的文件，则尝试拷贝
                     try:
@@ -290,7 +290,7 @@ def install_dep(show_exists=True):
     安装计算模块运行所需要的第三方的包.
     在 conda 环境中优先使用 conda install，失败则回退 pip.
     """
-    from zmlx.data.dep import package_names, import_names
+    from zmlx.data.dep import import_names, package_names
     use_conda = is_conda_env()
     for package_name in package_names:
         name = import_names.get(package_name, None)
@@ -401,9 +401,9 @@ def get_desktop_path(*args):
 
     Modified by DeepSeek, 2026-11-20: 补弃用说明与 Args/Returns。
     """
-    warn(f'The zmlx.algs.sys.get_desktop_path is deprecated '
-         f'and will be removed after 2026-5-16, please use '
-         f'zmlx.algs.os.get_desktop_path instead.',
+    warn('The zmlx.algs.sys.get_desktop_path is deprecated '
+         'and will be removed after 2026-5-16, please use '
+         'zmlx.algs.os.get_desktop_path instead.',
          DeprecationWarning, stacklevel=2)
     from zmlx.algs.os import get_desktop_path as impl
     return impl(*args)
@@ -461,9 +461,10 @@ def create_shortcut(target: str, path: str,
     try:
         from zmlx.exts import in_windows
         if not in_windows():
-            print(f'The function create_shortcut works only for Windows')
+            print('The function create_shortcut works only for Windows')
             return
         from pathlib import Path
+
         import win32com.client  # pip_install('pypiwin32')
 
         # 验证目标路径是否存在
@@ -512,10 +513,10 @@ def create_ui_lnk_on_desktop(name='IGG-Hydrate.lnk'):
     Returns:
         None
     """
-    from zmlx.algs.os import get_desktop_path
     from zmlx import get_path, in_windows
+    from zmlx.algs.os import get_desktop_path
     if not in_windows():
-        print(f'The function create_ui_lnk_on_desktop works only for Windows')
+        print('The function create_ui_lnk_on_desktop works only for Windows')
         return
     filename = get_desktop_path(name)
     if isinstance(filename, str):
@@ -632,6 +633,7 @@ def srand(seed):
     设置Python和zml内核的随机数种子.  2023-9-25
     """
     import random
+
     from zmlx.exts import set_srand
 
     random.seed(seed)

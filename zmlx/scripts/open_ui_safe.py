@@ -6,7 +6,7 @@ Modified by Claude, 2026-08-12
 
 
 import sys
-from os.path import dirname, abspath
+from os.path import abspath, dirname
 
 this_dir: str = abspath(__file__)
 sys.path.append(dirname(dirname(dirname(this_dir))))

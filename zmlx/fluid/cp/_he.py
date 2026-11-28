@@ -23,7 +23,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.fluid.cp._he`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.fluids.cp._he``；本转发层将于 **2027-10-16** 删除。',
@@ -31,9 +30,11 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.fluids.cp._he import *  # noqa: F401,F403
-from zmlx.fluids.cp._he import (  # noqa: F401
-    he_density,
-    he_specific_heat,
-    he_viscosity
-)
+from zmlx.fluids.cp._he import he_density, he_specific_heat, he_viscosity
+
+__all__ = [
+    "he_density",
+    "he_specific_heat",
+    "he_viscosity",
+    "warn",
+]

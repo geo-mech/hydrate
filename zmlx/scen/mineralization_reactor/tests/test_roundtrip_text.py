@@ -4,7 +4,7 @@ from pathlib import Path
 # 让脚本无论从哪个目录启动，都能找到 hydrate 根目录下的 zmlx 包。
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 
-from zmlx.scen.mineralization_reactor._mineralization import Mineralization, Co2StorageMineral
+from zmlx.scen.mineralization_reactor._mineralization import Co2StorageMineral, Mineralization
 
 # 测试：反应器配置可以 to_text 再 from_text，还原为同类场景。
 r0 = Co2StorageMineral(scene='saline_aquifer', surface_area=0.003)

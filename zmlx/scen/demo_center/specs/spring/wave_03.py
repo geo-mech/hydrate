@@ -10,7 +10,6 @@
 
 import numpy as np
 
-
 # ── 以下常量 / 辅助函数从 demo 复制，只供界面示意使用 ──
 
 def source_points(n_source=4, source_span=0.3):

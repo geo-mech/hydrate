@@ -81,6 +81,7 @@ Modified by DeepSeek, 2026-10-31: `CheckCountView` 随插件并入
 #    新代码请写 ``from zmlx.ui.setups.gui_iter_edit import GuiIteratorEdit``，
 #    或直接用 ``gui.show_gui_iter()``。
 from zmlx.ui.tabs.img import ImageView
+
 # ⚠️ ``LicenseRegister`` 2026-10-31 **不再在这里**：「帮助 → 登录」整块（控件 + 菜单项
 #    + 命令 ``gui.show_reg_tool``）搬进 ``setups/license_register.py``（登录与授权检查
 #    是软件本身的一部分，不该可关闭），原模块删除、**不留垫片**
@@ -115,6 +116,7 @@ from zmlx.ui.tabs.img import ImageView
 #    新代码请写 ``from zmlx.ui.setups.readme_browser import ReadMeBrowser``，
 #    或直接用 ``gui.show_readme()``。
 from zmlx.ui.tabs.reg_tool import RegTool
+
 # ⚠️ ``SolverSelector`` 2026-10-22 **不再静态转发**：它随 ``show_solver_selector``
 #    整体并入插件 ``plugins/solver_menu.py``；包级老路径仍可用（末尾惰性转发）。
 # ⚠️ ``StringTable`` 2026-10-31 **不再在这里**：通用字符串表格连同命令
@@ -126,7 +128,6 @@ from zmlx.ui.tabs.reg_tool import RegTool
 # ⚠️ ``StyleSheetEdit`` 2026-10-22 **不再静态转发**：它随 `show_style_sheet` 并入插件
 #    ``plugins/style_sheet_menu.py``；包级老路径仍可用（末尾惰性转发）。
 from zmlx.ui.tabs.text_file_edit import TextFileEdit
-
 
 #: 名字 -> ``(插件模块, 属性名)``：2026-10-22 随各自插件搬走的控件，本包按名字**惰性**
 #: 转发（PEP 562）。⚠️ 只有真正取用时才 import 插件模块 —— 本包在导入期就会执行，

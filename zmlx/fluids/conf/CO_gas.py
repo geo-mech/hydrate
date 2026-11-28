@@ -9,10 +9,10 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 
 
+from zmlx.exts import FluDef, Interp2
+from zmlx.fluids.conf.gas_density.CO_density import den_co
+from zmlx.fluids.conf.gas_viscosity.CO_viscosity import gas_vis_co
 from zmlx.system import warn
-from zmlx.exts import Interp2, FluDef
-from zmlx.fluids.conf.gas_density.CO_density import *
-from zmlx.fluids.conf.gas_viscosity.CO_viscosity import *
 
 
 def create(tmin=280, tmax=700, pmin=1.0e6, pmax=20.0e6, name=None):

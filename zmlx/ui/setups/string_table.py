@@ -55,7 +55,7 @@ import math
 
 from zmlx.system import execute_once
 from zmlx.ui import gui
-from zmlx.ui.pyqt import QtWidgets, QtCore
+from zmlx.ui.pyqt import QtCore, QtWidgets
 
 
 class StringTable(QtWidgets.QTableWidget):

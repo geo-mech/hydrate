@@ -52,7 +52,8 @@ class ObjEditByText(QtWidgets.QWidget):
             except Exception as err:
                 print(err)
             data = space.get('value', None)
-            if type(data) == type(self._data):
+            # 这里要的是「类型完全相同」，不用 isinstance（bool 是 int 的子类，会放过）
+            if type(data) == type(self._data):  # noqa: E721
                 return data
             else:
                 print(f"类型错误: 期望{type(self._data)}，但得到{type(data)}")

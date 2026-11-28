@@ -6,6 +6,12 @@ from zmlx.system import warn
 
 warn(f'{__name__} will be removed after 2027-5-25', DeprecationWarning, stacklevel=2)
 
-from zmlx.alg.vec import *
+from zmlx.alg.vec import read_numpy, to_numpy, write_numpy
+
+__all__ = [
+    "read_numpy",
+    "to_numpy",
+    "write_numpy",
+]
 
 _keep = [read_numpy, write_numpy, to_numpy]

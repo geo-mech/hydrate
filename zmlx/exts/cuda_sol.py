@@ -15,11 +15,11 @@
     solver = CudaSolver(method='cg', tol=1e-10)
     err = solver.solve(rows, cols, vals, x, b)
 
-C++ 对应:
-    **没有** —— 本模块不调用 C++ 内核（``zml/linear_eqs/*.h`` 里没有 GPU 求解器），
+实现说明:
+    **没有** —— 本模块不调用内核（内核里没有 GPU 求解器），
     求解全部在 CuPy 里完成。它只是把回调做成 ``zmlx.exts._sol.FuncSol`` 的形状
     （``int(ctx, n, nnz, rows, cols, vals, x, b, with_guess)``，与
-    ``zml/linear_eqs/c_solver.h`` 的 ``c_solve_fn`` 一致），因此可以传给
+    ``c_solve_fn`` 一致），因此可以传给
     ``FlowSol.iterate(..., solver=...)`` / ``ThermalSol.iterate(..., solver=...)`` /
     ``DynSys.iterate(dt, solver=...)``（``Seepage.iterate`` 会转发给 ``FlowSol``）。
 
@@ -68,7 +68,7 @@ C++ 对应:
 
 Modified by Claude, 2026-08-12
 
-Modified by DeepSeek, 2026-11-20: 补模块文档 —— 无 C++ 内核对应但复用 ``c_solve_fn``
+Modified by DeepSeek, 2026-11-20: 补模块文档 —— 无内核对应但复用 ``c_solve_fn``
 的 ABI、方法名在求解时才分派、COO / 0 基 / int32 / 重复项求和、``tol`` 是本模块默认值
 而不是 Eigen 默认、CuPy 延迟导入且无可用性检测/无回退、回调保活与线程说明、
 返回码 0/-1/-2。
@@ -76,10 +76,9 @@ Modified by DeepSeek, 2026-11-20: 补模块文档 —— 无 C++ 内核对应但
 
 
 import sys
-from ctypes import c_double, c_int, c_void_p, CFUNCTYPE, POINTER
+from ctypes import CFUNCTYPE, POINTER, c_double, c_int, c_void_p
 
 import numpy as np
-
 
 # ── C callback ────────────────────────────────────────────────────────
 
@@ -92,7 +91,7 @@ def _make_solve_callback(solver_instance):
 
     Returns:
         CFUNCTYPE: 签名为 ``int(ctx, n, nnz, rows, cols, vals, x, b, with_guess)``
-        的 C 函数指针对象。调用方**必须**保持引用（本模块存在 ``self._fn`` 里），
+        的内核函数指针对象。调用方**必须**保持引用（本模块存在 ``self._fn`` 里），
         否则被 GC 回收后 C 侧再调用会崩溃。
 
     Notes:
@@ -136,7 +135,7 @@ class CudaSolver:
         tol: 收敛容差 (仅迭代法有效，默认 1e-10)
         maxiter: 最大迭代次数 (仅迭代法有效，默认 None = CuPy 内置默认)
 
-    C++ 对应:
+    实现说明:
         **没有** —— 全部在 CuPy 里实现（见模块文档）。本类只负责提供
         ``fn`` / ``ctx``，让需要 ``FuncSol`` 的 C 接口也能用 GPU 求解。
 
@@ -150,7 +149,7 @@ class CudaSolver:
         - 没有 ``set_tolerance`` / ``get_tolerance``：容差只在构造时给定。
         - 没有显式可用性检测、没有回退：CuPy 缺失或 CUDA 不可用时求解返回 ``-1``。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 对应（无）、method 构造时不校验、
+    Modified by DeepSeek, 2026-11-20: 补实现说明（无）、method 构造时不校验、
     direct 与迭代法的参数差异、无 set/get_tolerance、无可用性检测与回退。
     """
 
@@ -317,7 +316,7 @@ class CudaSolver:
 
     @property
     def fn(self):
-        """FuncSol C 函数指针.
+        """FuncSol 内核函数指针.
 
         Returns:
             CFUNCTYPE: 构造时生成并保存在 ``self._fn`` 的回调对象

@@ -13,7 +13,7 @@
 #   2. 挖空状态：将中心区域的杨氏模量折减为 ym_weak，重新计算位移场
 #   3. 位移变化量：计算挖空前后位移场的差值，直观显示挖空区域的影响
 
-from zmlx import *
+from zmlx import ConjugateGradientSolver, FemAlg, gui, plot
 from zmlx.fem.compute_face_stiff2 import compute_face_stiff2
 from zmlx.meshes.triangle import layered_triangles
 from zmlx.plt import add_tricontourf

@@ -12,7 +12,7 @@
 
 import matplotlib.tri as tri
 
-from zmlx import *
+from zmlx import gui, np, plot
 
 
 def main():

@@ -23,7 +23,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.fluid.conf.gas_mixture`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.fluids.conf.gas_mixture``；本转发层将于 **2027-10-16** 删除。',
@@ -31,8 +30,10 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.fluids.conf.gas_mixture import *  # noqa: F401,F403
-from zmlx.fluids.conf.gas_mixture import (  # noqa: F401
-    create,
-    create_flu
-)
+from zmlx.fluids.conf.gas_mixture import create, create_flu
+
+__all__ = [
+    "create",
+    "create_flu",
+    "warn",
+]

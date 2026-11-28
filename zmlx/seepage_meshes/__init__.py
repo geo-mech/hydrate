@@ -15,17 +15,14 @@ Modified by DeepSeek, 2026-10-16: 包名由 ``zmlx.seepage_mesh`` 改为 ``zmlx.
 
 
 from zmlx.exts import SelfPath
-from zmlx.seepage_meshes.cube import (
-    create_cube, create_xy, create_xz, create_xyz,
-    create_cube as create_cube_seepage_mesh)
+from zmlx.seepage_meshes.cube import create_cube, create_xy, create_xyz, create_xz
+from zmlx.seepage_meshes.cube import create_cube as create_cube_seepage_mesh
 from zmlx.seepage_meshes.cylinder import create_cylinder
-from zmlx.seepage_meshes.edit import add_cell_face
+from zmlx.seepage_meshes.edit import add_cell_face, swap_xy, swap_xz, swap_yz
 from zmlx.seepage_meshes.edit import scale as seepage_mesh_rescale
-from zmlx.seepage_meshes.edit import (
-    swap_yz, swap_xy, swap_xz,
-    swap_yz as seepage_mesh_swap_yz,
-    swap_xy as seepage_mesh_swap_xy,
-    swap_xz as seepage_mesh_swap_xz)
+from zmlx.seepage_meshes.edit import swap_xy as seepage_mesh_swap_xy
+from zmlx.seepage_meshes.edit import swap_xz as seepage_mesh_swap_xz
+from zmlx.seepage_meshes.edit import swap_yz as seepage_mesh_swap_yz
 from zmlx.seepage_meshes.wellbore import create_wellbore
 
 get_path = SelfPath(__file__)

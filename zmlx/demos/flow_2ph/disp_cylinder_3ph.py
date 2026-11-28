@@ -19,7 +19,19 @@
 #   5. 关闭密度更新、粘度更新、热传导和热交换以简化计算
 #   6. 显示各相饱和度云图（Gas和Oil）以及压力云图
 
-from zmlx import *
+from zmlx import (
+    AutoFigLayout,
+    FluDef,
+    Seepage,
+    SeepageMesh,
+    add_contourf,
+    create_cylinder,
+    gui,
+    linspace,
+    plot,
+    tfc,
+    time2str,
+)
 
 
 def create(jx: int, jy: int, s=None,

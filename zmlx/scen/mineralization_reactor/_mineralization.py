@@ -1,24 +1,24 @@
-from dataclasses import dataclass, field
-from collections import OrderedDict
-from functools import lru_cache
 import json
 import math
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Dict, List
 
 import reaktoro as rkt
 
 from zmlx.scen.mineralization_reactor._config import (
     DEFAULT_SCENE,
-    DEFAULT_STATE,
     FLUID_NAMES,
     MINERALS,
     STATE_SPECIES,
     ReactorConfig,
     get_database,
-    species_molar_mass,
     scene_config,
     scene_state,
+    species_molar_mass,
 )
+
 
 class Mineralization:
     """

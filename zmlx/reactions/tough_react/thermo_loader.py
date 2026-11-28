@@ -7,15 +7,15 @@
 
 ⚠️ 顶层代码在**导入时**就会执行，且文件名相对**当前工作目录**；只适合直接运行。
 
-**C++ 对应**：本脚本**不产生任何反应数据**（只打印拟合表），也不调用
-``zmlx.reactions.alg``，所以它不会进入内核；C++ 侧不认识 ``thermo_data.tdat``、
+**实现说明**：本脚本**不产生任何反应数据**（只打印拟合表），也不调用
+``zmlx.reactions.alg``，所以它不会进入内核；内核侧不认识 ``thermo_data.tdat``、
 ``log K`` 或 Van't Hoff 拟合。
 
 Modified by Claude, 2026-08-12
 
 Modified by DeepSeek, 2026-11-20: 补脚本说明（输入文件、编码、输出列与导入即执行）。
 
-Modified by DeepSeek, 2026-11-20: 补「C++ 对应」—— 纯数据脚本，不进内核。
+Modified by DeepSeek, 2026-11-20: 补「实现说明」—— 纯数据脚本，不进内核。
 """
 import codecs
 

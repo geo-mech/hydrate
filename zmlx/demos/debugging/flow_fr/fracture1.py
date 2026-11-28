@@ -1,6 +1,6 @@
 # ** desc = '压降漏斗的形成演化（直接添加一个单裂缝）'
 
-from zmlx import *
+from zmlx import Seepage, add_axes3, add_items, as_numpy, get_distance, gui, item, np, plot, timer
 
 
 def set_cell(c: Seepage.CellData, x, y, v, p):

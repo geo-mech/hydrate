@@ -11,7 +11,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.alg.interp`` 已弃用（2026-10-16）：算法包已改名为 ``zmlx.algs``；'
     '本转发层将于 **2027-10-16** 删除。请改用 ``from zmlx.algs.interp import ...``。',
@@ -19,8 +18,11 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.algs.interp import *  # noqa: F401,F403
-from zmlx.algs.interp import (  # noqa: F401
-    create_interp1d,
-    interp1
-)
+from zmlx.algs.interp import create_interp1d, interp1, interp1d
+
+__all__ = [
+    "create_interp1d",
+    "interp1",
+    "interp1d",
+    "warn",
+]

@@ -134,21 +134,21 @@ Modified by DeepSeek, 2026-10-18: 移除「彩蛋」按钮与 show_easter_egg �
     「帮助 → 彩蛋」出现入口）
 Modified by DeepSeek, 2026-10-26: 「代码行数」那一行最后一列加「架构」按钮（→ 帮助 → 架构）
 Modified by DeepSeek, 2026-11-16: 「版本号」一行改为**只显示** `zmlx.__version__`（不再带
-    `core.version`）；内核 DLL 那一行挪到它的**下一行**，标题由「当前版本」改为「DLL版本」
+    `core.version`）；内核库那一行挪到它的**下一行**，标题由「当前版本」改为「内核库版本」
 Modified by DeepSeek, 2026-11-16: 行标题「代码行数」改为「Python代码量」（改的是常量
     `CODE_LINES_LABEL` 的值，常量名不变）
 Modified by DeepSeek, 2026-11-16: 菜单 slot 去掉 `print(lic.desc)` 那层包装 ——
     `License` / `lic` 已弃用，现在菜单直接调 `show_about`
+Modified by DeepSeek, 2026-11-26: 界面文字中性化 —— 「关于」页两行标题改为「构建信息」「接口数量」，取值逻辑不变。
 """
 
 from zmlx.system import app_data, execute_once
-from zmlx.ui import gui
 from zmlx.ui.alg import open_url
 from zmlx.ui.gui_buffer import gui
-from zmlx.ui.utils.lic_utils import is_admin_by_web_license
 from zmlx.ui.pyqt import QtCore, QtWidgets, QWebEngineView, qt_name
+from zmlx.ui.utils.lic_utils import is_admin_by_web_license
 
-# 这些行的取值需要读 DLL / 联网，耗时不可控，因此放在后台线程里取
+# 这些行的取值需要读内核库 / 联网，耗时不可控，因此放在后台线程里取
 SLOW_LABELS = ('管理员权限', '登录状态')
 
 # 后台线程还没返回结果时，这几行先显示的内容
@@ -158,13 +158,13 @@ WAITING_TEXT = '查询中...'
 #:
 #: ⚠️ 2026-11-16 起标题由「代码行数」改为「Python代码量」（用户要求）—— 统计的
 #: 仍然只是 ``.py`` / ``.pyw`` 的行数，换个说法是为了让人一眼看出**统计范围是
-#: Python 源码**（C++ 内核、数据文件都不算）。常量名 ``CODE_LINES_LABEL`` 保持不变。
+#: Python 源码**（内核、数据文件都不算）。常量名 ``CODE_LINES_LABEL`` 保持不变。
 CODE_LINES_LABEL = 'Python代码量'
 
 #: 「机器码」一行的行标题。
 #:
 #: ⚠️ **本行自 2026-10-11 起不再显示**（用户要求从「关于」页面移除机器码的展示）：
-#: 机器码由 ``web_license`` 在 C++ 侧自己算、随请求补进 ``machine_id`` 字段，用户无需
+#: 机器码由 ``web_license`` 在内核侧自己算、随请求补进 ``machine_id`` 字段，用户无需
 #: 看到它；需要报给作者时也不再依赖本页面。此常量保留，供别处引用这个标题。
 MACHINE_ID_LABEL = '机器码'
 
@@ -231,7 +231,7 @@ def count_zmlx_code_lines():
 
     在**后台线程**里执行（见 :class:`CodeLinesThread`）：要遍历上千个文件，
     放在主线程会把「关于」页面卡住。只统计 :data:`CODE_FILE_EXTS` 里的后缀
-    （即 ``.py`` / ``.pyw``），``zmlx`` 以外的代码（例如 C++ 内核）不算。
+    （即 ``.py`` / ``.pyw``），``zmlx`` 以外的代码（例如内核）不算。
 
     单个文件读失败（权限、编码等）时跳过该文件，不影响整体统计。
 
@@ -350,7 +350,7 @@ class About(QtWidgets.QTableWidget):
         # ⚠️ **整张表禁止就地编辑**（本页全是只读信息，本来就没有可编辑的单元格）。
         #    Qt 的默认触发器是 ``DoubleClicked|EditKeyPressed|AnyKeyPressed``，
         #    于是双击任一单元格会**当场弹出一个行内编辑器**；而在 WSLg 下，
-        #    编辑器还开着时再双击**另一个**单元格会让 Qt 在 C++ 层直接**段错误**
+        #    编辑器还开着时再双击**另一个**单元格会让 Qt 在内核层直接**段错误**
         #    （不是异常，Python 侧兜不住，表现为「整个软件卡死」）。
         #    实测：不关触发器时，连续双击两个不同行必崩（第 2 次 DblClick 时崩溃）；
         #    关掉后连续双击十次（含重复同一行）安然无恙。
@@ -376,19 +376,19 @@ class About(QtWidgets.QTableWidget):
         :meth:`_on_slow_data` 填表。
 
         Modified by DeepSeek, 2026-11-16: 「版本号」一行只显示 ``zmlx.__version__``；
-        内核编译时间 / 编译器那一行（原「当前版本」）移到「版本号」的下一行，
-        标题改为「DLL版本」。
+        内核构建时间 / 构建工具那一行（原「当前版本」）移到「版本号」的下一行，
+        标题改为「内核库版本」。
         """
         import sys
 
-        from zmlx import core, get_dir
         from zmlx import __version__ as pkg_version
+        from zmlx import core, get_dir
 
         # ⚠️ 行的顺序按**用户关心程度**排（2026-10-11 重排）：第一行是「安装路径」
         #    （带 ReadMe 按钮，也最常被用来确认「我装的是哪一份」）；接着是
-        #    「版本号 / DLL版本」（日志、更新）与「登录状态 / 管理员权限 / 登录记录」
+        #    「版本号 / 内核库版本」（日志、更新）与「登录状态 / 管理员权限 / 登录记录」
         #    （登录、统计），都排在**第一屏**；再接着是与作者的联系方式（最可能需要
-        #    照着填 / 照着抄的几行）；最后才是其余的「运行环境」（Python、Qt、DLL、
+        #    照着填 / 照着抄的几行）；最后才是其余的「运行环境」（Python、Qt、内核库、
         #    代码行数），这些只在报障时才有人看。
         # ⚠️ 顺序与下面按 ``label`` 配按钮的分支**没有**绑定：两处都要改的时候就都要改。
         data = [
@@ -396,13 +396,13 @@ class About(QtWidgets.QTableWidget):
             ["安装路径", f"{get_dir()}"],
             # —— 版本 ——
             # ★ 2026-11-16（用户要求）：「版本号」**只显示** `zmlx.__version__`（包版本），
-            #   内核编译日期不再挤在这一行里；它下面一行是**内核 DLL 的版本信息**
-            #   （编译时间 + 编译器），行标题由「当前版本」改为「DLL版本」——
+            #   内核构建日期不再挤在这一行里；它下面一行是**构建信息**
+            #   （构建时间 + 构建工具），行标题由「当前版本」改为「构建信息」——
             #   「当前版本」与上一行的「版本号」读起来像同一个东西，改掉更不容易混。
             #   方向：`zmlx.__version__` 后续会**取代** `core.version` 成为主要的版本
             #   标识 —— 它单独占一行、排在最前，就是「主要标识」在界面上的落点。
             ["版本号", str(pkg_version)],
-            ["DLL版本", f"{core.time_compile}; {core.compiler}"],
+            ["构建信息", f"{core.time_compile}; {core.compiler}"],
             # —— 账户 ——
             ["登录状态", WAITING_TEXT],
             ["管理员权限", WAITING_TEXT],
@@ -418,7 +418,7 @@ class About(QtWidgets.QTableWidget):
             ["Qt版本", qt_name],
             ["QWebEngineView已安装", "Yes" if QWebEngineView is not None else "No"],
             ["并行库", f"{core.parallel_impl}"],
-            ["DLL函数数量", f"{len(core.get_dll_funcs())}"],
+            ["接口数量", f"{len(core.get_dll_funcs())}"],
             [CODE_LINES_LABEL, CODE_LINES_WAITING_TEXT],
         ]
         self.setRowCount(len(data))
@@ -441,7 +441,7 @@ class About(QtWidgets.QTableWidget):
             if label == "安装路径":
                 btn = QtWidgets.QPushButton("ReadMe")
                 btn.clicked.connect(lambda: gui.show_readme())
-            elif label == "DLL版本":
+            elif label == "构建信息":
                 btn = QtWidgets.QPushButton("更新")
                 btn.clicked.connect(self._check_update)
             elif label == "版本号":
@@ -597,7 +597,7 @@ class About(QtWidgets.QTableWidget):
         不阻塞界面（``web_license.check`` 最长 60 秒，同步等会把关标签变成冻结），
         也绝不出现 "Destroyed while thread is still running"。
 
-        ⚠️ 这里只清掉对本控件的引用：控件的 Python 包装对象可能比 C++ 对象活得
+        ⚠️ 这里只清掉对本控件的引用：控件的 Python 包装对象可能比内核对象活得
         久一点，留着 ``self._thread`` 会让「线程 → 控件」这条链多看一个已死对象。
 
         ⚠️ 同一进程里可能有多个 About 控件先后出现 / 消失，

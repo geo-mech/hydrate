@@ -13,7 +13,7 @@
 #   上覆层和下伏层渗透率较低（作为隔层），水合物层渗透率较高。
 #   边界设置为高孔隙度/极大体积热容以固定 P/T。重力设置为z方向。
 
-from zmlx import *
+from zmlx import add_cell_face, gui, hydrate
 from zmlx.seepage_meshes.hydrate import create_xz
 
 

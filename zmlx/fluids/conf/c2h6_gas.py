@@ -6,10 +6,10 @@ Created on Mon Jun  5 16:09:29 2023
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
 
-from zmlx.system import warn
-from zmlx.exts import Interp2, FluDef
+from zmlx.exts import FluDef, Interp2
 from zmlx.fluids.conf.gas_density.c2h6 import den_c2h6
 from zmlx.fluids.conf.gas_viscosity.c2h6 import gas_vis_c2h6
+from zmlx.system import warn
 
 
 def create(tmin=280, tmax=1000, pmin=1.0e6, pmax=40.0e6, name=None):

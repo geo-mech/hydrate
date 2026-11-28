@@ -23,7 +23,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.mesh.triangle_mesh_in_circle`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.meshes.triangle_mesh_in_circle``；本转发层将于 **2027-10-16** 删除。',
@@ -31,9 +30,10 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.meshes.triangle_mesh_in_circle import *  # noqa: F401,F403
 
-from zmlx.meshes.triangle_mesh_in_circle import (  # noqa: F401
+from zmlx.meshes.triangle_mesh_in_circle import (
+    Delaunay,
+    KDTree,
     Optional,
     Tuple,
     analyze_mesh_quality,
@@ -41,7 +41,27 @@ from zmlx.meshes.triangle_mesh_in_circle import (  # noqa: F401
     generate_circle_mesh_improved,
     generate_mesh_quality_report,
     lloyd_relaxation,
+    np,
     plot_mesh_with_quality,
+    plt,
     test,
     time,
 )
+
+__all__ = [
+    "Delaunay",
+    "KDTree",
+    "Optional",
+    "Tuple",
+    "analyze_mesh_quality",
+    "generate_circle_mesh_hexagonal",
+    "generate_circle_mesh_improved",
+    "generate_mesh_quality_report",
+    "lloyd_relaxation",
+    "np",
+    "plot_mesh_with_quality",
+    "plt",
+    "test",
+    "time",
+    "warn",
+]

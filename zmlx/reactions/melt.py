@@ -10,10 +10,10 @@
 （J/kg，> 0），由 :func:`zmlx.reactions.endothermic.create` 取负写入 ``Reaction.heat``，
 所以内核里 ``dheat < 0``。
 
-**C++ 对应**：本模块产出的 dict 就是一条通用 ``reaction_ty``
-（``zml/seepage/reaction.h``）：``components`` 两项（``sol`` −1、``flu`` +1）、
+**实现说明**：本模块产出的 dict 就是一条通用 ``reaction_ty``
+：``components`` 两项（``sol`` −1、``flu`` +1）、
 ``p2t``（给了 ``vp``/``vt`` 才是曲线，否则是常数 ``temp``）、``t2q``、``dheat``、
-``t0``。**"熔化 / 凝固"这个语义 C++ 里没有对应实现** —— 内核只按 ``dheat`` 改温度、
+``t0``。**"熔化 / 凝固"这个语义内核里没有对应实现** —— 内核只按 ``dheat`` 改温度、
 按 ``t2q`` 算速率，相变发生在哪个温度完全由 ``p2t`` 曲线决定。
 
 Modified by Claude, 2026-08-12
@@ -26,7 +26,7 @@ Modified by DeepSeek, 2026-11-20: 补模块说明（适用场景、与 freeze/va
 平衡温度，**K**）、y 是速率 **1/s**；``components`` 的 ``weight`` 是**质量权重**
 （左侧为负、右侧为正，同侧之和归一到 ±1）。
 
-Modified by DeepSeek, 2026-11-20: 补「C++ 对应」—— 相变只是一条 ``reaction_ty``，
+Modified by DeepSeek, 2026-11-20: 补「实现说明」—— 相变只是一条 ``reaction_ty``，
     内核没有"熔化/凝固"语义，相变温度只由 ``p2t`` 决定；另补模块级参数单位约定。
 """
 from zmlx.reactions import endothermic
@@ -60,7 +60,7 @@ def create(sol, flu, temp, heat, fa_t=None, fa_c=None, vp=None, vt=None,
         左右两侧权重都是 1.0（1 kg 对 1 kg）；速率固定传 ``rate=1.0``，
         即偏离平衡 1 K 时速率约 1 s⁻¹（平衡态处理）。
 
-        C++ 侧只会看到一条 ``reaction_ty``：``components`` 两项（±1，由
+        内核侧只会看到一条 ``reaction_ty``：``components`` 两项（±1，由
         ``adjust_weights`` 归一）、``p2t``（``vp``/``vt`` 给了才是曲线，否则是常数
         ``temp``）、``t2q``（``rate=1.0`` 造的三点线性曲线，给了 ``t2q`` 则覆盖）、
         ``dheat = −heat``、``t0 = temp``。内核不做"是否熔化"的判断。

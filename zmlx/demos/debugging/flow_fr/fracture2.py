@@ -1,6 +1,18 @@
 # ** desc = '压降漏斗的形成演化（在fracture1的基础上，这里，我们新创建一个模型，来专门处理裂缝）'
 
-from zmlx import *
+from zmlx import (
+    Seepage,
+    add_axes3,
+    add_items,
+    as_numpy,
+    get_distance,
+    gui,
+    item,
+    np,
+    plot,
+    tfc,
+    timer,
+)
 
 
 def set_cell(c: Seepage.CellData, x, y, v, p):

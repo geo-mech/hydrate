@@ -28,7 +28,7 @@ cells / faces / fludefs / reactions / injectors / gravity 等。读写用
           solve 主循环读取。默认 0。
     cfl：**全局** CFL 数（无量纲，默认 0.1）。由 create(cfl=...) / set_cfl 写（setter
           夹到 [2e-10, 0.5e20]）；被 iterate_flow / iterate_thermal / _diff 读取（分项
-          cfl 未设时回退到它），再作为参数传给 C++ 求解器（内核**不读**这个属性）。
+          cfl 未设时回退到它），再作为参数传给内核求解器（内核**不读**这个属性）。
     flow_cfl：流动的 CFL；由 create(flow_cfl=...) / set_flow_cfl 写；被 iterate_flow
           读取，未设时回退 cfl。
     thermal_cfl：传热的 CFL；由 create(thermal_cfl=...) / set_thermal_cfl 写；被
@@ -59,15 +59,15 @@ cells / faces / fludefs / reactions / injectors / gravity 等。读写用
     iterate_thermal     ← dt, thermal_cfl（或 cfl）
     每步结束            → time += dt、step += 1；未禁用时 dt ← dt_next（夹在 dt_min/dt_max）
 
-这些属性是 tfc / 用户层的记账，**C++ 内核不读**：dt / cfl 都是每次调用
+这些属性是 tfc / 用户层的记账，**内核不读**：dt / cfl 都是每次调用
 ``FlowSol.iterate`` / ``ThermalSol.iterate`` 时作为参数传进去的。模型属性与
-Cell / Face / FluData 的属性一样存在 C++ 的 ``_Myattrs`` 里（``zml/seepage/model.h``；
-缺失读哨兵 1e200，见 ``zml/attr.h``；Python 的 get_attr 默认范围 (-1e100,1e100)
+Cell / Face / FluData 的属性一样存在内核的 ``_Myattrs`` 里（内核；
+缺失读哨兵 1e200，见内核；Python 的 get_attr 默认范围 (-1e100,1e100)
 会把它当作不存在，返回 default）。
 
-模型的tag（**字符串标签**，不是属性；存在 C++ 的 has_tags_ty（``std::set<std::string>``）
+模型的tag（**字符串标签**，不是属性；存在内核的 has_tags_ty（``std::set<std::string>``）
 里，无键名 / 前缀、可任意自定义。读写用 model.add_tag('x') / has_tag('x') / del_tag('x') /
-get_tags() / clear_tags()；随模型存档（版本 >= 8）。**C++ 内核不解释任何 tag**，只有
+get_tags() / clear_tags()；随模型存档（版本 >= 8）。**内核不解释任何 tag**，只有
 Python tfc 把它们当开关）：
 
     has_solid：模型含固体（强约定：**最后一种流体**是固体）。由 create(has_solid=True)
@@ -87,7 +87,7 @@ Python tfc 把它们当开关）：
           _fluid.iterate 读。默认无。
     disable_update_dt：每步结束**不**用 dt_next 更新 dt；create 没有该参数，需 add_tag；
           被本模块的 iterate 读。默认无（自动步长开）。
-    check_dt：是否把 cfl 传给 C++ 求解器做步长检查；需手工 add_tag（demo / 场景里的惯例）；
+    check_dt：是否把 cfl 传给内核求解器做步长检查；需手工 add_tag（demo / 场景里的惯例）；
           被 iterate_flow / iterate_thermal 读（不设时 cfl=None，内核完全接受给定 dt）。
           ⚠️ ``_diff`` 不受它控制：``_diff.iterate_1`` 总是把 cfl 传给 ThermalSol。
     recommend_dt：求解后是否提交 dt_next 建议；被 iterate_flow / iterate_thermal /
@@ -133,7 +133,7 @@ setter 改的是 mass）。``update_den`` / ``update_vis`` 每步改的是原生
 ``specific_heat`` 是常数；实例侧的同名量是当前值 / 从定义复制来的常数。
 
 Cell的属性（**全部是 Cell 的自定义属性**，不是 ``Cell`` 的成员变量；``Cell`` 只有
-``pos`` / ``pore``（原生弹性孔隙：v0、k；压力 p 由 v 现算）/ ``fluids`` 这几个 C++
+``pos`` / ``pore``（原生弹性孔隙：v0、k；压力 p 由 v 现算）/ ``fluids`` 这几个内核
 成员。读写用
 ``cell.set_attr(model.reg_cell_key('键名'), 值)`` / ``cell.get_attr(...)``，模型里注册后的
 键名带 ``n_`` 前缀：``temperature`` → ``n_temperature``）：
@@ -155,7 +155,7 @@ Cell的属性（**全部是 Cell 的自定义属性**，不是 ``Cell`` 的成�
           ``cell.get_attr(model.get_cell_key('pre'))``。
     vol：网格体积 [m³]（几何体积，**不是**孔隙体积）。由 add_mesh / set_cell 写；
           被 set_cell_ini 用来算 mc 和孔隙体积（vol*porosity），也被用户/绘图读取。
-          C++ 内核不直接读它；孔隙体积存在原生 pore 里（v0 对应 p=0 时的体积）。
+          内核不直接读它；孔隙体积存在原生 pore 里（v0 对应 p=0 时的体积）。
     fv0：**初始时刻的流体总体积** [m³]（含作为“最后一种流体”的固体；全饱和时
           就是初始压力下的孔隙体积，不是 p=0 的 pore.v0）。由 set_cell（bk_fv）
           写入；只被 update_cond（ca_v0）读取，是 gr 的自变量分母（v/fv0）。
@@ -168,7 +168,7 @@ Cell的属性（**全部是 Cell 的自定义属性**，不是 ``Cell`` 的成�
           ⚠️ 与 Face 的同名 g_heat（相邻 Cell 的导热通量，ThermalSol 用）不是一回事。
     temp_variable：历史遗留的"临时槽"，tfc **不写也不读**；可忽略，也可自行复用。
 
-这些属性都需要"用户自己保证存在"：C++ 用 ``get_attr`` 读取，缺失时得到哨兵
+这些属性都需要"用户自己保证存在"：内核用 ``get_attr`` 读取，缺失时得到哨兵
 ``1e200``（不报错）；只有 ``exchange_heat`` / ``update_cond`` / ``update_vis`` 等少数
 地方会先 ``has_attr`` 判断再跳过。``tfc.set_model`` / ``create`` 会写
 ``temperature`` / ``mc`` / ``g_heat``（``vol`` 由 ``add_mesh`` 提供、``pre`` 由流动
@@ -190,11 +190,11 @@ Cell 属性的消费链（``tfc`` 每步的调用顺序，见本模块的 ``iter
 输出（不是孔隙压力）；``vol`` 是几何记账；``fv0`` 是 gr 的分母。
 
 Face的属性（**全部是 Face 的自定义属性**，不是 ``Face`` 的成员变量；``Face`` 只有
-``cond`` / ``dr`` / ``ikr`` / ``dv`` 这几个 C++ 成员。读写用
+``cond`` / ``dr`` / ``ikr`` / ``dv`` 这几个内核成员。读写用
 ``face.set_attr(model.reg_face_key('键名'), 值)`` / ``face.get_attr(...)``，模型里注册后的
 键名带 ``b_`` 前缀：``area`` → ``b_area``、``g0`` → ``b_g0``）：
 
-Face 的 C++ 成员（不是自定义属性，不能按 ``b_`` 键读写）：
+Face 的内核成员（不是自定义属性，不能按 ``b_`` 键读写）：
 
     cond：当前导流系数 [m³]（“粘性为 1”时的体积导流；求解时再乘 kr/vis，见
           ``update_bonds_g``）。由 set_face / update_cond 写，流动求解读。
@@ -209,7 +209,7 @@ Face 的 C++ 成员（不是自定义属性，不能按 ``b_`` 键读写）：
           用来算 cond 与 g_heat、被 update_g0 用来算 g0、被 _diff 用来算扩散导流
           （g = area*d/length），也是惯性项的"受力面积"（FlowSol 的 fa_s）。
           ⚠️ 静态达西分支不直接读它（流的是 cond）；只有 ``fa_s``/``fa_q``/``fa_k``
-          三个 ID 都有效、C++ 走含惯性的动态分支时，``area`` 才作为受力面积被读。
+          三个 ID 都有效、内核走含惯性的动态分支时，``area`` 才作为受力面积被读。
     length：长度 [m]（流体经过这个Face需要流过的距离）。写入方同 area（set_model
           同样不传它）；被 set_face（cond、g_heat）、update_g0 和 _diff 消费。必须 > 0。
     perm：渗透率 [m²]。由 set_face / set_model 写入；只被 set_face 自己（算 cond）
@@ -225,7 +225,7 @@ Face 的 C++ 成员（不是自定义属性，不能按 ``b_`` 键读写）：
           g0 才恰好等于 v=fv0 时刻的 cond；create_krf 生成的曲线满足这一点。
     igr：该 Face 用哪条 gr 曲线的**编号**（Seepage.add_gr 的返回值）。由
           create(gr=...) / set_model / set_face(igr=...) 写入；只被 update_cond
-          消费。曲线本体存在 Seepage 上，Face 只存一个编号（属性是 double，C++ 用
+          消费。曲线本体存在 Seepage 上，Face 只存一个编号（属性是 double，内核用
           ``llround`` 取整）；负值、越界、指向空曲线都会让该 Face 被**静默跳过**
           （cond 停在上一次的值）。
     g_heat：Face 的**导热通量** [W/K]（不是热传导系数，已经含了几何）：dH = g_heat*dT。
@@ -234,14 +234,14 @@ Face 的 C++ 成员（不是自定义属性，不能按 ``b_`` 键读写）：
           （那个是流体-固体换热系数）。
     rate：Face 内流体的**体积流量** q [m³/s]，只用于惯性。
           ⚠️ tfc **不写**这个键：要算惯性，请自己 reg_face_key('rate') 并逐 Face
-          赋初值（0 即可；缺失时 C++ 读到哨兵后也按 0 处理）。它既是初值也是结果 ——
+          赋初值（0 即可；缺失时内核读到哨兵后也按 0 处理）。它既是初值也是结果 ——
           动态迭代每步会把新的 dv/dt 写回它。
     inertia：惯性系数 k [kg/m²]（定义 momentum = m*v = k*q）。同样由用户自己注册、
           赋值，tfc 不写。area（受力面积 s）、rate（流量 q）、inertia（系数 k）三者
-          的属性ID都有效时，C++ 才走"含惯性"的分支；缺一个就退化为静态达西流
+          的属性ID都有效时，内核才走"含惯性"的分支；缺一个就退化为静态达西流
           （见 FlowSol.iterate 的 Notes）。
           ⚠️ “三个 ID 有效”不等于“三条属性都写了”：若某条 Face 缺 area / rate /
-          inertia，C++ 会读到哨兵并按 clamp 处理（area→1e10、rate→0、
+          inertia，内核会读到哨兵并按 clamp 处理（area→1e10、rate→0、
           inertia→1e-30），不报错，但结果没有物理意义。
 
 Face 属性的消费链（``tfc`` 每步的调用顺序，见本模块的 ``iterate``）::
@@ -265,7 +265,7 @@ Modified by Claude, 2026-08-12
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 
 Modified by DeepSeek, 2026-11-19: Face属性表补全 —— 逐个写清 area / length / perm /
-g0 / igr / g_heat / rate / inertia 的含义、单位、存储方式（自定义属性 vs C++ 成员）、
+g0 / igr / g_heat / rate / inertia 的含义、单位、存储方式（自定义属性 vs 内核成员）、
 写入方与消费方，并补每步的消费链；同时区分 Cell 与 Face 的同名 g_heat。
 
 Modified by DeepSeek, 2026-11-19: Cell 属性表补全 —— temperature / mc / pre / vol /
@@ -278,38 +278,70 @@ Modified by DeepSeek, 2026-11-19: 流体属性表补全 —— temperature / spe
 
 Modified by DeepSeek, 2026-11-19: 模型属性表补全 —— dt / time / step / cfl / flow_cfl /
 thermal_cfl / dv_relative / dt_min / dt_max / vis_min / vis_max 的含义、单位、默认值、
-写入方/消费方，并补每步消费链；说明 dt_next 是 text 配置而非属性、C++ 内核不读模型属性。
+写入方/消费方，并补每步消费链；说明 dt_next 是 text 配置而非属性、内核不读模型属性。
 
 Modified by DeepSeek, 2026-11-19: 模型 tag 表补全 —— 10 个约定 tag 的含义、写入方/
-消费方、存储位置（C++ has_tags_ty、字符串集合、随存档）与 has_solid 的强约定；
+消费方、存储位置（内核 has_tags_ty、字符串集合、随存档）与 has_solid 的强约定；
 补上原表漏掉的 check_dt / recommend_dt / has_inertia。
 
 Modified by DeepSeek, 2026-11-19: 复核修正 —— cond / g0 的量纲改为 m³（不是
 m³/(Pa·s)）；fv0 明确为初始压力下的孔隙体积（含固体，不是“弹出固体后”的流体
 体积）；area 只有动态分支直接读；check_dt 不约束 _diff；补齐键注册与属性缺失的
-区别、Face 的 4 个 C++ 成员（cond/dr/ikr/dv）以及 rate/inertia 缺值时的 clamp。
+区别、Face 的 4 个内核成员（cond/dr/ikr/dv）以及 rate/inertia 缺值时的 clamp。
 
 Modified by DeepSeek, 2026-11-20: 文档开头补「本文结构」索引（5 张表 + 公开函数去向 +
 ReadMe 指路），方便读者在 13K 字的属性表里定位。
 """
 
-from zmlx.system import warn
+import difflib
 import sys
-
 from collections.abc import Iterable
-from typing import List, Union, Tuple
+from numbers import Real
+from typing import List, Tuple, Union
 
 from zmlx.algs import join_cols, join_paths, print_tag
-from zmlx.exts import (
-    get_average_perm, Tensor3, make_parent, SeepageMesh, get_distance as point_distance, app_data)
+from zmlx.exts import SeepageMesh, Tensor3, app_data, get_average_perm, make_parent
+from zmlx.exts import get_distance as point_distance
 from zmlx.reactions import add_reaction
+from zmlx.system import is_headless, warn
 from zmlx.tfc import _cap, _cond, _diff, _fluid, _heating, _inj, _prod, _sand, _solid, _step, _time
-from zmlx.tfc._base import *
+from zmlx.tfc._base import (
+    Dict,
+    FluDef,
+    Optional,
+    Seepage,
+    ThreadPool,
+    as_numpy,
+    clamp,
+    clear_dt_next,
+    clock,
+    get_dt,
+    get_dt_next,
+    get_sat,
+    get_step,
+    get_time,
+    is_array,
+    iterate_flow,
+    iterate_thermal,
+    list_comp,
+    np,
+    os,
+    set_attr,
+    set_cfl,
+    set_dt,
+    set_dt_max,
+    set_dt_min,
+    set_dv_relative,
+    set_flow_cfl,
+    set_step,
+    set_thermal_cfl,
+    set_time,
+)
 from zmlx.tfc._keys import cell_keys, face_keys, flu_keys
 from zmlx.tfc._opts import merge_opts
 from zmlx.tfc._plt import show_cells
-from zmlx.ui import gui, show_attrs, progress
-from zmlx.utils import get_gui_iter, GuiIterator, SaveManager, SeepageCellMonitor, Field
+from zmlx.ui import gui, progress, show_attrs
+from zmlx.utils import Field, GuiIterator, SaveManager, SeepageCellMonitor, get_gui_iter
 
 
 @clock
@@ -340,7 +372,7 @@ def _exchange_heat(*models, pool=None):
     """
     模型中流体和固体之间交换热
 
-    C++ 对应：``zml/seepage/exchange_heat.h``（``exchange_heat``）——按
+    实现说明：内核（``exchange_heat``）——按
     ``g_heat``（Cell 的流固换热系数）与两边温差交换能量。
 
     Args:
@@ -362,7 +394,7 @@ def _exchange_heat(*models, pool=None):
     Modified by DeepSeek, 2026-11-19: 补 Notes —— disable_heat_exchange tag 与
     fludef_number 两个跳过条件。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 对应（``zml/seepage/exchange_heat.h``
+    Modified by DeepSeek, 2026-11-20: 补实现说明（内核
     与 Cell 的 ``g_heat`` 语义）。
     """
     if len(models) <= 1:
@@ -444,7 +476,8 @@ def iterate(*local_opts: Union[Seepage, dict], pool: Optional[ThreadPool] = None
         condition (callable)：``condition(model) -> bool``；返回 False 时本步
             **跳过**该模型（被跳过的模型不计入返回值）；
         time_max (float)：模型时间 ``>= time_max`` 时跳过该模型 [s]；
-        dt (float)：本步强制使用的步长 [s]，必须是 float（传 int 会 assert 失败）；
+        dt (float)：本步强制使用的步长 [s]；给 ``int`` 也行（内部会转成
+            float，与 ``3600.0`` 等价）；
             不给时沿用模型里的 ``dt``；
         slots (dict)：槽函数字典（名字 -> 可调用对象），供 ``_time`` / ``_step`` /
             ``_sand`` 等按名字取用；未给时只用标准槽；
@@ -491,6 +524,11 @@ def iterate(*local_opts: Union[Seepage, dict], pool: Optional[ThreadPool] = None
     Modified by DeepSeek, 2026-11-20: 补「可用的选项」表（condition / time_max /
     dt / slots / cond_updaters / diffusions 此前只存在于函数体）、返回值语义、
     dt_next 的副作用与「不认识的选项不报错」的行为；补用法示例。
+
+    Modified by DeepSeek, 2026-11-27: ``dt`` 不再要求必须是 float —— 传 int
+    （如 ``dt=3600``）时转成 float 使用，与 ``dt=3600.0`` 结果一致；非实数
+    （如字符串）改为抛 TypeError。原先的 assert 在 ``python -O`` 下会被去掉，
+    等于校验形同虚设。
     """
     if gui.exists():  # 添加断点，从而使得在这里可以暂停和终止
         gui.break_point()
@@ -539,8 +577,12 @@ def iterate(*local_opts: Union[Seepage, dict], pool: Optional[ThreadPool] = None
 
         dt = opts.get('dt')
         if dt is not None:  # 在参数中给定了dt，则直接使用给定的dt
-            assert isinstance(dt, float), f'dt must be float. dt = {dt} ({type(dt)})'
-            set_dt(model, dt)
+            # 只要求「实数」：3600 这种 int 是很自然的写法，不该因为不是 float 就失败
+            # （2026-11-27 起 int 会自动转成 float，结果与传 3600.0 完全一致）。
+            if isinstance(dt, bool) or not isinstance(dt, Real):
+                raise TypeError(f'dt must be a real number (int/float), but got '
+                                f'{type(dt).__name__}: {dt!r}')
+            set_dt(model, float(dt))
 
         # 记录模型，这些模型将在后续被迭代
         models.append(model)
@@ -825,6 +867,7 @@ def solve(
         hide_console_when_done=False,
         seepage_ext: str = '.seepage',
         plot_gui_only=None,  # 是否只在gui模式下绘图
+        forever: bool = False,
         **opt_sol
 ):
     """
@@ -832,8 +875,10 @@ def solve(
 
     停止条件是「时间到」或「步数到」二者取先到：``time_max`` / ``time_forward``
     与 ``step_max`` / ``step_forward`` 都通过 ``**opt_sol`` 给出（见下方选项表）。
-    都不给时 ``time_max`` 默认 1e100、``step_max`` 默认 999999999999，
-    等于**没有上限** —— 长算例会一直跑到你手动停。
+    都不给时内部仍按 ``time_max = 1e100`` / ``step_max = 999999999999`` 处理，
+    但在**无头模式**（没有界面）下会直接抛 ``ValueError`` —— 那等于永远算不完，
+    而不是「算得久」；确实要无限推进请显式传 ``forever=True``（见 Args）。
+    界面里手动调 ``solve`` 不受此限制（可以随时点「停止」）。
 
     求解选项有两个来源，后者覆盖前者：
 
@@ -873,6 +918,13 @@ def solve(
         hide_console_when_done: 算完后是否隐藏控制台窗口。
         seepage_ext: 模型文件的扩展名，默认 ``'.seepage'``。
         plot_gui_only: 是否只在 GUI 下绘图（透传给 ``gui_iter.gui_only``）。
+        forever: 是否显式允许「没有终止条件」的无头求解，默认 False。
+            默认情况下，**无头模式**（没有打开界面）里 ``time_max`` /
+            ``time_forward`` / ``step_max`` / ``step_forward`` 一个都没给时会直接
+            抛 ``ValueError`` —— 那不是「算得久」，而是**永远算不完**（脚本会一直卡
+            在那里，只能杀进程）。确实需要无限推进（例如自己写循环、靠
+            ``monitor`` 观察）时传 ``forever=True`` 显式关闭该检查。
+            界面里手动调 ``solve`` 不受影响（界面上可以随时点「停止」）。
         **opt_sol: 求解控制项，见下方「可用的 opt_sol 键」。
 
     可用的 ``opt_sol`` 键（不认识的键被**静默忽略**）：
@@ -917,6 +969,11 @@ def solve(
     时间/步数上限、写盘间隔、monitor / show_cells 此前只存在于函数体；说明两个
     选项来源的覆盖顺序、未知键被静默忽略的后果、写盘目录布局与停止条件；
     补 ``folder=None`` 不落盘、``fname`` 的加载/保存双重语义与用法示例。
+
+    Modified by DeepSeek, 2026-11-27: 新增 ``forever`` 参数与「无头模式必须给
+    终止条件」的检查 —— 原先 ``tfc.solve(model)`` 在脚本里会以 1e100 的时间上限
+    无限推进，且没有任何提示（实测会一直打印 step 行、永不返回）。现在这种调用
+    直接抛 ValueError（消息里给三种正确写法），确实要无限推进时传 forever=True。
     """
     model, folder = _prepare_model(model=model, folder=folder, fname=fname)
     if not isinstance(model, Seepage):
@@ -1055,21 +1112,41 @@ def solve(
 
     # 求解到的最大的时间
     time_max = opt_sol.get('time_max')
-    if time_max is None:
-        time_forward = opt_sol.get('time_forward')
-        if time_forward is not None:
-            time_max = get_time(model) + time_forward
+    time_forward = opt_sol.get('time_forward')
+    if time_max is None and time_forward is not None:
+        time_max = get_time(model) + time_forward
     if time_max is None:  # 给定默认值
         time_max = 1.0e100
 
     # 求解到的最大的step
     step_max = opt_sol.get('step_max')
-    if step_max is None:
-        step_forward = opt_sol.get('step_forward')  # 向前迭代的步数
-        if step_forward is not None:
-            step_max = get_step(model) + step_forward
+    step_forward = opt_sol.get('step_forward')  # 向前迭代的步数
+    if step_max is None and step_forward is not None:
+        step_max = get_step(model) + step_forward
     if step_max is None:  # 给定默认值
         step_max = 999999999999
+
+    # 无头模式下**没有任何终止条件**：不是「算得久」，是永远算不完。
+    # 这种调用几乎都是漏写（GUI 里可以手动停，脚本里只能杀进程），所以直接报错；
+    # 确实需要无限推进时显式传 forever=True。配置也可以来自 set_solve（已合并进 opt_sol）。
+    #
+    # ⚠️ 两种「将来会开界面」的路径要放行（否则会误伤老脚本）：
+    #   1. 已经处在界面里（gui.exists()）；
+    #   2. solve 自己起界面（gui_mode=True，或只给 close_after_done 的旧写法）——
+    #      但只在**不是无头模式**时才算数：无头下 gui.execute 不会建窗口，仍然没人能停。
+    _plan_gui = bool(gui_mode) or (close_after_done is not None and gui_mode is None)
+    _gui_will_open = gui.exists() or (_plan_gui and not is_headless())
+    if (not forever and not _gui_will_open
+            and time_max >= 1.0e100 and step_max >= 999999999999):
+        raise ValueError(
+            'tfc.solve() 没有终止条件：当前没有界面，且 time_max / time_forward / '
+            'step_max / step_forward 一个都没给（模型上也没有用 tfc.set_solve 设过）。'
+            '这样会无限推进下去，脚本永远不会返回。请给一个上限，例如：\n'
+            "    tfc.solve(model, time_max=365 * 24 * 3600)   # 绝对时间 [s]\n"
+            "    tfc.solve(model, time_forward=3600)          # 再推进 3600 s\n"
+            "    tfc.solve(model, step_max=1000)              # 最多 1000 步\n"
+            '确实需要无限推进时，显式传 forever=True。'
+        )
 
     # 状态提示
     if state_hint is None:
@@ -1124,7 +1201,7 @@ def solve(
             if folder is not None:  # 显示求解的目录
                 gui.title(f'Solve Seepage: {folder}')
             else:
-                gui.title(f'Solve Seepage: Data Folder Not Set')
+                gui.title('Solve Seepage: Data Folder Not Set')
 
         while get_time(model) < time_max and get_step(model) < step_max:
             gui_iter(model, **opt_iter)
@@ -1309,6 +1386,7 @@ def create(
         model_attrs: Optional[Dict[str, float]] = None,
         prods=None,
         warnings_ignored=None, injectors=None, texts=None,
+        strict: bool = False,
         **kwargs) -> Seepage:
     """
     创建一个渗流模型。
@@ -1369,6 +1447,10 @@ def create(
         warnings_ignored: 忽略的警告列表，默认值为 None
         injectors: 注入器定义列表，默认值为 None
         texts: 文本列表，默认值为 None
+        strict: 是否把「未知的建模参数」当成错误，默认 False（只发警告）。
+            为 True 时，``create(**kwargs)`` 里出现 ``set_model`` 不认识的键会直接抛
+            ``TypeError``（消息含拼写建议），而不是建出一个「参数没生效」的模型。
+            给「宁可报错也不要错模型」的调用方用（例如 AI 生成的脚本）。
         model_attrs: 模型额外属性列表，默认值为 None
 
     Notes:
@@ -1407,10 +1489,11 @@ def create(
         也没有流体（``fluid_vol`` / ``pre`` 停在哨兵值 1e-100），模型看起来建成了，
         但流动算不出东西。同理，不给 ``s`` 只建孔隙、不填流体。
 
-        ⚠️ 写错参数名（如 ``poro=`` / ``k=``）**不会抛异常**：它会被
-        ``set_model`` 的 ``**ignores`` 丢掉，并往 stderr 打一行
-        ``Warning: The following arguments ignored ...`` —— 在 GUI 或批量脚本里
-        很容易被忽略。提交前请确认这一行没有出现。
+        ⚠️ 写错参数名（如 ``poro=`` / ``k=``）**默认不会抛异常**：它会被
+        ``set_model`` 的 ``**ignores`` 丢掉。现在会发一条 UserWarning（带
+        「``poro`` → 应写 ``porosity``」这类拼写提示）并记进
+        ``model.temps['ignored_kwargs']``，``tfc.check_seepage`` 也能复查到；
+        想让这类错误**直接失败**，传 ``strict=True``（此时抛 TypeError）。
 
     Returns:
         Seepage 模型对象
@@ -1430,6 +1513,10 @@ def create(
     pore_modulus / heat_cond 等按「量 + 单位 + 默认值」列表；补两条会写出错误
     模型的告警：``p`` 不给时 Cell 不建孔隙也不填流体（fluid_vol 停在 1e-100）、
     参数名写错只会往 stderr 打一行 Warning 而不抛异常。
+
+    Modified by DeepSeek, 2026-11-27: 新增 ``strict`` 参数（未知建模参数直接抛
+    TypeError）；未知参数的说明从「stderr 一行 Warning」改为「UserWarning + 拼写
+    建议 + 记进 model.temps['ignored_kwargs']」。
     """
     model = Seepage()
     if warnings_ignored is None:  # 忽略掉的警告
@@ -1538,7 +1625,7 @@ def create(
     set_model(
         model,
         mesh=mesh,  # Add mesh since 2025-6-23
-        igr=igr, bk_fv=bk_fv, bk_g=bk_g, **kwargs)
+        igr=igr, bk_fv=bk_fv, bk_g=bk_g, strict=strict, **kwargs)
 
     # 添加注入点 since 24-6-20
     add_injector(model, data=injectors)
@@ -1655,6 +1742,102 @@ class _AttrId:
             return round(value)
 
 
+#: ``set_model``（也就 ``create`` 的 ``**kwargs``）认识的建模参数。
+#: 只用于「写错参数名」时的提示与 ``tfc.check_seepage`` 的复查，不参与真正的参数解析。
+_SET_MODEL_ARGS = (
+    'porosity', 'pore_modulus', 'denc', 'dist', 'temperature', 'p',
+    's', 'use_mass', 'perm', 'heat_cond', 'sample_dist',
+    'pore_modulus_range', 'igr', 'bk_fv', 'bk_g', 'mesh',
+)
+
+#: ``create`` 自己的命名参数（**不**经过 ``**kwargs``）。写进 ``**kwargs`` 会被忽略，
+#: 所以提示时要把「你是不是想写 create 的参数」也说出来（``fludef`` → ``fludefs`` 之类）。
+_CREATE_ARGS = (
+    'mesh', 'disable_update_den', 'disable_update_vis', 'disable_ther',
+    'disable_heat_exchange', 'fludefs', 'has_solid', 'reactions', 'gravity',
+    'dt_max', 'dt_min', 'dt_ini', 'dv_relative', 'cfl', 'flow_cfl',
+    'thermal_cfl', 'gr', 'bk_fv', 'bk_g', 'caps', 'keys', 'tags', 'kr',
+    'default_kr', 'model_attrs', 'prods', 'injectors', 'texts',
+)
+
+#: 常见「换了个说法」的参数名 → 真正的参数名（比 difflib 准，优先匹配）。
+_MODEL_ARG_ALIASES = {
+    'permeability': 'perm', 'permability': 'perm', 'permeabilty': 'perm',
+    'permeablity': 'perm', 'k': 'perm', 'kh': 'perm',
+    'phi': 'porosity', 'poro': 'porosity', 'porositiy': 'porosity',
+    'pressure': 'p', 'initial_pressure': 'p', 'p_init': 'p', 'p0': 'p',
+    'temp': 'temperature', 'temprature': 'temperature', 't': 'temperature',
+    'saturation': 's', 'sat': 's', 's_init': 's',
+    'denc_vol': 'denc', 'heat_capacity': 'denc',
+    'heat_conductivity': 'heat_cond', 'thermal_conductivity': 'heat_cond',
+    'pore_modulus_pa': 'pore_modulus', 'bulk_modulus': 'pore_modulus',
+    # create 的命名参数（不经过 **kwargs）
+    'fludef': 'fludefs', 'fluid': 'fludefs', 'fluids': 'fludefs',
+    'fluid_defs': 'fludefs', 'tag': 'tags', 'reaction': 'reactions',
+    'injector': 'injectors', 'prod': 'prods', 'text': 'texts',
+    'dtmax': 'dt_max', 'dtmin': 'dt_min',
+}
+
+
+def _warn_ignored_args(model: Seepage, ignores: dict, strict: bool = False):
+    """报告 ``set_model`` 忽略掉的未知参数，并把它们记到模型上供事后复查。
+
+    为什么不能只 ``print`` 一行：``create(poro=0.3)`` 这类拼写错误**不会抛异常**，
+    模型照样建出来、也算得动，只是那个参数完全没生效 —— 结果错了却看不出原因。
+    对不熟悉 API 的使用者（尤其是按自然语言猜参数名的 AI）来说，这是最贵的一类错误。
+    这里做三件事：
+
+    1. 用 ``warn``（而不是裸 ``print``）报告，GUI / 脚本里都能被 warnings 机制看到，
+       并且会按 ``tag='ignored_kwargs'`` 记进日志（当天只记一次）；
+    2. 用 ``difflib`` 给出最接近的合法参数名（如 ``permeabilty`` → ``perm``）；
+    3. 把名字记进 ``model.temps['ignored_kwargs']``，让 :func:`zmlx.tfc.check_seepage`
+       在建模之后还能复查到（不依赖人有没有看见那行警告）。
+
+    Args:
+        model: 正在被设置的模型（只读它的 ``temps``，并写回 ``ignored_kwargs``）。
+        ignores: ``set_model`` 的 ``**ignores`` 字典。
+        strict: 为 True 时**不警告、直接抛 TypeError**（由 ``create(strict=True)`` /
+            ``set_model(strict=True)`` 传入）。给「宁可报错也不要错模型」的调用方用，
+            例如 AI 生成的脚本。
+
+    Returns:
+        None
+
+    Raises:
+        TypeError: ``strict=True`` 且 ``ignores`` 非空时。
+
+    Created by DeepSeek, 2026-11-27
+    """
+    names = list(ignores.keys())
+    hints = []
+    for name in names:
+        key = str(name).strip().lower()
+        if key in _MODEL_ARG_ALIASES:
+            target = _MODEL_ARG_ALIASES[key]
+            if target in _SET_MODEL_ARGS:
+                hints.append(f'{name} → 应写 {target}')
+            else:
+                hints.append(f'{name} → 应写 {target}（它是 tfc.create 的命名参数，'
+                             f'不经过 **kwargs，请直接作为关键字传给 create）')
+            continue
+        matches = difflib.get_close_matches(key, _SET_MODEL_ARGS + _CREATE_ARGS, n=2, cutoff=0.5)
+        if len(matches) > 0:
+            hints.append(f'{name} → 是不是 {"/".join(matches)}？')
+    message = ('zmlx.tfc.set_model 忽略了未知参数: ' + ', '.join(str(n) for n in names) +
+               '（它们不会生效，模型会「跑得通但结果不对」）')
+    if len(hints) > 0:
+        message += '；' + '；'.join(hints)
+    message += '。可用的建模参数: ' + ', '.join(_SET_MODEL_ARGS)
+    if strict:
+        raise TypeError('strict=True：' + message)
+    try:
+        old = model.temps.get('ignored_kwargs') or []
+        model.temps['ignored_kwargs'] = list(dict.fromkeys(list(old) + names))
+    except Exception:  # noqa: BLE001 - 记录失败不该掩盖真正的参数错误
+        pass
+    warn(message, tag='ignored_kwargs', stacklevel=3)
+
+
 def set_model(
         model: Seepage, *, porosity=0.1,
         pore_modulus=1000e6, denc=1.0e6, dist=0.1,
@@ -1665,7 +1848,7 @@ def set_model(
         perm=1e-14, heat_cond=1.0,
         sample_dist=None, pore_modulus_range=None,
         igr=None, bk_fv=True,
-        bk_g=True, mesh=None,
+        bk_g=True, mesh=None, strict: bool = False,
         **ignores):
     """
     设置模型的网格，并顺便设置其初始的状态.
@@ -1697,6 +1880,8 @@ def set_model(
             默认True。⚠️ 与``create``的自动规则不同：直接调``set_model``时
             默认**总是**备份（即使模型里还没有gr，此时``g0``只是存着、不会被用）。
         mesh: 网格对象
+        strict: 为 True 时，未知参数**直接抛 TypeError**（而不是只发警告），
+            默认 False。给「宁可报错也不要错模型」的调用方用（例如 AI 生成的脚本）。
         **ignores: 其他忽略的参数
 
     Notes:
@@ -1722,12 +1907,21 @@ def set_model(
         时才调用 ``set_pore`` 与 ``fill``：不给 ``p`` 的 Cell **没有孔隙压力、也没有
         流体**（``fluid_vol`` / ``pre`` 停在哨兵值 1e-100），流动求解拿不到初始状态。
 
-        ⚠️ ``**ignores`` 的提示信息里模块名写的是旧路径
-        （``zmlx.config.seepage.set_model``），实际就是本函数 —— 看到它不要去找
-        那个模块（它已弃用）。
+        ⚠️ 写错参数名会被 ``**ignores`` 接收：现在会经 :func:`_warn_ignored_args`
+        发一条 UserWarning（含「是不是 perm？」这类猜测），并把名字记进
+        ``model.temps['ignored_kwargs']``；建模后用 ``tfc.check_seepage(model)``
+        可以再查一次（不再依赖有没有看到那行警告）。
+
+    Returns:
+        None（就地修改 ``model``）
+
+    Modified by DeepSeek, 2026-11-27: 未知参数原先只往 stderr ``print`` 一行（模块名
+    还写成已弃用的 ``zmlx.config.seepage``），现在改为 ``warn`` + 拼写建议 +
+    记录到 ``model.temps['ignored_kwargs']``；补 Returns。
 
     Modified by DeepSeek, 2026-11-20: 补 ``p=None`` 的后果（不建孔隙、不填流体）；
-    说明 ``**ignores`` 提示信息里的旧模块名（本次不修改该字符串，只在此注释）。
+    说明 ``**ignores`` 提示信息里的旧模块名（当时的提示串还写着
+    ``zmlx.config.seepage.set_model``，该串已于 2026-11-27 修正）。
 
     Modified by DeepSeek, 2026-11-19: bk_g 补充默认值 True 及其与 create 自动规则的
     差异（直接调用 set_model 时总是备份 g0）；heat_cond 补齐两个 g_heat 的公式；
@@ -1740,8 +1934,7 @@ def set_model(
     """
     assert isinstance(model, Seepage), f'set_model expect Seepage, but got {type(model).__name__}'
     if len(ignores) > 0:
-        print(f'Warning: The following arguments ignored in '
-              f'zmlx.config.seepage.set_model: {list(ignores.keys())}', file=sys.stderr)
+        _warn_ignored_args(model, ignores, strict=strict)
 
     if mesh is not None:
         assert isinstance(mesh, SeepageMesh)
@@ -2152,7 +2345,7 @@ def set_face(
 
         - ``area`` / ``length`` / ``perm``：给了参数就写；没给就读 Face 上已有的值
           （**必须已存在**，否则断言失败）。
-        - ``cond``：总是重算并写入 ``area*perm/length``（C++ 成员，不是自定义属性）。
+        - ``cond``：总是重算并写入 ``area*perm/length``（内核成员，不是自定义属性）。
         - ``g0``：``bk_g=True``（默认）时把同一个值写入 Face 的 ``g0`` 自定义属性。
         - ``g_heat``：**只有**给了 ``heat_cond`` 才写（``area*heat_cond/length``）。
         - ``igr``：**只有**给了 ``igr`` 才写。

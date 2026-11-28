@@ -15,7 +15,19 @@
 #     - 使用 Tensor3 对象定义各向异性导热系数
 #     - 展示了各向异性介质中热流沿不同方向传播速度的差异
 
-from zmlx import *
+from zmlx import (
+    Seepage,
+    Tensor3,
+    add_axes2,
+    add_items,
+    as_numpy,
+    create_cube,
+    gui,
+    item,
+    np,
+    plot,
+    tfc,
+)
 
 
 def create(jx, jy,

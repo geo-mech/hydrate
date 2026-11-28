@@ -1,4 +1,5 @@
 from zmlx.system import warn
+
 # Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 
 def create_caps(

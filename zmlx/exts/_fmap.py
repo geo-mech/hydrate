@@ -1,6 +1,6 @@
 """文件映射（FileMap）：把目录树/多份数据装进一个对象，也可整体存成一个文件。
 
-⚠️ 名字叫"文件映射"，但 C++ 侧**不是**操作系统的 ``mmap``：``zml/filemap.h``
+⚠️ 名字叫"文件映射"，但内核侧**不是**操作系统的 ``mmap``：内核
 里的 ``filemap_ty`` 是纯内存结构——
 
 * ``std::string _Mydata``：这个节点自己的字节内容（文本/二进制都当字节存）；
@@ -11,7 +11,7 @@
 ``seek`` 之类的接口——数据就在内存里，"落盘"只有 :meth:`FileMap.write`（写成
 文件或目录树）和 :meth:`FileMap.save`（序列化成单个文件）两个出口，调用返回即
 完成。只有 ``write`` / ``read`` 时才真的用 ``boost::filesystem`` +
-``std::ofstream`` 读写磁盘。C++ 导出在 ``zml/dll/exports/fmap.h``
+``std::ofstream`` 读写磁盘。内核导出
 （``new_fmap`` / ``del_fmap`` / ``fmap_is_dir`` /
 ``fmap_has_key`` / ``fmap_get`` / ``fmap_set`` / ``fmap_erase`` / ``fmap_read`` /
 ``fmap_write`` / ``fmap_save`` / ``fmap_load`` / ``fmap_clone`` /
@@ -57,7 +57,7 @@
   的消息相反），所以键存在时抛 ``AssertionError``；键不存在时先在内核
   ``ZML_VERIFY`` 处记错、抛 ``RuntimeError``。要读子项请 ``write`` 到磁盘后用
   ``read`` 重新载入；
-* ``write`` / ``read`` 的异常在 C++ 里被 ``try/catch`` 吞掉并打印到
+* ``write`` / ``read`` 的异常在内核里被 ``try/catch`` 吞掉并打印到
   ``std::cout``，**不会**变成 ``RuntimeError``——路径写错时静默失败（``read``
   还会先把原内容清空）。
 
@@ -69,20 +69,20 @@ Modified by DeepSeek, 2026-11-20: 补模块文档 —— 更正"内存映射"的
 ``get`` 缺陷与 ``write``/``read`` 静默失败。
 """
 import os
-from ctypes import c_void_p, c_bool, c_char_p
-from typing import Optional, Union, Any
+from ctypes import c_bool, c_char_p, c_void_p
+from typing import Any, Optional, Union
 
 from zmlx.exts._dll import core, make_c_char_p
 from zmlx.exts._str import String
-from zmlx.exts._utils import HasHandle, make_parent, check_ipath
+from zmlx.exts._utils import HasHandle, check_ipath, make_parent
 
 
 class FileMap(HasHandle):
-    """一个"节点"：一段字节内容 + 若干具名子节点（C++ ``zml::filemap_ty``）。
+    """一个"节点"：一段字节内容 + 若干具名子节点（内核 ``zml::filemap_ty``）。
 
     用来把"文件夹 + 多个文件"合成**单个文件**（不压缩），或反过来把一个文件
-    展开成目录树。C++ 结构是 ``std::string _Mydata`` + ``std::map<std::string,
-    filemap_ty> _Mysub``（``zml/filemap.h``）——纯内存、不是 ``mmap``，见模块
+    展开成目录树。内核结构是 ``std::string _Mydata`` + ``std::map<std::string,
+    filemap_ty> _Mysub``——纯内存、不是 ``mmap``，见模块
     文档。
 
     典型用法::
@@ -98,7 +98,7 @@ class FileMap(HasHandle):
     ``close`` / ``flush`` 之类的接口（写盘见 :meth:`write` / :meth:`save`）。单位、
     索引、所有权与已知缺陷见模块文档。
 
-    Modified by DeepSeek, 2026-11-20: 补类文档 —— C++ 是"字符串 + 子映射树"、
+    Modified by DeepSeek, 2026-11-20: 补类文档 —— 内核里是"字符串 + 子映射树"、
     不是 mmap、没有 close/flush、典型用法，并把细节指向模块文档。
     """
     core.use(c_void_p, 'new_fmap')
@@ -277,12 +277,12 @@ class FileMap(HasHandle):
             None
 
         Notes:
-            * 父目录不存在会**自动创建**（C++ 里用 ``zml::filepath`` →
+            * 父目录不存在会**自动创建**（内核里用 ``zml::filepath`` →
               ``path::create_parent``）；
             * 写文件用 ``std::ofstream(..., std::ios::binary)``，直接把窄字符串
               路径交给标准库（**不走** ``boost::nowide``，与 :meth:`save` /
               :meth:`load` 不同），非 ASCII 路径有打不开的风险；
-            * 异常在 C++ 里被 ``try/catch`` 吞掉、只打印到 ``std::cout``，
+            * 异常在内核里被 ``try/catch`` 吞掉、只打印到 ``std::cout``，
               所以本方法**不会**抛 ``RuntimeError``——失败是静默的（要确认结果
               就看文件是否真的出现）。
 

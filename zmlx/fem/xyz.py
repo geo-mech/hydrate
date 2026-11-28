@@ -10,7 +10,7 @@
 
 from typing import Optional
 
-from zmlx.exts import Mesh3, DynSys
+from zmlx.exts import DynSys, Mesh3
 from zmlx.fem import dyn
 from zmlx.fem.stiff3 import stiff3
 

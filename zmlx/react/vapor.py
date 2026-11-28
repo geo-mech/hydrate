@@ -23,7 +23,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.react.vapor`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.reactions.vapor``；本转发层将于 **2027-10-16** 删除。',
@@ -31,10 +30,12 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.reactions.vapor import *  # noqa: F401,F403
-from zmlx.reactions.vapor import (  # noqa: F401
-    create,
-    get_heat_need,
-    test_1,
-    test_2
-)
+from zmlx.reactions.vapor import create, get_heat_need, test_1, test_2
+
+__all__ = [
+    "create",
+    "get_heat_need",
+    "test_1",
+    "test_2",
+    "warn",
+]

@@ -23,7 +23,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.fluid.archive.co2_liq_270_289_1_20`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.fluids.archive.co2_liq_270_289_1_20``；本转发层将于 **2027-10-16** 删除。',
@@ -31,12 +30,14 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.fluids.archive.co2_liq_270_289_1_20 import *  # noqa: F401,F403
-from zmlx.fluids.archive.co2_liq_270_289_1_20 import (  # noqa: F401
-    p_max,
-    p_min,
-    save,
-    show,
-    t_max,
-    t_min
-)
+from zmlx.fluids.archive.co2_liq_270_289_1_20 import p_max, p_min, save, show, t_max, t_min
+
+__all__ = [
+    "p_max",
+    "p_min",
+    "save",
+    "show",
+    "t_max",
+    "t_min",
+    "warn",
+]

@@ -10,7 +10,7 @@ Modified by Claude, 2026-08-12
 
 Modified by DeepSeek, 2026-11-20: 补模块文档 —— 作用、在 iterate 里的位置/调用时机、关键约定。
 """
-from typing import List, Set, Any
+from typing import Any, List, Set
 
 
 def split(virtual_models: List[List[Any]]) -> List[List[int]]:

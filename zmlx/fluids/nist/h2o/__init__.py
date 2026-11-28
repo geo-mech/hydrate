@@ -14,15 +14,15 @@
 关联式（默认只到 300 K、40 MPa）；本模块是 NIST 数据表，温度和压力上限都更高
 （330 K、100 MPa），代价是要读一个 202 KB 的文本文件。
 
-**C++ 对应**：**内核无对应实现**（这张 NIST 表在 C++ 里没有）。内核里水的物性只有
-``zml/data/h2o.h`` 的 ``get_h2o_density`` / ``get_h2o_viscosity``
+**实现说明**：**内核无对应实现**（这张 NIST 表在内核里没有）。内核里水的物性只有
+``get_h2o_density`` / ``get_h2o_viscosity``
 （Sanchez et al. 2018 Eq. 1/17，T 夹 272~300 K / 270~350 K，P 不夹），与这里的数据
-不是同一套；内核只通过 ``FluDef``（``zml/fluid.h`` 的 ``fludef_ty``）的
+不是同一套；内核只通过 ``FluDef``的
 ``den`` / ``vis`` 插值表消费本模块建出的表。
 
 Modified by DeepSeek, 2026-11-20: 新增模块 docstring（原先没有）—— 补数据来源、
 覆盖范围、五列格式与相态列被忽略、无重复点、默认窗口的“内缩”取法、采样分辨率、
-与 ``h2o.create`` 的区别，以及 C++ 无对应实现的说明。
+与 ``h2o.create`` 的区别，以及内核无对应实现的说明。
 """
 
 import os

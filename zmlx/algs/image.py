@@ -13,12 +13,12 @@ from zmlx.io import json_ex
 
 try:
     from PIL import Image
-except ImportError as err:
+except ImportError:
     Image = None
 
 try:
     from scipy.interpolate import NearestNDInterpolator
-except ImportError as err:
+except ImportError:
     NearestNDInterpolator = None
 
 import glob

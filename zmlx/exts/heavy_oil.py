@@ -1,25 +1,11 @@
 """稠油模块公共 API（DllCore 封装）.
 
-本模块加载的是**独立的** ``heavy_oil.dll``（不是 ``zml.dll``），见下面的
+本模块用的是**独立的内核库**（与主内核库分开），见下面的
 ``core = DllCore(dll_obj=load_cdll(name='heavy_oil.dll', ...))``。
 
-**C++ 出处**（源码在仓库根的 ``zml/``，不随 pip 包发布）：
-
-=========================  ==================================================
-本模块                      C++ 侧
-=========================  ==================================================
-:class:`Disc3`              ``zml/disc3.h`` 的 ``zml::disc3_ty``
-                            （基类 ``zml::has_attrs_ty``，见 ``zml/attr.h``）；
-                            导出 ``zml/dll/exports/disc3.h``
-:class:`Disc3Vec`           ``zml::vdisc3_ty = std::vector<zml::disc3_ty>``；
-                            导出 ``zml/dll/exports/vdisc3.h``
-:func:`modify_perm`         ``zml/dll/exports/vdisc3_modify_perm.h``，内部是
-                            ``template<class model_ty> void modify_perm(...)``
-                            作用在 ``zml::seepage::model_ty`` 上
-``coord`` / ``Coord3``      ``zml/coord.h`` 的 ``coord3_ty``（原点 + x/y 方向）
-属性槽                      ``zml/attr.h``：``ZML_ATTR_INF = 1.0e200``、
-                            ``ZML_ATTR_NMAX = 1000``
-=========================  ==================================================
+实现：内核（独立内核库，源码不随 pip 包发布）。``Disc3`` 是
+裂缝圆盘（中心 + 局部坐标系 + 半径），``Disc3Vec`` 是它的容器；``modify_perm``
+是唯一直接改 ``Seepage`` 渗透率的入口。
 
 **物理模型（重油 / 油页岩原位转化 ICP）**：这里的「圆盘」是一条**裂缝面** ——
 空间里的一个圆：中心 + 局部坐标系（``coord`` 的 x/y 方向决定圆所在的平面）+
@@ -32,7 +18,7 @@
 
 1. **几何**：建 / 读 / 写这些圆盘，把它们投射到格子上、算交线、生成显示网格；
 2. **一开一关的渗透率改写**：:func:`modify_perm` 是**与 ``Seepage`` 唯一的
-   耦合点** —— 它把 ``Seepage`` 的 C++ 句柄交给内核，由内核直接读写
+   耦合点** —— 它把 ``Seepage`` 的内核句柄交给内核，由内核直接读写
    ``Seepage`` 的属性槽（渗透率 / 流体压力），并清掉圆盘里缓存的
    node / bond 序号。
 
@@ -66,11 +52,11 @@
 ``append`` / ``load`` 之后再访问会**悬空**（与 ``zmlx.exts.dsmc`` 的
 :class:`~zmlx.exts.dsmc.MoleVec` 同一个坑）。
 
-**线程安全**：C++ 侧无锁。``Disc3`` / ``Disc3Vec`` 的读写不要并发；
+**线程安全**：内核侧无锁。``Disc3`` / ``Disc3Vec`` 的读写不要并发；
 :func:`modify_perm` 会**就地改写**传入的 ``Seepage`` 的属性槽，所以它不能和
 ``Seepage`` 的其它写操作（尤其是同一次 ``iterate``）并发。
 
-**异常与失败行为**：导出都用 ``ZML_TRY`` / ``ZML_CATCH``（``zml/try_catch.h``）
+**异常与失败行为**：导出都用 ``ZML_TRY`` / ``ZML_CATCH``
 包住，``ZML_VERIFY`` 失败也走同一条路 —— 错误进内核队列，再由
 :meth:`zmlx.exts._dll.DllCore.run` 转成 **``RuntimeError``**（文本带
 ``文件:行号``）。已确认会触发的校验：
@@ -79,12 +65,12 @@
   必须 ``0 < k <= 1e10``、每个 node/bond 序号必须 ``< 数量``；
 - :meth:`Disc3.create_mesh` / :meth:`Disc3Vec.create_mesh`：``count`` 必须
   ``>= 10 且 <= 100``；
-- 属性槽序号 ``>= 1000`` 的**写入被静默忽略**（不报错，见 ``zml/attr.h``）。
+- 属性槽序号 ``>= 1000`` 的**写入被静默忽略**（不报错）。
 
-⚠️ **没有 DLL 时不会报错**：``load_cdll('heavy_oil.dll')`` 失败只发一条警告并
+⚠️ **没有内核库时不会报错**：``load_cdll('heavy_oil.dll')`` 失败只发一条警告并
 返回 ``None``，于是 ``import`` 照样成功、所有导出变成 ``_NullFunction``（调用只
 发警告并返回 ``None``）。所以「跑通了但什么都没发生」通常意味着没加载到
-``heavy_oil.dll``。
+独立内核库。
 
 ⚠️ 本模块有**三处** ``DeprecationWarning``（:func:`modify_perm`、
 :attr:`Disc3.cell_ids`、:attr:`Disc3.face_ids`），它们**每次调用都会发**（不是
@@ -95,17 +81,39 @@ Modified by Claude, 2026-08-12
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 
-Modified by DeepSeek, 2026-11-20: 补模块级文档 —— 独立 ``heavy_oil.dll``、
-    C++ 出处对照表（``disc3.h`` / ``vdisc3.h`` / ``vdisc3_modify_perm.h`` /
-    ``attr.h`` / ``coord.h``）、**圆盘＝裂缝面**的物理模型与
+Modified by DeepSeek, 2026-11-20: 补模块级文档 —— 独立内核库、
+    **圆盘＝裂缝面**的物理模型与
     「本模块没有模型/求解入口、``modify_perm`` 是唯一耦合点」、逐项单位
     （角度是**弧度**、属性槽数值不做换算）、``disc3_ty`` 的字段与
     node/bond 两个序号表（Python 侧叫 cell_ids/face_ids）、借用视图的悬空
     风险、线程安全（不能与 Seepage 的写操作并发）、``ZML_VERIFY`` 的三个已确认
-    触发点与属性槽的静默忽略，以及无 DLL 静默退化、三处每次都会发的弃用警告。
+    触发点与属性槽的静默忽略，以及内核库未加载 静默退化、三处每次都会发的弃用警告。
 """
+import os
+
+# ⚠️ 这一行是**对外兼容**的一部分，不要删：外部项目（igg-hydrate-works 下
+#    ``shale-oil/heavy_oil/*.py``）用 ``from zmlx.exts.heavy_oil import *``，
+#    靠它拿到 ``zmlx.exts`` 的整份基础 API（``SeepageMesh`` / ``make_parent`` /
+#    ``sendmail`` …）。下面的显式清单只负责**本文件自己用到**的名字。
+from zmlx.exts import *  # noqa: F401,F403
+from zmlx.exts import (
+    Array3,
+    Coord3,
+    DllCore,
+    HasHandle,
+    Lattice3,
+    Mesh3,
+    Seepage,
+    UintVector,
+    c_bool,
+    c_char_p,
+    c_double,
+    c_size_t,
+    c_void_p,
+    load_cdll,
+    make_c_char_p,
+)
 from zmlx.system import warn
-from zmlx.exts import *
 
 core = DllCore(dll_obj=load_cdll(name='heavy_oil.dll',
                                  first=os.path.dirname(__file__)))
@@ -127,7 +135,7 @@ def modify_perm(vdisc3, seepage, fa_k, ca_fp, da_pc, da_k):
         这个函数在运行的过程中，除了修改渗透率之外，还会修改圆盘的face_ids这个属性，这样的涉及其实是很不好的.
         后续将移除.
 
-    C++ 侧是 ``vdisc3_modify_perm``（``zml/dll/exports/vdisc3_modify_perm.h``）：
+    内核侧是 ``vdisc3_modify_perm``：
     对 ``vdisc3`` 里的**每个**圆盘：
 
     1. ``pc = disc.attr[da_pc]``，必须满足 ``1.0 <= pc <= 1.0e10``（否则
@@ -142,7 +150,7 @@ def modify_perm(vdisc3, seepage, fa_k, ca_fp, da_pc, da_k):
     7. 最后把该圆盘的 ``node_ids`` 与 ``bond_ids`` **清空** —— 也就是 Python
        侧 :attr:`Disc3.cell_ids` / :attr:`Disc3.face_ids` 会变成空数组。
 
-    ⚠️ **命名错位**：C++ 形的形参叫 ``ba_k`` / ``na_fp``（bond / node），作用在
+    ⚠️ **命名错位**：内核形的形参叫 ``ba_k`` / ``na_fp``（bond / node），作用在
     ``model.get_bond(id)`` / ``model.get_node(id)`` 上；Python 侧仍叫
     ``fa_k`` / ``ca_fp``（face / cell）。位置是**按顺序**对应的，所以传的是
     **bond 的属性槽号**给 ``fa_k``、**node 的属性槽号**给 ``ca_fp``。
@@ -177,9 +185,9 @@ def modify_perm(vdisc3, seepage, fa_k, ca_fp, da_pc, da_k):
           ``fa_k`` / ``ca_fp`` / ``da_pc`` / ``da_k`` 四个槽号在
           ``Seepage`` 与 ``Disc3`` 上都已经分配好。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 出处与完整算法（临界压力校验、
+    Modified by DeepSeek, 2026-11-20: 补实现出处与完整算法（临界压力校验、
         node 压力取最大、跳过条件、bond 渗透率**累加**、清空 node/bond 序号
-        表）、指出 C++ 形参名 ``ba_k``/``na_fp`` 与 Python 名错位（实际作用在
+        表）、指出内核形参名 ``ba_k``/``na_fp`` 与 Python 名错位（实际作用在
         bond/node 上）、Args / Returns / Raises，以及「本包内没有调用方」。
     """
     warn(
@@ -194,15 +202,15 @@ class Disc3(HasHandle):
     """
     三维的圆盘
 
-    C++ 对应：``zml::disc3_ty``（``zml/disc3.h``，基类 ``zml::has_attrs_ty``），
-    导出见 ``zml/dll/exports/disc3.h``。
+    实现说明：``zml::disc3_ty``（基类 ``zml::has_attrs_ty``），
+    导出
 
     ★ 一个圆盘 = **中心 + 局部坐标系（决定它所在平面）+ 半径**，即
     :attr:`coord`（``zml::coord3_ty``：原点 + x 方向 + y 方向）与
     :attr:`radi`（m）的组合。局部坐标系的 **z 方向 = 圆盘法向**，所以
     「圆盘在 xy 平面上的投影」之类的操作都以它为准。
 
-    ★ 另外还挂着三样东西（都在 C++ 侧）：
+    ★ 另外还挂着三样东西（都在内核侧）：
 
     ==================  ====================================================
     字段                说明
@@ -218,12 +226,12 @@ class Disc3(HasHandle):
 
     ⚠️ 后两个是**缓存**：:meth:`get_lat_inds` 等操作**不**自动填它们，
     :func:`modify_perm` 用完会**清空**它们。名字叫 cell/face 是历史遗留
-    （见模块文档），实际含义以 C++ 的 node/bond 为准。
+    （见模块文档），实际含义以内核的 node/bond 为准。
 
     单位：坐标与半径 m，角度（:meth:`create` 的参数）是**弧度**；属性槽的
     数值由调用方约定。所有权 / 线程安全 / 异常行为见模块文档。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 类型、圆盘 = coord + radi 的
+    Modified by DeepSeek, 2026-11-20: 补内核类型、圆盘 = coord + radi 的
         几何含义（局部 z 轴就是法向）、attrs / node_ids / bond_ids 三个附加
         字段（含 1000 槽上限与 1e200 哨兵）、cell_ids/face_ids 其实是
         node/bond、单位（角度是弧度）。
@@ -233,13 +241,13 @@ class Disc3(HasHandle):
 
     def __init__(self, coord=None, radi=None, handle=None):
         """
-        初始化圆盘（C++ ``new_disc3``：空 coord + ``radi = 0``）。
+        初始化圆盘（内核 ``new_disc3``：空 coord + ``radi = 0``）。
 
         Args:
             coord (Coord3, optional): 圆盘所在的局部坐标系；给了就
                 ``self.coord = coord``（**值拷贝**，见 :attr:`coord`）。
             radi (float, optional): 半径（m）；给了就 ``self.radi = radi``。
-            handle: 已有的 C++ 句柄，给了就只**借用**（此时 ``coord`` /
+            handle: 已有的内核句柄，给了就只**借用**（此时 ``coord`` /
                 ``radi`` 被忽略）。
 
         Note:
@@ -247,7 +255,7 @@ class Disc3(HasHandle):
             时得到一个 ``radi = 0`` 的圆盘（这种圆盘在网络里**不与其他圆盘
             相交**，也不太可能覆盖到格子）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、句柄所有权、参数只在
+        Modified by DeepSeek, 2026-11-20: 补实现出处、句柄所有权、参数只在
             自建时生效、默认 ``radi = 0`` 的后果。
         """
         super(Disc3, self).__init__(handle, core.new_disc3, core.del_disc3)
@@ -265,7 +273,7 @@ class Disc3(HasHandle):
         """
         圆盘所在的坐标系
 
-        C++ 侧是 ``disc3_get_coord``，返回**指向圆盘内部 ``coord3_ty`` 的
+        内核侧是 ``disc3_get_coord``，返回**指向圆盘内部 ``coord3_ty`` 的
         指针**（不是拷贝），所以这里构造出的 :class:`Coord3` 是**借用视图**：
         改它就等于改圆盘本身，但圆盘被释放 / 被 :meth:`copy` 覆盖后再用会
         悬空。
@@ -273,7 +281,7 @@ class Disc3(HasHandle):
         Returns:
             Coord3: 圆盘的局部坐标系（原点 + x/y 方向，m），借用句柄。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、「返回的是内部指针、
+        Modified by DeepSeek, 2026-11-20: 补实现出处、「返回的是内部指针、
             是借用视图」以及失效条件。
         """
         return Coord3(handle=core.disc3_get_coord(self.handle))
@@ -283,13 +291,13 @@ class Disc3(HasHandle):
         """
         圆盘所在的坐标系
 
-        C++ 侧是 ``disc3_set_coord`` → ``set_coord(*value)``：**值拷贝**，
+        内核侧是 ``disc3_set_coord`` → ``set_coord(*value)``：**值拷贝**，
         所以之后改传入的 :class:`Coord3` 不会影响这个圆盘。
 
         Args:
             value (Coord3): 新的局部坐标系。⚠️ 类型不对会 ``assert`` 失败。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、值拷贝语义与断言。
+        Modified by DeepSeek, 2026-11-20: 补实现出处、值拷贝语义与断言。
         """
         assert isinstance(value, Coord3)
         core.disc3_set_coord(self.handle, value.handle)
@@ -307,7 +315,7 @@ class Disc3(HasHandle):
             不同：构造时是 ``max(0, radi)``），所以 setter 可以存进负值，读回来
             就是负的。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、单位，以及「setter 不
+        Modified by DeepSeek, 2026-11-20: 补实现出处、单位，以及「setter 不
             钳位、构造函数才钳位」这个不一致。
         """
         return core.disc3_get_radi(self.handle)
@@ -333,8 +341,8 @@ class Disc3(HasHandle):
         """
         创建一个圆盘
 
-        C++ 侧是 ``disc3_create`` → ``disc3_ty::create(center, dir, angle, r)``，
-        局部坐标系这样构造（``zml/disc3.h``）：
+        内核侧是 ``disc3_create`` → ``disc3_ty::create(center, dir, angle, r)``，
+        局部坐标系这样构造：
 
             ``xdir = (cos(dir + π/2), sin(dir + π/2), 0)``
             ``ydir = (cos(angle)cos(dir), cos(angle)sin(dir), -sin(angle))``
@@ -348,7 +356,7 @@ class Disc3(HasHandle):
             z: 圆心 z（m）。
             direction: 走向（弧度）。
             angle: 倾角（弧度）。
-            r: 半径（m）。⚠️ C++ 构造时钳位 ``max(0, r)``。
+            r: 半径（m）。⚠️ 内核构造时钳位 ``max(0, r)``。
             buffer (Disc3, optional): 复用的对象；``None`` 时新建。⚠️ 会被
                 **整个覆盖**（``*p_self = create(...)``）。
 
@@ -356,7 +364,7 @@ class Disc3(HasHandle):
             Disc3: 建好的圆盘（就是 ``buffer`` 本身）。⚠️ 它**不拥有**属性表内容
             以外的任何东西 —— 新圆盘的 ``node_ids`` / ``bond_ids`` 是空的。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、``direction``/``angle``
+        Modified by DeepSeek, 2026-11-20: 补实现出处、``direction``/``angle``
             是**弧度**且分别表示走向/倾角的核心公式、半径钳位、
             ``buffer`` 被整对象覆盖、Returns（同一对象、序号表为空）。
         """
@@ -378,10 +386,10 @@ class Disc3(HasHandle):
         """
         返回交线/交点
 
-        三个 C++ 导出（``zml/dll/exports/disc3.h``），按参数组合分流：
+        三个内核导出，按参数组合分流：
 
         ==========================  ================================  ========
-        调用形式                      C++                               返回
+        调用形式                      内核                               返回
         ==========================  ================================  ========
         ``coord=Coord3``             ``disc3_get_intersection_with_xoy``  线段
         ``other=Disc3``              ``disc3_get_intersection``           线段
@@ -412,11 +420,11 @@ class Disc3(HasHandle):
               ``None``。
 
         Note:
-            C++ 在明显不可能相交时会**提前返回**（圆心距 ``>= r1 + r2``、
+            内核在明显不可能相交时会**提前返回**（圆心距 ``>= r1 + r2``、
             ``|z| >= r``、半径为 0、法向与平面平行等），这些都是「返回
             ``None``」而不是报错。
 
-        Modified by DeepSeek, 2026-11-20: 补三个 C++ 导出与分流优先级
+        Modified by DeepSeek, 2026-11-20: 补三个内核导出与分流优先级
             （coord > other > 线段）、``p1``/``p2`` 在不同分支里分别是输入还是
             输出、三种返回值形态，以及「不相交返回 None」而不是报错。
         """
@@ -457,7 +465,7 @@ class Disc3(HasHandle):
         """
         将这个圆盘投射到给定的格子上，返回这个圆盘所占据的格子的序号.
 
-        C++ 侧是 ``disc3_get_lat_inds`` → ``disc3_ty::get_lat_inds``：在圆盘
+        内核侧是 ``disc3_get_lat_inds`` → ``disc3_ty::get_lat_inds``：在圆盘
         局部坐标系的 xoy 平面上按 ``|(dx, dy, dz)| * 0.01``（格子尺寸向量的
         模再乘 0.01）为步长撒**采样点**，只取 ``x² + y² <= radi²`` 的点，把它们
         变回三维坐标、查出所在格子，最后**去重**返回。
@@ -477,7 +485,7 @@ class Disc3(HasHandle):
             - 采样步长是格子尺寸的 1/100，所以圆盘比格子小很多时仍能采样到；
               反过来，半径很大时采样点很多（耗时随 ``(radi/dx)²`` 增长）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处与采样算法（步长
+        Modified by DeepSeek, 2026-11-20: 补实现出处与采样算法（步长
             ``格子尺寸*0.01``、只取圆内点、去重升序）、Returns 是**线性序号**、
             不写 cell_ids/face_ids，以及采样规模随半径平方增长。
         """
@@ -493,12 +501,12 @@ class Disc3(HasHandle):
         """
         生成用于显示该圆盘的三角形网格
 
-        C++ 侧是 ``disc3_create_mesh`` → ``disc3_ty::create_mesh(count)``：
+        内核侧是 ``disc3_create_mesh`` → ``disc3_ty::create_mesh(count)``：
         建 ``count + 1`` 个节点（1 个圆心 + ``count`` 个圆周点），再连成
         ``count`` 个三角形（扇形）。
 
         Args:
-            count (int): 圆周上的分段数（默认 20）。⚠️ C++ 要求
+            count (int): 圆周上的分段数（默认 20）。⚠️ 内核要求
                 ``10 <= count <= 100``（``ZML_VERIFY``），否则 ``RuntimeError``。
             buffer (Mesh3, optional): 接收网格的缓冲；``None`` 时新建。
                 ⚠️ 会被**整体覆盖**（``*p_mesh3 = create_mesh(count)``）。
@@ -509,7 +517,7 @@ class Disc3(HasHandle):
         Raises:
             RuntimeError: ``count`` 不在 ``[10, 100]``。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、网格构成（1 + count 个
+        Modified by DeepSeek, 2026-11-20: 补实现出处、网格构成（1 + count 个
             节点、count 个三角形）、``count`` 的合法区间与 Raises、
             ``buffer`` 被整体覆盖。
         """
@@ -525,7 +533,7 @@ class Disc3(HasHandle):
         """
         在渗流计算的时候，此圆盘经过所有的Cell的Id. 在Disc3中存储这些ID不是好的设计，后续此属性会移除.
 
-        ⚠️ **名字与内容不符**：C++ 侧 ``disc3_get_cell_ids`` 返回的是
+        ⚠️ **名字与内容不符**：内核侧 ``disc3_get_cell_ids`` 返回的是
         ``&disc3->get_node_ids()`` —— 即圆盘覆盖的 **node 序号**（不是 cell）。
         这里仍然按旧名字暴露，是为了不破坏已有调用方。
 
@@ -556,7 +564,7 @@ class Disc3(HasHandle):
 
         ⚠️ 两处要纠正（原文档是从 :attr:`cell_ids` 抄过来的）：
 
-        1. 内容是 **bond 序号**（C++ ``disc3_get_face_ids`` 返回
+        1. 内容是 **bond 序号**（内核 ``disc3_get_face_ids`` 返回
            ``&disc3->get_bond_ids()``），既不是 cell 也不是 face；
         2. 返回的是**借用视图**（指向圆盘内部的 ``std::vector<std::size_t>``）。
 
@@ -582,8 +590,8 @@ class Disc3(HasHandle):
         第index个自定义属性。
         当index个属性不存在时，默认为无穷大的一个值(1.0e100以上的浮点数)
 
-        C++ 侧是 ``disc3_get_attr`` → ``has_attrs_ty::get_attr``：没设置过的槽
-        返回 ``ZML_ATTR_INF = 1.0e200``（``zml/attr.h``）；出错时导出也回
+        内核侧是 ``disc3_get_attr`` → ``has_attrs_ty::get_attr``：没设置过的槽
+        返回 ``ZML_ATTR_INF = 1.0e200``；出错时导出也回
         ``1.0e200``。
 
         ★ **本方法把哨兵值过滤掉了**：读到的值若不在 ``[min, max]`` 内，返回
@@ -606,7 +614,7 @@ class Disc3(HasHandle):
             ``get_attr`` 对超出已有长度的槽返回 ``1.0e200``，所以会落到
             ``default_val``。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、``1.0e200`` 哨兵、
+        Modified by DeepSeek, 2026-11-20: 补实现出处、``1.0e200`` 哨兵、
             ``[min, max]`` 过滤与 ``default_val`` 的语义、``index=None`` 短路、
             1000 槽上限，以及 Args / Returns。
         """
@@ -623,8 +631,8 @@ class Disc3(HasHandle):
         第index个自定义属性。
         当index个属性不存在时，默认为无穷大的一个值(1.0e100以上的浮点数)
 
-        C++ 侧是 ``disc3_set_attr`` → ``has_attrs_ty::set_attr``
-        （``zml/attr.h``）：槽号不够长会自动扩容（中间填 ``1.0e200``），
+        内核侧是 ``disc3_set_attr`` → ``has_attrs_ty::set_attr``
+        ：槽号不够长会自动扩容（中间填 ``1.0e200``），
         但槽号 ``>= 1000``（``ZML_ATTR_NMAX``）时**静默忽略**（不报错、
         也不写入）。
 
@@ -645,7 +653,7 @@ class Disc3(HasHandle):
             内核**不做单位换算**，也不校验范围；属性槽的语义（压力 / 渗透率 /
             临界压力 …）完全由调用方约定。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、自动扩容与 ``>= 1000``
+        Modified by DeepSeek, 2026-11-20: 补实现出处、自动扩容与 ``>= 1000``
             槽号**静默忽略**、``value=None`` 等价删除（写成 1e200）、
             ``index=None`` 短路、Returns（self）与「不做单位换算」。
         """
@@ -662,7 +670,7 @@ class Disc3(HasHandle):
         """
         在空间的位置、大小都等比例放大一定的倍数
 
-        C++ 侧是 ``disc3_add_scale`` → ``disc3_ty::add_scale``：先钳位
+        内核侧是 ``disc3_add_scale`` → ``disc3_ty::add_scale``：先钳位
         ``scale = max(0, value)``，再把 ``coord.origin()`` 与 ``radi`` 同乘
         ``scale``。⚠️ **只缩放圆心位置与半径**，不动 ``coord`` 的两个方向向量
         （方向本来是单位向量，缩放没有意义），也不动属性表与
@@ -678,7 +686,7 @@ class Disc3(HasHandle):
             这是**就地**变换，且不可逆（``value = 0`` 会把圆盘压成一点）。要对
             拷贝做变换请先 :meth:`get_copy`。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、只缩放圆心与半径、
+        Modified by DeepSeek, 2026-11-20: 补实现出处、只缩放圆心与半径、
             负数钳成 0、不动方向/属性/序号表，以及「就地且不可逆」。
         """
         core.disc3_add_scale(self.handle, value)
@@ -689,7 +697,7 @@ class Disc3(HasHandle):
         """
         从另外一个Disc3拷贝数据
 
-        C++ 侧是 ``disc3_copy`` → ``*p_self = *p_other``：**整对象覆盖**
+        内核侧是 ``disc3_copy`` → ``*p_self = *p_other``：**整对象覆盖**
         （``attrs`` / ``coord`` / ``radi`` / ``node_ids`` / ``bond_ids`` 全部）。
 
         Args:
@@ -698,7 +706,7 @@ class Disc3(HasHandle):
         Returns:
             None: 无返回值。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、整对象覆盖（含两个序号
+        Modified by DeepSeek, 2026-11-20: 补实现出处、整对象覆盖（含两个序号
             表）、Args / Returns 与断言。
         """
         assert isinstance(other, Disc3)
@@ -730,10 +738,10 @@ class Disc3Vec(HasHandle):
     """
     一个由三维圆盘组成的数组
 
-    C++ 对应：``zml::vdisc3_ty = std::vector<zml::disc3_ty>``
-    （``zml/dll/exports/vdisc3.h``），**连续存储**的值数组。
+    实现说明：``zml::vdisc3_ty = std::vector<zml::disc3_ty>``
+    **连续存储**的值数组。
 
-    ★ **``self[i]`` 是借用视图**：C++ ``vdisc3_get`` 返回
+    ★ **``self[i]`` 是借用视图**：内核 ``vdisc3_get`` 返回
     ``&p_self->at(i)``（不拷贝），所以 ``append`` / ``load`` 之后再访问旧视图
     会**悬空**（``std::vector`` 扩容会搬内存）。需要留住请
     :meth:`Disc3.get_copy`。
@@ -743,7 +751,7 @@ class Disc3Vec(HasHandle):
 
     单位 / 所有权 / 线程安全 / 异常行为见模块文档。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 类型（连续 ``std::vector``）、
+    Modified by DeepSeek, 2026-11-20: 补内核类型（连续 ``std::vector``）、
         ``self[i]`` 是借用视图及失效条件、主要用途（作为 ``modify_perm`` 的
         输入）。
     """
@@ -752,11 +760,11 @@ class Disc3Vec(HasHandle):
 
     def __init__(self, path=None, handle=None):
         """
-        初始化圆盘数组（C++ ``new_vdisc3``：空 ``std::vector``）。
+        初始化圆盘数组（内核 ``new_vdisc3``：空 ``std::vector``）。
 
         Args:
             path: 建好之后立刻 :meth:`load` 这个文件（仅在自建时生效）。
-            handle: 已有的 C++ 句柄，给了就只**借用**（不释放）。
+            handle: 已有的内核句柄，给了就只**借用**（不释放）。
 
         Returns:
             None。
@@ -780,7 +788,7 @@ class Disc3Vec(HasHandle):
             2: .xml  xml格式 (具体一定可读性，体积最大，读写最慢，跨平台)
             3: .其它  二进制格式 (速度最快，体积最小，但Windows和Linux下生成的文件不能互相读取)
 
-        C++ 侧是 ``vdisc3_save`` → ``archive::write``：保存**整个数组**，每个
+        内核侧是 ``vdisc3_save`` → ``archive::write``：保存**整个数组**，每个
         圆盘的字段都会写进去（``attrs`` / ``coord`` / ``radi`` / ``node_ids`` /
         ``bond_ids``）。
 
@@ -793,7 +801,7 @@ class Disc3Vec(HasHandle):
         Raises:
             RuntimeError: 写文件失败。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、保存的字段、``path=None``
+        Modified by DeepSeek, 2026-11-20: 补实现出处、保存的字段、``path=None``
             静默跳过与 Raises。
         """
         if path is not None:
@@ -805,7 +813,7 @@ class Disc3Vec(HasHandle):
         """
         序列化读取. 根据扩展名确定文件格式(txt, xml和二进制), 参考save函数
 
-        C++ 侧是 ``vdisc3_load`` → ``archive::read``：**整数组替换**，替换后
+        内核侧是 ``vdisc3_load`` → ``archive::read``：**整数组替换**，替换后
         之前取的圆盘视图**全部失效**。
 
         Args:
@@ -818,7 +826,7 @@ class Disc3Vec(HasHandle):
         Raises:
             RuntimeError: 文件不存在 / 打不开 / 内容不是该格式。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、整数组替换、视图失效与
+        Modified by DeepSeek, 2026-11-20: 补实现出处、整数组替换、视图失效与
             Raises。
         """
         if path is not None:
@@ -830,7 +838,7 @@ class Disc3Vec(HasHandle):
         """
         添加一个圆盘
 
-        C++ 侧是 ``vdisc3_push_back`` → ``std::vector::push_back``：**值拷贝**
+        内核侧是 ``vdisc3_push_back`` → ``std::vector::push_back``：**值拷贝**
         （之后改 ``disc`` 不影响数组里的那个）；每次调用都可能让 vector 扩容，
         之前取到的圆盘视图随之**失效**。
 
@@ -841,7 +849,7 @@ class Disc3Vec(HasHandle):
         Returns:
             None: 无返回值。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、值拷贝、视图失效与
+        Modified by DeepSeek, 2026-11-20: 补实现出处、值拷贝、视图失效与
             Args / Returns。
         """
         assert isinstance(disc, Disc3)
@@ -854,9 +862,9 @@ class Disc3Vec(HasHandle):
         返回数量
 
         Returns:
-            int: 圆盘个数（C++ ``vdisc3_size``）。
+            int: 圆盘个数（内核 ``vdisc3_size``）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处与 Returns。
+        Modified by DeepSeek, 2026-11-20: 补实现出处与 Returns。
         """
         return core.vdisc3_size(self.handle)
 
@@ -871,7 +879,7 @@ class Disc3Vec(HasHandle):
 
         Args:
             index (int): 圆盘序号。⚠️ **不支持负索引**：``-1 < len(self)`` 为真，
-                会走到 C++ 的 ``at()`` 并抛 ``out_of_range`` → ``RuntimeError``。
+                会走到内核的 ``at()`` 并抛 ``out_of_range`` → ``RuntimeError``。
 
         Returns:
             Disc3 | None: 该位置圆盘的借用句柄；``index >= len(self)`` 时返回
@@ -902,7 +910,7 @@ class Disc3Vec(HasHandle):
         fa:
             对于各个face，添加自定义属性，用以标识这个face所在的圆盘的序号
 
-        C++ 侧是 ``vdisc3_create_mesh`` → 对每个圆盘调 ``create_mesh(count)``
+        内核侧是 ``vdisc3_create_mesh`` → 对每个圆盘调 ``create_mesh(count)``
         再 ``mesh3.append(...)``（所以输出是**整个数组拼起来的一张大网格**）。
 
         ★ ``da`` / ``na`` / ``fa`` 是**属性槽号**（不是数值）：
@@ -924,7 +932,7 @@ class Disc3Vec(HasHandle):
             na (int): 写到 mesh 节点上的属性槽号；``>= 1000`` 时不写。
             fa (int): 写到 mesh 面（三角形）上的属性槽号；``>= 1000`` 时不写。
             buffer (Mesh3, optional): 接收网格的缓冲；``None`` 时新建。
-                C++ 会先 ``p_mesh3->clear()`` 再逐个 append。
+                内核会先 ``p_mesh3->clear()`` 再逐个 append。
 
         Returns:
             Mesh3: 所有圆盘的三角形网格拼在一起（顶点坐标 m）。
@@ -932,7 +940,7 @@ class Disc3Vec(HasHandle):
         Raises:
             RuntimeError: ``count`` 不在 ``[10, 100]``。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、输出是**所有圆盘拼成的
+        Modified by DeepSeek, 2026-11-20: 补实现出处、输出是**所有圆盘拼成的
             一张网格**、``da``/``na``/``fa`` 是**属性槽号**且 ``da`` 是「读」、
             ``na``/``fa`` 是「写」、「标识圆盘序号」要靠调用方先写入、
             默认值 ``99999999 >= 1000`` 所以默认不写属性、``buffer`` 会被

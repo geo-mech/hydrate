@@ -33,12 +33,11 @@ Modified by DeepSeek, 2026-11-01: 删掉 ``_run_in_gui`` / ``_in_gui_thread`` �
     ``_savefig`` / ``_savefig_by_dlg`` / ``_copy_to_clipboard`` 合并回公开方法。
 """
 
-from zmlx.system import warn
 import datetime
 import os
 import sys
 
-from zmlx.system import make_parent
+from zmlx.system import make_parent, warn
 from zmlx.ui.alg import create_action
 from zmlx.ui.pyqt import QtCore, QtGui, QtWidgets
 
@@ -98,8 +97,8 @@ class MatplotWidget(QtWidgets.QWidget):
                 break
             except Exception as err:
                 print('Error (when use backend {0}): {1}'.format(backend, err))
-        from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
         import matplotlib.pyplot as plt
+        from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 
         figure = plt.figure()
         # ⚠️ 不是 ``FigureCanvasQTAgg(figure, parent=parent)``：本仓现用的

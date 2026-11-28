@@ -2,9 +2,8 @@
 
 Modified by Claude, 2026-08-12
 """
-from zmlx.exts import SeepageMesh, Mesh3
-from zmlx.geometries.base import get_center
-from zmlx.geometries.base import point_distance
+from zmlx.exts import Mesh3, SeepageMesh
+from zmlx.geometries.base import get_center, point_distance
 
 
 def split_triangles(vertexes: list, triangles: list):

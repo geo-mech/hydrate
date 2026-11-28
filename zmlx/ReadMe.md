@@ -11,12 +11,12 @@
 Layer 5  应用场景          zmlx/scen/          hydrate, icp, frac, ...
 Layer 4  耦合物理引擎       zmlx/tfc/           iterate → solve
 Layer 3  工具与 GUI         zmlx/utils/, ui/    Field, GuiIterator, PyQt6
-Layer 2  物理定义           zmlx/fluids/, react/, kr/
-Layer 1  Python→C++ 绑定    zmlx/exts/          zml.dll / zml.so
-Layer 0  C++ 内核           ../../zml/          C++17 header-only
+Layer 2  物理定义           zmlx/fluids/, reactions/, krs/
+Layer 1  Python→内核 绑定     zmlx/exts/          内核库
+Layer 0  求解内核             ../../zml/          header-only
 ```
 
-**依赖方向**：`system/` → `exts/` → 所有上层。**C++ 文件不可修改**（作者单独维护）。
+**依赖方向**：`system/` → `exts/` → 所有上层。**内核源码不可修改**（作者单独维护）。
 
 ---
 
@@ -25,7 +25,7 @@ Layer 0  C++ 内核           ../../zml/          C++17 header-only
 | 包 | 定位 | 核心 |
 |------|------|------|
 | `zmlx/system/` | 基础服务（无内部依赖） | `app_data`, `is_headless`, `execute_once`, `deprecated` |
-| `zmlx/exts/` | C++ 绑定层 | `Seepage`, `FluDef`, `Cell`, `Face`, `Vector`, `Tensor3` |
+| `zmlx/exts/` | 内核绑定层 | `Seepage`, `FluDef`, `Cell`, `Face`, `Vector`, `Tensor3` |
 | `zmlx/tfc/` | 耦合引擎 | `seepage.iterate()`, `tfc.create()`, `tfc.solve()` |
 | `zmlx/fluids/` | 流体物性 | `create_ch4`, `create_h2o`, `create_aqueous`, NIST REFPROP |
 | `zmlx/reactions/` | 化学反应速率 | `create_reaction`, `add_inh` |
@@ -135,7 +135,8 @@ python zmlx/demos/flow_1ph/darcy_1d.py --no-gui
 
 ## 更多
 
+- 让 AI 代理建模 → `zmlx/AGENTS.md`（最短模板、自检清单、单位表、常见错误）
 - 建模指南 → `zmlx/demos/ReadMe.md`
 - 版本日志 → `zmlx/data/CHANGELOG.md`
-- 项目级指引 → `AGENTS.md`
+- 开发者规则 → 上一级 `AGENTS.md`（本文件同级的 `AGENTS.md` 是给使用方的）
 - 各子包详情 → 子包目录下的 `ReadMe.md`

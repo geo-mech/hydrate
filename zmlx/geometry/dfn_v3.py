@@ -24,7 +24,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.geometry.dfn_v3`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.geometries.dfn_v3``；本转发层将于 **2027-10-16** 删除。',
@@ -32,8 +31,7 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.geometries.dfn_v3 import *  # noqa: F401,F403
-from zmlx.geometries.dfn_v3 import (  # noqa: F401
+from zmlx.geometries.dfn_v3 import (
     create_demo,
     create_fractures,
     create_links,
@@ -42,5 +40,18 @@ from zmlx.geometries.dfn_v3 import (  # noqa: F401
     remove_small,
     save_c14,
     test_1,
-    to_rc3
+    to_rc3,
 )
+
+__all__ = [
+    "create_demo",
+    "create_fractures",
+    "create_links",
+    "dfn_v3",
+    "from_segs",
+    "remove_small",
+    "save_c14",
+    "test_1",
+    "to_rc3",
+    "warn",
+]

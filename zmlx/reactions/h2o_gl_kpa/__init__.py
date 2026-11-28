@@ -8,9 +8,9 @@
 **吸收**的热量（沿"液 → 汽"方向），经 freeze → melt → endothermic 取负后成为内核的
 ``dheat``（< 0）。
 
-**C++ 对应**：只是一条通用 ``reaction_ty``（``zml/seepage/reaction.h``）——
+**实现说明**：只是一条通用 ``reaction_ty``——
 ``p2t`` = 数据文件的 ``(vp, vt)``、``components`` 两项、``t2q``、``dheat``、
-``t0 = 273.15``。**这张低压相平衡表与三相点附近的相变 C++ 无对应实现**：内核只
+``t0 = 273.15``。**这张低压相平衡表与三相点附近的相变内核无对应实现**：内核只
 线性插值 Python 给的 ``p2t``。
 
 反应 dict 的单位约定：``temp`` **K**；``heat`` **J/kg**（1 kg 反应的热量）；``p2t``
@@ -23,7 +23,7 @@ low temperatures.
 
 Modified by DeepSeek, 2026-11-20: 补模块说明（数据文件与内部实现）。
 
-Modified by DeepSeek, 2026-11-20: 补「C++ 对应」—— 低压相平衡表与三相点附近的相变
+Modified by DeepSeek, 2026-11-20: 补「实现说明」—— 低压相平衡表与三相点附近的相变
     只在 Python 侧，内核里仅是一条 ``reaction_ty``；并补模块级参数单位约定。
 """
 import os
@@ -57,7 +57,7 @@ def create(gas, liq, fa_t, fa_c, t2q=None):
         * 数据文件是在**调用本函数时**才读的（用 ``__file__`` 定位，与当前工作目录
           无关；导入模块本身不读文件）；
         * 落到内核是一条 ``reaction_ty``：``p2t`` = 文件里的 ``(vp, vt)``、
-          ``dheat = −336000``、``t0 = 273.15``、``t2q`` 见上一节。C++ 不读这个数据
+          ``dheat = −336000``、``t0 = 273.15``、``t2q`` 见上一节。内核不读这个数据
           文件，也不做三相点附近的相平衡。
 
     Modified by DeepSeek, 2026-11-20: 补 Args/Returns/Notes（数据文件、单位与内部实现）。

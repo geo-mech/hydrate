@@ -3,8 +3,8 @@
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
 
-from zmlx.system import warn
 from zmlx.exts import get_nearest_cell
+from zmlx.system import warn
 
 warn(
     'This module is deprecated (will be removed after 2026-4-9), use zmlx.algs.nearest_cell instead',

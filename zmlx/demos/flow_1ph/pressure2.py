@@ -14,7 +14,7 @@
 # 5. 用二维填充等值线（contourf）画压力场，颜色映射 RdYlBu_r（蓝→白→黄→红）
 # 6. 绘图直接用 zmlx.ui.plot 的 kernel 方式，不再走 add_axes3/add_items/item
 
-from zmlx import *
+from zmlx import Seepage, as_numpy, calc_recommended_dt, get_distance, gui, np, plot
 
 
 def set_cell(c: Seepage.CellData, x, y, v, p, dv_ratio=0.1, vis=1.0e-3):

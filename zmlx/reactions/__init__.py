@@ -24,11 +24,10 @@ Modified by Claude, 2026-08-12
 ⚠️ **旧名 ``zmlx.react`` 保留为兼容垫片**（导入即发 :class:`DeprecationWarning`，
 **2027-10-16 删除**）—— 那只是过渡，**将来一定会删**，所以来历记在这里（新家）。
 
-**C++ 对应**：反应的通用数据结构与求解在内核里（``zml/seepage/reaction.h`` 的
-``reaction_ty``，DLL 导出 ``zml/dll/exports/reaction.h``）；本包只负责生成 dict
-（dict 键到 C++ 字段的映射见 :mod:`zmlx.reactions.alg` 的模块文档，算法见
+**实现说明**：反应的通用数据结构与求解在内核里（``reaction_ty``，内核库）；本包只负责生成 dict
+（dict 键到内核字段的映射见 :mod:`zmlx.reactions.alg` 的模块文档，算法见
 ``add_reaction`` 的 Notes）。除这套通用算法外，**具体反应（水合物、溶解、蒸发、
-燃烧、相变、Tough React 系列）都是 Python 侧定义的曲线/常数，C++ 没有对应实现**；
+燃烧、相变、Tough React 系列）都是 Python 侧定义的曲线/常数，内核没有对应实现**；
 内核只按 ``reaction_ty`` 的字段消费它们。
 
 Modified by DeepSeek, 2026-10-16: 包名由 ``zmlx.react`` 改为 ``zmlx.reactions``.
@@ -36,12 +35,12 @@ Modified by DeepSeek, 2026-10-16: 包名由 ``zmlx.react`` 改为 ``zmlx.reactio
 Modified by DeepSeek, 2026-11-20: 补公开符号清单与「create 返回 dict → add_reaction」
     的用法说明。
 
-Modified by DeepSeek, 2026-11-20: 补 C++ 对应 —— 通用 ``reaction_ty`` 在内核里，
+Modified by DeepSeek, 2026-11-20: 补实现说明 —— 通用 ``reaction_ty`` 在内核里，
     具体反应定义是 Python 侧数据。
 """
 from zmlx.exts import SelfPath
-from zmlx.reactions.alg import load_reactions, add_reaction, create_reaction
-from zmlx.reactions.inh import create_inh, add_inh
+from zmlx.reactions.alg import add_reaction, create_reaction, load_reactions
+from zmlx.reactions.inh import add_inh, create_inh
 
 get_path = SelfPath(__file__)
 

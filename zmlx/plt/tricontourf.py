@@ -13,8 +13,8 @@ warn(
     '或 `from zmlx import add_tricontourf`',
     DeprecationWarning, stacklevel=2)
 
-from zmlx.plt.on_ui import show_tricontourf as tricontourf
 from zmlx.plt.on_axes import add_tricontourf
+from zmlx.plt.on_ui import show_tricontourf as tricontourf
 
 on_axes = add_tricontourf
 _keep = [add_tricontourf, tricontourf, on_axes]

@@ -12,7 +12,7 @@ Modified by Claude, 2026-08-12
 Modified by DeepSeek, 2026-10-16: 包名由 ``zmlx.geometry`` 改为 ``zmlx.geometries``.
 """
 from zmlx.exts import SelfPath
-from zmlx.geometries.base import *
+from zmlx.geometries.base import *  # noqa: F401,F403
 from zmlx.geometries.base import point_distance as get_distance
 
 get_path = SelfPath(__file__)

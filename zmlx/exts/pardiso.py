@@ -1,7 +1,7 @@
 """Intel MKL PARDISO 直接求解器 Python 封装.
 
-通过独立的 pardiso.dll 提供 PARDISO 稀疏直接求解器,
-与 zml.dll 无依赖. 支持 SPD (mtype=2, LDL^T) 和通用 (mtype=11, LU) 模式.
+通过独立的内核库提供 PARDISO 稀疏直接求解器，
+与主内核库无依赖。支持 SPD (mtype=2, LDL^T) 和通用 (mtype=11, LU) 模式。
 
 使用方式:
     from zmlx.exts.pardiso import PARDISOSolver
@@ -9,20 +9,19 @@
     err = solver.solve(rows, cols, vals, x, b)
 
     # 作为 FuncSol callback 使用:
-    # solver.fn  → C 函数指针
+    # solver.fn  → 内核函数指针
     # solver.ctx → 上下文指针 (solver.handle)
 
-C++/DLL 对应:
-    本模块**不在** C++ 内核（仓库根的 ``zml/``）里 —— 内核只有 Eigen 的 6 个求解器
-    （``zml/linear_eqs/*.h``）。``pardiso.dll`` 的源码就在本目录的 ``pardiso.cpp``
-    （与 ``pardiso.dll`` 一起构建），导出（``extern "C"``）**只有 3 个符号**：
+实现说明:
+    本模块**不在**主内核里 —— 主内核只有 Eigen 的 6 个求解器。
+    内核库的源码就在本目录的 ``pardiso.cpp``（与其一起构建），导出**只有 3 个符号**：
         ``new_pardiso_sol(mtype)``   创建 state（内部调 ``pardisoinit``）
         ``del_pardiso_sol(state)``   释放（若分解过，先用 phase=-1 释放 MKL 内部内存）
         ``pardiso_sol_solve(...)``   与 ``c_solve_fn`` 完全相同的签名，可直接当 FuncSol
     因此 :attr:`PARDISOSolver.fn` / :attr:`PARDISOSolver.ctx` 可以直接交给
     ``FlowSol.iterate(..., solver=...)`` / ``ThermalSol.iterate(..., solver=...)`` /
     ``DynSys.iterate(dt, solver=...)``（``Seepage.iterate`` 会转发给 ``FlowSol``）。
-    ⚠️ ``pardiso.py`` 里还调用了 ``pardiso_sol_set_msglvl``，但**当前 DLL 没有这个导出**
+    ⚠️ ``pardiso.py`` 里还调用了 ``pardiso_sol_set_msglvl``，但**当前内核库没有这个导出**
     （见 :class:`PARDISOSolver` 的 ``msglvl`` 说明）。
 
 求解器家族:
@@ -55,7 +54,7 @@ mtype（原样透传给 MKL PARDISO，语义由 MKL 定义）:
 容差 / 最大迭代:
     都没有（直接法）。``pardiso.cpp`` 里固定的 ``iparm``：``iparm[0]=1``（使用用户传入的
     iparm）、``iparm[1]=2``（重排，注释写 "sequential METIS"）、``iparm[7]=1``（1 步迭代
-    精化）。这些值本模块**不可调** —— DLL 没有导出对应的 setter。
+    精化）。这些值本模块**不可调** —— 内核库没有导出对应的 setter。
 
 复数 / 浮点:
     只支持 **real double**：``vals`` / ``x`` / ``b`` 都是 ``double``，``pardiso.cpp`` 内部是
@@ -67,13 +66,13 @@ mtype（原样透传给 MKL PARDISO，语义由 MKL 定义）:
     - :meth:`PARDISOSolver.solve` 会把本次的 CSR 缓存在 state 里（``n_cached``），供
       ``del_pardiso_sol`` 用 phase=-1 释放；所以实例存活期间 MKL 内部内存会一直占着。
     - ⚠️ ``__del__`` 会调用 ``del_pardiso_sol`` 释放句柄 —— **包括**构造时外部传入
-      ``handle`` 的情况（前提：DLL 已加载且句柄非空）。这与 ``zmlx.exts._sol`` 里
+      ``handle`` 的情况（前提：内核库已加载且句柄非空）。这与 ``zmlx.exts._sol`` 里
       ``HasHandle`` 的语义相反（那边传入 handle 时不接管所有权），混用时要注意别让
       两边都去释放同一个句柄。
 
 可用性与回退:
-    ``pardiso.dll`` 在**导入本模块时**加载（``_dll = _load_pardiso_dll()``）：先按
-    :func:`_find_mkl_bin` 找 MKL 运行时并预加载，再找 ``pardiso.dll``（模块同目录优先，
+    内核库在**导入本模块时**加载（``_dll = _load_pardiso_dll()``）：先按
+    :func:`_find_mkl_bin` 找 MKL 运行时并预加载，再找内核库（模块同目录优先，
     然后系统搜索路径）。加载失败**只发一条 ``warn``、不抛异常**，``_dll`` 变成 ``None``；
     之后 :attr:`PARDISOSolver.fn` 返回 ``None``、:meth:`PARDISOSolver.solve` 直接返回
     ``-999``、``handle`` / ``ctx`` 为 ``None``。**没有**自动回退到 ``zmlx.exts._sol``
@@ -87,32 +86,32 @@ mtype（原样透传给 MKL PARDISO，语义由 MKL 定义）:
         ``-3``   有行列索引越界；
         ``-4``   过滤后没有剩下任何非零元；
         ``>0``   MKL PARDISO 在 phase 11/22/33 返回的 ``error``（原样返回）；
-        ``-999`` **仅 Python 侧**：``pardiso.dll`` 未加载（``_dll is None``），
-                 不会调用 DLL。
+        ``-999`` **仅 Python 侧**：内核库未加载（``_dll is None``），
+                 不会调用内核库。
 
 Modified by Claude, 2026-08-12
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 
 Modified by DeepSeek, 2026-11-20: 补模块文档 —— 以本目录 ``pardiso.cpp`` 与导出的
-3 个符号为准的 C++/DLL 说明、COO 三元组与 0 基、mtype 语义与 mtype=2 的下三角过滤、
+3 个符号为准的 实现 说明、COO 三元组与 0 基、mtype 语义与 mtype=2 的下三角过滤、
 直接法无容差、iparm 固定值、只支持 real double、线程/生命周期（含 ``__del__`` 接管外部
 handle）、可用性与"不回退"，以及 -1/-2/-3/-4/-999 与 PARDISO 正错误码的完整失败码表。
 """
 
 
-from zmlx.system import warn
 import ctypes
 import os
 import sys
-from ctypes import c_double, c_int, c_void_p, POINTER, cast
+from ctypes import POINTER, c_double, c_int, c_void_p, cast
 
 from zmlx.exts._sol import FuncSol
+from zmlx.system import warn
 
-# ── DLL 加载 ──────────────────────────────────────────────────────────
+# ── 内核库加载 ──────────────────────────────────────────────────────────
 
 def _find_mkl_bin():
-    """查找 MKL 运行时 DLL 所在目录.
+    """查找 MKL 运行时内核库所在目录.
 
     依次尝试三种安装形态（与 ``_preload_mkl`` / ``_load_pardiso_dll`` 配套）：
 
@@ -125,7 +124,7 @@ def _find_mkl_bin():
         str | None: 找到时返回**目录**路径（不是 dll 路径）；都没找到返回 ``None``。
 
     Notes:
-        只判断文件/目录是否存在，不校验 DLL 能否加载（能否加载由
+        只判断文件/目录是否存在，不校验内核库能否加载（能否加载由
         :func:`_preload_mkl` 里的 ``ctypes.CDLL`` 决定）。
         版本搜索顺序固定为 ``mkl_rt.3.dll`` → ``mkl_rt.2.dll`` → ``mkl_rt.1.dll``。
 
@@ -156,12 +155,12 @@ def _find_mkl_bin():
 
 
 def _preload_mkl():
-    """预加载 MKL 运行时 DLL, 确保 pardiso.dll 能找到依赖.
+    """预加载 MKL 运行时库, 确保 pardiso.dll 能找到依赖.
 
     先用 :func:`_find_mkl_bin` 定位目录，然后：
 
     1. 若当前平台有 ``os.add_dll_directory``（Python 3.8+ on Windows），把该目录加进
-       DLL 搜索路径；``OSError`` 被吞掉（不影响后续尝试）；
+       内核库搜索路径；``OSError`` 被吞掉（不影响后续尝试）；
     2. 按 ``mkl_rt.3.dll`` → ``mkl_rt.2.dll`` → ``mkl_rt.1.dll`` 顺序 ``ctypes.CDLL``
        预加载**第一个存在的**，加载失败（``OSError``）也吞掉，然后**立即**
        ``return``（不再试后面的版本名）。
@@ -171,7 +170,7 @@ def _preload_mkl():
         没找到 MKL 目录时返回 ``None``（隐式返回）。
 
     Notes:
-        本函数只是"尽力而为"：真正的失败会推迟到 ``pardiso.dll`` 加载时由
+        本函数只是"尽力而为"：真正的失败会推迟到内核库加载时由
         :func:`_load_pardiso_dll` 报告。没有返回值检查，调用方
         （:func:`_load_pardiso_dll`）也不看它的结果。
 
@@ -198,10 +197,10 @@ def _preload_mkl():
 def _load_pardiso_dll():
     """加载 pardiso.dll.
 
-    先调 :func:`_preload_mkl` 让 MKL 运行时先就位（否则 ``pardiso.dll`` 的依赖解析会
+    先调 :func:`_preload_mkl` 让 MKL 运行时先就位（否则内核库的依赖解析会
     失败），然后：
 
-    1. 优先加载本模块同目录的 ``pardiso.dll``（``os.path.realpath(__file__)`` 所在目录）；
+    1. 优先加载本模块同目录的内核库（``os.path.realpath(__file__)`` 所在目录）；
     2. 该文件不存在时退回 ``'pardiso.dll'``，交给系统搜索路径。
 
     Returns:
@@ -227,7 +226,6 @@ def _load_pardiso_dll():
     try:
         return ctypes.CDLL(dll_path)
     except OSError as e:
-        import warnings
         warn(f'Cannot load pardiso.dll: {e}')
         return None
 
@@ -248,16 +246,14 @@ class PARDISOSolver:
             "存完整矩阵"，例如 ``-2`` = 实对称不定（``zmlx/ui/plugins/solver_menu.py``
             默认就传 -2）。
         msglvl: PARDISO 消息级别 (0=静默, 1=统计信息).
-            ⚠️ 当前 ``pardiso.dll`` **没有** ``pardiso_sol_set_msglvl`` 这个导出
-            （实测该 DLL 只导出 ``new_pardiso_sol`` / ``del_pardiso_sol`` /
-            ``pardiso_sol_solve`` 三个符号），所以传非 0 的 ``msglvl`` 会在
+            ⚠️ 当前内核库 **没有**设置消息级别的接口（实测只有
+            new / del / solve 三个），所以传非 0 的 ``msglvl`` 会在
             :meth:`__init__` 里抛 ``AttributeError``。保持默认 0。
         handle: 已存在的 C 侧求解器句柄. 提供时**不再**调用 ``new_pardiso_sol``，
             也不会设置 ``msglvl``（那句只在"新建句柄"的分支里）。
 
-    C++/DLL 对应:
-        源码是本目录的 ``pardiso.cpp``（独立 DLL，不依赖 zml.dll，也不在 C++ 内核
-        ``zml/linear_eqs/`` 里）。求解流程固定为 phase 11 分析 → phase 22 分解 →
+    实现说明:
+        源码是本目录的 ``pardiso.cpp``（独立内核库，不依赖主内核库）。求解流程固定为 phase 11 分析 → phase 22 分解 →
         phase 33 求解；``iparm[0]=1`` / ``iparm[1]=2`` / ``iparm[7]=1`` 由源码写死、
         不可调。
 
@@ -271,13 +267,13 @@ class PARDISOSolver:
           :meth:`__del__` 调 ``del_pardiso_sol`` 释放 —— **包括**构造时由外部传入
           ``handle`` 的情况。
         - 同一实例不可并发求解（MKL 的 handle 不是线程安全的）；本类不加锁。
-        - ``pardiso.dll`` 加载失败时（``_dll is None``）仍可实例化：``handle`` /
+        - 内核库加载失败时（``_dll is None``）仍可实例化：``handle`` /
           ``ctx`` 为 ``None``、``fn`` 为 ``None``、:meth:`solve` 返回 ``-999``，
           **不会**自动回退到别的求解器。
 
     Modified by DeepSeek, 2026-11-20: 补 mtype 负值的含义、``msglvl`` 对应的导出在
-    当前 DLL 里不存在（会 AttributeError）、handle 分支不做 msglvl 设置、
-    C++/DLL 出处与阶段/iparm、COO 格式与 mtype=2 的下三角过滤、不继承 HasHandle
+    当前内核库里不存在（会 AttributeError）、handle 分支不做 msglvl 设置、
+    实现 出处与阶段/iparm、COO 格式与 mtype=2 的下三角过滤、不继承 HasHandle
     且 ``__del__`` 会释放外部句柄、以及"无回退"。
     """
 
@@ -288,20 +284,20 @@ class PARDISOSolver:
             mtype (int): 矩阵类型，直接传给 ``new_pardiso_sol(mtype)``（C 侧是
                 ``MKL_INT``，即 ``int``）。默认 2。
             msglvl (int): 消息级别。非 0 时调用 ``pardiso_sol_set_msglvl`` —— 该符号
-                在当前 ``pardiso.dll`` 里不存在，因此非 0 会抛 ``AttributeError``。
+                在当前内核库里不存在，因此非 0 会抛 ``AttributeError``。
             handle: 已存在的 C 侧句柄。给定时走"包装已有对象"分支：不新建状态、
                 不设置 ``msglvl``，但 :meth:`__del__` 仍会释放它。
 
         Raises:
-            AttributeError: ``msglvl != 0``、句柄是新建的，而 DLL 没有
-                ``pardiso_sol_set_msglvl`` 导出（= 当前 DLL 的情况）。
+            AttributeError: ``msglvl != 0``、句柄是新建的，而内核库没有
+                ``pardiso_sol_set_msglvl`` 导出（= 当前内核库的情况）。
 
         Notes:
-            这里没有显式的 DLL 可用性检查：``_dll is None`` 时只是把
+            这里没有显式的内核库可用性检查：``_dll is None`` 时只是把
             ``self._handle`` 设为 ``None``，实例照样构造成功。
 
         Modified by DeepSeek, 2026-11-20: 补 docstring（原来没有）—— mtype/msglvl
-        的去向、handle 分支、msglvl 的 ``AttributeError`` 与 DLL 缺失时的行为。
+        的去向、handle 分支、msglvl 的 ``AttributeError`` 与内核库缺失时的行为。
         """
         self._mtype = mtype
         if handle is not None:
@@ -322,7 +318,7 @@ class PARDISOSolver:
 
         Returns:
             int | None: ``pardiso_sol_state*`` 的地址（ctypes 返回的整数/``c_void_p``）；
-            ``pardiso.dll`` 未加载或 ``new_pardiso_sol`` 返回空时为 ``None``。
+            内核库未加载或 ``new_pardiso_sol`` 返回空时为 ``None``。
 
         Notes:
             句柄由本实例"拥有"（:meth:`__del__` 会释放它），不要再交给别的包装对象，
@@ -334,10 +330,10 @@ class PARDISOSolver:
 
     @property
     def fn(self):
-        """FuncSol C 函数指针, 用于传递给需要 solver callback 的底层函数.
+        """FuncSol 内核函数指针, 用于传递给需要 solver callback 的底层函数.
 
         Returns:
-            FuncSol | None: ``pardiso_sol_solve`` 的 ``CFUNCTYPE`` 视图；``pardiso.dll``
+            FuncSol | None: ``pardiso_sol_solve`` 的 ``CFUNCTYPE`` 视图；内核库
             未加载时返回 ``None``（**不是**抛异常）。可直接交给
             ``FlowSol.iterate(..., solver=...)`` /
             ``ThermalSol.iterate(..., solver=...)`` /
@@ -363,13 +359,13 @@ class PARDISOSolver:
 
         Returns:
             值就是 :attr:`handle`（``pardiso_sol_state*``，通常为整数）；
-            ``pardiso.dll`` 未加载时为 ``None``。
+            内核库未加载时为 ``None``。
 
         Notes:
             必须和 :attr:`fn` 成对使用。``None`` 传到 C 侧会命中
-            ``if (!s) return -1;``，所以 DLL 未加载时不要拿这对指针去求解。
+            ``if (!s) return -1;``，所以内核库未加载时不要拿这对指针去求解。
 
-        Modified by DeepSeek, 2026-11-20: 补它等于 handle、DLL 缺失时为 None，
+        Modified by DeepSeek, 2026-11-20: 补它等于 handle、内核库缺失时为 None，
         以及 None 句柄在 C 侧对应返回 -1。
         """
         return self._handle
@@ -389,8 +385,8 @@ class PARDISOSolver:
             with_guess: 忽略 (直接法不使用初值；C 侧形参写成 ``int /*with_guess*/``)
 
         Returns:
-            int: ``0`` = 成功；``-999`` = ``pardiso.dll`` 未加载（本函数直接返回，
-                不会调用 DLL）；``-1`` = 句柄为空；``-2`` = ``n <= 0`` 或
+            int: ``0`` = 成功；``-999`` = 内核库未加载（本函数直接返回，
+                不会调用内核库）；``-1`` = 句柄为空；``-2`` = ``n <= 0`` 或
                 ``nnz <= 0``；``-3`` = 行列索引越界；``-4`` = 过滤后没有非零元
                 （例如 mtype=2 却只给了严格上三角）；``> 0`` = MKL PARDISO 在
                 phase 11/22/33 报的 ``error``（原样返回）。
@@ -421,7 +417,7 @@ class PARDISOSolver:
                   1 if with_guess else 0)
 
     def __del__(self):
-        """释放 C 侧句柄（前提：DLL 已加载且句柄非空）.
+        """释放 C 侧句柄（前提：内核库已加载且句柄非空）.
 
         Notes:
             - 调 ``del_pardiso_sol(handle)``；C 侧若分解过（``n_cached > 0``）会先用

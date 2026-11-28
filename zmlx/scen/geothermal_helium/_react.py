@@ -1,5 +1,6 @@
 from zmlx.reactions import dissolution
 
+
 def create_reactions(has_he=True, has_n2=True, others=None):
     """
     创建地热储层中的气体溶解与脱溶反应.

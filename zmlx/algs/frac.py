@@ -3,7 +3,7 @@
 Modified by Claude, 2026-08-12
 """
 
-from math import sqrt, pow
+from math import pow, sqrt
 
 from zmlx.algs.base import clamp
 

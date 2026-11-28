@@ -1,10 +1,10 @@
 
-from zmlx.system import warn
 # Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 from zmlx.krs.base import create_krf
 from zmlx.scen.hydrate._cap import create_caps
 from zmlx.scen.hydrate._fluid import create_fludefs
 from zmlx.scen.hydrate._react import create_reactions
+from zmlx.system import warn
 
 
 def create_opts(

@@ -8,13 +8,12 @@ Modified by Claude, 2026-08-12
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
 
-from zmlx.system import warn
 import matplotlib.pyplot as plt
 
-
-from zmlx.exts import Interp2, FluDef, np
-from zmlx.fluids.conf.gas_density.O2_density import *
-from zmlx.fluids.conf.gas_viscosity.O2_viscosity import *
+from zmlx.exts import FluDef, Interp2, np
+from zmlx.fluids.conf.gas_density.O2_density import den_O2
+from zmlx.fluids.conf.gas_viscosity.O2_viscosity import vis_o2
+from zmlx.system import warn
 
 
 def create(tmin=280, tmax=700, pmin=1.0e6, pmax=20.0e6, name=None):

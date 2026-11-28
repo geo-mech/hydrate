@@ -10,7 +10,20 @@
 # 通过tfc（热-流-化学）耦合框架模拟热传导、流体流动和化学反应（干酪根热解）的耦合过程。
 # 展示了温度场、压力场和各组分饱和度随时间的演化。
 
-from zmlx import *
+from zmlx import (
+    Seepage,
+    add_axes2,
+    add_items,
+    create_krf,
+    get_cell_mask,
+    get_pos_range,
+    gui,
+    icp,
+    item,
+    np,
+    plot,
+    tfc,
+)
 
 
 def create(years_heating=10.0, years_max=10.0, power=50e3,

@@ -23,7 +23,19 @@
 注意：本代码存在尚未发现的bug，供开发者排查和验证模型使用。
 """
 
-from zmlx import *
+from zmlx import (
+    Field,
+    FluDef,
+    Seepage,
+    as_numpy,
+    create_cylinder,
+    get_gui_iter,
+    gui,
+    join_paths,
+    np,
+    plot_xy,
+    tfc,
+)
 from zmlx.seepage_meshes import create_wellbore
 
 
@@ -144,7 +156,8 @@ def solve_well(model, folder=None, gui_iter=None,
               **kwargs)
 
 
-def create_res(well: Seepage, heat_cond=2.0):
+def create_res(well: Seepage, heat_cond=2.0, temperature=273.15 + 200.0,
+               denc=5.0e6, res_forward=60 * 24 * 3600):
     """
     创建储层模型（二维圆柱坐标系）。
 
@@ -154,9 +167,15 @@ def create_res(well: Seepage, heat_cond=2.0):
     参数：
         well: Seepage对象（井筒模型，用于获取井筒轨迹和导热能力）
         heat_cond: 储层导热系数 [W/(m.K)]，默认 2.0
+        temperature: 储层初始温度 [K]，默认 473.15 K（200 摄氏度）
+        denc: 储层体积热容 [J/(m^3.K)]，默认 5.0e6
+        res_forward: 每次耦合求解时储层前推的时长 [s]，默认 60 天
 
     返回：
         Seepage对象：二维储层热传导模型
+
+    Modified by DeepSeek, 2026-11-26: 把原来写死的初始温度 473.15 K、体积热容
+        5.0e6 J/(m³·K)、前推 60 天提成参数，默认值与改前一致。
     """
     # 创建圆柱网格：x方向0~100m分100段，径向0~50m分50段
     mesh = create_cylinder(
@@ -198,8 +217,8 @@ def create_res(well: Seepage, heat_cond=2.0):
     # 创建储层热传导模型
     model = tfc.create(
         mesh=mesh,
-        temperature=273.15 + 200.0,  # 初始温度200摄氏度 [K]
-        denc=5.0e6,   # 体积热容 [J/(m^3.K)]
+        temperature=temperature,  # 初始温度（默认200摄氏度）[K]
+        denc=denc,   # 体积热容 [J/(m^3.K)]
         heat_cond=heat_cond,
         cfl=0.5,
         dt_max=3600 * 24 * 10,  # 最大时间步长10天
@@ -221,7 +240,7 @@ def create_res(well: Seepage, heat_cond=2.0):
                   show_cells={'dim0': 0, 'dim1': 1,
                               'show_p': False,
                               'mask': mask},
-                  time_forward=60 * 24 * 3600  # 默认前推60天
+                  time_forward=res_forward  # 每次耦合前推的时长（默认60天）
                   )
     return model
 
@@ -336,7 +355,10 @@ def test_2():
     tfc.solve(res)
 
 
-def main(folder=None):
+def main(rate_inj=20e-5, temp_inj=273.15 + 50, heat_cond=1.0, dist=0.01,
+         res_temp=273.15 + 200.0, res_denc=5.0e6,
+         res_forward=60.0 * 24 * 3600,
+         time_max=50.0 * 365 * 24 * 3600, folder=None, logger=print):
     """
     主函数：执行完整的井筒-储层耦合地热开发模拟。
 
@@ -350,57 +372,87 @@ def main(folder=None):
         6. 计算功率和出口温度
         7. 更新实时曲线
 
-    参数：
-        folder: 数据保存目录（可选）
+    Args:
+        rate_inj: 井筒注入速率，m³/s。
+        temp_inj: 注入水温度，K。
+        heat_cond: 井筒与储层间的等效导热系数，W/(m·K)。
+        dist: 井筒与储层的换热距离，m。
+        res_temp: 储层初始温度，K。
+        res_denc: 储层体积热容 ρc，J/(m³·K)。
+        res_forward: 每次耦合时储层前推的时长，s（默认 60 天）。
+        time_max: 模拟总时长，s（默认 50 年）。
+        folder: 数据保存目录（可选）。
+        logger: 打印函数，传 None 则不打印。
+
+    Raises:
+        ValueError: 任一参数越界。
+
+    Modified by DeepSeek, 2026-11-26: 原来写在 ``main`` 内的 ``solve`` 闭包与嵌套
+        ``gui.execute`` 拆掉，改为直接执行的参数化入口；注入速率 / 温度 / 导热系数 /
+        换热距离 / 储层初始温度与热容 / 耦合时长 / 总时长全部提成参数（默认值与改前
+        逐项一致），并新增 ``logger`` 打印每次耦合的功率与出口温度。
     """
-    def solve():
-        heat_cond = 1
-        well = create_well(heat_cond=heat_cond, rate_inj=20e-5, dist=0.01)
-        res = create_res(well=well, heat_cond=heat_cond)
+    if rate_inj <= 0:
+        raise ValueError(f'注入速率必须为正，实际 {rate_inj}')
+    if temp_inj <= 0 or res_temp <= 0:
+        raise ValueError(f'注入温度 / 储层温度必须为正，实际 {temp_inj}, {res_temp}')
+    if heat_cond <= 0 or dist <= 0:
+        raise ValueError(f'导热系数 / 换热距离必须为正，实际 {heat_cond}, {dist}')
+    if res_denc <= 0:
+        raise ValueError(f'储层体积热容必须为正，实际 {res_denc}')
+    if res_forward <= 0 or time_max <= 0:
+        raise ValueError(f'耦合时长 / 总时长必须为正，实际 {res_forward}, {time_max}')
 
-        gui_iter = get_gui_iter()
+    well = create_well(rate_inj=rate_inj, temp_inj=temp_inj,
+                       heat_cond=heat_cond, dist=dist)
+    res = create_res(well=well, heat_cond=heat_cond, temperature=res_temp,
+                     denc=res_denc, res_forward=res_forward)
 
-        # 记录时间、功率和出口温度随时间的变化
-        vtime, vpower, vtemp = [], [], []
+    gui_iter = get_gui_iter()
 
-        # 模拟50年
-        while tfc.get_time(res) < 50 * 365 * 24 * 3600:
-            tfc.set_time(well, tfc.get_time(res))  # 同步井筒和储层的时间
+    # 记录时间、功率和出口温度随时间的变化
+    vtime, vpower, vtemp = [], [], []
 
-            # Step 1: 将储层温度赋给井筒
-            set_cell_t(well, get_cell_t(res))
-            # Step 2: 求解井筒内的流动与换热
-            solve_well(well, folder=join_paths(folder, 'well'),
-                       gui_iter=gui_iter)
-            # Step 3: 将井筒流体温度赋给储层（热交换边界）
-            set_cell_t(res, get_flu_t(well))
+    # 模拟 time_max（默认50年）
+    while tfc.get_time(res) < time_max:
+        tfc.set_time(well, tfc.get_time(res))  # 同步井筒和储层的时间
 
-            # Step 4: 求解储层热传导
-            energy0 = get_res_heat(model=res)
-            time0 = tfc.get_time(res)
-            tfc.solve(res, folder=join_paths(folder, 'res'),
-                      gui_iter=gui_iter, state_hint='res')
-            energy1 = get_res_heat(model=res)
-            time1 = tfc.get_time(res)
+        # Step 1: 将储层温度赋给井筒
+        set_cell_t(well, get_cell_t(res))
+        # Step 2: 求解井筒内的流动与换热
+        solve_well(well, folder=join_paths(folder, 'well'),
+                   gui_iter=gui_iter)
+        # Step 3: 将井筒流体温度赋给储层（热交换边界）
+        set_cell_t(res, get_flu_t(well))
 
-            # 计算此时间段内储层释放热量的平均功率
-            power = (energy0 - energy1) / (time1 - time0)
-            vtime.append(time1 / (3600 * 24 * 365))  # 转换为年
-            vpower.append(power)
+        # Step 4: 求解储层热传导
+        energy0 = get_res_heat(model=res)
+        time0 = tfc.get_time(res)
+        tfc.solve(res, folder=join_paths(folder, 'res'),
+                  gui_iter=gui_iter, state_hint='res')
+        energy1 = get_res_heat(model=res)
+        time1 = tfc.get_time(res)
 
-            # 记录出口流体温度（井筒最后一个交换单元的温度）
-            vtemp.append(get_flu_t(well)[-1])
+        # 计算此时间段内储层释放热量的平均功率
+        power = (energy0 - energy1) / (time1 - time0)
+        vtime.append(time1 / (3600 * 24 * 365))  # 转换为年
+        vpower.append(power)
 
-            # 实时更新功率曲线和出口温度曲线
-            plot_xy(vtime, vpower, caption='time2power', title='Power',
-                    xlabel='Time/ year', ylabel='Power / W')
-            plot_xy(vtime, vtemp, caption='time2temp',
-                    title='Outlet Temperature',
-                    xlabel='Time/ year',
-                    ylabel='Temperature / K')
+        # 记录出口流体温度（井筒最后一个交换单元的温度）
+        vtemp.append(get_flu_t(well)[-1])
 
-    gui.execute(func=solve)
+        if logger is not None:
+            logger(f't = {vtime[-1]:.3f} a, power = {power:.3e} W, '
+                   f'T_out = {vtemp[-1]:.2f} K')
+
+        # 实时更新功率曲线和出口温度曲线
+        plot_xy(vtime, vpower, caption='time2power', title='Power',
+                xlabel='Time/ year', ylabel='Power / W')
+        plot_xy(vtime, vtemp, caption='time2temp',
+                title='Outlet Temperature',
+                xlabel='Time/ year',
+                ylabel='Temperature / K')
 
 
 if __name__ == '__main__':
-    main()
+    gui.execute(main, close_after_done=False)

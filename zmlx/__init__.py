@@ -1,13 +1,42 @@
-"""
-说明：
-    1. 优先从zmlx中import，只有当zmlx中没有定义，再考虑从次一级文件夹import；
-    2. 用户可添加文件，但勿修改现有文件内容；
+"""zmlx — 储层多场耦合（热-流-力-化）数值模拟的 Python 包。
+
+把网格、流体物性、相渗 / 毛管力曲线与反应速率组织成一个 ``Seepage`` 模型，再由
+:mod:`zmlx.tfc` 推进时间步：**建模型 → 写物理参数 → ``iterate`` / ``solve``**。
+
+最小示例::
+
+    from zmlx import create_cube, create_h2o, linspace, tfc
+
+    mesh = create_cube(x=linspace(0, 100, 21), y=(-0.5, 0.5), z=linspace(0, 50, 11))
+    model = tfc.create(
+        mesh,
+        fludefs=[create_h2o(name='h2o')],
+        porosity=0.3, perm=1e-14,                  # 建模参数：经 **kwargs 透传给 set_model
+        p=10e6, s={'h2o': 1}, temperature=280,     # p 必给
+        dt_max=3600 * 24,
+    )
+    tfc.solve(model, folder='output', time_forward=365 * 24 * 3600)
+
+常用入口（都从 ``zmlx`` 顶层取，不必下到子包）：
+
+- ``tfc``：建模与时间推进 —— ``tfc.create`` / ``tfc.iterate`` / ``tfc.solve``；
+- ``Seepage`` / ``Cell`` / ``Face`` / ``FluDef``：模型与它的零件；
+- ``create_h2o`` / ``create_ch4`` / ``create_co2`` …：流体定义；
+- ``create_kr`` / ``create_reaction``：相渗曲线与化学反应；
+- ``zmlx.ui`` / ``zmlx.plt`` / ``zmlx.fig``：图形界面与绘图。
+
+三条硬规则（违反任何一条都会「跑得通但结果不对」）：推进 TFC 模型用 ``tfc.iterate``
+而不是 ``model.iterate``；``p`` 必须给；参数名写错不会报错。规则与完整模板见
+``zmlx/tfc/ReadMe.md``。
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
+
+Modified by DeepSeek, 2026-11-26: 包文档由开发者备忘改为面向用户的简介（定位、
+最小示例、常用入口与三条硬规则）。
 """
 
 # 版本号：必须与 pyproject.toml 中的 version 保持一致（提交时同步更新，见 AGENTS.md）
-__version__ = "1.9.53"
+__version__ = "1.9.61"
 
 
 def version_at_least(version):
@@ -55,6 +84,7 @@ def version_at_least(version):
 
 
 # 导入其它的内容，兼容之前的代码
+import os
 import timeit
 
 # 单独导入zml
@@ -62,7 +92,8 @@ import zmlx.exts as zml
 
 ########################################
 # 导入zmlx.exts中的内容
-from zmlx.exts import *
+from zmlx.exts import *  # noqa: F401,F403
+from zmlx.exts import SelfPath, app_data, contain_chinese
 from zmlx.system import warn
 
 _keep = [timeit]
@@ -269,6 +300,7 @@ from zmlx.tfc import (
     adjust_vis,
     as_numpy,
     capillary,
+    check_seepage,
     diffusion,
     seepage,
     step_iteration,
@@ -330,9 +362,12 @@ find_all = RuntimeFunc(pack_name="zmlx.ui.Config", func_name="find_all")
 
 def _env(*args):
     """
-    基于pip安装zmlx的依赖项. 包括numpy, scipy, matplotlib, pyqtgraph, PyOpenGL6,
-     PyQt6, PyQt6-WebEngine, pyqt6-qscintilla, PyOpenGL,
-     dulwich, pillow, pyvista, pyvistaqt, vtk, pandas, openpyxl 等
+    安装 zmlx 的依赖项（清单唯一来源：:mod:`zmlx.data.dep`）：numpy, scipy, matplotlib,
+    pyqtgraph, PyQt6, PyQt6-WebEngine, pyqt6-qscintilla, PyOpenGL, pillow,
+    pyvista, pyvistaqt, vtk（Windows 另加 pywin32）。
+
+    Modified by DeepSeek, 2026-11-24: 去掉从未被 import 的 dulwich / pandas /
+    openpyxl，并修正 "PyOpenGL6" 笔误。
     """
     from zmlx.algs import install_dep
 
@@ -354,8 +389,6 @@ def _ui(*args):
     """
     打开gui界面.
     """
-    from zmlx.ui.gui_buffer import open_gui, open_gui_without_setup
-
     if len(args) < 2:
         open_gui()
     else:
@@ -569,7 +602,7 @@ def main(argv):
 # ⚠️ **必须留在文件底部**：此刻整个 zmlx（含 `ui` 等）都已加载完 —— 这既是「导入 zmlx
 #    完成」的准确时点，也保证这个动作不会插进任何一个子包的导入过程。
 # ⚠️ 这段原先在 ``zmlx/exts/__init__.py`` 的导入期执行（2026-10-17 移来）。exts 是
-#    DLL 绑定层（第 1 层），不该在导入时做「读日志文件 + 联网提交」这类应用级副作用；
+#    内核库绑定层（第 1 层），不该在导入时做「读日志文件 + 联网提交」这类应用级副作用；
 #    包入口的底部才是它该待的地方。
 # 行为：只提交 **非当天** + **最近 `_FEEDBACK_MONTHS` 个月内** + 没反馈过的日志；
 # 开关仍是 ``disable_auto_feedback=Yes``（界面：设置 → 不向开发者反馈）。
@@ -680,7 +713,7 @@ except Exception:  # noqa: BLE001
 def __getattr__(name):
     """模块级惰性属性（PEP 562）：仅为兼容而保留的 ``version``。
 
-    2026-10-29 弃用，**2027-10-29 删除** —— 内核编译日期（六位整数 ``yymmdd``，
+    2026-10-29 弃用，**2027-10-29 删除** —— 内核构建日期（六位整数 ``yymmdd``，
     例如 ``261021``）请直接读 ``core.version``。
 
     ⚠️ **为什么只剩 ``version`` 一条**：``_DEPRECATED`` 里另外 25 个名字在本模块
@@ -697,7 +730,7 @@ def __getattr__(name):
         name (str): 要取的属性名。
 
     Returns:
-        已弃用的 ``version``，即内核的编译日期（``core.version``）；
+        已弃用的 ``version``，即内核的构建日期（``core.version``）；
         核心库没加载成时是 ``None``。
 
     Raises:

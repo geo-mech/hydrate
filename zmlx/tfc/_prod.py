@@ -15,7 +15,8 @@ Modified by DeepSeek, 2026-11-20: 补模块文档 —— 作用、在 iterate �
 
 from zmlx.algs.interp import interp1
 from zmlx.exts import clock
-from zmlx.tfc._base import get_time, Seepage, get_configs, put_configs
+from zmlx.system import warn
+from zmlx.tfc._base import Seepage, get_configs, get_time, put_configs
 
 text_key = 'prod_settings'
 
@@ -80,13 +81,18 @@ def add_setting(model: Seepage,
         None
 
     Notes:
-        ``index`` / ``t`` / ``p`` 任一缺失时**静默不添加**；同一个 Cell 只接受
-        第一条设置（已存在则忽略后来的）。
+        ``index`` / ``t`` / ``p`` 任一缺失时**不添加**该条设置，并发出 UserWarning
+        （消息里给出正确写法）—— 原先这里是静默返回，最容易造成「井不产但也不报错」。
+        同一个 Cell 只接受第一条设置（已存在则忽略后来的）。
         设置存在模型 text 的 ``'prod_settings'`` 里。
 
     Modified by DeepSeek, 2026-11-20: 补完整 docstring —— 插值方式、只排不注的
     限制、``index`` 负值/``pos`` 兜底、静默不添加与「每个 Cell 只一次」的规则
     （原为 12 字占位说明）。
+
+    Modified by DeepSeek, 2026-11-27: 缺键时从「静默 return」改为发 UserWarning
+    （含 index/t/p 的当前值、必需键与恒压写法示例）；行为仍是「不添加」，
+    因此不改变任何已正确调用者的结果。
     """
     assert isinstance(model, Seepage), f'add_setting expect Seepage, but got {type(model).__name__}'
     if index is None and pos is not None:
@@ -96,9 +102,19 @@ def add_setting(model: Seepage,
             index = cell.index
 
     if index is None or t is None or p is None:  # 这些数据必须给定.
+        # ⚠️ 原先这里是**静默 return**：写漏一个键，生产制度就悄悄没加上，模型照算，
+        #    结果只是「井不产」。对按自然语言拼参数的调用方（人和 AI 都一样）来说，
+        #    这是最难查的一类错误，所以改成一条明确的警告，并把正确写法直接给出来。
+        warn(
+            f'tfc 的 prods 设置不完整，这一条被忽略：'
+            f'index（或 pos）={index!r}, t={t!r}, p={p!r}。'
+            f'index（或 pos）、t、p **三个都要给**；恒压生产请写成 '
+            f'prods=[{{"index": i, "t": [0, 1e20], "p": [3e6, 3e6]}}] '
+            f'（t 是时间序列 [s]，p 是对应的井底压力 [Pa]，长度必须相同）。',
+            stacklevel=2)
         return
 
-    assert isinstance(index, int), f'The index should be integer type'
+    assert isinstance(index, int), 'The index should be integer type'
 
     if index < 0:
         index += model.cell_number

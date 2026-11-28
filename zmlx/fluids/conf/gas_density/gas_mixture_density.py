@@ -26,13 +26,12 @@ def GAS_den(P, T):
     Msc = sum(np.multiply(mol, MW))
     Tsc = sum(np.multiply(mol, TC))
     Psc = sum(np.multiply(mol, PC))
-    Wsc = sum(np.multiply(mol, WC))
+    sum(np.multiply(mol, WC))
 
     PM = Msc
     R = 8.314472
     Tc = Tsc
     Pc = Psc
-    w = Wsc
 
     a = 0.42780 * ((R ** 2) * (Tc ** 2.5)) / Pc
     b = 0.086640 * (R * Tc) / Pc

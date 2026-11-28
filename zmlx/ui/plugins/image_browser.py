@@ -226,12 +226,11 @@ Modified by DeepSeek, 2026-11-02: 路径**下方**新增「子目录深度」数
     ``set_depth`` / ``get_depth`` + ``_scan_depth``（与 ``_scan_target`` 配对校验）
 """
 
-from zmlx.system import execute_once
-
 import collections
 import os
 import sys
 
+from zmlx.system import execute_once
 from zmlx.ui.pyqt import QtCore, QtGui, QtWidgets
 
 
@@ -871,7 +870,7 @@ class ImageBrowser(QtWidgets.QWidget):
     def image_extensions(cls):
         """支持解码的扩展名集合（小写、不含点）。
 
-        以 Qt 编译进来的图片插件为准（``QImageReader.supportedImageFormats()``），
+        以 Qt 构建进来的图片插件为准（``QImageReader.supportedImageFormats()``），
         再并上一批常见格式兜底 —— 于是「支持哪些格式」不用我们维护一张会过期的表。
         """
         if cls._IMAGE_EXTS is None:

@@ -28,10 +28,35 @@
 
 外部执行方式：
     from zmlx.demos import egs2
-    egs2.execute()
+    egs2.main()        # 默认参数（100m×100m、500K、注入10年）
+
+Modified by DeepSeek, 2026-11-26: 新增参数化入口 ``main``（建模参数 + 求解时长 +
+    logger），``execute`` 保留为转发到 ``main`` 的薄包装。
 """
 
-from zmlx import *
+from zmlx import (
+    ConjugateGradientSolver,
+    Dfn2,
+    PressureController,
+    SaveManager,
+    Seepage,
+    as_numpy,
+    create_cube,
+    get_gui_iter,
+    gui,
+    h2o,
+    make_fname,
+    np,
+    opath,
+    path,
+    point_distance,
+    print_tag,
+    seg_point_distance,
+    set_srand,
+    show_dfn2,
+    tfc,
+    time2str,
+)
 
 
 def create_model(dx=100.0, dy=100.0, dz=100.0, temp=500.0, pre=10.0e6,
@@ -39,7 +64,7 @@ def create_model(dx=100.0, dy=100.0, dz=100.0, temp=500.0, pre=10.0e6,
                  heat_cond=2.0, vol_day=100.0, p_prod=5e6, t_inj=300.0,
                  fl_min=10.0, fl_max=40.0,
                  angles=None, p21=0.2, f_perm=1.0e-12, has_hf=True,
-                 heating_dist=1.0):
+                 heating_dist=1.0, logger=print):
     """
     创建EGS换热计算模型。
 
@@ -63,9 +88,13 @@ def create_model(dx=100.0, dy=100.0, dz=100.0, temp=500.0, pre=10.0e6,
         f_perm: 裂缝渗透率 [m^2]，默认 1e-12
         has_hf: 是否添加连接注采井的人工裂缝（水力压裂），默认 True
         heating_dist: 换热距离 [m]（控制流体与固体间换热效率），默认 1.0
+        logger: 打印函数，传 None 则不打印
 
     返回：
         Seepage对象：初始化完成的EGS计算模型
+
+    Modified by DeepSeek, 2026-11-26: 新增 ``logger`` 参数，裂缝导入时的打印改为受其
+        控制（界面调用会传 ``logger=None``）；默认仍打印同样的信息。
     """
     # 参数范围校验
     assert 15.0 <= dx <= 200.0 and 15.0 <= dy <= 200.0 and 15.0 <= dz <= 200.0
@@ -117,7 +146,6 @@ def create_model(dx=100.0, dy=100.0, dz=100.0, temp=500.0, pre=10.0e6,
 
     # ===== 将裂缝导入计算网格 =====
     for x0, y0, x1, y1 in dfn.get_fractures():
-        print(f'add fracture: {[x0, y0, x1, y1]}. ', end='')
         cell_beg = model.get_nearest_cell(pos=[x0, y0, 0])
         cell_end = model.get_nearest_cell(pos=[x1, y1, 0])
 
@@ -145,7 +173,9 @@ def create_model(dx=100.0, dy=100.0, dz=100.0, temp=500.0, pre=10.0e6,
             tfc.set_face(face=face, perm=f_perm)
             count += 1
             cell_beg = cell
-        print(f'count of face modified: {count}')
+        if logger is not None:
+            logger(f'add fracture: {[x0, y0, x1, y1]}；'
+                   f'count of face modified: {count}')
 
     # ===== 设置注入井 =====
     assert 0 <= vol_day
@@ -216,7 +246,7 @@ def plot_cells(model, folder=None):
 
 
 def solve(model: Seepage, time_max=3600 * 24 * 365 * 30, folder=None,
-          day_save=30.0):
+          day_save=30.0, logger=print):
     """
     求解EGS换热模型。
 
@@ -228,10 +258,15 @@ def solve(model: Seepage, time_max=3600 * 24 * 365 * 30, folder=None,
         time_max:  求解总时间 [s]，默认30年
         folder：   数据保存目录（可选）
         day_save： 每隔多少天保存一次模型状态，默认30天
+        logger:    打印函数，传 None 则不打印
+
+    Modified by DeepSeek, 2026-11-26: 新增 ``logger`` 参数，进度打印改为受其控制
+        （界面调用会传 ``logger=None``）；默认行为与改前一致。
     """
     if folder is not None:
         print_tag(folder)
-        print(f'Solve. folder = {folder}')
+        if logger is not None:
+            logger(f'Solve. folder = {folder}')
         if gui.exists():
             gui.title(f'Data folder = {folder}')
 
@@ -244,7 +279,8 @@ def solve(model: Seepage, time_max=3600 * 24 * 365 * 30, folder=None,
     # 创建压力控制器：维持生产井（最后一个虚拟单元）压力恒定
     virtual_cell = model.get_cell(model.cell_number - 1)
     p = virtual_cell.pre
-    print(f'The production pressure is: {p / 1e6} MPa')
+    if logger is not None:
+        logger(f'The production pressure is: {p / 1e6} MPa')
     p_ctrl = PressureController(
         cell=virtual_cell, t=[-1e20, 1e20], p=[p, p], modify_pore=True)
 
@@ -264,30 +300,109 @@ def solve(model: Seepage, time_max=3600 * 24 * 365 * 30, folder=None,
         if save is not None:
             save()  # 按设定频率保存模型
         step = tfc.get_step(model)
-        if step % 10 == 0:
+        if step % 10 == 0 and logger is not None:
             time = time2str(tfc.get_time(model))
             dt = time2str(tfc.get_dt(model))
-            print(
+            logger(
                 f'step = {step}, dt = {dt}, time = {time}, p_out = {virtual_cell.pre / 1e6} MPa')
+
+
+def main(dx=100.0, dy=100.0, dz=100.0, temp=500.0, pre=10.0e6,
+         perm=1.0e-14, porosity=0.1, denc=3e6, heat_cond=2.0,
+         vol_day=100.0, p_prod=5e6, t_inj=300.0,
+         fl_min=10.0, fl_max=40.0, p21=0.2, f_perm=1.0e-12,
+         has_hf=True, heating_dist=1.0,
+         time_max=3600.0 * 24 * 365 * 10, day_save=30.0, folder=None,
+         logger=print):
+    """
+    主函数：水平二维干热岩 EGS 换热（注入井-生产井 + 随机裂隙网络）。
+
+    Args:
+        dx: 模型 x 方向长度，m（15~200，网格分辨率 1 m）。
+        dy: 模型 y 方向长度，m（15~200）。
+        dz: 模型 z 方向厚度（单层），m（15~200）。
+        temp: 储层初始温度，K（300~700）。
+        pre: 储层初始压力，Pa（1e6~30e6）。
+        perm: 基质渗透率，m²（1e-16~1e-12）。
+        porosity: 基质孔隙度（0.1~0.6）。
+        denc: 体积热容 ρc，J/(m³·K)。
+        heat_cond: 导热系数，W/(m·K)。
+        vol_day: 每天注入冷水的体积，m³/day。
+        p_prod: 生产井压力，Pa。
+        t_inj: 注入冷水温度，K。
+        fl_min: 天然裂缝最小长度，m。
+        fl_max: 天然裂缝最大长度，m。
+        p21: 天然裂缝密度（单位面积裂缝总长度），m/m²。
+        f_perm: 裂缝渗透率，m²。
+        has_hf: 是否添加连接注采井的人工裂缝（水力压裂）。
+        heating_dist: 流体-固体换热距离，m（控制换热效率）。
+        time_max: 求解总时间，s（默认 10 年）。
+        day_save: 每隔多少天保存一次模型状态，d。
+        folder: 数据保存目录；None 表示默认输出目录 opath('egs2')。
+        logger: 打印函数，传 None 则不打印。
+
+    Raises:
+        ValueError: 任一参数越界。
+
+    Created by DeepSeek, 2026-11-26.
+    """
+    if not 15.0 <= dx <= 200.0 or not 15.0 <= dy <= 200.0 \
+            or not 15.0 <= dz <= 200.0:
+        raise ValueError(f'模型尺寸必须在 [15, 200] m，实际 {dx}, {dy}, {dz}')
+    if not 300.0 <= temp <= 700.0:
+        raise ValueError(f'储层温度必须在 [300, 700] K，实际 {temp}')
+    if not 1.0e6 <= pre <= 30.0e6:
+        raise ValueError(f'储层压力必须在 [1e6, 3e7] Pa，实际 {pre}')
+    if not 1.0e-16 <= perm <= 1.0e-12:
+        raise ValueError(f'基质渗透率必须在 [1e-16, 1e-12] m²，实际 {perm}')
+    if not 0.1 <= porosity <= 0.6:
+        raise ValueError(f'孔隙度必须在 [0.1, 0.6]，实际 {porosity}')
+    if denc <= 0 or heat_cond <= 0 or f_perm <= 0 or heating_dist <= 0:
+        raise ValueError('denc / heat_cond / f_perm / heating_dist 必须为正')
+    if vol_day < 0:
+        raise ValueError(f'日注入量不能为负，实际 {vol_day}')
+    if p_prod <= 0 or t_inj <= 0:
+        raise ValueError(f'生产压力 / 注入温度必须为正，实际 {p_prod}, {t_inj}')
+    if fl_min <= 0 or fl_max < fl_min:
+        raise ValueError(f'裂缝长度区间不合法，实际 [{fl_min}, {fl_max}]')
+    if p21 < 0:
+        raise ValueError(f'裂缝密度不能为负，实际 {p21}')
+    if time_max <= 0 or day_save <= 0:
+        raise ValueError(f'求解时长 / 保存间隔必须为正，实际 {time_max}, {day_save}')
+
+    if folder is None:
+        folder = opath('egs2')  # 与改前的脚本入口（_test3）保持同一输出目录
+    model = create_model(
+        dx=dx, dy=dy, dz=dz, temp=temp, pre=pre, perm=perm,
+        porosity=porosity, denc=denc, heat_cond=heat_cond,
+        vol_day=vol_day, p_prod=p_prod, t_inj=t_inj,
+        fl_min=fl_min, fl_max=fl_max, p21=p21, f_perm=f_perm,
+        has_hf=has_hf, heating_dist=heating_dist, logger=logger)
+    if logger is not None:
+        logger(str(model))
+    solve(model, folder=folder, time_max=time_max, day_save=day_save,
+          logger=logger)
 
 
 def execute(folder=None, time_max=3600 * 24 * 365 * 10, day_save=30.0,
             **kwargs):
     """
-    执行EGS建模和计算的全过程。
+    执行EGS建模和计算的全过程（旧入口，等价于 ``main``）。
 
-    将 **kwargs 全部传递给 create_model 函数进行建模，
-    然后调用 solve 函数进行求解。
+    Args:
+        folder: 数据保存目录（可选）；None 表示默认输出目录。
+        time_max: 求解总时间 [s]，默认10年。
+        day_save: 每隔多少天保存一次数据，默认30天。
+        **kwargs: 传递给 :func:`main` 的建模参数。
 
-    参数：
-        folder: 数据保存目录（可选）
-        time_max: 求解总时间 [s]，默认10年
-        day_save: 每隔多少天保存一次数据，默认30天
-        **kwargs: 传递给 create_model 的建模参数
+    Returns:
+        无返回值。
+
+    Modified by DeepSeek, 2026-11-26: 改为转发到参数化入口 ``main``（行为不变；
+        外部代码 ``egs2.execute()`` 仍可继续使用）。
     """
-    model = create_model(**kwargs)
-    print(model)
-    solve(model, folder=folder, time_max=time_max, day_save=day_save)
+    return main(folder=folder, time_max=time_max, day_save=day_save,
+                **kwargs)
 
 
 def _test3():
@@ -298,4 +413,4 @@ def _test3():
 
 
 if __name__ == '__main__':
-    gui.execute(_test3, close_after_done=False, disable_gui=False)
+    gui.execute(main, close_after_done=False)

@@ -25,7 +25,21 @@ import math
 
 from scipy.interpolate import NearestNDInterpolator
 
-from zmlx import *
+from zmlx import (
+    AutoFigLayout,
+    FluDef,
+    Seepage,
+    add_contourf,
+    create_ch4,
+    create_cube,
+    gui,
+    make_fname,
+    np,
+    os,
+    plot,
+    point_distance,
+    tfc,
+)
 
 
 def create(jx, jz,

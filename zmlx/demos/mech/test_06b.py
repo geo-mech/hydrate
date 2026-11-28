@@ -11,7 +11,7 @@
 #   2. 高级API不需要显式创建ConjugateGradientSolver
 #   3. 载荷施加方式（alg_xy.add_face_pressure）在两种API中相同
 
-from zmlx import *
+from zmlx import Mesh3, gui, plot
 from zmlx.fem import alg_xy, xy
 from zmlx.meshes.triangle import layered_triangles
 from zmlx.plt import add_tricontourf

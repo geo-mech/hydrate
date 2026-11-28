@@ -11,7 +11,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.alg.vec`` 已弃用（2026-10-16）：算法包已改名为 ``zmlx.algs``；'
     '本转发层将于 **2027-10-16** 删除。请改用 ``from zmlx.algs.vec import ...``。',
@@ -19,9 +18,11 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.algs.vec import *  # noqa: F401,F403
-from zmlx.algs.vec import (  # noqa: F401
-    read_numpy,
-    to_numpy,
-    write_numpy
-)
+from zmlx.algs.vec import read_numpy, to_numpy, write_numpy
+
+__all__ = [
+    "read_numpy",
+    "to_numpy",
+    "warn",
+    "write_numpy",
+]

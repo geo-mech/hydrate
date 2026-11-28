@@ -23,7 +23,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.utility.fields`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.utils.fields``；本转发层将于 **2027-10-16** 删除。',
@@ -31,4 +30,13 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.utils.fields import *  # noqa: F401,F403
+from zmlx.utils.fields import Field, LinearField, UniformProfile, interp1d, np
+
+__all__ = [
+    "Field",
+    "LinearField",
+    "UniformProfile",
+    "interp1d",
+    "np",
+    "warn",
+]

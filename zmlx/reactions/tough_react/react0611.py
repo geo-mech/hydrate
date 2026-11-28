@@ -7,12 +7,12 @@
 
 数据库路径都相对**当前工作目录**，只有 ``if __name__ == '__main__'`` 时才会执行。
 
-**C++ 对应**：:func:`build_reaction` 最终产出的就是一条 ``reaction_ty``
-（``zml/seepage/reaction.h``）：``components``（按"计量数 × 摩尔质量"归一的质量权重）、
+**实现说明**：:func:`build_reaction` 最终产出的就是一条 ``reaction_ty``
+：``components``（按"计量数 × 摩尔质量"归一的质量权重）、
 ``t2q`` / ``t2qr``（``k_f`` / ``k_r`` 曲线）、``dheat``、``p2t`` =
 ``([0, 100e6], [0, 0])``。这里 ``t2q`` 的 x 轴能直接用**绝对温度**，唯一原因是
 ``p2t`` 恒为 0 K（内核算的是 dT = T − p2t(p) = T）；若换成别的 ``p2t``，x 轴就必须
-改成 ΔT。**ToughReact 的 log₁₀K 拟合与 Arrhenius 参数 C++ 里没有对应实现** ——
+改成 ΔT。**ToughReact 的 log₁₀K 拟合与 Arrhenius 参数内核里没有对应实现** ——
 内核只线性插值这两条曲线（越界夹端点）。另外 ``alg.create_reaction`` 的 ``heat`` 是
 **直接**写进 ``dheat``、不取负，所以这里的 ``heat=2.73e5`` 表示"放热"，只是示意值。
 
@@ -22,10 +22,10 @@ Modified by DeepSeek, 2026-11-20: 补模块说明（脚本性质、数据来源�
     extract_reaction / fit_kinetics / load_mol_weights / build_components /
     build_reaction 的 Args、Returns 与单位。
 
-Modified by DeepSeek, 2026-11-20: 补「C++ 对应」—— 产出的 reaction_ty 字段、t2q 用绝对
-    温度的前提（p2t 恒 0）、heat 不取负、拟合本身 C++ 无实现。
+Modified by DeepSeek, 2026-11-20: 补「实现说明」—— 产出的 reaction_ty 字段、t2q 用绝对
+    温度的前提（p2t 恒 0）、heat 不取负、拟合本身内核无实现。
 """
-from typing import List, Dict
+from typing import Dict, List
 
 import numpy as np
 
@@ -238,7 +238,7 @@ def build_reaction():
         需要当前工作目录下有 ``reaction data/aqueous.txt`` 与
         ``reaction data/thermo_data.tdat``；``heat=2.73e5`` 与
         ``p2t=([0, 100e6], [0, 0])`` 都是示意值。
-        ``create_reaction`` 的 ``heat`` **直接**写进 C++ ``dheat``（不取负），
+        ``create_reaction`` 的 ``heat`` **直接**写进内核 ``dheat``（不取负），
         所以 ``+2.73e5`` 表示放热；``t2q`` / ``t2qr`` 的 x 轴用绝对温度，前提是
         ``p2t`` 恒为 0 K。
 

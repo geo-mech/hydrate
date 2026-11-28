@@ -17,7 +17,19 @@
 #     - 通过备份和恢复 mc（热容）属性来实现热源井的"开关"
 #     - 高分辨率网格以清晰显示非均匀导热的影响
 
-from zmlx import *
+from zmlx import (
+    Seepage,
+    add_axes2,
+    add_items,
+    as_numpy,
+    create_cube,
+    gui,
+    item,
+    load_igg,
+    np,
+    plot,
+    tfc,
+)
 
 
 def create(jx, jy,

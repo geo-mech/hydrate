@@ -23,7 +23,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.fluid.conf.gas_density.c11h24`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.fluids.conf.gas_density.c11h24``；本转发层将于 **2027-10-16** 删除。',
@@ -31,7 +30,9 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.fluids.conf.gas_density.c11h24 import *  # noqa: F401,F403
-from zmlx.fluids.conf.gas_density.c11h24 import (  # noqa: F401
-    den_c11h24
-)
+from zmlx.fluids.conf.gas_density.c11h24 import den_c11h24
+
+__all__ = [
+    "den_c11h24",
+    "warn",
+]

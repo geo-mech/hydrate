@@ -11,16 +11,16 @@ Modified by Claude, 2026-08-12
 
 Modified by DeepSeek, 2026-11-20: 补模块文档 —— 作用、在 iterate 里的位置/调用时机、关键约定。
 
-C++ 对应：``zml/seepage/update_den.h`` / ``zml/seepage/update_vis.h`` ——
+实现说明：内核 ——
 按 ``FluDef`` 的 P-T 表刷新密度/粘度，``update_vis`` 还会把结果夹到
 ``[vis_min, vis_max]``。
 
-Modified by DeepSeek, 2026-11-20: 补 C++ 对应头文件与粘性夹取。
+Modified by DeepSeek, 2026-11-20: 补内核头文件出处与粘性夹取。
 """
 
 
-from zmlx.exts import clock, ThreadPool
-from zmlx.tfc._base import Seepage, get_vis_min, get_vis_max
+from zmlx.exts import ThreadPool, clock
+from zmlx.tfc._base import Seepage, get_vis_max, get_vis_min
 
 
 @clock

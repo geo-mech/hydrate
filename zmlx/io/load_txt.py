@@ -2,8 +2,8 @@
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
-from zmlx.system import warn
 from zmlx.io.base import load_txt
+from zmlx.system import warn
 
 __all__ = [
     'load_txt'

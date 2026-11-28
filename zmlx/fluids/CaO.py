@@ -12,17 +12,17 @@ J/(kg·K)）。⚠ 所以这个比热是**单点的、高温液态值**，当成
 需要真实 cp(T) 时请自行按温度分段。
 
 ``vis = 1e30`` 是“不可流动”的约定写法，正好等于内核粘度上限 ``ZML_VIS_MAX``
-（``zml/fluid.h``）。
+。
 
-**C++ 对应**：**内核无对应实现**。``zml/data/`` 只有水与甲烷的关联式
-（``h2o.h`` / ``ch4.h``），没有 CaO 的物性；内核只通过 ``FluDef``
-（``zml/fluid.h`` 的 ``fludef_ty``）的常数 ``den`` / ``vis`` 表和
+**实现说明**：**内核无对应实现**。内核只有水与甲烷的关联式
+（内核），没有 CaO 的物性；内核只通过 ``FluDef``
+的常数 ``den`` / ``vis`` 表和
 ``specific_heat`` 消费它。
 
 Modified by DeepSeek, 2026-11-20: 补物质/相态与常数取值。
 
 Modified by DeepSeek, 2026-11-20: 补数值来源（PubChem / NIST Shomate 900 K 值
-除以摩尔质量）、比热的单点性质与 C++ 无对应实现的说明。
+除以摩尔质量）、比热的单点性质与内核无对应实现的说明。
 """
 
 from zmlx.exts import FluDef

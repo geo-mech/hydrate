@@ -9,7 +9,7 @@
 # 可视化方法：三维曲面图 (surf) + 等值线填充图 (contourf) 叠加显示。
 # 目的：对比单冷源与多冷源的温度场演化差异。
 
-from zmlx import *
+from zmlx import Seepage, add_axes3, add_items, create_cube, gui, item, np, plot, tfc
 
 
 def create(jx, jy,

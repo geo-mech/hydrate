@@ -10,7 +10,7 @@
 **纯溶质**（不是溶液），它保留溶剂的 P×T 依赖，只是把密度表、粘度表各乘一个
 常数 d，比热与溶剂相同。
 
-**C++ 对应**：本模块不引入任何新公式，它反解的目标就是内核 ``zml/fluid.h`` 里
+**实现说明**：本模块不引入任何新公式，它反解的目标就是内核里
 ``fluid_ty`` 的混合规则，所以两边的数**必然一致**：
 
 - 密度：``fluid_ty::get_den()`` = 总质量 / 总体积（体积可加，``get_vol()`` 是
@@ -32,12 +32,12 @@
 Modified by DeepSeek, 2026-11-20: 补实现方式（二分法反解纯溶质、按常数倍缩放、
 比热不变），原有假设与署名保留。
 
-Modified by DeepSeek, 2026-11-20: 补 C++ 对应 —— 反解目标就是 ``fluid_ty`` 的
+Modified by DeepSeek, 2026-11-20: 补实现说明 —— 反解目标就是 ``fluid_ty`` 的
  den/vis 混合规则（体积可加 + 体积加权粘度）与 cp 的质量加权，以及组分树/整表
  缩放的对应关系。
 """
 
-from zmlx.exts import FluDef, FluData
+from zmlx.exts import FluData, FluDef
 
 
 def create_solute(
@@ -73,7 +73,7 @@ def create_solute(
         None 时沿用溶剂的名字。把它按质量分数 c 与溶剂混合，才得到
         ``den_times`` / ``vis_times`` 倍的溶液（见 :func:`zmlx.fluids._aqueous.create_aqueous`）。
 
-        二分法比较的是 ``FluData``（内核 ``zml/fluid.h`` 的 ``fluid_ty``）上的
+        二分法比较的是 ``FluData``（内核 ``fluid_ty``）上的
         混合结果：密度按“体积可加”求（``get_den``），粘度按“体积加权平均”求
         （``get_vis``），与 :mod:`zmlx.fluids._aqueous` / ``tfc`` 里最终用的规则
         完全相同，所以这里反解出的 d 拿到内核里也成立。
@@ -134,8 +134,9 @@ def create_solute(
 
 
 def test():
-    from zmlx import plot, add_axes2, curve
     import numpy as np
+
+    from zmlx import add_axes2, curve, plot
 
     c = 0.05
 

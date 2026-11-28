@@ -3,7 +3,7 @@
 Modified by Claude, 2026-08-12
 """
 
-from zmlx.exts import Seepage, Interp1
+from zmlx.exts import Interp1, Seepage
 
 
 class PressureController(Seepage.CellData):

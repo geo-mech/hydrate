@@ -12,7 +12,7 @@ Modified by Claude, 2026-08-12
 Modified by DeepSeek, 2026-10-16: 包名由 ``zmlx.kr`` 改为 ``zmlx.krs``.
 """
 from zmlx.exts import SelfPath
-from zmlx.krs.base import *
+from zmlx.krs.base import *  # noqa: F401,F403
 
 get_path = SelfPath(__file__)
 

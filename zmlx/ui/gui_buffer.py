@@ -32,8 +32,8 @@ gui.execute() 启动主程序时才会生效。在非 GUI 模式下，这些调�
 ======================  ==========================  =========  ===============
 想要什么                 用什么                       同步？      拿得到结果
 ======================  ==========================  =========  ===============
-改界面（有导出函数）      ``gui.xxx(...)``             ✅ 阻塞     ✅
-改界面（没有导出函数）    ``gui.call(func, ...)``      ✅ 阻塞     ✅
+改界面（有导出函数）  ``gui.xxx(...)``  ✅ 阻塞  ✅
+改界面（没有导出函数）  ``gui.call(func, ...)``  ✅ 阻塞  ✅
 跑长任务                  ``gui.start(func, ...)``     ❌ 立刻返回  `Console.result`
 稍后在 GUI 线程跑一下      ``gui.add_task(func)``       ❌          ❌
 ======================  ==========================  =========  ===============
@@ -514,6 +514,28 @@ def plot(kernel, *args, gui_only=False, gui_mode=None,
 
     Returns:
         Figure | None: GUI 下返回画好的 figure；无界面且未给 fname 时为 None
+
+    Notes:
+        ⚠️ **内核只往 figure 里加内容，不要修改 figure 的尺寸**（不要
+        ``figure.set_size_inches``，也不要改 ``dpi``）。
+
+        原因：有界面时 figure 的大小由绘图控件决定 —— ``FigureCanvasQTAgg`` 在
+        ``resizeEvent`` 里按控件像素尺寸反推英寸数、写回 figure。内核若再把它改大
+        （例如 ``set_size_inches(14, 8)``），画布控件本身并不会跟着变大，matplotlib
+        仍按新尺寸出图，于是**只有左上角那一块落在控件里**，右侧和底部的子图被裁掉。
+        需要更大的图，就把标签页/窗口拉大，而不是改 figure。
+
+        无界面时本函数走 ``_plot_no_gui``，figure 是 ``plt.figure()`` 的默认
+        6.4×4.8 英寸。面板多、标签挤而确实需要更大的画布时，**只在无界面分支里改**：
+
+            if not gui.exists():
+                figure.set_size_inches(14, 8)
+
+        （``gui.exists()`` 为 False 时不可能是 ``MatplotWidget`` 里那次绘制 ——
+        那条路径必经本函数的 GUI 分支。）
+
+    Modified by DeepSeek, 2026-11-24: 新增 Notes，写明内核不应修改 figure 尺寸，
+    以及 GUI（画布按控件尺寸设定 figure，内核改大后子图被裁）与无界面时的处理方式。
     """
 
     def plot_with_gui():

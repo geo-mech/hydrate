@@ -11,7 +11,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.alg.np`` 已弃用（2026-10-16）：算法包已改名为 ``zmlx.algs``；'
     '本转发层将于 **2027-10-16** 删除。请改用 ``from zmlx.algs.np import ...``。',
@@ -19,7 +18,9 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.algs.np import *  # noqa: F401,F403
-from zmlx.algs.np import (  # noqa: F401
-    get_pointer
-)
+from zmlx.algs.np import get_pointer
+
+__all__ = [
+    "get_pointer",
+    "warn",
+]

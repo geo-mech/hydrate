@@ -10,7 +10,6 @@
 
 import math
 
-
 # ── 以下常量 / 辅助函数从 demo 复制，只供界面示意使用 ──
 
 def _draw_well_geometry(ax, x0, x1, z0):

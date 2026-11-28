@@ -1,17 +1,15 @@
 """数组操作（numpy 与 C 数组互转）.
 
-C++ 对应 ``zml/array.h`` 的模板 ``zml::array<N>``（内部是
-``std::array<double, N>``），C 导出在 ``zml/dll/exports/array2.h`` /
-``array3.h``。
+内核里是模板 ``zml::array<N>``（内部是 ``std::array<double, N>``）。
 
 本模块只有 :class:`Array2` / :class:`Array3`，**没有**通用的 ``Array`` 基类，也没有
-``Array1`` / ``Array4`` 的绑定：C++ 侧 ``mkpoint`` 能造 1/2/3/4 维数组，但只有 2 和
+``Array1`` / ``Array4`` 的绑定：内核侧 ``mkpoint`` 能造 1/2/3/4 维数组，但只有 2 和
 3 导出了 C 接口（``array2_*`` / ``array3_*``）。
 
 数据布局：**定长、值语义**的 ``double`` 数组，元素个数固定为 2 / 3。它是一维连续
 的（下标 0/1(/2) 依次对应 x/y(/z)），没有行列、也没有主序问题 —— 别把它和
 :class:`zmlx.exts._mat.Matrix2`（二维、可变大小、行主序）搞混。新对象走
-``new_array2`` / ``new_array3`` 的默认构造，C++ 侧 ``_Mydata()`` 值初始化，所以
+``new_array2`` / ``new_array3`` 的默认构造，内核侧 ``_Mydata()`` 值初始化，所以
 **初值全是 0.0**。
 
 索引规则：只有 :meth:`Array2.get` / :meth:`Array2.set`（及 ``__getitem__`` /
@@ -33,8 +31,7 @@ C++ 对应 ``zml/array.h`` 的模板 ``zml::array<N>``（内部是
 队列，由 ``zmlx.exts._dll.DllCore.run`` 在调用返回后 ``check_error()`` 转成
 ``RuntimeError``；Python 侧自己写的 ``assert`` 抛 ``AssertionError``。
 
-没有 ``fill``：C++ 的 ``zml::array`` 有 ``fill`` 成员，但 ``array2.h`` /
-``array3.h`` **没有导出**它，所以本模块也没有 —— 想整值初始化就在构造时传
+没有 ``fill``：内核的 ``zml::array`` 有 ``fill`` 成员，但内核**没有导出**它，所以本模块也没有 —— 想整值初始化就在构造时传
 ``x``/``y``(/``z``)，或逐个 :meth:`Array2.set`。
 
 numpy 互操作：**没有** ``to_numpy``、也没有 ``pointer`` 接口 —— 只能先
@@ -44,16 +41,16 @@ numpy 互操作：**没有** ``to_numpy``、也没有 ``pointer`` 接口 —— 
 
 Modified by Claude, 2026-08-12
 
-Modified by DeepSeek, 2026-11-20: 补 C++ 头文件对应、定长值语义布局与初值 0、索引
+Modified by DeepSeek, 2026-11-20: 补内核头文件对应、定长值语义布局与初值 0、索引
 规则、单位、所有权、线程安全、异常、"没有 fill 导出"，以及"没有 numpy 互操作"的
 说明。
 """
-from ctypes import c_double, c_void_p, c_char_p, c_size_t
-from typing import List, Tuple, Optional, Union
+from ctypes import c_char_p, c_double, c_size_t, c_void_p
+from typing import List, Optional, Tuple, Union
 
 from zmlx.exts._dll import core, make_c_char_p
 from zmlx.exts._fmap import FileMap
-from zmlx.exts._utils import HasHandle, get_index, make_parent, check_ipath
+from zmlx.exts._utils import HasHandle, check_ipath, get_index, make_parent
 
 
 class Array2(HasHandle):
@@ -61,12 +58,12 @@ class Array2(HasHandle):
 
     支持初始化、序列化、元素访问及角度计算等操作。
 
-    C++ 类型：``zml::array2_ty``（= ``zml::array<2>``，见 ``zml/array.h`` 与
-    ``zml/dll/exports/array2.h``），内部 ``std::array<double, 2>``：定长、一维
+    内核类型：``zml::array2_ty``（= ``zml::array<2>``，见内核与
+    内核），内部 ``std::array<double, 2>``：定长、一维
     连续、值语义。两个分量没有强制的物理含义 —— 既当 (x, y) 坐标/向量，也当任意
     二元组；只有 :meth:`get_angle` 才额外赋予"与 x 轴正方向的夹角"这个含义。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 类型/布局，以及两个分量的语义由调用方
+    Modified by DeepSeek, 2026-11-20: 补内核类型/布局，以及两个分量的语义由调用方
     决定（原仅"存储两个双精度浮点数"）。
     """
     core.use(c_void_p, 'new_array2')
@@ -85,7 +82,7 @@ class Array2(HasHandle):
             AssertionError: 同时给了 ``handle`` 和 ``x``/``y``/``path``。
 
         Note:
-            不传任何参数时两个分量都是 **0.0**（C++ 默认构造把 ``std::array`` 值
+            不传任何参数时两个分量都是 **0.0**（内核默认构造把 ``std::array`` 值
             初始化）。处理顺序是固定的：先 ``path`` 加载，再用 ``x`` / ``y`` 覆盖
             对应分量 —— 所以可以"从文件读，再改其中一个分量"。
 
@@ -119,7 +116,7 @@ class Array2(HasHandle):
         Note:
             走内核 ``array2_save`` → ``zml::archive::write``：格式只由扩展名决定
             （小写后含 ``txt``/``text`` → text，含 ``xml`` → xml，其余 binary），
-            Python 侧先 ``make_parent`` 建父目录，同名文件会被覆盖。C++ 用
+            Python 侧先 ``make_parent`` 建父目录，同名文件会被覆盖。内核用
             ``boost::nowide::ofstream``（UTF-8 路径可用），打开/写入失败 → 内核错误
             队列 → ``RuntimeError``。
 
@@ -169,7 +166,7 @@ class Array2(HasHandle):
             FileMap: 包含序列化数据的 FileMap 对象。
 
         Raises:
-            RuntimeError: ``fmt`` 不是内核允许的四个值之一。C++ 侧
+            RuntimeError: ``fmt`` 不是内核允许的四个值之一。内核侧
                 ``zml::archive::write_filemap`` 开头有
                 ``ZML_VERIFY(fmt == "text" || "txt" || "xml" || "binary")``，失败会
                 进内核错误队列。
@@ -408,7 +405,7 @@ class Array2(HasHandle):
             float: 弧度值，范围 ``[-π, π)``。
 
         Note:
-            转发到内核 ``zml::get_angle``（``zml/array.h``）：先算
+            转发到内核 ``zml::get_angle``：先算
             ``norm = sqrt(x² + y²)``，``norm <= 1e-100`` 时**直接返回 0**（零向量
             没有方向，不报错）；否则用 ``asin(y / norm)`` 再按 ``x < 0`` 分象限修正，
             最后折进 ``[-π, π)``。
@@ -428,17 +425,17 @@ class Array3(HasHandle):
 
     支持初始化、序列化、元素访问及数据转换等操作。
 
-    C++ 类型：``zml::array3_ty``（= ``zml::array<3>``，见 ``zml/array.h`` 与
-    ``zml/dll/exports/array3.h``），内部 ``std::array<double, 3>``：定长、一维
+    内核类型：``zml::array3_ty``（= ``zml::array<3>``，见内核与
+    内核），内部 ``std::array<double, 3>``：定长、一维
     连续、值语义，下标 0/1/2 对应 x/y/z。三个分量最常见是三维点/向量，但内核不
     强制这个含义，也不做单位换算。
 
-    与 :class:`Array2` 的差异：多一个分量；**没有** ``get_angle`` —— 内核只为
-    ``array2`` 导出了 ``array2_get_angle``，三维方向的夹角请在 Python 侧自己算。
+    与 :class:`Array2` 的差异：多一个分量；**没有** ``get_angle`` —— 内核只为二维
+    版本提供了取角方法，三维方向的夹角请在 Python 侧自己算。
     :class:`Array3` 的典型用途之一是传坐标：例如
     :attr:`zmlx.exts._coord.Coord3.origin` 就是一个 ``Array3`` 包装。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 类型/布局、分量语义，以及"Array3 没有
+    Modified by DeepSeek, 2026-11-20: 补内核类型/布局、分量语义，以及"Array3 没有
     get_angle"（内核只为 array2 导出了角度函数）和它在 ``Coord3`` 里的用途。
     """
     core.use(c_void_p, 'new_array3')
@@ -458,7 +455,7 @@ class Array3(HasHandle):
             AssertionError: 同时给了 ``handle`` 和 ``x``/``y``/``z``/``path``。
 
         Note:
-            不传任何参数时三个分量都是 **0.0**（C++ 默认构造把
+            不传任何参数时三个分量都是 **0.0**（内核默认构造把
             ``std::array<double, 3>`` 值初始化）。处理顺序固定：先 ``path`` 加载，
             再依次用 ``x`` / ``y`` / ``z`` 覆盖对应分量。
 
@@ -494,7 +491,7 @@ class Array3(HasHandle):
         Note:
             走内核 ``array3_save`` → ``zml::archive::write``：格式只由扩展名决定
             （小写后含 ``txt``/``text`` → text，含 ``xml`` → xml，其余 binary），
-            Python 侧先 ``make_parent`` 建父目录，同名文件会被覆盖。C++ 用
+            Python 侧先 ``make_parent`` 建父目录，同名文件会被覆盖。内核用
             ``boost::nowide::ofstream``（UTF-8 路径可用），失败 → ``RuntimeError``。
 
         Modified by DeepSeek, 2026-11-20: 补 ``array3_save`` 的格式判定、父目录/覆盖、
@@ -543,7 +540,7 @@ class Array3(HasHandle):
             FileMap: 包含序列化数据的 FileMap 对象。
 
         Raises:
-            RuntimeError: ``fmt`` 不是内核允许的四个值之一。C++ 侧
+            RuntimeError: ``fmt`` 不是内核允许的四个值之一。内核侧
                 ``zml::archive::write_filemap`` 开头有
                 ``ZML_VERIFY(fmt == "text" || "txt" || "xml" || "binary")``。
 

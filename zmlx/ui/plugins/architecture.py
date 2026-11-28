@@ -161,6 +161,7 @@ Modified by DeepSeek, 2026-11-19: 复核修正 —— cond / g0 的量纲改为 
 初始总流体体积（含固体，初始压力下的孔隙体积）；gr 的自变量统一写 v/fv0；
 补 check_dt 不约束 _diff、Face 缺值时的 clamp，以及 TherFlowConfig 固定编号的
 “标准顺序下恰好读对”说明。
+Modified by DeepSeek, 2026-11-26: 全文措辞中性化 —— 不点名底层实现的技术形式；分层图、g0 一节与排错表的对应说法同步改写。只改说明文字，不改任何代码。
 """
 
 import os
@@ -262,13 +263,13 @@ def _build_pages():
 
 ### 它长什么样
 
-一个 **「Python 前台 + C++ 内核」** 的代码库：
+一个 **「Python 前台 + 求解内核」** 的代码库：
 
-- **C++ 内核**（仓库根的 `zml/`，header-only，C++17）负责真正吃 CPU 的数值计算，编译成
-  `zml.dll`（Windows）/ `zml.so`（Linux），随包放在 `zmlx/exts/` 里；
+- **求解内核**（仓库根的 `zml/`，header-only）负责真正吃 CPU 的数值计算，构建为内核库
+  后随包放在 `zmlx/exts/` 里；
 - **Python 层**（`zmlx/`，30 多个子包）负责建模、物性、耦合策略、绘图与图形界面；
 - 两者之间只有**一层薄薄的 ctypes 绑定**（[`zmlx/exts/`](zmlx://doc/zmlx/exts/)）——
-  一个 C++ 导出对应一个 Python 函数，业务逻辑不长在那里；
+  一个内核导出对应一个 Python 函数，业务逻辑不长在那里；
 - 内核源码**不在本仓修改**（由作者单独维护）。
 
 ### 三句话记住它
@@ -308,7 +309,7 @@ def _build_pages():
 |---|---|---|
 | 知道**整体怎么分层** | [五层架构](#layers) | 六层，上层调用下层 |
 | 知道**每个包是干什么的** | [子包索引](#packages) | 30+ 个子包的定位与核心对象 |
-| 知道 **C++ 与 Python 怎么接** | [C++ 内核与绑定](#cpp) | 薄封装、指针共享、不改内核 |
+| 知道 **内核与 Python 怎么接** | [内核与绑定](#cpp) | 薄封装、指针共享、不改内核 |
 | 知道**核心类有哪些字段** | [核心数据模型](#data_model) | `Seepage` / `Cell` / `Face` / `FluDef` … |
 | 知道**物理模型怎么实现的** | [物理模型](#physics) | 水合物、干酪根、相渗、毛管力…… |
 | **查一个函数**的签名 | [API 速查](#api) | 按包列出 |
@@ -330,7 +331,7 @@ def _build_pages():
 **结构主线**（数据怎么组织）：
 
 ```
-zml/  C++ 内核 ──绑定──▶ zmlx/exts/  Seepage · Cell · Face · FluDef · Reaction
+zml/  求解内核 ──绑定──▶ zmlx/exts/  Seepage · Cell · Face · FluDef · Reaction
                               │
                               ▼
                     zmlx/tfc/   iterate：流动 → 传热 → 反应 → 定步长
@@ -373,7 +374,7 @@ zmlx/demos   create()   iterate()     tfc.get_p()   plot_on_figure()
 | **L3 工具与界面** | [`zmlx/ui/`](zmlx://doc/zmlx/ui/) [`zmlx/utils/`](zmlx://doc/zmlx/utils/) [`zmlx/plt/`](zmlx://doc/zmlx/plt/) [`zmlx/fig/`](zmlx://doc/zmlx/fig/) | 图形界面、高层工具（场、迭代器、存档）、绘图 | `gui.execute()` / `Field` / `plot_on_figure()` |
 | **L2 物理定义** | [`zmlx/fluids/`](zmlx://doc/zmlx/fluids/) [`zmlx/reactions/`](zmlx://doc/zmlx/reactions/) [`zmlx/krs/`](zmlx://doc/zmlx/krs/) | 流体物性、化学反应速率、相对渗透率 | `create_ch4()` / `create_reaction()` / `create_kr()` |
 | **L1 Python 绑定** | [`zmlx/exts/`](zmlx://doc/zmlx/exts/) | 一层薄薄的 ctypes 绑定，**一个导出一个函数** | `Seepage` / `Cell` / `Face` / `FluDef` |
-| **L0 C++ 内核** | `zml/`（仓库根） | 真正的数值内核（header-only，C++17） | 编译好的 `zml.dll` / `zml.so` |
+| **L0 求解内核** | `zml/`（仓库根） | 真正的数值内核（header-only） | 构建好的内核库 |
 
 ### 横贯各层的支撑包
 
@@ -392,7 +393,7 @@ zmlx/demos   create()   iterate()     tfc.get_p()   plot_on_figure()
 
 - **新东西一般先落 [`zmlx/utils/`](zmlx://doc/zmlx/utils/)**（无 Qt 依赖的高层工具），
   再把界面接到 [`zmlx/ui/`](zmlx://doc/zmlx/ui/)；
-- **`zmlx/exts/` 不给它加依赖**：它只做"把 Python 调用转给 DLL"，业务逻辑不许长在这里；
+- **`zmlx/exts/` 不给它加依赖**：它只做"把 Python 调用转给内核"，业务逻辑不许长在这里；
 - **`zmlx/config/` 与 `zmlx/base/` 已弃用**：看到它们出现在新代码里就是写错了；
 - **旧名兼容包**（`zmlx/alg/` `zmlx/fluid/` `zmlx/react/` `zmlx/kr/` `zmlx/mesh/`
   `zmlx/geometry/` `zmlx/utility/` `zmlx/seepage_mesh/` `zmlx/demo/`）导入会发
@@ -408,7 +409,7 @@ zmlx/demos   create()   iterate()     tfc.get_p()   plot_on_figure()
 | 包 | 定位 | 核心对象 | 什么时候来看它 |
 |---|---|---|---|
 | [`zmlx/system/`](zmlx://doc/zmlx/system/) | 基础服务，**无内部依赖** | `app_data`、`is_headless`、`execute_once`、`log`、`warn` | 读全局配置、判断无头模式 |
-| [`zmlx/exts/`](zmlx://doc/zmlx/exts/) | C++ 绑定层 | `Seepage`、`Cell`、`Face`、`FluDef`、`Fluid`、`Reaction`、`Vector`、`Tensor3` | 想知道模型对象有哪些字段 |
+| [`zmlx/exts/`](zmlx://doc/zmlx/exts/) | 内核绑定层 | `Seepage`、`Cell`、`Face`、`FluDef`、`Fluid`、`Reaction`、`Vector`、`Tensor3` | 想知道模型对象有哪些字段 |
 | [`zmlx/tfc/`](zmlx://doc/zmlx/tfc/) | 耦合引擎 | `seepage.iterate()`、`tfc.create()`、`tfc.solve()` | 想看时间步怎么推进 |
 | [`zmlx/fluids/`](zmlx://doc/zmlx/fluids/) | 流体物性 | `create_ch4`、`create_h2o`、`create_aqueous`、`create_mixture` | 要定义新组分 / 相态 |
 | [`zmlx/reactions/`](zmlx://doc/zmlx/reactions/) | 化学反应速率 | `create_reaction`、`add_reaction`、`create_inh`、`add_inh` | 要做相变 / 裂解 / 自定义反应 |
@@ -479,9 +480,8 @@ zmlx/demos   create()   iterate()     tfc.get_p()   plot_on_figure()
 `zmlx.ui.widgets` + `zmlx.ui.tabs` 的兼容垫片。
 '''),
 
-        E('cpp', 'C++ 内核与 Python 绑定', '''\
-仓库根的 `zml/` 是**真正的计算内核**：C++17 header-only，编译成 `zml.dll`（Windows）与
-`zml.so`（Linux），放在 [`zmlx/exts/`](zmlx://doc/zmlx/exts/) 里随包发布。
+        E('cpp', '内核与 Python 绑定', '''\
+仓库根的 `zml/` 是**真正的计算内核**：header-only，构建为内核库后放在 [`zmlx/exts/`](zmlx://doc/zmlx/exts/) 里随包发布。
 [`zmlx/exts/`](zmlx://doc/zmlx/exts/) 里的 Python 代码通过 **ctypes** 调用它 —— 所以这里
 **不是** pybind11 之类的自动绑定，而是**手写的薄封装**。
 
@@ -491,13 +491,13 @@ zmlx/demos   create()   iterate()     tfc.get_p()   plot_on_figure()
 
 > **`zmlx/exts/` 里一个导出对应一个函数，不在这里写业务逻辑，也不给它加依赖。**
 
-两个好处：**好对**（C++ 改了签名，Python 只有一处要对）、**好换**（将来换绑定方式，
+两个好处：**好对**（内核侧改了签名，Python 只有一处要对）、**好换**（将来换绑定方式，
 业务代码一行不用动）。所以你在 `zmlx/exts/` 里看到的几乎都是
 `core.use(...)` + 一行 `return core.xxx(...)`，**真正的算法不在这里**。
 
 ### 跨语言的数据怎么传
 
-核心对象（`Seepage` / `Cell` / `Face` / `FluDef`）在 C++ 里**连续存放**，Python 侧用
+核心对象（`Seepage` / `Cell` / `Face` / `FluDef`）在内核里**连续存放**，Python 侧用
 **numpy 数组直接看那块内存**（基于指针，不拷贝）：
 
 - 读一个 `cell` 的属性是"读一个 float"，不是"发一次请求"；
@@ -524,12 +524,12 @@ zmlx/demos   create()   iterate()     tfc.get_p()   plot_on_figure()
 
 ### 与内核有关的坑
 
-- **必须是 64 位 Python**：与 `zml.dll` 位数不一致会加载失败；
+- **必须是 64 位 Python**：与本机内核库的位数不一致会加载失败；
 - **Windows 建议装 VC 运行库**：[VC_redist.x64.exe](https://gitee.com/geomech/hydrate/attach_files)；
 - **安装路径不能有中文**：`import zmlx` 时会检查并警告（`contain_chinese`）；
-- **不要改 `zml/` 下的 C++ 文件**：那份由作者单独维护，改了会在下一次同步时被覆盖。
+- **不要改 `zml/` 下的内核源码**：那份由作者单独维护，改了会在下一次同步时被覆盖。
 
-> 想知道当前内核的编译时间与编译器：控制台里跑
+> 想知道当前内核的构建时间与构建工具：控制台里跑
 > `import zmlx.exts as zml; print(zml.about())`，或打开
 > [「帮助 → 关于」](zmlx://gui/show_about)。
 '''),
@@ -580,11 +580,11 @@ Seepage  (多相多组分渗流模型)
 | `dt_min` / `dt_max` | s | 步长硬约束（`1e-15` / `1e10`） | `create` / `set_*` → `get_dt_next` |
 | `vis_min` / `vis_max` | Pa·s | 粘性上下限（`1e-7` / `1e30`） | `set_*` → `_fluid` → `update_vis` |
 
-⚠️ 这些是 tfc / 用户层的记账，**C++ 内核不读**：`dt` / `cfl` 是每次调用
+⚠️ 这些是 tfc / 用户层的记账，**内核不读**：`dt` / `cfl` 是每次调用
 `FlowSol.iterate` / `ThermalSol.iterate` 时作为参数传入的。
 ⚠️ `dt_next` 不是属性，存在模型 text 配置（`text_key='dt_next'`）。
 
-**模型 tag**（字符串开关，不是属性；C++ `has_tags_ty` 的 `std::set<std::string>`，随存档）：
+**模型 tag**（字符串开关，不是属性；内核 `has_tags_ty` 的 `std::set<std::string>`，随存档）：
 
 | tag | 作用 | 谁设 → 谁读 |
 |---|---|---|
@@ -675,7 +675,7 @@ Seepage  (多相多组分渗流模型)
 
 | 属性 | 单位 | 含义 | 谁写 → 谁读 |
 |---|---|---|---|
-| `cond` | m³ | **当前**导流系数（C++ 成员，不是自定义属性）：粘性为 1 时的体积导流能力（`dv = cond·dp·dt/vis`，所以不含粘性） | `tfc.set_face` 写 → 流动求解；启用 gr 时每步被 `update_cond` 改写 |
+| `cond` | m³ | **当前**导流系数（内核成员，不是自定义属性）：粘性为 1 时的体积导流能力（`dv = cond·dp·dt/vis`，所以不含粘性） | `tfc.set_face` 写 → 流动求解；启用 gr 时每步被 `update_cond` 改写 |
 | `dr` | Pa | 加在两端压差上的**恒定等效附加压差**（可正可负，默认 0） | 用户写 → 流动求解 |
 | `area`（自定义属性） | m² | 横截面积 | `add_mesh` / `set_face` 写 → `set_face`（算 cond/g_heat）、`update_g0`、惯性 `fa_s`、`_diff`（算扩散） |
 | `length`（自定义属性） | m | 流动距离 | 同上 → `set_face`、`update_g0`、`_diff` |
@@ -686,9 +686,9 @@ Seepage  (多相多组分渗流模型)
 | `rate`（自定义属性） | m³/s | 面内体积流量 q（惯性用；迭代中会被写回） | 用户注册/赋值 → `FlowSol` 的动态分支 |
 | `inertia`（自定义属性） | kg/m² | 惯性系数 k（`momentum = k·q`） | 用户注册/赋值 → `FlowSol` 的动态分支 |
 
-⚠️ 表里标「自定义属性」的都是 Face 的 `_Myattrs` 槽位；`Face` 的 C++ 成员只有
+⚠️ 表里标「自定义属性」的都是 Face 的 `_Myattrs` 槽位；`Face` 的内核成员只有
 `cond` / `dr` / `ikr` / `dv`。`rate` / `inertia` 是 tfc **唯一不写**的两个标准键：
-`area`（受力面积）、`rate`、`inertia` 三者的属性 ID 都有效时，C++ 才走含惯性的
+`area`（受力面积）、`rate`、`inertia` 三者的属性 ID 都有效时，内核才走含惯性的
 动态分支，缺一个就退化为静态达西流（详见 `FlowSol.iterate`）。⚠️「ID 有效」不等于
 「每条 Face 都有值」：缺值时内核按 clamp 处理（area→1e10、rate→0、inertia→1e-30），
 不报错但结果没有物理意义。
@@ -794,7 +794,7 @@ dict，交给 `add_reaction(model, data)`。
         E('physics', '物理模型：原理与代码位置', '''\
 本页回答"**这个库到底算了什么物理，那些公式在代码哪里**"。
 
-⚠️ 先说一个容易误解的结构：**方程本身的装配与求解在 C++ 内核里**，Python 层提供的是
+⚠️ 先说一个容易误解的结构：**方程本身的装配与求解在内核里**，Python 层提供的是
 **参数、相平衡曲线、反应热、相对渗透率 / 毛管力曲线**。所以每一节都会分成两栏：
 "方程在哪"与"参数在哪"。
 
@@ -820,7 +820,7 @@ cond = area * perm / length          （tfc.set_face 里算的）
 | | 位置 |
 |---|---|
 | 主入口 | `tfc.seepage.iterate_flow(...)`（`tfc/_base.py`） |
-| 求解器 | `Seepage.get_flow_sol().iterate(...)` → C++ `seepage_fs_iterate` |
+| 求解器 | `Seepage.get_flow_sol().iterate(...)` → 内核 `seepage_fs_iterate` |
 | 相渗修正 | `Seepage.get_cond_for_exchange(fid0, fid1)` |
 | 相渗选型 | `Face.get_ikr(流体序号)` / `Face.set_ikr(流体序号, 曲线编号)`，曲线本体在 `Seepage.get_kr(编号)` |
 | 导流更新 | `Seepage.update_cond(...)` / `update_g0(...)`，由 `tfc._cond.iterate` 每步调用 |
@@ -844,8 +844,8 @@ Cell 的热容存在 `mc = vol * denc`（`denc` = 土体密度 × 比热，例�
 | | 位置 |
 |---|---|
 | 主入口 | `tfc.seepage.iterate_thermal(...)` |
-| 求解器 | `Seepage.get_thermal_sol().iterate(...)` → C++ `seepage_ts_iterate` |
-| 固-流换热 | `Seepage.exchange_heat(...)` → C++ `seepage_exchange_heat` |
+| 求解器 | `Seepage.get_thermal_sol().iterate(...)` → 内核 `seepage_ts_iterate` |
+| 固-流换热 | `Seepage.exchange_heat(...)` → 内核 `seepage_exchange_heat` |
 | 独立的纯传热模型 | `Thermal` 类（不依附 Seepage），可 `Thermal.exchange_heat(model, ...)` 与渗流耦合 |
 
 ⚠️ **各向异性导热会被取平均值**（`tfc/_main.py` 的 `set_model` 有一处 TODO），
@@ -961,7 +961,7 @@ CO₂ 以三种形态共存：**游离气相**（走多相流）+ **溶解相** 
   `Face` 只是"用哪条"的选择器。要空间上分区，做法是 `add_kr` 出多条、
   再对目标 Face `set_ikr`（显式编号 >= 流体种类数，避免与"第 i 种流体用第 i 条"冲突）。
 
-⚠️ **模型里其实是两份相渗数据**（C++ `_Myvkr` + `_Mydefault_kr`）：
+⚠️ **模型里其实是两份相渗数据**（内核里的 `_Myvkr` + `_Mydefault_kr`）：
 
 | | 是什么 | 相关接口 | 陷阱 |
 |---|---|---|---|
@@ -971,7 +971,7 @@ CO₂ 以三种形态共存：**游离气相**（走多相流）+ **溶解相** 
 因此"某流体没配相渗"时的实际行为是：取到**默认曲线**，而不是报错、也不是 0 渗透率。
 `get_kr` 返回的是**模型内的共享句柄**（不是副本），改它就是改模型。
 
-⚠️ **求解时的两处再加工**（`data::get_kr`，C++ `zml/data/relative_permeability.h`）：
+⚠️ **求解时的两处再加工**（`data::get_kr`，内核）：
 `s` 先夹到 `[0,1]`、结果夹到 `[0,1]`（**kr 大于 1 会被截成 1**，与 `gr` 允许 >1 不同），
 且 `s < 1e-3` 时改成从 `(0,0)` 到 `(1e-3, kr(1e-3))` 的线性过渡，避免低饱和段插出负值。
 
@@ -1028,13 +1028,13 @@ tfc.create(model, gr=gr)                      # 自动 add_gr + 写 igr + 备份
 3. `clear_grs()` 只清空曲线列表，**不清 Face 的 `igr`** —— 再 `add_gr` 时旧编号
    可能指向新曲线。
 
-#### `g0` 到底是什么（C++ 视角）
+#### `g0` 到底是什么（内核视角）
 
-⚠️ **`g0` 不是 C++ bond 的专用字段。** `zml/seepage/bond.h` 的 `bond_ty` 只有
+⚠️ **`g0` 不是内核 bond 的专用字段。** 内核的 `bond_ty` 只有
 `_Mycond` / `_Mydv` / `_Myikr` / `_Mydr` 四个成员，没有 `_Myg0`；内核里也没有任何
 地方认识字符串 `"g0"`。`g0` 是 **Face 自定义属性数组里的一个槽位**（`has_attrs_ty::_Myattrs`，
-`zml/attr.h`），`'g0'` 这个键名只存在于 Python 侧（`reg_face_key('g0')`），
-C++ 只收到一个整数属性 ID（`ba_g0`）。三个 C++ 常量定义了它的行为：
+内核），`'g0'` 这个键名只存在于 Python 侧（`reg_face_key('g0')`），
+内核只收到一个整数属性 ID（`ba_g0`）。三个内核常量定义了它的行为：
 
 | 常量 | 值 | 后果 |
 |---|---|---|
@@ -1054,7 +1054,7 @@ tfc.create(gr=gr)
  ├─ add_gr(gr) → igr 编号；bk_g 未给 ⇒ bk_g = (gr_number > 0)
  └─ set_model(..., igr=, bk_fv=, bk_g=) → 逐 face 调 set_face(...)
        g0 = area × perm / length;  face.cond = g0
-       if bk_g: face.set_attr('g0', g0)        ← 备份基准（C++ 落进 _Myattrs）
+       if bk_g: face.set_attr('g0', g0)        ← 备份基准（内核落进 _Myattrs）
 ```
 
 写 `g0` 的入口和 `bk_g` 的默认值（**默认值不一样**，最容易踩）：
@@ -1077,7 +1077,7 @@ tfc.create(gr=gr)
 _solid.backup(...)            ← 先弹固体（否则 v 含固体，v/fv0 被拉高）
 _cond.iterate(...)            ← if gr_number>0 且 fv0/g0/igr 三键齐备:
       model.update_cond(ca_v0=fv0, fa_g0=g0, fa_igr=igr, relax_factor=0.3)
-        → C++ seepage_update_cond → zml::seepage::update_cond
+        → 内核 seepage_update_cond → zml::seepage::update_cond
              cond ← relax_set(cond, max(1e-50, g0)·gr(v/fv0), relax)
       → 再跑 cond_updaters（callable(model) 列表）
 iterate_flow(...)             ← 用改写后的 cond 求解
@@ -1088,7 +1088,7 @@ _solid.restore(...)           ← 最后放回固体
 
 ```
 TherFlowConfig.update_g0(model) → Seepage.update_g0(fa_g0, fa_k, fa_s, fa_l)
-   → C++ zml::seepage::update_g0：g0 = (area/length) × perm
+   → 内核 zml::seepage::update_g0：g0 = (area/length) × perm
      ⚠️ 只写 g0，不改 cond、不写 igr/fv0 —— cond 要等下一次 update_cond 才跟上
 ```
 
@@ -1105,7 +1105,7 @@ face.set_attr(idx, face.cond)          # 把当前 cond 固定成新基准
 # 或者批量：model.faces_write(pointer=..., index=idx)
 ```
 
-⚠️ 别把 `Seepage.update_g0` 和 `zml/dll/exports/update_g0.h` 里那个同名导出混淆：后者走
+⚠️ 别把 `Seepage.update_g0` 和内核里那个同名导出混淆：后者走
 `zml::pnw::update_g0`，是对 `Vector` 算 `g0 = s1·k` 的孔隙网络版本，Python 侧没有绑定。
 
 ### 毛细管压力
@@ -1207,14 +1207,14 @@ g = area * D / length
 
 | 你关心的 | 方程 / 求解在哪 | 参数 / 曲线在哪 |
 |---|---|---|
-| 达西流动 | C++ `seepage_fs_iterate` ← `FlowSol.iterate` | `tfc.set_face`（`cond = area×perm/length`） |
+| 达西流动 | 内核 `seepage_fs_iterate` ← `FlowSol.iterate` | `tfc.set_face`（`cond = area×perm/length`） |
 | 导流 + 相渗修正 | `Seepage.get_cond_for_exchange` | `zmlx/krs/`、`Seepage.set_kr` |
-| 传热 | C++ `seepage_ts_iterate` ← `ThermalSol.iterate` | `tfc.set_cell` / `set_face`（`g_heat`、`mc`） |
-| 固-流换热 | C++ `seepage_exchange_heat` ← `Seepage.exchange_heat` | Cell `g_heat = vol×heat_cond/dist²` |
-| 反应速率 | C++（`Reaction` 的 10 步流程） | `zmlx/reactions/`（`t2q`、`p2t`、`c2t`） |
-| 毛管力 | C++ `seepage_diffusion` ← `Seepage.diffusion` | `tfc.capillary` + 用户提供 `s→Pc` 表 |
+| 传热 | 内核 `seepage_ts_iterate` ← `ThermalSol.iterate` | `tfc.set_cell` / `set_face`（`g_heat`、`mc`） |
+| 固-流换热 | 内核 `seepage_exchange_heat` ← `Seepage.exchange_heat` | Cell `g_heat = vol×heat_cond/dist²` |
+| 反应速率 | 内核（`Reaction` 的 10 步流程） | `zmlx/reactions/`（`t2q`、`p2t`、`c2t`） |
+| 毛管力 | 内核 `seepage_diffusion` ← `Seepage.diffusion` | `tfc.capillary` + 用户提供 `s→Pc` 表 |
 | 扩散 | 复用 `ThermalSol` | `fa_d`（m²/s，**质量分数梯度**） |
-| 力学 | C++ `dynsys_iterate` / `fem_alg_create2` | `zmlx/fem/`（`E`、`μ`、`h`、`ρ`） |
+| 力学 | 内核 `dynsys_iterate` / `fem_alg_create2` | `zmlx/fem/`（`E`、`μ`、`h`、`ρ`） |
 | 步长 | `calc_recommended_dt`（纯 Python） | `cfl`、`dt_min`/`dt_max`、`check_dt` 标签 |
 '''),
 
@@ -2245,10 +2245,10 @@ print(gui.list_actions())      # 所有菜单项的名字
 
 1. 先确认**能不能在 Python 侧解决**：多数"新反应 / 新物性"只需要
    [`zmlx/fluids/`](zmlx://doc/zmlx/fluids/) + [`zmlx/reactions/`](zmlx://doc/zmlx/reactions/)
-   的组合，不需要碰 C++；
+   的组合，不需要碰内核；
 2. 确实要改迭代策略 → [`zmlx/tfc/`](zmlx://doc/zmlx/tfc/)（这是 Python 侧的耦合层，
    鼓励在这里改）；
-3. 确实要改 C++ → 联系作者（`zml/` 不在本仓维护）。
+3. 确实要改内核 → 联系作者（`zml/` 不在本仓维护）。
 
 ### 一条最重要的经验
 
@@ -2615,17 +2615,17 @@ if __name__ == '__main__':
 | `Error: folder contains Chinese. folder = ...`（`AssertionError`） | `set_path()` 传了中文路径 | 改传英文路径。⚠️ 这是 `assert`，`python -O` 下会**静默放行** |
 | `安装失败(...): 返回码 ...` | pip / conda 子进程失败 | 先跑 `python zmlx/scripts/write_pip_config.py` 换清华源；网络问题重试 |
 
-### 二、DLL 与内核（最常见）
+### 二、内核库与加载（最常见）
 
 | 现象 | 原因 | 办法 |
 |---|---|---|
-| `Error load library from <...zml.dll>. Message = [WinError 126] 找不到指定的模块` | 找到了 dll 但**它依赖的库缺失**——最常见是**没装 Visual C++ 运行库** | 装 [VC_redist.x64.exe](https://gitee.com/geomech/hydrate/attach_files)（**必须是 x64**），装完重启程序 |
-| 同上，但 `Message` 是 `[WinError 193] 不是有效的 Win32 应用程序` | **位数不匹配**：64 位 Python 去加载 32 位 dll（或反过来） | 换成 **64 位 Python**，并确认 `zml.dll` 也是 64 位 |
-| `Error load library from <zml.dll>. Message = ...`（路径是裸文件名） | **根本没找到** `zml.dll` | 确认它在 `zmlx/exts/` 目录下 |
-| `Warning: can not find function <xxx> in <...>` | **dll 与 Python 代码版本不匹配**（旧 dll / 新代码） | 让两者同源同版本。用 `python -m zmlx.exts` 看内核编译时间 |
+| `Error load library from <...zml.dll>. Message = [WinError 126] 找不到指定的模块` | 找到了内核库但**它依赖的库缺失**——最常见是**没装 VC 运行库** | 装 [VC_redist.x64.exe](https://gitee.com/geomech/hydrate/attach_files)（**必须是 x64**），装完重启程序 |
+| 同上，但 `Message` 是 `[WinError 193] 不是有效的 Win32 应用程序` | **位数不匹配**：64 位 Python 去加载 32 位内核库（或反过来） | 换成 **64 位 Python**，并确认 `zml.dll` 也是 64 位 |
+| `Error load library from <zml.dll>. Message = ...`（路径是裸文件名） | **根本没找到内核库** | 确认它在 `zmlx/exts/` 目录下 |
+| `Warning: can not find function <xxx> in <...>` | **内核库与 Python 代码版本不匹配**（旧库 / 新代码） | 让两者同源同版本。用 `python -m zmlx.exts` 看内核构建时间 |
 | `calling null function xxx(args=...)` | 上一条的直接后果：调用了占位函数，**什么也没做**就返回 `None` | 同上，版本对齐 |
-| `RuntimeError: <内核错误原文>` | **C++ 内核自己报的错**（参数不合理 / 数据有问题） | 按原文改输入；完整错误也写进了当天日志 |
-| `Meet error when get version: ...` | 读不到内核版本 | 同上，先修 dll 加载 |
+| `RuntimeError: <内核错误原文>` | **内核自己报的错**（参数不合理 / 数据有问题） | 按原文改输入；完整错误也写进了当天日志 |
+| `Meet error when get version: ...` | 读不到内核版本 | 同上，先修内核库加载 |
 | 控制台红字 `Exception Type: ... Message : ... Object : ...` | 内核线程里的未捕获异常（全局兜底输出） | 看 `Message :` 那一行；`RuntimeError` 多是内核报错，`AssertionError` 是参数校验没过 |
 
 ### 三、登录与授权
@@ -2635,10 +2635,10 @@ if __name__ == '__main__':
 | 状态栏「未登录」，悬停显示 `服务器原话：Please register with your email first.` | 本机从未用邮箱登录过 | 走 [「帮助 → 登录」](zmlx://gui/show_reg_tool)，填姓名 / 单位 / 邮箱 → 发验证码 → 填 6 位码 |
 | 状态栏「登录状态未知」 | **没查到，不代表没登录** —— 可能是离线、超时（最长 60 秒）或服务端回了别的文案 | 先看悬停里的"服务器原话"：连接问题查网络，过期问题重新登录 |
 | `计算中 stderr：The software is not logged in for feature <flow> on this computer.` | 授权校验没过。⚠️ 每个 feature 每次运行**只查一次**，断网那次不会重试 | 按提示登录（GUI 模式下程序会自动弹登录窗）；重启程序可让闸门复位 |
-| 登录页：`本机 zml.dll 未加载。` / `硬件码为空` | `machine_id()` 返回空 —— 根因几乎总是 **dll 没加载** | 先修 dll（见上一节） |
+| 登录页：`本机 zml.dll 未加载。` / `硬件码为空` | `machine_id()` 返回空 —— 根因几乎总是 **内核库没加载** | 先修内核库加载（见上一节） |
 | `发送得太频繁了：a code was sent recently, please wait 412s and try again` | 同一邮箱 10 分钟只能发一次 | **照着那句秒数等**，它是精确的剩余时间 |
 | 正文 `连不上服务器：SocketException...` | 网络 / 代理 / 防火墙 / DNS | 检查网络 |
-| 正文 `没有拿到任何答复（可能是网络中断，或 zml.dll 未加载）。` | 答复为空 | 先确认 dll 加载，再查网络 |
+| 正文 `没有拿到任何答复（可能是网络中断，或 zml.dll 未加载）。` | 答复为空 | 先确认内核库加载，再查网络 |
 | `「姓名」不能包含半角竖线或冒号` | 这些字符会破坏服务端的分段协议 | 删掉 `|` 和 `:` |
 | `请先停止正在运行的计算，再在这台电脑上退出。` | 计算在跑时不允许退出登录 | 先停止计算 |
 
@@ -2738,7 +2738,7 @@ if __name__ == '__main__':
 | **cond（导流系数）** | `Face` 上流动的传导能力，`= area × perm / dist`（量纲 **m³**），意为「粘性为 1 时」的体积导流能力，求解时还会再乘 `kr/vis` |
 | **dr（附加驱动压差）** | `Face` 上加在两端压差上的恒定等效压差（Pa，默认 0、可负）；与每步自动算出的重力驱动**相加**。⚠️ 不是「m⁻¹ 的距离系数」 |
 | **gr（导流折减曲线）** | `Face` 的 `cond` 随「v/fv0（流体体积/初始压力下的孔隙体积）」衰减的曲线，`cond = g0 × gr(v/fv0)`；由 `igr` 选曲线。⚠️ **不是相渗 `kr`** |
-| **g0（基准导流系数）** | `Face` 的**自定义属性**（非 C++ 专用字段），gr 折减的参照值；未设置时是哨兵 `1e200`（Python 读到 `None`），负值 = 该 Face 不更新 |
+| **g0（基准导流系数）** | `Face` 的**自定义属性**（非内核专用字段），gr 折减的参照值；未设置时是哨兵 `1e200`（Python 读到 `None`），负值 = 该 Face 不更新 |
 | **denc** | **不是密度**，是密度 × 比热，单位 J/(m³·K) |
 | **mc** | 热容 = 体积 × `denc`，单位 J/K |
 | **g_heat** | 导热通量：Face 上 `= area × heat_cond / length`；Cell 上 `= vol × heat_cond / dist²` |
@@ -2750,7 +2750,7 @@ if __name__ == '__main__':
 | **gui_restore** | 标签页存下的"怎么重新打开我"的代码串，重启后按原文重放 |
 | **setups** | 额外菜单动作的落脚处：新增菜单项放这里，不动 `main.py` |
 | **zml_plugin.py** | 插件脚本：GUI 启动时自动执行的用户代码（旧名 `zml_gui_setup.py` 仍兼容） |
-| **exe / dll / so** | `zml.dll`（Windows）/ `zml.so`（Linux）是编译好的 C++ 内核 |
+| **内核库文件** | 构建好的求解内核（Windows / Linux 各一份） |
 | **REFPROP / NIST / CoolProp / Reaktoro** | 四种物性数据来源：NIST 表、CoolProp 状态方程、Reaktoro 地质化学 |
 
 ### 几个容易混的说法
@@ -3169,8 +3169,8 @@ class _Figure(QtWidgets.QWidget):
             ('L4  耦合物理引擎', 'zmlx/tfc/', 'iterate → solve'),
             ('L3  工具与界面', 'zmlx/ui/  zmlx/utils/  zmlx/plt/', 'Field · GuiIterator · PyQt6'),
             ('L2  物理定义', 'zmlx/fluids/  zmlx/reactions/  zmlx/krs/', 'FluDef · Reaction · kr 曲线'),
-            ('L1  Python→C++ 绑定', 'zmlx/exts/', 'Seepage · Cell · Face · FluDef'),
-            ('L0  C++ 内核', 'zml/', 'header-only  C++17  →  zml.dll / zml.so'),
+            ('L1  Python→内核 绑定', 'zmlx/exts/', 'Seepage · Cell · Face · FluDef'),
+            ('L0  求解内核', 'zml/', 'header-only  →  内核库'),
         ]
         top, row_h, gap = 40.0, 118.0, 14.0
         left, right = 40.0, 760.0
@@ -3313,7 +3313,7 @@ class _Figure(QtWidgets.QWidget):
         lanes = [
             ('路线 A\n只想用', ['帮助 → 示例', '跑起来', '改参数再跑']),
             ('路线 B\n要建模', ['找最像的 demo', 'scen/', 'tfc/']),
-            ('路线 C\n改行为', ['先试 fluids/\nreactions/', '再改 tfc/', '最后才 C++']),
+            ('路线 C\n改行为', ['先试 fluids/\nreactions/', '再改 tfc/', '最后才内核']),
         ]
         lane_h = 260.0
         for i, (name, steps) in enumerate(lanes):

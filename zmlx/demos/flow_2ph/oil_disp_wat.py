@@ -16,8 +16,8 @@
 #   4. 总模拟时长100天
 
 
+from zmlx import gui, tfc
 from zmlx.demos.flow_2ph.wat_disp_oil import create, show
-from zmlx import *
 
 
 def main(jx=30, jy=30,

@@ -8,8 +8,9 @@
 # 建模方法：使用tfc（热-流-化学）耦合框架，结合水合物生成/分解动力学，
 # 模拟注入-运移-水合物成藏的完整过程。模型为二维纵向剖面，包含水平注入井。
 
-# 主逻辑委托给zmlx.demos.hydrate.co2模块中的main函数
+# 主逻辑委托给zmlx.demos.hydrate.co2模块中的main函数（参数表也来自那里）
+from zmlx import gui
 from zmlx.demos.hydrate.co2 import main
 
 if __name__ == '__main__':
-    main()
+    gui.execute(main, close_after_done=False)

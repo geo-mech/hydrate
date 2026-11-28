@@ -424,7 +424,7 @@ def test():
     d = rect.get_demo_rect_vertices()
 
     # 读取demo相交索引数据
-    demo_links = rect.get_demo_rect_index()
+    rect.get_demo_rect_index()
 
     # 读取计算相交索引数据
     cal_links = rect.get_cal_rect_index()

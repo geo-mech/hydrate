@@ -1,9 +1,9 @@
 #  'C3D8六面体单元应变验证：悬臂梁(L=4,H=1,W=0.5)，左侧固定，右上角y负方向力'
 
+import numpy as np
+
 from zmlx.exts import Mesh3
 from zmlx.fem.xyz import FemModel
-from zmlx.fem.elements.c3d8 import calc_strain
-import numpy as np
 
 
 def create_mesh():
@@ -231,7 +231,7 @@ def _show(model: FemModel):
         x_fem = np.array([n.pos[0] for n in top_nodes])
         dy_fem = np.array([dy[n.index] for n in top_nodes])
 
-        L, H = 4.0, 1.0
+        L, _H = 4.0, 1.0
         I = 0.5 / 12
         F = -0.0001
         x_theory = np.linspace(0, L, 100)

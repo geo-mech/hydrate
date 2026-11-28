@@ -10,7 +10,7 @@
 # 注意：添加面的过程中会自动创建所需的边（Link），因此
 # 第二步添加边可以省略，但本例显式执行以展示完整流程。
 
-from zmlx import *
+from zmlx import Mesh3, opath
 
 
 def main():

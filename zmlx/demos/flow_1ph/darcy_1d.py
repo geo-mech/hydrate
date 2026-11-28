@@ -24,7 +24,7 @@ dt = 1e8 s）下，一步输运体积的理论值为
 
 """
 
-from zmlx import *
+from zmlx import Seepage, as_numpy, fig, get_distance, gui, linspace
 
 
 def add_cell(model: Seepage, x, v, p, vis=1.0e-3):

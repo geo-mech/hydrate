@@ -9,14 +9,14 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 
 
 
-from zmlx.system import warn
 from zmlx.algs.base import clamp
 from zmlx.exts import is_array
 from zmlx.geometries import rect_3d as rect3
 from zmlx.geometries.base import point_distance as get_distance
 from zmlx.pg.colormap import coolwarm
 from zmlx.pg.get_color import get_color
-from zmlx.pg.plot3 import *
+from zmlx.pg.plot3 import Mesh, add_box, add_item, get_widget, gui, np, set_center, set_distance
+from zmlx.system import warn
 
 
 def show_rc3(rc3, color=None, alpha=None, cmap=None, caption=None, on_top=None,
@@ -150,8 +150,9 @@ def show_rc3(rc3, color=None, alpha=None, cmap=None, caption=None, on_top=None,
 
 
 def test():
-    from zmlx.geometries.dfn_v3 import to_rc3, create_demo
     import random
+
+    from zmlx.geometries.dfn_v3 import create_demo, to_rc3
     rc3 = to_rc3(create_demo())
     color = []
     alpha = []

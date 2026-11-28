@@ -6,8 +6,8 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 Modified by DeepSeek, 2026-10-21: 文案纠错（modulus→module；并给出真实存在的替代路径）
 """
 
-from zmlx.system import warn
 from zmlx.plt.on_figure import plot_on_figure
+from zmlx.system import warn
 
 __all__ = ['plot_on_figure']
 

@@ -4,9 +4,9 @@ Modified by Claude, 2026-08-12
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
-from zmlx.system import warn
 from zmlx.plt.on_axes import add_contourf
 from zmlx.plt.on_ui import show_contourf as plot_contourf
+from zmlx.system import warn
 
 on_axes = add_contourf
 contourf = plot_contourf

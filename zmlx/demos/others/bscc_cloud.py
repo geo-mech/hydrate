@@ -1,4 +1,4 @@
-from zmlx import *
+from zmlx import make_parent, np, os, sbatch, sys
 
 # 进行因素分析的时候，可变变量的数量，应该等于函数run的参数的数量(注意，这个变量的数量不能为0)
 n_vari = 2

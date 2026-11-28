@@ -56,6 +56,7 @@ def get_velocity_after_slowdown_by_viscosity(v0: float, a0: float, time: float):
 
 def test():
     from random import uniform
+
     from zmlx.exts import Alg
     for _ in range(100):
         v0 = uniform(-100, 100)

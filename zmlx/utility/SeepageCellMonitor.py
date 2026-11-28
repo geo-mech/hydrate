@@ -19,7 +19,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.utility.SeepageCellMonitor`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.utils.seepage_cell_monitor``；本转发层将于 **2027-10-16** 删除。',
@@ -27,8 +26,6 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.utils.seepage_cell_monitor import (  # noqa: F401
-    SeepageCellMonitor
-)
+from zmlx.utils.seepage_cell_monitor import SeepageCellMonitor  # noqa: F401
 
 __all__ = ['SeepageCellMonitor']

@@ -1,4 +1,4 @@
-from zmlx.fig import *
+from zmlx.fig import axes3, plt_show, scatter
 
 
 def test():

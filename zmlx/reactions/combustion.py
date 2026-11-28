@@ -8,12 +8,12 @@
 "右 → 左"这一个方向）。注意符号是**双重否定**：本函数把左右两侧**交换**后交给
 :func:`zmlx.reactions.endothermic.create`，于是 dict 里的 ``heat = -heat`` 是负值、
 表示"左 → 右（产物 → 反应物）方向吸热"；而真正的燃烧走的是反方向，``dm < 0``，
-``dm × dheat > 0``，净效果是**升温**（C++ ``react`` 里 ``mct += dm * dheat``）。
+``dm × dheat > 0``，净效果是**升温**（内核 ``react`` 里 ``mct += dm * dheat``）。
 
-**C++ 对应**：产出的 dict 只是一条通用 ``reaction_ty``（``zml/seepage/reaction.h``）：
+**实现说明**：产出的 dict 只是一条通用 ``reaction_ty``：
 ``components``（左右交换过）、常数 ``p2t = 2e3 K``、``t2q``（分段线性：低于燃点 0、
 燃点到 2e3 K 之间约 ``-rate``）、``dheat``（< 0）、``t0 = 2e3``。**燃烧化学/燃点判断
-C++ 里没有对应实现** —— 燃点只是 ``t2q`` 上的一个折点，"温度上限"只是 ``p2t`` 的
+内核里没有对应实现** —— 燃点只是 ``t2q`` 上的一个折点，"温度上限"只是 ``p2t`` 的
 常数 2e3 K。
 
 Modified by Claude, 2026-08-12
@@ -26,7 +26,7 @@ Modified by DeepSeek, 2026-11-20: 补模块说明（燃点、等效平衡温度�
 平衡温度，**K**）、y 是速率 **1/s**；``components`` 的 ``weight`` 是**质量权重**
 （左侧为负、右侧为正，同侧之和归一到 ±1）。
 
-Modified by DeepSeek, 2026-11-20: 补「C++ 对应」—— 燃点只是 ``t2q`` 的折点、温度上限只是
+Modified by DeepSeek, 2026-11-20: 补「实现说明」—— 燃点只是 ``t2q`` 的折点、温度上限只是
     常数 ``p2t``；放热要连同"左右交换 + 反向进行"一起看符号（``dm*dheat > 0``）；
     并补模块级参数单位约定。
 """
@@ -60,7 +60,7 @@ def create(left, right, temp, heat, rate, fa_t=None, fa_c=None):
         * 目前尚未测试（原注释如此）；
         * 落到内核是 ``reaction_ty``：``p2t`` = 常数 2e3 K（所以 dT = T − 2000）、
           ``t2q`` 在 ``dT = temp − teq`` 处折起（燃点）、在 ``dT = 0`` 处回零
-          （温度上限）、``dheat = −heat``（< 0）。C++ 不算燃烧热，也不判断燃点。
+          （温度上限）、``dheat = −heat``（< 0）。内核不算燃烧热，也不判断燃点。
 
     Modified by DeepSeek, 2026-11-20: 补 Args/Returns/Notes（单位、t2q 构造与 teq 的作用）。
 

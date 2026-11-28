@@ -9,7 +9,7 @@
 #   4. 分布力通过alg_xy.add_link_force施加在边界连杆（Link）上，
 #      力的大小与连杆长度成正比，实现均匀压力载荷
 
-from zmlx import *
+from zmlx import ConjugateGradientSolver, FemAlg, Mesh3, gui, plot
 from zmlx.fem import alg_xy
 from zmlx.fem.compute_face_stiff2 import compute_face_stiff2
 from zmlx.meshes.triangle import layered_triangles

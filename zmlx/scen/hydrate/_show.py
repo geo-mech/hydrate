@@ -1,6 +1,6 @@
-from zmlx.algs import time2str, join_paths, make_fname
+from zmlx.algs import join_paths, make_fname, time2str
 from zmlx.exts import Seepage, np
-from zmlx.fig import *
+from zmlx.fig import auto_layout, axes2, contourf, show, suptitle, tricontourf
 from zmlx.tfc import as_numpy, seepage
 from zmlx.ui import gui
 

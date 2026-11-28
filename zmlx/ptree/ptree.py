@@ -2,9 +2,10 @@
 
 Modified by Claude, 2026-08-12
 """
-from zmlx.algs.fsys import *
+from zmlx.algs.fsys import dirname, exists, isdir, isfile, join, os
 from zmlx.exts import make_parent
-from zmlx.io.json_ex import read as read_json, write as write_json
+from zmlx.io.json_ex import read as read_json
+from zmlx.io.json_ex import write as write_json
 
 
 class _Adaptor:

@@ -17,7 +17,7 @@
 #   4. 关闭密度更新、粘度更新、热传导和热交换以简化计算
 #   5. 该文件同时被 oil_disp_wat.py 复用（通过修改参数实现油驱水）
 
-from zmlx import *
+from zmlx import FluDef, Seepage, SeepageMesh, create_cube, fig, gui, linspace, tfc
 
 
 def create(jx: int, jy: int, s=None, fid_inj=None,

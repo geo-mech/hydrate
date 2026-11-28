@@ -1,4 +1,4 @@
-from zmlx import *
+from zmlx import app_data, gui
 from zmlx.fluids.nist.h2o import create
 
 

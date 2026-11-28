@@ -7,7 +7,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     'The module zmlx.plt.plot2 已弃用（remove after 2027-5-23）：'
     '请改用 `zmlx.fig` 的声明式 API（``from zmlx import fig`` 后 ``fig.plot2d(...)``）；'

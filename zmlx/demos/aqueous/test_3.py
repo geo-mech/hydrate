@@ -7,7 +7,21 @@
 # 同时，本案例中重力方向沿z轴（垂直向下），更贴近实际地质模型中重力驱动
 # 对流的物理情景。模型同样禁用粘度和温度更新，聚焦于对流-扩散耦合过程。
 
-from zmlx import *
+from zmlx import (
+    AutoFigLayout,
+    Seepage,
+    add_tricontourf,
+    create_aqueous,
+    create_cube,
+    diffusion,
+    fig,
+    gui,
+    linspace,
+    np,
+    plot_on_figure,
+    point_distance,
+    tfc,
+)
 
 
 def create(jx, jz,

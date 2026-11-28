@@ -248,7 +248,7 @@
 ⚠️ **两个都是必填的**：控件在**发验证码之前**就把关 —— 署名只在创建那一刻有机会
 写入，事后补不回来，所以宁可提前拦住。
 
-⚠️ **机器码（硬件码）不显示给用户**：它由 ``web_license.submit`` 在 C++ 侧自己算，
+⚠️ **机器码（硬件码）不显示给用户**：它由 ``web_license.submit`` 在内核侧自己算，
 控件既不显示也不传。
 
 ⚠️ 自检一律走 ``check_web('*', read_cache=False)``：读缓存会让用户看到**注册之前
@@ -282,7 +282,7 @@
 ----------------
 
 1. **网络请求全在后台线程**（:class:`_Worker`）：请求期间按钮全部禁用，防止连点
-   两下发两封邮件。⚠️ 请求本身由 **C++ 侧**发出，单次最长阻塞 60 秒。
+   两下发两封邮件。⚠️ 请求本身由 **内核侧**发出，单次最长阻塞 60 秒。
 2. **不在控件里发 HTTP**：网络部分收在 ``zmlx.exts.web_license`` 里。
 3. **不显示硬件码**：注册完全由邮箱验证码驱动。
 
@@ -304,15 +304,27 @@ import binascii
 from zmlx.exts import web_license
 from zmlx.system import execute_once
 from zmlx.ui import gui
-from zmlx.ui.utils.lic_utils import (
-    CHECK_FEATURE, DEFAULT_SOURCE, MAX_ORG_LEN, MAX_USER_LEN, PURPOSE_BIND,
-    _leading_word,
-    bound_info, check_web, detail_of, find_field, fingerprint_sha,
-    format_elapsed, is_bound, is_sent, is_unregistered, is_yes,
-    pack_elapsed, unpack_elapsed,
-)
 from zmlx.ui.pyqt import QtCore, QtWidgets
-
+from zmlx.ui.utils.lic_utils import (
+    CHECK_FEATURE,
+    DEFAULT_SOURCE,
+    MAX_ORG_LEN,
+    MAX_USER_LEN,
+    PURPOSE_BIND,
+    _leading_word,
+    bound_info,
+    check_web,
+    detail_of,
+    find_field,
+    fingerprint_sha,
+    format_elapsed,
+    is_bound,
+    is_sent,
+    is_unregistered,
+    is_yes,
+    pack_elapsed,
+    unpack_elapsed,
+)
 
 # ---------------------------------------------------------------------------
 # 版式常量
@@ -369,7 +381,7 @@ def _is_deleted(obj):
 
     ⚠️ 场景：控件被 ``deleteLater()`` 销毁了，但它的后台线程还在跑，线程回来的
     信号仍然会**投递到那个已经不存在的控件**上（PyQt 的 Python 包装对象往往比
-    C++ 对象活得久）。此时任何 ``self.send_button.setEnabled(...)`` 都会抛::
+    内核对象活得久）。此时任何 ``self.send_button.setEnabled(...)`` 都会抛::
 
         RuntimeError: wrapped C/C++ object of type QPushButton has been deleted
 
@@ -937,7 +949,7 @@ class LicenseRegister(QtWidgets.QWidget):
         Args:
             parent: Qt 父对象。
             machine_code: 硬件码；``None`` 表示用 ``web_license.machine_id()``
-                （正常用法）。显式传入**只为测试**方便（可以伪造一台「没装 DLL
+                （正常用法）。显式传入**只为测试**方便（可以伪造一台「没装内核库
                 的机器」）—— 它**不会**被显示，也**不会**被发给服务端。
             show_log: 是否显示可收起的日志区。关掉后 :meth:`_log` 只打印到
                 标准输出，不再写界面。
@@ -1434,7 +1446,7 @@ class LicenseRegister(QtWidgets.QWidget):
     def register(self):
         """「注册并绑定本机」：调 ``web_license.submit``。
 
-        ⚠️ 机器码由 ``web_license.submit`` **在 C++ 侧自己算**，控件不传也传不了：
+        ⚠️ 机器码由 ``web_license.submit`` **在内核侧自己算**，控件不传也传不了：
         少传一个值就少一类「传错了却每一步都成功」的故障。
 
         姓名（``user``）与单位（``org``）是**必填**的（见
@@ -1471,7 +1483,7 @@ class LicenseRegister(QtWidgets.QWidget):
             return
 
         self._log(f'请求绑定：email={email} user={user} org={org}'
-                  f'（机器码由 C++ 侧自算）')
+                  f'（机器码由内核侧自算）')
         # ★★ 横幅改成「正在登录…」—— **这一刻是真的在登录**（用户刚点了「登录」，
         #    ``submit`` 正在飞，最长 60 秒）。⚠️ 失败时由 _show_failure 把它收回来
         #    （见 _Pending.FAILED），否则会永远停在这一句。
@@ -1526,7 +1538,7 @@ class LicenseRegister(QtWidgets.QWidget):
         ★ **不需要验证码**：两个动作都以机器码为凭证（与「提交反馈」同一
         信任级），所以本方法既不读 ``code_edit``、也不碰发码按钮。
 
-        ★ **机器码由 C++ 侧自己算**（``web_license`` 在拼请求体时补上 ``machine_id``），
+        ★ **机器码由内核侧自己算**（``web_license`` 在拼请求体时补上 ``machine_id``），
         控件不传也传不了 —— 与 :meth:`register` 同一条设计。这里的
         :attr:`machine_code` 只当「zml.dll 可用吗」的探针。
 
@@ -1574,10 +1586,10 @@ class LicenseRegister(QtWidgets.QWidget):
             return
 
         self._log(f'请求更新信息：{sorted(fields)}'
-                  f'（备注：{note_action or "无改动"}；机器码由 C++ 侧自算）')
+                  f'（备注：{note_action or "无改动"}；机器码由内核侧自算）')
         self._start(
             'update_info',
-            # ⚠️ web_license.request **不抛异常**：连不上 / 服务端报错 / 旧 DLL
+            # ⚠️ web_license.request **不抛异常**：连不上 / 服务端报错 / 旧版内核库
             #    缺 lic_request 都以一句正文返回，所以状态位恒给 True，
             #    判定看正文（与 send_code / bind 两路同一条做法）。
             #
@@ -1717,10 +1729,10 @@ class LicenseRegister(QtWidgets.QWidget):
                        '留空的项不会被改动。')
             return
 
-        self._log(f'请求更新信息：{sorted(fields)}（机器码由 C++ 侧自算）')
+        self._log(f'请求更新信息：{sorted(fields)}（机器码由内核侧自算）')
         self._start(
             'update_info',
-            # ⚠️ web_license.request **不抛异常**：连不上 / 服务端报错 / 旧 DLL
+            # ⚠️ web_license.request **不抛异常**：连不上 / 服务端报错 / 旧版内核库
             #    缺 lic_request 都以一句正文返回，所以状态位恒给 True，
             #    判定看正文（与 send_code / bind 两路同一条做法）。
             lambda: (True, web_license.request(
@@ -1776,12 +1788,12 @@ class LicenseRegister(QtWidgets.QWidget):
             self._log('用户取消了「在这台电脑上退出」')
             return
 
-        self._log('请求在这台电脑上退出（机器码由 C++ 侧自算）')
+        self._log('请求在这台电脑上退出（机器码由内核侧自算）')
         self._start(
             'unbind',
             # ★ **直接用公开的 request()，不给 WebLicense 加具名方法**：
             #   动作名收口（v1.10.8）的本意就是「服务端再加动作，客户端只多写
-            #   一行调用」—— 本功能因此**一行内核代码都没动、也没重编 DLL**。
+            #   一行调用」—— 本功能因此**一行内核代码都没动、也没重建内核库**。
             # ⚠️ **整段不传 ``target_machine``**：界面只退自己。服务端明确规定
             #   「**给了空串 ≠ 没给**」（空串按非法机器码 400），而 ``request``
             #   对没传的字段**整段不发** —— 这正是它默认的行为，别去补一个空串。
@@ -1939,7 +1951,7 @@ class LicenseRegister(QtWidgets.QWidget):
         解析一次答复，放在前面只会让「界面先动」的时机变得不可预期。
 
         ⚠️ **状态栏这一路用缓存**（``read_cache=True``）：本次刷新刚带
-        ``read_cache=False`` 查过一遍，拿到有效结果时已写回 C++ 侧的缓存，状态栏
+        ``read_cache=False`` 查过一遍，拿到有效结果时已写回内核侧的缓存，状态栏
         直接读它即可 —— 秒回，也**不会**再发一次网络请求。
 
         ⚠️ 与 :meth:`_after_bound` 的区别有两条：绑定那次必须 ``read_cache=False``
@@ -2428,7 +2440,7 @@ class LicenseRegister(QtWidgets.QWidget):
         ⚠️⚠️ **已知限制（不要以为本地已经清干净了）**：内核侧
         ``System::CheckLicense`` 还有一层**按 feature 的进程内缓存**，而它的
         **成功结论不会被失败覆盖**（要连续失败 10 次才冻住）。本控件**够不着**
-        那一层（动它就要改 ``_lic.py`` / 重编 DLL，而本功能刻意不动内核）。
+        那一层（动它就要改 ``_lic.py`` / 重建内核库，而本功能刻意不动内核）。
         后果：**本次运行里已经成功查过的 feature，退出后仍可能照跑**，直到软件
         重启（新进程 = 空缓存）为止。
         → 所以确认框里**不写**「本机将无法继续使用」（见 :data:`_Logout.ASK`）。
@@ -2683,7 +2695,7 @@ class LicenseRegister(QtWidgets.QWidget):
         ``gui.command`` 把调用投递到 GUI 线程执行。
 
         ⚠️ **状态栏这一路必须 ``read_cache=False``**：本机在绑定之前多半已经查过
-        一次（缓存里存着「绑定之前」的成功结果，而 C++ 侧的成功结果按 feature 名
+        一次（缓存里存着「绑定之前」的成功结果，而内核侧的成功结果按 feature 名
         长期保留），读缓存会把刚绑好的机器判成「未绑定」—— 明明注册成功了，状态栏
         却还显示「尚未注册」。这与 :meth:`refresh_status` 的 ``read_cache=False``
         理由完全相同。
@@ -2949,9 +2961,9 @@ class LicenseRegister(QtWidgets.QWidget):
         """按当前状态刷新按钮可用性。
 
         ⚠️ 早先这里还要判「有没有配置注册服务地址」（``self.url``）。现在地址
-        收在 C++ 侧、不对外暴露，控件无从配置也就无从缺失 —— 所以那道判断连同
+        收在内核侧、不对外暴露，控件无从配置也就无从缺失 —— 所以那道判断连同
         :meth:`set_url` 一并去掉。真正还可能缺的只剩硬件码（zml.dll 没加载时为
-        空）—— 它界面上**不显示**，只在内部当「DLL 可用吗」的探针。
+        空）—— 它界面上**不显示**，只在内部当「内核库可用吗」的探针。
         """
         idle = not self._busy
         has_machine = bool(self.machine_code)
@@ -3011,12 +3023,12 @@ def explain_failure(status, text) -> str:
     ===========================================================  =================
     ``a code was sent recently, please wait 412s and try again``  限流（原 429）
     ``Service temporarily unavailable``                           服务端故障（原 503）
-    ``email ...`` / ``code ...``（C++ 侧本地校验）                 填写内容不合法
-    ``dll not found`` / ``c++ api not defined``                   DLL 不可用
-    其它（``TypeName: message`` 形态，来自 C++ 的异常描述）         多半是连不上
+    ``email ...`` / ``code ...``（内核侧本地校验）                 填写内容不合法
+    ``dll not found`` / ``c++ api not defined``                   内核库不可用
+    其它（``TypeName: message`` 形态，来自内核的异常描述）         多半是连不上
     ===========================================================  =================
 
-    最后一条之所以能这么判：C++ 侧连不上 / 超时 / TLS 失败时返回的是
+    最后一条之所以能这么判：内核侧连不上 / 超时 / TLS 失败时返回的是
     ``SocketException...`` / ``Win32 error ...`` / ``域名解析失败...`` 这类
     异常描述，而**服务端**的文案永远是规整的英文句子。
 
@@ -3042,11 +3054,11 @@ def explain_failure(status, text) -> str:
     if lowered.startswith('service temporarily unavailable'):
         return f'服务器暂时不可用（多半是发信或存储没配好）：{text}'
 
-    # 本地形态校验（C++ 侧在发请求之前就挡下的那几种），都是小写英文短句
+    # 本地形态校验（内核侧在发请求之前就挡下的那几种），都是小写英文短句
     if lowered.startswith(('email ', 'code ')):
         return f'填写内容不合法：{text}'
 
-    # DLL 没加载或版本太旧（缺 lic_reg_* 符号）
+    # 内核库没加载或版本太旧（缺 lic_reg_* 符号）
     if lowered in ('dll not found', 'c++ api not defined'):
         return f'本机 zml.dll 不可用：{text}'
 

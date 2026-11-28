@@ -3,7 +3,11 @@
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
 from zmlx.system import warn
-from zmlx.tfc._opts import *
+from zmlx.tfc._opts import merge_opts
+
+__all__ = [
+    "merge_opts",
+]
 
 _keep = [merge_opts]
 

@@ -3,7 +3,7 @@
 水平井注入，浮力作用下气体运移、水合物成藏过程模拟(co2)。x-z平面内的二维的模型。
 """
 
-from zmlx import *
+from zmlx import Seepage, create_kr, create_krf, diffusion, hydrate, opath
 
 
 def create(

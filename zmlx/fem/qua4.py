@@ -1,6 +1,5 @@
-from zmlx.exts import Mesh3, LinearExpr
-from zmlx.geometries.base import get_center
-from zmlx.geometries.base import point_distance
+from zmlx.exts import LinearExpr, Mesh3
+from zmlx.geometries.base import get_center, point_distance
 
 
 def create_face_xx(mesh):

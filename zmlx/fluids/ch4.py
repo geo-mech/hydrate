@@ -7,24 +7,23 @@ by 张召彬
 在 ``create`` 的采样域上预先生成 P×T 插值表；比热取常数（修正值
 2225.06 J/(kg·K)）。默认域 270~290 K、1~40 MPa。
 
-**C++ 对应**：``zml/data/ch4.h`` 的 ``get_ch4_density`` / ``get_ch4_viscosity``
+**实现说明**：``get_ch4_density`` / ``get_ch4_viscosity``
 （Sanchez et al., 2018, JGR-Solid Earth, Eq. 2 / Eq. 18）用的是同两个公式；内核把
 T 夹到 270~290 K、P 夹到 0.1~40 MPa。Python 侧把 T、P 分别夹到
-``[t_min, t_max]`` / ``[p_min, p_max]``。默认域与 C++ 完全一致。
+``[t_min, t_max]`` / ``[p_min, p_max]``。默认域与内核完全一致。
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 
 Modified by DeepSeek, 2026-11-20: 补相态/模型类型/默认采样范围与比热版本说明。
 
-Modified by DeepSeek, 2026-11-20: 补 C++ 对应（``zml/data/ch4.h``、Sanchez 2018
+Modified by DeepSeek, 2026-11-20: 补实现说明（Sanchez 2018
 Eq. 2/18）与两边的夹取范围。
 """
 
-from zmlx.system import warn
 import math
 
-
-from zmlx.exts import Interp2, FluDef, data_version
+from zmlx.exts import FluDef, Interp2, data_version
+from zmlx.system import warn
 
 
 def create(t_min=270, t_max=290, p_min=1e6, p_max=40e6, name=None):
@@ -35,7 +34,7 @@ def create(t_min=270, t_max=290, p_min=1e6, p_max=40e6, name=None):
     分子量	16.04
     比热： 35.69 * 1000 / 16.04 = 2225.062344139651  (J·KG-1·K-1)
 
-    内置公式（与 C++ ``zml/data/ch4.h`` 一致，Sanchez et al. 2018 Eq. 2/18）::
+    内置公式（与内核一致，Sanchez et al. 2018 Eq. 2/18）::
 
         ρ = 0.016042 * P / (8.314 * T)
             * (1 + 0.025 * P/1MPa - 0.000645 * (P/1MPa) ** 2)
@@ -59,7 +58,7 @@ def create(t_min=270, t_max=290, p_min=1e6, p_max=40e6, name=None):
     Modified by DeepSeek, 2026-11-20: 补 Args/Returns（范围断言、默认值、单位、
     比热的版本条件）。
 
-    Modified by DeepSeek, 2026-11-20: 补内置公式与 C++ ``zml/data/ch4.h`` 的对应。
+    Modified by DeepSeek, 2026-11-20: 补内置公式与内核的对应。
     """
 
     assert 250 < t_min < t_max < 500

@@ -1,8 +1,7 @@
 """字符串→浮点数映射（Map）绑定.
 
-C++ 对应：``zml/dll/exports/string_double_map.h``，其中
-``string_double_map_ty = std::map<std::string, double>``。
-（``zml/make_map.h`` 只是"用 ``k0/v0`` … ``k7/v7`` 造 ``std::map``"的便利函数
+实现说明：内核里的 ``string_double_map_ty`` 就是 ``std::map<std::string, double>``。
+（只是"用 ``k0/v0`` … ``k7/v7`` 造 ``std::map``"的便利函数
 模板，跟本模块的对象无关，别被名字误导。）
 
 数据布局：``std::map`` 是**有序**容器 —— 按 ``std::string`` 的字节序升序（红黑树），
@@ -42,16 +41,15 @@ C++ 对应：``zml/dll/exports/string_double_map.h``，其中
 队列，由 ``zmlx.exts._dll.DllCore.run`` 在调用返回后 ``check_error()`` 转成
 ``RuntimeError``。
 
-内核还导出了 ``string_double_map_save`` / ``string_double_map_load``（boost
-archive 序列化），但本模块**没有**绑定它们。
+内核还提供了序列化接口（boost archive），但本模块**没有**绑定它们。
 
 Modified by Claude, 2026-08-12
 
-Modified by DeepSeek, 2026-11-20: 补 C++ 头文件、有序 map 布局、键/值类型限制、
+Modified by DeepSeek, 2026-11-20: 补内核头文件、有序 map 布局、键/值类型限制、
 ``get`` 缺键返回 0.0、与 ``**kwargs`` 的桥（to_dict/from_dict）、共享静态键缓冲区、
 线程安全，以及未绑定的 save/load。
 """
-from ctypes import c_double, c_void_p, c_char_p
+from ctypes import c_char_p, c_double, c_void_p
 
 from zmlx.exts._dll import core, make_c_char_p
 from zmlx.exts._utils import HasHandle
@@ -59,12 +57,12 @@ from zmlx.exts._vec import StrVector
 
 
 class Map(HasHandle):
-    """映射 C++ 类：std::map<std::string, double>。
+    """映射内核类：std::map<std::string, double>。
 
     该类用于管理字符串到双精度浮点数的映射，支持初始化、获取键值对、设置键值对等操作。
 
-    C++ 类型：``string_double_map_ty = std::map<std::string, double>``（见
-    ``zml/dll/exports/string_double_map.h``）：有序（按键的字节序升序）、键唯一、
+    内核类型：``string_double_map_ty = std::map<std::string, double>``（见
+    内核）：有序（按键的字节序升序）、键唯一、
     值是裸 ``double``。它不是 ``dict`` —— 没有下标访问、没有 ``len``、没有
     ``__contains__``、也不保留插入顺序；接口只有 :attr:`keys` / :meth:`get` /
     :meth:`set` / :meth:`clear` / :meth:`from_dict` / :meth:`to_dict`。
@@ -73,7 +71,7 @@ class Map(HasHandle):
     已有的对象，**不负责释放**（``HasHandle`` 在 ``handle`` 非空时把 ``__release``
     置空）。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 类型与头文件、有序/唯一/裸 double 的
+    Modified by DeepSeek, 2026-11-20: 补内核类型与头文件、有序/唯一/裸 double 的
     性质、"不是 dict（无下标/len/contains/插入顺序）"，以及所有权。
     """
     core.use(c_void_p, 'new_string_double_map')

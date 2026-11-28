@@ -3,7 +3,7 @@
 Modified by Claude, 2026-08-12
 """
 
-from zmlx.exts import Interp1, Vector, UintVector, Seepage
+from zmlx.exts import Interp1, Seepage, UintVector, Vector
 
 
 class CapillaryEffect:

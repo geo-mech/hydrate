@@ -12,7 +12,7 @@
 #   3. 极小的固定时间步长（dt=1e-6），满足CFL条件
 #   4. 使用共轭梯度隐式求解器，保证数值稳定性
 
-from zmlx import *
+from zmlx import ConjugateGradientSolver, DynSys, FemAlg, Mesh3, gui, np, plot
 from zmlx.data import mesh_c10000 as data
 from zmlx.fem.compute_face_stiff2 import compute_face_stiff2
 from zmlx.plt import add_tricontourf

@@ -8,8 +8,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
-
 warn(
     'The module zmlx.plt.fn2 已弃用（remove after 2027-5-23）：'
     '请改用 `from zmlx import show_fn2`',
@@ -18,7 +16,7 @@ from zmlx.plt.on_ui import show_fn2
 
 
 def test():
-    from zmlx.data.example_fn2 import pos, w, c
+    from zmlx.data.example_fn2 import c, pos, w
     show_fn2(pos, w, c, w_max=3, clabel='Pressure', ctitle='Pa')
 
 

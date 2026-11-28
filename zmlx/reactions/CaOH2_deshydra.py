@@ -14,10 +14,10 @@ by Maryelin
 :func:`zmlx.reactions.endothermic.create` 取负写入 ``Reaction.heat``，所以内核里
 ``dheat < 0``（左 → 右吸热），反方向放热。
 
-**C++ 对应**：产出的 dict 只是一条通用 ``reaction_ty``（``zml/seepage/reaction.h``）：
+**实现说明**：产出的 dict 只是一条通用 ``reaction_ty``：
 ``components`` 三项（Ca(OH)₂ −1、CaO +0.757、H₂O +0.243 —— 均为质量权重）、
 ``p2t``（= 本模块 ``(vp, vt)``，Pa → K）、``t2q``、``dheat``、``t0 = 773.15``。
-**CaO/Ca(OH)₂ 的平衡水蒸气压力曲线与反应焓 C++ 里没有对应实现**，全部在 Python 侧；
+**CaO/Ca(OH)₂ 的平衡水蒸气压力曲线与反应焓内核里没有对应实现**，全部在 Python 侧；
 内核只线性插值 ``p2t``（压力越界夹端点）并按 ``dheat`` 改温度。
 
 Modified by Claude, 2026-08-12
@@ -31,8 +31,8 @@ Modified by DeepSeek, 2026-11-20: 补模块说明（单位约定与 create 的�
 平衡温度，**K**）、y 是速率 **1/s**；``components`` 的 ``weight`` 是**质量权重**
 （左侧为负、右侧为正，同侧之和归一到 ±1）。
 
-Modified by DeepSeek, 2026-11-20: 补「C++ 对应」—— 脱水/水合只是一条可逆
-    ``reaction_ty``（p2t=vp/vt、dheat<0），CaO/Ca(OH)₂ 的平衡曲线与焓变 C++ 无实现；
+Modified by DeepSeek, 2026-11-20: 补「实现说明」—— 脱水/水合只是一条可逆
+    ``reaction_ty``（p2t=vp/vt、dheat<0），CaO/Ca(OH)₂ 的平衡曲线与焓变内核无实现；
     并补模块级参数单位约定。
 """
 
@@ -143,7 +143,7 @@ def create(CaOH2, liq, CaO, fa_t=None, fa_c=None):
           （偏离平衡 1 K 时约 1 s⁻¹）；
         * 落到内核是 ``reaction_ty``：``components`` 三项（Ca(OH)₂ −1、CaO +0.757、
           H₂O +0.243）、``p2t`` = 本模块 ``(vp, vt)``、``dheat = −get_dheat()``
-          （< 0 = 脱水吸热）、``t0 = 773.15``；C++ 不认识 CaO/Ca(OH)₂。
+          （< 0 = 脱水吸热）、``t0 = 773.15``；内核不认识 CaO/Ca(OH)₂。
 
     Modified by DeepSeek, 2026-11-20: 补 Args/Returns/Notes（单位、质量权重与速率）。
 

@@ -23,7 +23,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.seepage_mesh.io`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.seepage_meshes.io``；本转发层将于 **2027-10-16** 删除。',
@@ -31,11 +30,13 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.seepage_meshes.io import *  # noqa: F401,F403
 
-from zmlx.seepage_meshes.io import (  # noqa: F401
-    SeepageMesh,
-    load_ascii,
-    load_mesh,
-    save_ascii,
-)
+from zmlx.seepage_meshes.io import SeepageMesh, load_ascii, load_mesh, save_ascii
+
+__all__ = [
+    "SeepageMesh",
+    "load_ascii",
+    "load_mesh",
+    "save_ascii",
+    "warn",
+]

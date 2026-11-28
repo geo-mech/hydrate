@@ -19,7 +19,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.utility.AttrKeys`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.utils.attr_keys``；本转发层将于 **2027-10-16** 删除。',
@@ -27,9 +26,6 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.utils.attr_keys import (  # noqa: F401
-    AttrKeys,
-    add_keys
-)
+from zmlx.utils.attr_keys import AttrKeys, add_keys  # noqa: F401
 
 __all__ = ['AttrKeys', 'add_keys']

@@ -13,14 +13,14 @@
 （导流折减，按**流体体积/初始体积**折减整条 Face 的 `cond`）是两回事：
 本模块的 `create_krf` 常被用作 `gr`，但它的自变量语义是"体积分数"，不是饱和度。
 
-**C++ 对应**：内核侧的相渗/导流曲线在 ``zml/data/relative_permeability.h``
-（``data::get_kr``：把自变量夹到 [0, 1] 后查表）与 ``zml/data/create_kr.h``
+**实现说明**：内核侧的相渗/导流曲线在内核
+（``data::get_kr``：把自变量夹到 [0, 1] 后查表）与内核
 （内置曲线生成）。本模块只生产 ``(x, y)`` 数据，不直接写模型；装进模型的接口见上。
 
 Modified by Claude, 2026-08-12
 
-Modified by DeepSeek, 2026-11-20: 补 C++ 对应（``zml/data/relative_permeability.h``
-的 ``get_kr`` 夹取语义、``create_kr.h``）。
+Modified by DeepSeek, 2026-11-20: 补实现说明（内核
+的 ``get_kr`` 夹取语义、内核）。
 """
 from zmlx.algs.base import linspace
 from zmlx.exts import Interp1
@@ -33,7 +33,7 @@ def create_fracture_kr():
     ⚠️ 这里的 x 是**开度**（量纲为长度，范围 0..10），**不是饱和度**。
     这带来两个后果，取决于把它当什么用：
 
-    - **当 `kr` 用**（`set_kr` / `set_ikr`）：C++ 求解时会先把 s 夹到 [0,1]
+    - **当 `kr` 用**（`set_kr` / `set_ikr`）：内核求解时会先把 s 夹到 [0,1]
       （`data::get_kr`），所以有效部分只有 x∈[0,1] 那一段，即 `kr = s³` ——
       恰好就是"把开度归一化到 1"的立方定律，可以正常使用；x>1 的部分用不到。
     - **当 `gr` 用**（`add_gr` / `update_cond`）：gr 的自变量是"流体体积/初始体积"，
@@ -60,7 +60,7 @@ def create_kr(srg=0.02, srw=0.2, ag=3.5, aw=4.5, count=100):
         2. 返回的是**三条独立数据**（同一条 `vs` + 两条曲线），要分别用
            `set_kr(index=0, ...)` / `set_kr(index=1, ...)` 存成两条曲线，
            或者用 `tfc.create(kr=[(0, vs, kg), (1, vs, kw)])` 一次传入。
-       C++ 里另有一个 `data::create_kr(kr, a, sr)`（单曲线
+       内核里另有一个 `data::create_kr(kr, a, sr)`（单曲线
        `(s^a − sr^a)/(1 − sr^a)`），与这里**不是**同一个函数、也**没有**导出到 Python。
 
     Args:
@@ -105,7 +105,7 @@ def create_krf(faic=0.2, n=2.0, as_interp=False, k_max=1.0, s_max=1.0,
 
     ⚠️ **它的 x 是"体积分数"，不是饱和度** —— 这正是 `gr` 的自变量
     （`cond = g0 * gr(流体体积/初始体积)`），所以 `tfc.create(gr=create_krf(as_interp=True))`
-    是它最典型的用法。若把它当 `kr` 用（`set_kr`），C++ 会先把 x 夹到 [0,1]，
+    是它最典型的用法。若把它当 `kr` 用（`set_kr`），内核会先把 x 夹到 [0,1]，
     在 `s_max > 1` 时曲线尾部会被截掉。
 
     Args:

@@ -11,12 +11,12 @@ Modified by Claude, 2026-08-12
 
 Modified by DeepSeek, 2026-11-20: 补模块文档 —— 作用、在 iterate 里的位置/调用时机、关键约定。
 
-C++ 对应：``zml/seepage/pop_fluids.h`` —— ``pop_fluids`` 把最后一种流体弹到
+实现说明：内核 —— ``pop_fluids`` 把最后一种流体弹到
 缓冲区，``push_fluids`` 放回。
 
-Modified by DeepSeek, 2026-11-20: 补 C++ 对应头文件。
+Modified by DeepSeek, 2026-11-20: 补内核头文件出处。
 """
-from zmlx.exts import Seepage, clock, ThreadPool
+from zmlx.exts import Seepage, ThreadPool, clock
 
 
 @clock

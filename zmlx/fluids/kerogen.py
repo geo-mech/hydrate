@@ -12,22 +12,22 @@ Xiang et al, 2020”（均见函数内注释）。:func:`create_flu_v0` 是早�
 兼容保留 —— 两个版本都只是“整块有机质”的等效常数，不是随成熟度变化的模型。
 
 ``vis = 1e30`` 是“不可流动”的约定写法，正好等于内核粘度上限 ``ZML_VIS_MAX``
-（``zml/fluid.h``）；内核 ``transport()`` 把 ``vis >= _VisMax`` 的组分当固体。
+；内核 ``transport()`` 把 ``vis >= _VisMax`` 的组分当固体。
 
-**C++ 对应**：**内核无对应实现**。``zml/data/`` 只有水与甲烷的关联式
-（``h2o.h`` / ``ch4.h``），没有干酪根的密度/比热；内核只通过 ``FluDef``
-（``zml/fluid.h`` 的 ``fludef_ty``）的常数 ``den`` / ``vis`` 表和
+**实现说明**：**内核无对应实现**。内核只有水与甲烷的关联式
+（内核），没有干酪根的密度/比热；内核只通过 ``FluDef``
+的常数 ``den`` / ``vis`` 表和
 ``specific_heat`` 消费它。
 
 Modified by DeepSeek, 2026-11-20: 新增模块 docstring（原先没有）。
 
-Modified by DeepSeek, 2026-11-20: 补相态、数值出处、两个版本的定位、C++ 无对应
+Modified by DeepSeek, 2026-11-20: 补相态、数值出处、两个版本的定位、内核无对应
 实现的说明，以及 ``vis=1e30`` 与内核 ``ZML_VIS_MAX`` 的关系。
 """
 
-from zmlx.system import warn
 # Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 from zmlx.exts import FluDef
+from zmlx.system import warn
 
 
 def create_flu_v0():

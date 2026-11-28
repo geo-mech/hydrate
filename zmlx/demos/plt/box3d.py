@@ -9,7 +9,7 @@
 # 同时绘制盒体边线、设置坐标轴标签、视角和颜色条。
 # 这是三维地质建模中常用的数据展示方式。
 
-from zmlx import *
+from zmlx import np, plot
 
 
 def on_figure(fig):

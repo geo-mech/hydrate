@@ -1,7 +1,8 @@
 from zmlx.exts import Seepage
-from zmlx.fig import add_to_axes as add_items, item
+from zmlx.fig import add_to_axes as add_items
+from zmlx.fig import item
 from zmlx.plt import add_axes2
-from zmlx.tfc import get_cell_mask, get_x, get_z, get_t, get_p, get_v, get_time
+from zmlx.tfc import get_cell_mask, get_p, get_t, get_time, get_v, get_x, get_z
 from zmlx.ui import plot
 
 

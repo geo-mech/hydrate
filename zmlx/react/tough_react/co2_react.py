@@ -23,7 +23,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.react.tough_react.co2_react`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.reactions.tough_react.co2_react``；本转发层将于 **2027-10-16** 删除。',
@@ -31,8 +30,7 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.reactions.tough_react.co2_react import *  # noqa: F401,F403
-from zmlx.reactions.tough_react.co2_react import (  # noqa: F401
+from zmlx.reactions.tough_react.co2_react import (
     R_GAS,
     add_caco3_reaction,
     build_components,
@@ -41,5 +39,17 @@ from zmlx.reactions.tough_react.co2_react import (  # noqa: F401
     create_xz_half,
     extract_reaction,
     fit_kinetics,
-    load_mol_weights
+    load_mol_weights,
 )
+
+__all__ = [
+    "R_GAS",
+    "add_caco3_reaction",
+    "build_components",
+    "create",
+    "create_with_reaction",
+    "create_xz_half",
+    "extract_reaction",
+    "fit_kinetics",
+    "load_mol_weights",
+]

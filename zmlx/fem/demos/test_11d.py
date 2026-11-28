@@ -1,10 +1,10 @@
 #  '平面应力Quad8单元应变验证：悬臂梁(L=4,H=1)，左侧固定，右上角y负方向力'
 
-from zmlx.fem.xy import Mesh3
+import numpy as np
+
 from zmlx.fem.dyn import create_dyn
 from zmlx.fem.elements.planar_stress_quad8 import calc_stiffness
 from zmlx.fem.mesh_utils import enrich_with_mid_nodes
-import numpy as np
 
 
 def create_mesh():

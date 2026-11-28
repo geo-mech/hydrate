@@ -9,7 +9,18 @@
 # 建模方法：使用tfc框架建立垂向渗流模型，在顶部和底部设置极高的孔隙度
 # （模拟开放边界条件），通过追踪流体属性记录运移时间。
 
-from zmlx import *
+from zmlx import (
+    FluDef,
+    Seepage,
+    as_numpy,
+    create_cube,
+    get_pos_range,
+    gui,
+    linspace,
+    step_iteration,
+    tfc,
+    tricontourf,
+)
 
 # 最大时间步数，超过此值强制停止迭代（模块级常量，保持原有行为）
 STEP_MAX = 100000000

@@ -39,8 +39,8 @@ from typing import Any, List, Optional, Union
 
 from zmlx.system._fsys import make_parent
 from zmlx.system._hash import get_hash
-from zmlx.system._os import in_windows, in_macos
-from zmlx.system._text import write_text, read_text
+from zmlx.system._os import in_macos, in_windows
+from zmlx.system._text import read_text, write_text
 
 
 def get_user_data_dir(roaming: bool = False) -> str:

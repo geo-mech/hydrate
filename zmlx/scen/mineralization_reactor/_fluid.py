@@ -2,7 +2,6 @@ from zmlx.exts import Seepage
 from zmlx.fluids.co2 import create as create_co2
 from zmlx.fluids.h2o import create as create_h2o
 from zmlx.fluids.solution import create_solute
-
 from zmlx.scen.mineralization_reactor._config import (
     AQUEOUS_COMPONENTS,
     DEFAULT_DATABASE,

@@ -11,7 +11,7 @@
 # 与圆柱模型不同，本模型采用直角坐标网格，便于观察水平井或倾斜井情景。
 # 通过icp框架（基于tfc的热-流-化学耦合）模拟干酪根热解、油气生成和运移的完整过程。
 
-from zmlx import *
+from zmlx import add_cell_face, create_krf, create_xz, get_pos_range, gui, icp, tfc
 
 
 def create(years_heating=5.0, years_max=8.0, power=5e3,

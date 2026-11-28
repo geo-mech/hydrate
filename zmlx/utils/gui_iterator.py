@@ -9,13 +9,11 @@ Modified by Claude, 2026-08-12
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
 
-from zmlx.system import warn
 import timeit
 
-
-from zmlx.algs.base import time2str, clamp
+from zmlx.algs.base import clamp, time2str
+from zmlx.system import is_headless, warn
 from zmlx.ui import gui
-from zmlx.system import is_headless
 
 
 class GuiIterator:

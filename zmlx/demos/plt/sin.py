@@ -6,7 +6,7 @@
 # gui.progress进度条和gui.break_point中断点的使用，用于在GUI模式中
 # 提供交互反馈和控制。这是tfc求解器外部循环绘图的标准模式。
 
-from zmlx import *
+from zmlx import gui, np, plot
 
 
 def heavy_work(count=1000):

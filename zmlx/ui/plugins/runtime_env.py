@@ -175,8 +175,8 @@ OPTIONAL_DEPENDENCIES = [
 FALLBACK_PACKAGES = [
     'numpy', 'scipy', 'matplotlib', 'pyqtgraph',
     'PyQt6', 'PyQt6-WebEngine', 'pyqt6-qscintilla',
-    'PyOpenGL', 'dulwich',
-    'pillow', 'pyvista', 'pyvistaqt', 'vtk', 'pandas', 'openpyxl',
+    'PyOpenGL',
+    'pillow', 'pyvista', 'pyvistaqt', 'vtk',
 ]
 
 

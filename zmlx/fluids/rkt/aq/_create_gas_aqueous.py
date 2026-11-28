@@ -4,13 +4,13 @@
 :func:`zmlx.fluids._aqueous.create_aqueous` 需要的溶质参数：基准浓度取溶解度的一半、
 密度倍率由 Reaktoro 算出的溶液密度与纯水密度之比给出、粘度倍率固定 1.0。
 
-**C++ 对应**：**内核无对应实现**（内核没有气-液平衡求解，也没有水溶液密度模型）；
-本模块的输出是 ``zml/fluid.h`` 里的 ``fludef_ty`` 组分树（水 + 各 ``<Gas>(aq)``
+**实现说明**：**内核无对应实现**（内核没有气-液平衡求解，也没有水溶液密度模型）；
+本模块的输出是内核里的 ``fludef_ty`` 组分树（水 + 各 ``<Gas>(aq)``
 溶质），内核之后按 ``fluid_ty`` 的混合规则（密度体积可加、粘度体积加权、比热质量
 加权）算整体物性。
 
 Modified by DeepSeek, 2026-11-20: 新增模块 docstring（原先没有），补“溶解度 → 溶质
-参数”的换算关系与 C++ 对应。
+参数”的换算关系与实现说明。
 """
 
 
@@ -61,12 +61,20 @@ def create_gas_aqueous(gas, P=10.0e6, T=300.0, h2o=None, name=None):
         h2o = create_h2o(name='H2O(aq)')
 
     from zmlx.fluids import create_aqueous
-    from zmlx.fluids.rkt.aq import (h2o_ch4_density, h2o_ch4_solubility,
-                                    h2o_co2_density, h2o_co2_solubility,
-                                    h2o_h2_density, h2o_h2_solubility,
-                                    h2o_he_density, h2o_he_solubility,
-                                    h2o_n2_density, h2o_n2_solubility,
-                                    h2o_o2_density, h2o_o2_solubility)
+    from zmlx.fluids.rkt.aq import (
+        h2o_ch4_density,
+        h2o_ch4_solubility,
+        h2o_co2_density,
+        h2o_co2_solubility,
+        h2o_h2_density,
+        h2o_h2_solubility,
+        h2o_he_density,
+        h2o_he_solubility,
+        h2o_n2_density,
+        h2o_n2_solubility,
+        h2o_o2_density,
+        h2o_o2_solubility,
+    )
 
     _gases = {
         'ch4': (h2o_ch4_density, h2o_ch4_solubility),

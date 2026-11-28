@@ -14,7 +14,7 @@
 # 4. 使用add_face时显式传入dist参数（区别于之前的自动计算）
 # 5. 绘制压力场和盐度场的演变
 
-from zmlx import *
+from zmlx import Seepage, as_numpy, create_cube, fig, get_distance, gui, linspace, np, tfc, time2str
 from zmlx.tfc import diffusion
 
 
@@ -230,7 +230,7 @@ def main(jx=30, jy=20,
     diffusion.add_setting(model, flu0=[0, 1], flu1=[0], fa_g=fa_g, cfl=cfl_diff)
 
     # 固定色标范围：盐度只会在 [0, s0] 之间（扩散只会摊薄，不会变多）
-    s_range = (0.0, float(s0)) if s0 > 0 else None
+    _s_range = (0.0, float(s0)) if s0 > 0 else None
 
     if logger is not None:
         logger(f'{jx} × {jy} 网格（区域 {jx:g} × {jy:g} m），'

@@ -6,8 +6,12 @@ Modified by Claude, 2026-08-12
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
 
+from zmlx.exts._ip import InvasionPercolation
 from zmlx.system import warn
-from zmlx.exts._ip import *
+
+__all__ = [
+    "InvasionPercolation",
+]
 
 _keep = [InvasionPercolation]
 

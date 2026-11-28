@@ -8,10 +8,10 @@
 的热量（沿"冰 → 液"方向，即融化），经 freeze → melt → endothermic 取负后成为内核的
 ``dheat``（< 0）。
 
-**C++ 对应**：只是一条通用 ``reaction_ty``（``zml/seepage/reaction.h``）——
+**实现说明**：只是一条通用 ``reaction_ty``——
 ``p2t`` = 数据文件的 ``(vp, vt)``、``components`` 两项、``t2q``、``dheat``、
-``t0 = 273.15``。**这张低压液-固相平衡表与冰水相变 C++ 无对应实现**
-（``update_ice`` 导出在 ``zml/dll/main/zml.h`` 中被注释掉）。
+``t0 = 273.15``。**这张低压液-固相平衡表与冰水相变内核无对应实现**
+（``update_ice`` 导出中被注释掉）。
 
 反应 dict 的单位约定：``temp`` **K**；``heat`` **J/kg**（1 kg 反应的热量）；``p2t``
 的 x 是压力 **Pa**、y 是平衡温度 **K**；``t2q`` / ``t2qr`` 的 x 是 dT（实际温度 −
@@ -23,7 +23,7 @@ low temperatures.
 
 Modified by DeepSeek, 2026-11-20: 补模块说明（数据文件与内部实现）。
 
-Modified by DeepSeek, 2026-11-20: 补「C++ 对应」—— 液-固相平衡表只在 Python 侧，
+Modified by DeepSeek, 2026-11-20: 补「实现说明」—— 液-固相平衡表只在 Python 侧，
     内核里仅是一条 ``reaction_ty``，且没有冰相变实现；并补模块级参数单位约定。
 """
 import os

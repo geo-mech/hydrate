@@ -1,103 +1,83 @@
 # -*- coding: utf-8 -*-
 """
-zmlx.exts — C++ 内核（``zml.dll`` / ``zml.so``）的 Python 绑定层.
+zmlx.exts — 求解内核的 Python 接口层（薄封装，不含数值算法）。
 
 **定位**：本包是 ``zmlx`` 的**第 1 层（最底层）**，也是整个软件里**唯一**直接
-调用 C++ 内核的地方。上层（``zmlx/tfc``、``fluids``、``krs``、``meshes``、
-``fem``、``scen``、``ui`` …）全部经它间接使用内核。封装原则是"一个 DLL 导出
+调用内核的地方。上层（``zmlx/tfc``、``fluids``、``krs``、``meshes``、
+``fem``、``scen``、``ui`` …）全部经它间接使用内核。封装原则是"一个内核导出
 对应一个 Python 函数 / 方法"：Python 侧只做参数转换、句柄管理与错误转译，
 **不重写物理**。
 
-**源码边界**：C++ 源码在**仓库根**的 ``<repo>/zml/``，与本 Python 工程
-``<repo>/projects/zml/`` 分处两棵目录树，且**不随 pip 包发布**；发布包里只有
-本目录编译好的 DLL（主库 ``zml.dll`` / ``zml.so``，以及 ``dsmc.dll`` /
-``frac.dll`` /
-``fractal.dll`` / ``heavy_oil.dll`` 等可选库）和 Python 文件。所以想搞清某个
-参数的 C++ 语义，只能看 Python docstring 或回仓库读 ``zml/``。
+**源码边界**：发布包里只有 Python 文件与内核库（主库，以及 ``dsmc`` / ``frac`` /
+``fractal`` / ``heavy_oil`` 等可选库）；内核源码在仓库内另一棵目录树中，**不随 pip
+包发布**。所以本包的 docstring 只写「能观察到的行为」；内核的类型名 / 导出名只作为
+实现说明出现，不是阅读前提。
 
-**ABI 约定**：导出符号都是 C ABI（``zml/dll/defines.h`` 的
-``ZML_DLL_EXPORT`` = ``extern "C" __declspec(dllexport)`` / ``extern "C"``），
-没有 name mangling；C++ 的类 / 结构体一律以 ``void*`` 句柄跨边界
-（``zml/dll/handle.h``：``handle_ty = void*``）。
+**跨边界约定**：导出符号都是扁平的函数接口（无名字修饰）；内核的对象一律以不透明
+句柄（``handle_ty``）跨边界。
 
 加载链与失败行为
 ================
-1. ``import zmlx.exts`` → ``_dll`` 在模块末尾调用
-   ``load_cdll('zml.dll' if in_windows() else 'zml.so', first=<本目录>)``；
+1. ``import zmlx.exts`` → ``_dll`` 在模块末尾调用 ``load_cdll(...)`` 加载内核库；
 2. ``app_data.find`` 按「本目录 → 当前工作目录 → 当前目录下 ``.zml`` 工程
    目录 → 应用缓存根目录 → 临时目录 → 自定义路径 → ``sys.path``」找文件；
    找不到再按裸文件名让系统搜索一次；
 3. 两次都失败**不抛异常**：只发一条警告、``dll = None``、``core`` 仍然构造
    （``DllCore(None)`` 再发一条 ``RuntimeWarning``）。之后 ``core.use(...)``
    全部静默跳过，``core.<函数>`` 得到 ``None``，``core.has_dll()`` 为 False，
-   ``core.version`` 退回 ``100101``。**所以"没装 DLL"表现为计算结果全空，
+   ``core.version`` 退回 ``100101``。**所以"没装内核库"表现为计算结果全空，
    而不是 import 失败** —— 排查时先看 ``core.has_dll()``。
 4. 函数用 ``core.use(restype, '导出名', *argtypes)`` 声明：设置 ctypes 的
    ``restype`` / ``argtypes``、缓存包装函数；``restype=None`` 表示 void。
    每次调用都套一层 ``core.run``：先清残留错误，调用后 ``check_error()``
    把内核错误抛成 Python ``RuntimeError``，最后把警告打印到 stderr。
-5. **符号不存在**（老 DLL 缺新导出）时，``use`` 仍然登记占位符
+5. **符号不存在**（老内核库缺新导出）时，``use`` 仍然登记占位符
    ``_NullFunction``：声明时警告一次，**每次调用**再警告一次并返回 ``None``。
    要区分"真的返回 None"与"符号不存在"，用 ``core.is_null_func(name)``。
 
-模块地图（子模块 ↔ C++ 源码）
+模块地图（子模块 ↔ 主要内容）
 =============================
-C++ 路径相对仓库根的 ``zml/``；"导出"指 ``zml/dll/exports/`` 下真正
-``ZML_DLL_EXPORT`` 的 C 包装头（C++ 模板无法直接导出，都要先包一层）。
+每个子模块都是内核的一组薄封装；下表只列 Python 侧的名字，便于按需 import。
 
-========================  ==============================================  ==================================================
-子模块                     主要内容                                        C++ 对应
-========================  ==============================================  ==================================================
-``_seepage``               ``Seepage`` / ``Cell`` / ``Face`` /             ``zml/seepage/``（``model.h`` / ``node.h`` /
-                           ``FluDef`` / ``FluData`` / ``Reaction`` /       ``bond.h`` / ``fluids.h`` / ``injector.h`` /
-                           ``Injector`` / ``FlowSol`` / ``ThermalSol`` /   ``reaction.h`` …）
-                           ``Thermal``
-``_mesh``                  ``Mesh3`` / ``SeepageMesh`` / ``Groups`` /      ``zml/mesh/``（``mesh3.h`` / ``trimesh2.h`` /
-                           ``ElementMap``                                  ``topology.h`` …）
-``_interp``                ``Interp1`` / ``Interp2`` / ``Interp3``         ``zml/linterp.h``（导出 ``interp1~3.h``）
-``_tensor``                ``Tensor2`` / ``Tensor3``                       ``zml/tensor.h``（``tensor_ty<2>/<3>``）
-``_coord``                 ``Coord2`` / ``Coord3``                         ``zml/coord.h``
-``_mat``                   ``Matrix2`` / ``Matrix3`` /                     ``zml/matrix.h``（``matrix_ty``）
-                           ``Tensor3Matrix3``
-``_vec``                   ``Vector`` / ``IntVector`` / ``UintVector`` /   ``std::vector<...>``（导出 ``vf.h`` /
-                           ``StrVector`` / ``PtrVector``                  ``vi.h`` / ``vui.h`` / ``vs.h`` / ``vp.h``）
-``_ary``                   ``Array2`` / ``Array3``                         ``zml/array.h``（导出 ``array2.h`` /
-                                                                           ``array3.h``）
-``_str``                   ``String``                                      ``std::string``（导出 ``str.h``）
-``_map``                   ``Map``                                         ``std::map<std::string,double>``（导出
-                                                                           ``string_double_map.h``）
-``_lexpr``                 ``LinearExpr``                                  ``zml/linear_expr.h``
-``_sol``                   6 种线性求解器（Eigen 后端，C callback）         ``zml/linear_eqs/``
-``_leq``                   ``make_solver`` / 默认求解器代码                 无（纯 Python）
-``_hk``                    ``HasKeys``（动态属性**键**注册表）              ``zml/has_keys.h``
-``_fmap``                  ``FileMap``                                     ``zml/filemap.h``
-``_frac``                  ``Dfn2`` / ``Lattice3`` / ``FractureNetwork`` /  ``zml/frac/``
-                           ``DDMSolution2`` / ``FracAlg`` / ``InfMatrix``
-``_ip``                    ``InvasionPercolation``                         ``zml/ip/``
-``_dyn``                   ``DynSys`` / ``SpringSys``                      ``zml/dyn_sys/`` + ``zml/spring_sys.h``
-``_lic``                   ``License`` / ``WebLicense`` / ``lic`` /        ``zml/lic/``
-                           ``web_license``
-``_dll``                   ``DllCore`` / ``core`` / ``load_cdll``          ``zml/dll/``（``defines.h`` /
-                                                                           ``exports/core.h`` / ``exports/message.h``）
-``_pool``                  ``ThreadPool``                                  ``zml/thread_pool.h``
-``_timer``                 ``Timer`` / ``timer`` / ``clock``               ``zml/timer.h`` + ``zml/timer_ty.h`` +
-                                                                           ``zml/cputime_log.h``
-``_ver``                   ``data_version``（数据格式版本）                ``zml/check_version.h`` /
-                                                                           ``zml/add_version.h``（仅语义对应）
-``_utils``                 ``Object`` / ``HasHandle`` / ``HasCells`` /      无（纯 Python；句柄约定对应
-                           指针与几何工具                                  ``zml/dll/handle.h``）
-========================  ==============================================  ==================================================
+====================  ==============================================
+子模块                 主要内容
+====================  ==============================================
+``_seepage``          ``Seepage`` / ``Cell`` / ``Face`` / ``FluDef`` /
+                      ``FluData`` / ``Reaction`` / ``Injector`` /
+                      ``FlowSol`` / ``ThermalSol`` / ``Thermal``
+``_mesh``             ``Mesh3`` / ``SeepageMesh`` / ``Groups`` /
+                      ``ElementMap``
+``_interp``           ``Interp1`` / ``Interp2`` / ``Interp3``（含张量插值）
+``_tensor``           ``Tensor2`` / ``Tensor3``
+``_coord``            ``Coord2`` / ``Coord3``
+``_mat``              ``Matrix2`` / ``Matrix3`` / ``Tensor3Matrix3``
+``_vec``              ``Vector`` / ``IntVector`` / ``UintVector`` /
+                      ``StrVector`` / ``PtrVector``
+``_ary``              ``Array2`` / ``Array3``
+``_str``              ``String``
+``_map``              ``Map``
+``_lexpr``            ``LinearExpr``
+``_sol``              6 种线性求解器（Eigen 后端，C callback）
+``_leq``              ``make_solver`` / 默认求解器代码（纯 Python）
+``_hk``               ``HasKeys``（动态属性**键**注册表）
+``_fmap``             ``FileMap``
+``_frac``             ``Dfn2`` / ``Lattice3`` / ``FractureNetwork`` /
+                      ``DDMSolution2`` / ``FracAlg`` / ``InfMatrix``
+``_ip``               ``InvasionPercolation``
+``_dyn``              ``DynSys`` / ``SpringSys``
+``_lic``              ``License`` / ``WebLicense`` / ``lic`` / ``web_license``
+``_dll``              ``DllCore`` / ``core`` / ``load_cdll``
+``_pool``             ``ThreadPool``
+``_timer``            ``Timer`` / ``timer`` / ``clock``
+``_ver``              ``data_version``（数据格式版本）
+``_utils``            ``Object`` / ``HasHandle`` / ``HasCells`` / 指针与几何工具
+====================  ==============================================
 
-**不随 ``import zmlx.exts`` 自动加载的模块**（各自加载**独立 DLL** 或依赖可选
-第三方库，需要时显式 import）：
-
-- ``dsmc.py`` ↔ ``zml/dsmc/``，加载 ``dsmc.dll``；
-- ``fractal.py`` ↔ ``zml/fractal/``，加载 ``fractal.dll``；
-- ``frac.py``（裂缝公共 API）加载 ``frac.dll``；``heavy_oil.py`` 加载
-  ``heavy_oil.dll``；
-- ``pardiso.py``（Intel MKL PARDISO）、``scipy_sol.py``、``cuda_sol.py``：
-  可选的线性求解器后端（后两个是 **Python 回调**，与 ``_sol`` 的原生
-  ``fn`` 不同）。
+**不随 ``import zmlx.exts`` 自动加载的模块**（各自加载一个可选内核库，或依赖可选
+第三方库，需要时显式 import）：``dsmc.py``、``fractal.py``、``frac.py``、
+``heavy_oil.py``；``pardiso.py``（Intel MKL PARDISO）、``scipy_sol.py``、
+``cuda_sol.py`` 是可选的线性求解器后端（后两个是 **Python 回调**，与 ``_sol``
+的原生 ``fn`` 不同）。
 
 通用约定
 ========
@@ -105,24 +85,24 @@ C++ 路径相对仓库根的 ``zml/``；"导出"指 ``zml/dll/exports/`` 下真�
 粘度 Pa·s、体积热容 J/(m³·K)、导热系数 W/(m·K)。个别量有专门约定（例如
 ``Face.cond`` 的量纲是 m³，求解时再乘 ``kr/vis``），以各方法 docstring 为准。
 
-**索引**：一律 **0 起**（对应 C++ ``std::size_t``）。越界行为按方法而定：
+**索引**：一律 **0 起**（对应内核 ``std::size_t``）。越界行为按方法而定：
 ``get_index`` 与各 ``get_cell`` / ``get_face`` 越界时返回 ``None``，另一些
 方法直接 ``assert``；负索引只在方法文档明确写了才支持，不要默认 Python
 列表语义。
 
-**句柄与生命周期**：所有 C++ 对象都通过 ``void*`` 句柄访问，``HasHandle``
+**句柄与生命周期**：所有内核对象都通过 ``void*`` 句柄访问，``HasHandle``
 （``_utils``）负责"谁创建、谁释放"：
 
 - 自建（构造时不给 ``handle``）→ Python 对象拥有它，``__del__`` 时调
   ``del_xxx`` 释放；
 - 用 ``handle=...`` 构造 → **借用**，不释放；必须在拥有者存活期间使用；
 - ``Cell`` / ``Face`` / ``FluData`` 等是**视图对象**：只保存 ``model`` 引用 +
-  ``index``，自己不给 C++ 内存；
+  ``index``，自己不给内核内存；
 - 拥有者被回收后句柄失效，再用就是访问已释放内存（Python 无法检测）；
 - ``_keep``（``_utils._keep``）是"再导出名字"的保留清单，**不是**生命周期
   机制；真正保证对象活着的是普通 Python 引用（例如视图对象里的 ``model``）。
 
-**属性键与 ``1e200`` 哨兵**：模型 / Cell / Face / FluData 的用户属性存在 C++
+**属性键与 ``1e200`` 哨兵**：模型 / Cell / Face / FluData 的用户属性存在内核
 的 ``std::vector<double> _Myattrs`` 里，用整数 ID 索引：
 
 - 键名带实体前缀：``m_`` 模型、``n_`` Cell、``b_`` Face、``f_`` 流体
@@ -135,8 +115,8 @@ C++ 路径相对仓库根的 ``zml/``；"导出"指 ``zml/dll/exports/`` 下真�
 - Python 侧 ``get_attr`` 默认 ``default_val=None``，所以缺失属性读出来是
   ``None``（不是 ``1e200``）；``set_attr(..., None)`` 等于写哨兵 = 删除。
 
-**tag**：模型上的字符串开关，C++ 是 ``std::set<std::string>``
-（``zml/has_tags.h``）—— 无值、自动去重、按字典序排列、随模型存档
+**tag**：模型上的字符串开关，内核里是 ``std::set<std::string>``
+—— 无值、自动去重、按字典序排列、随模型存档
 （版本 ≥ 8）。**内核不解释 tag**；``tfc`` 约定了一批（``has_solid`` /
 ``disable_flow`` / ``check_dt`` …，见 ``zmlx/tfc/_main.py``）。
 
@@ -147,9 +127,9 @@ C 调用期间必须保证宿主对象活着；``Vector`` 扩容 / 重新赋值�
 内核返回的 ``char*`` 指向其内部静态缓冲区，**立即 ``decode()``**，不要保存
 指针。
 
-**线程与 GIL**：ctypes 调用 DLL 期间会**释放 GIL**，所以内核计算能与其它
+**线程与 GIL**：ctypes 调用内核库期间会**释放 GIL**，所以内核计算能与其它
 Python 线程并行 —— 但同一模型 / 同一句柄**不要**多线程并发写。反过来，
-**不要在 C++ 线程里回调 Python**：``ThreadPool`` 的任务在 C++ 工作线程上跑，
+**不要在内核线程里回调 Python**：``ThreadPool`` 的任务在内核工作线程上跑，
 往池里投 Python 求解器回调（``scipy_sol`` / ``cuda_sol``）要自担 GIL 争用
 与线程安全风险。``pool=`` 的 API（如 ``Seepage.iterate``）只投递任务并
 立即返回 ``None``，之后要自己 ``pool.sync()``。``set_error_handle`` 的回调
@@ -159,10 +139,10 @@ Python 线程并行 —— 但同一模型 / 同一句柄**不要**多线程并�
 
 - ``zmlx.__version__``：**包**版本（如 ``'1.9.51'``），比较用
   ``zmlx.version_at_least('1.10')``；
-- ``core.version``：内核**编译日期**（六位 ``yymmdd``，如 ``261117``）；
+- ``core.version``：内核**构建日期**（六位 ``yymmdd``，如 ``261117``）；
 - ``data_version``（``_ver``）：**数据格式**版本，决定按哪一版数据定义构造
   流体等；默认取 ``core.version``，可按 key 覆盖；
-- 旧路径 ``zmlx.exts.version`` / ``zmlx.version`` 已弃用（= 内核编译日期，
+- 旧路径 ``zmlx.exts.version`` / ``zmlx.version`` 已弃用（= 内核构建日期，
   **2027-10-29 删除**），不要与包版本混用。
 
 本文件定义的入口
@@ -170,12 +150,12 @@ Python 线程并行 —— 但同一模型 / 同一句柄**不要**多线程并�
 - ``core`` / ``dll`` / ``DllCore`` / ``load_cdll`` / ``make_c_char_p``
   （来自 ``_dll``，见其模块文档）；
 - ``set_srand(seed)`` / ``get_rand()``：内核全局随机数
-  （``zml/crand.h``；``get_rand`` 返回 ``[0, 1]``，含 1 —— 实现是
+  （内核；``get_rand`` 返回 ``[0, 1]``，含 1 —— 实现是
   ``rand()/RAND_MAX``）；
-- ``get_time_compile()`` / ``about()``：编译信息与版本横幅；
+- ``get_time_compile()`` / ``about()``：构建信息与版本横幅；
 - ``run(fn)``：在"清错误 → 执行 → 检查错误"上下文里跑 ``fn``（= ``core.run``）；
 - ``confuse_file(...)``：逐字节模加混淆（**不是** XOR，也不是密码学加密，
-  C++ 注释已说明）；
+  内核注释已说明）；
 - ``feedback(text)``：走 ``web_license.feedback`` 提交反馈；
 - ``get_norm`` / ``get_average_perm`` / ``contain_chinese`` 等小工具；
 - 再导出：``timer`` / ``clock`` / ``data_version`` / ``ThreadPool`` / ``Seepage``
@@ -186,7 +166,7 @@ Python 线程并行 —— 但同一模型 / 同一句柄**不要**多线程并�
 
 导入期副作用（排查"为什么行为变了"时有用）
 ==========================================
-- 加载 DLL（见上）并在 ``core`` 上声明一批基础导出；
+- 加载内核库（见上）并在 ``core`` 上声明一批基础导出；
 - 执行 ``warnings.simplefilter("default")``：把警告过滤器重置为 default，
   会**覆盖**启动参数里的 ``-W error`` / ``PYTHONWARNINGS``；
 - 若 ``app_data.getenv('disable_timer') == "Yes"``（系统环境变量优先，其次
@@ -202,7 +182,7 @@ Python 线程并行 —— 但同一模型 / 同一句柄**不要**多线程并�
 
     from zmlx.exts import Seepage, get_distance
 
-    model = Seepage()                       # C++ new_seepage
+    model = Seepage()                       # 内核 new_seepage
     c0, c1 = model.add_cell(), model.add_cell()
     for c, x, p in ((c0, 0.0, 2.0e6), (c1, 1.0, 1.0e6)):
         c.pos = [x, 0.0, 0.0]               # m
@@ -223,17 +203,13 @@ Python 线程并行 —— 但同一模型 / 同一句柄**不要**多线程并�
 写错不会报错）。更多可运行的底层例子见 ``zmlx/demos/flow_1ph/darcy_1d.py``、
 ``two_cells.py``。
 
-读 C++ 的顺序（源码不随包发布，仅仓库内有）
+读内核的顺序（源码不随包发布，仅仓库内有）
 ===========================================
 1. 先看本包对应子模块的 docstring（单位 / 默认值 / 返回 / 注意事项都在那里）；
-2. 需要确认语义时，用导出名在仓库根 ``zml/`` 里反查：
-   ``grep -r "导出名" zml/dll/exports/`` 找到 C 包装，再顺着 ``#include``
-   进到实现头；
-3. 基础设施看 ``zml/dll/``（``defines.h`` / ``exports/core.h`` /
-   ``exports/message.h``）、``zml/error.h``、``zml/dll/handle.h``；
-4. 建模规则看 ``zmlx/tfc/ReadMe.md``，属性 / tag 的完整表看
+2. 需要确认语义时，回仓库读内核实现 —— 本包的文档只讲可观察行为；
+3. 建模规则看 ``zmlx/tfc/ReadMe.md``，属性 / tag 的完整表看
    ``zmlx/tfc/_main.py`` 的模块文档；
-5. 本目录的 ``ReadMe.md`` 是包级总览（部分内容较旧，以各模块 docstring 为准）。
+4. 本目录的 ``ReadMe.md`` 是包级总览（部分内容较旧，以各模块 docstring 为准）。
 
 环境: Windows 10/11 或 Linux（x86-64）；Python 3.9+（见 ``pyproject.toml``
       的 ``requires-python``）；64 位系统。macOS 未测试。
@@ -246,14 +222,16 @@ Python 线程并行 —— 但同一模型 / 同一句柄**不要**多线程并�
 Modified by Claude, 2026-08-12
 
 Modified by DeepSeek, 2026-11-20: 重写包级文档 —— 定位与源码边界、加载链与
-失败行为、use()/符号缺失的告警、完整模块地图（含独立 DLL 的可选模块）、
+失败行为、use()/符号缺失的告警、完整模块地图（含可选内核库的模块）、
 SI/索引/句柄生命周期/属性键与 1e200 哨兵/tag/指针所有权/线程与 GIL/三种版本
-的通用约定、本文件定义的入口、导入期副作用，以及 exts 级最小示例与 C++ 阅读
+的通用约定、本文件定义的入口、导入期副作用，以及 exts 级最小示例与内核阅读
 顺序；环境说明按 pyproject.toml 更正为 Python 3.9+。
+Modified by DeepSeek, 2026-11-26: 文档措辞中性化 —— 不点名底层实现的技术形式，统一说「内核」「内核库」；模块定位、源码边界与跨边界约定三段同步改写，未改动任何代码。
 """
 
 import datetime
 import importlib
+import os
 import re
 import sys
 
@@ -267,10 +245,10 @@ warnings.simplefilter("default")  # Default warning display
 
 import zmlx.exts._ip as ip
 import zmlx.exts._utils as has_cells
-from zmlx.exts._ary import *
-from zmlx.exts._coord import *
-from zmlx.exts._dll import *
-from zmlx.exts._dyn import *
+from zmlx.exts._ary import *  # noqa: F401,F403
+from zmlx.exts._coord import *  # noqa: F401,F403
+from zmlx.exts._dll import *  # noqa: F401,F403
+from zmlx.exts._dyn import *  # noqa: F401,F403
 from zmlx.exts._fmap import FileMap
 from zmlx.exts._frac import (
     DDMSolution2,
@@ -281,14 +259,15 @@ from zmlx.exts._frac import (
     Lattice3,
 )
 from zmlx.exts._hk import HasKeys
-from zmlx.exts._interp import *
+from zmlx.exts._interp import *  # noqa: F401,F403
 from zmlx.exts._ip import InvasionPercolation
 from zmlx.exts._leq import get_default_solver_code, make_solver, set_default_solver_code
 from zmlx.exts._lexpr import LinearExpr, create_lexpr
 from zmlx.exts._lic import lic, web_license
 from zmlx.exts._map import Map
-from zmlx.exts._mat import *
-from zmlx.exts._mesh import *
+from zmlx.exts._mat import *  # noqa: F401,F403
+from zmlx.exts._mesh import *  # noqa: F401,F403
+from zmlx.exts._mesh import c_bool
 from zmlx.exts._pool import ThreadPool
 from zmlx.exts._seepage import (
     Cell,
@@ -315,14 +294,28 @@ from zmlx.exts._sol import (
     SparseLUSolver,
 )
 from zmlx.exts._str import String
-from zmlx.exts._tensor import *
+from zmlx.exts._tensor import *  # noqa: F401,F403
+from zmlx.exts._tensor import Tensor3
 from zmlx.exts._timer import Timer, clock, timer
-from zmlx.exts._utils import *
-from zmlx.exts._vec import *
+from zmlx.exts._utils import *  # noqa: F401,F403
+from zmlx.exts._utils import Callable, app_data, get_distance
+from zmlx.exts._vec import *  # noqa: F401,F403
+from zmlx.exts._vec import (
+    Any,
+    Optional,
+    UintVector,
+    Vector,
+    c_char_p,
+    c_double,
+    c_size_t,
+    c_void_p,
+    core,
+    make_c_char_p,
+)
 from zmlx.exts._ver import data_version
 
 # ⚠️ 2026-10-29 弃用：``version`` **已不是** ``_dll`` 的模块级定义，下面这个别名
-#    只为「老路径不要断」而保留，**2027-10-29 删除**。内核版本（编译日期，六位
+#    只为「老路径不要断」而保留，**2027-10-29 删除**。内核版本（构建日期，六位
 #    整数）请直接读 :attr:`core.version`。
 #
 #    ⚠️ 为什么要转发而不是直接让它消失：``version`` 原本是被
@@ -356,7 +349,7 @@ def __getattr__(name):
         name (str): 要取的属性名。
 
     Returns:
-        ``version`` 返回内核的编译日期（``core.version``，六位整数，取不到为 ``None``）；
+        ``version`` 返回内核的构建日期（``core.version``，六位整数，取不到为 ``None``）；
         其余名字返回 :data:`_DEPRECATED` 里登记的新位置的**真实对象**。
 
     Raises:
@@ -364,7 +357,7 @@ def __getattr__(name):
     """
     stacklevel, prefix = _forwarded_from()
     if name == 'version':
-        # 内核编译日期：不是 import 来的，`core` 就在本模块里，直接读。
+        # 内核构建日期：不是 import 来的，`core` 就在本模块里，直接读。
         # ⚠️ 与 ``zmlx.__version__``（包版本）不是一个东西。
         if name not in _WARNED:
             _WARNED.add(name)
@@ -452,11 +445,11 @@ create_dict = dict
 def feedback(text: str = "feedback", subject: Optional[str] = None) -> bool:
     """向软件作者发送诊断信息用于产品改进。
 
-    走服务端接口 ``web_license.feedback``：机器码由 C++ 侧自己算。
+    走服务端接口 ``web_license.feedback``：机器码由内核侧自己算。
 
     ⚠️ **不再有直连 SMTP 的兜底路径**：机器没授权时也能提交反馈，但接口本身
-    **不可用**（没有 DLL，或这一版没有该导出）时直接返回 False —— 那种情况下
-    改用服务端代发（``web_license.mail``）同样发不出去：它依赖同一个 DLL，门槛
+    **不可用**（没有内核库，或这一版没有该导出）时直接返回 False —— 那种情况下
+    改用服务端代发（``web_license.mail``）同样发不出去：它依赖同一个内核库，门槛
     还更高（要求已注册且授权有效）。详见 ``zmlx.system.sendmail``。
 
     ⚠️ **不在本地预判「接口可不可用」**：``web_license`` 的公开方法本来就承诺
@@ -563,9 +556,9 @@ def get_rand() -> float:
         float: 一个 0 到 1 之间的随机浮点数。
 
     Note:
-        内核实现是 ``rand() / RAND_MAX``（``zml/crand.h`` 的
+        内核实现是 ``rand() / RAND_MAX``（的
         ``crand::get01``），所以**含 1**（``rand() == RAND_MAX`` 时）；
-        种子用 :func:`set_srand` 固定后可复现。C 的 ``std::rand`` 不是
+        种子用 :func:`set_srand` 固定后可复现。内核的 ``std::rand`` 不是
         密码学随机源，也不保证跨平台序列一致。
 
     Modified by DeepSeek, 2026-11-20: 改正区间为 [0, 1]（含 1）、补实现
@@ -575,10 +568,10 @@ def get_rand() -> float:
 
 
 def get_time_compile() -> str:
-    """获取编译时间。
+    """获取构建时间。
 
     Returns:
-        str: 用字符串表示的编译的时间
+        str: 用字符串表示的构建的时间
     """
     return core.time_compile
 
@@ -596,7 +589,7 @@ def run(fn: Callable) -> Any:
         Any: ``fn()`` 的返回值。
 
     Raises:
-        RuntimeError: ``fn()`` 执行期间内核压入了错误（文本含 C++ 的
+        RuntimeError: ``fn()`` 执行期间内核压入了错误（文本含内核的
             ``文件:行号``）。
 
     Note:
@@ -690,7 +683,7 @@ def about(check_lic: bool = True) -> str:
             在线授权状态请看状态栏／「关于」页。
 
     Returns:
-        str: 形如 ``Welcome to zml (<编译时间>; <编译器>)``。
+        str: 形如 ``Welcome to zml (<构建时间>; <构建工具>)``。
 
     Modified by DeepSeek, 2026-11-16: 删掉「未授权」提示那一段（它读的是旧的
     本机授权判据，对邮箱注册的用户会误报）—— 现在只返回版本横幅，不再经过
@@ -722,9 +715,9 @@ def confuse_file(
 ) -> bool:
     """对文件内容做混淆（``zml::confuse_file``，**不是**密码学加密）。
 
-    逐字节按「密钥 + 固定偏移串」做**模加**混淆（``zml/confuse.h``：
+    逐字节按「密钥 + 固定偏移串」做**模加**混淆（内核：
     ``_Val += Keyval``，解密是反方向减），所以加密/解密是同一函数的两个
-    方向，密钥必须一致。C++ 注释自己写明：保护很弱，安全场合请用专业工具。
+    方向，密钥必须一致。内核注释自己写明：保护很弱，安全场合请用专业工具。
 
     Args:
         ipath (str): 输入文件路径。
@@ -733,14 +726,14 @@ def confuse_file(
         is_encrypt (bool, optional): True（默认）为加密方向；False 为解密方向。
 
     Returns:
-        bool: 成功返回 True；C++ 侧打不开输入或输出文件时返回 False
+        bool: 成功返回 True；内核侧打不开输入或输出文件时返回 False
         （不抛异常；覆盖写输出文件）。
 
     Note:
         - 一次性把整个文件读进内存再写出，不适合超大文件；
-        - ``is_encrypt`` 对应 C++ 的 ``_Add`` 参数：True = 加、False = 减。
+        - ``is_encrypt`` 对应内核的 ``_Add`` 参数：True = 加、False = 减。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 实现（模加而非 XOR）、返回值的
+    Modified by DeepSeek, 2026-11-20: 补内核实现（模加而非 XOR）、返回值的
     真实含义（打不开文件才 False）、覆盖写与整文件读入内存。
     """
     return core.confuse_file(
@@ -780,7 +773,7 @@ def get_average_perm(p0, p1, get_perm, sample_dist=None, depth=0):
 
 # ⚠️ 原先这里有一段 `__feedback()`：导入 exts 时自动收集并提交历史日志。
 #    2026-10-17 已**整段移到 `zmlx/__init__.py` 底部**（用户要求：导入 zmlx 时执行）。
-#    理由不只是「触发时机」—— exts 是 DLL 绑定层（第 1 层），不该在导入期做
+#    理由不只是「触发时机」—— exts 是内核库绑定层（第 1 层），不该在导入期做
 #    「读文件 + 联网提交」这类应用级副作用；包入口的底部才是「整个 zmlx 已就绪」那一刻。
 #    行为一字未改：只提交**非当天**且未反馈过的日志，开关仍是 `disable_auto_feedback`。
 
@@ -829,7 +822,7 @@ def is_chinese(string: str) -> bool:
 
 
 class Alg:
-    """通用算法集合（C++ 静态方法绑定）。
+    """通用算法集合（内核静态方法绑定）。
 
     包含 link_point2、速度衰减计算、zml 头文件准备等工具方法。
     """
@@ -896,7 +889,7 @@ class Alg:
         准备ZML库的头文件到指定目录。
 
         Args:
-            code_path (str): 需要监测的C++源代码目录路径
+            code_path (str): 需要监测的内核源代码目录路径
             target_folder (str): 目标输出目录，用于存放生成的zml头文件
             znetwork_folder (str): ZNetwork库的源代码目录路径
 
@@ -930,7 +923,7 @@ class Alg:
 #    改这张表时务必同样核实，别照抄旧的 ``LazyImport`` 参数 —— 其中有 5 个原目标
 #    模块已不存在，照抄会让调用方直接 ``ModuleNotFoundError``。
 _DEPRECATED = {
-    # —— ``version``：内核编译日期（六位 yymmdd），唯一入口是 ``core.version`` ——
+    # —— ``version``：内核构建日期（六位 yymmdd），唯一入口是 ``core.version`` ——
     #    （它是本次新弃用的，所以日期与其余条目不同）
     # ⚠️ ``version`` **不在这张表里** —— 它在 __getattr__ 里单独处理。
     # —— 界面转发：目标全都还在，只是不该再从 ``exts`` 走（那会绕一圈） ——

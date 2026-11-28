@@ -11,7 +11,6 @@ from time import perf_counter
 
 import numpy as np
 
-
 DEFAULT_SAMPLE_COUNT = 10000
 DEFAULT_SEED = 20260709
 DEFAULT_WORKERS = 4
@@ -117,6 +116,7 @@ def sample_inputs(count, seed=DEFAULT_SEED):
 
 def _solver_factory():
     import reaktoro as rtk
+
     from zmlx.scen.uv_equilibrium.gas_aq_uv_equilibrium import GasAqueousUVEquilibrium
     rtk.Warnings.disable(906)
     return GasAqueousUVEquilibrium()

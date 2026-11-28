@@ -4,12 +4,11 @@
 
 Modified by DeepSeek, 2026-11-20: 补模块 docstring（原文件没有）。
 """
-from zmlx.system import warn
 # Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 import unittest
 
-
 from zmlx.algs.base import is_sorted
+from zmlx.system import warn
 
 warn(f'{__name__} will be removed after 2026-4-15', DeprecationWarning,
               stacklevel=2)

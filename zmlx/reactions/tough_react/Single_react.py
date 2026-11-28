@@ -10,8 +10,8 @@ Arrhenius 形式并画图 + 打印表格。
 ⚠️ 顶层代码在**导入时**就会执行（要读当前工作目录下的 ``reaction data/aqueous.txt``），
 只适合直接运行。
 
-**C++ 对应**：只做解析/拟合/画图，**不调用 ``zmlx.reactions.alg``**，因此不进内核；
-C++ 不认识 ``aqueous.txt``、``log₁₀K`` 与 Arrhenius 拟合。
+**实现说明**：只做解析/拟合/画图，**不调用 ``zmlx.reactions.alg``**，因此不进内核；
+内核不认识 ``aqueous.txt``、``log₁₀K`` 与 Arrhenius 拟合。
 
 Modified by Claude, 2026-08-12
 
@@ -19,7 +19,7 @@ Modified by DeepSeek, 2026-11-20: 补脚本说明（完全匹配、与 Multiple_
     导入即执行），并补齐 extract_reaction_blocks / match_reaction /
     arrhenius_fit / plot_results 的 Args、Returns 与单位。
 
-Modified by DeepSeek, 2026-11-20: 补「C++ 对应」—— 纯拟合脚本，不进内核。
+Modified by DeepSeek, 2026-11-20: 补「实现说明」—— 纯拟合脚本，不进内核。
 """
 import warnings
 from typing import List

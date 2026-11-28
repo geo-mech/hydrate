@@ -9,7 +9,18 @@
 # 低密度流体（流体0）。模拟忽略密度/粘度更新和热效应，仅关注
 # 两相流动过程。
 
-from zmlx import *
+from zmlx import (
+    AutoLayout,
+    FluDef,
+    Seepage,
+    add_tricontourf,
+    create_cube,
+    gui,
+    np,
+    opath,
+    plot,
+    tfc,
+)
 
 
 def create(n=50, size_x=100.0, size_y=100.0,

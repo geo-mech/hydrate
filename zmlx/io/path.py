@@ -14,12 +14,11 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 Modified by DeepSeek, 2026-11-20: 补模块说明与 get_path / set_path 的 Args/Returns/
 Raises（根目录解析顺序、返回 None 的条件）。
 """
-from zmlx.system import warn
 import os
 
-
 from zmlx.algs.fsys import in_directory, join_paths
-from zmlx.exts import app_data, get_dir, contain_chinese, make_parent, make_dirs
+from zmlx.exts import app_data, contain_chinese, get_dir, make_dirs, make_parent
+from zmlx.system import warn
 
 
 def get_path(*args, tag=None, key=None):

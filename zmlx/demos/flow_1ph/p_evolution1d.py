@@ -15,7 +15,7 @@
 #    时刻的压力分布曲线，清晰展示压力场从不稳态到稳态的演化过程
 # 5. 使用item('legend')添加图例
 
-from zmlx import *
+from zmlx import Seepage, add_axes2, add_items, gui, item, linspace, plot, tfc, time2str
 
 
 def add_cell(model: Seepage, v, p, dv_ratio=0.1, vis=1.0e-3):

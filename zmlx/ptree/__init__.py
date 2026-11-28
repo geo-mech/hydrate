@@ -6,7 +6,7 @@ Modified by Claude, 2026-08-12
 
 
 from zmlx.exts import SelfPath
-from zmlx.ptree.ptree import open_pt, PTree
+from zmlx.ptree.ptree import PTree, open_pt
 
 get_path = SelfPath(__file__)
 

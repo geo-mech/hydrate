@@ -10,7 +10,7 @@
 #   - wave_01.py：速度冲击呈带状分布（x方向），产生平面波
 #   - wave_02.py：速度冲击呈径向分布（从中心向外），产生柱面波
 
-from zmlx import *
+from zmlx import ConjugateGradientSolver, DynSys, SpringSys, get_distance, gui, np, tricontourf
 from zmlx.data import mesh_c10000 as data
 
 

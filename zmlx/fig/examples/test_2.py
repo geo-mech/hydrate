@@ -1,8 +1,9 @@
-from zmlx.fig import *
+from zmlx.fig import aspect, cbar, comb, cont, curve, dfn2, plot2d, tric, xlabel, xlim, ylabel
 
 
 def test_2():
     import numpy as np
+
     from zmlx.geometries.dfn2 import dfn2 as make_fractures
 
     x = np.linspace(-5, 5, 30)

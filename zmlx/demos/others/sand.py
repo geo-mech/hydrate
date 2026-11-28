@@ -12,26 +12,80 @@
 # 通过压力梯度控制砂从固相到悬浮相的转化，模拟出砂现象。
 # 注意：本示例仍在测试中，功能尚未完全完成。
 
-from zmlx import *
+from zmlx import (
+    FluDef,
+    Interp1,
+    Seepage,
+    as_numpy,
+    create_cube,
+    gui,
+    np,
+    sand_config,
+    tfc,
+    tricontourf,
+)
 
 
-def create():
+def create(n=100, size=50.0, porosity=0.2, perm=1.0e-14,
+           p_init=1.0e6, p_inj=3.0e6, cfl=0.2, pore_modulus=200.0e6,
+           s_sol=0.1, time_years=30.0):
     """
     创建一个含砂流体流动模型。
 
-    模型为50m×50m的二维区域，左下角设置注水井（3MPa注入），
-    其余区域初始压力1MPa。包含三种组分：水、悬浮砂和固体沉积砂。
-    使用sand_config模块处理砂的启动（固相→悬浮相）和运移过程。
+    模型为 ``size`` × ``size`` 的二维区域（厚度 1 m），左下角设置注水井
+    （``p_inj`` 注入），其余区域初始压力 ``p_init``。包含三种组分：水、
+    悬浮砂和固体沉积砂。使用sand_config模块处理砂的启动（固相→悬浮相）和
+    运移过程。
 
     注水驱动孔隙水流动，当压力梯度超过临界值时，固体砂启动进入
     悬浮状态并随水流运移。通过自定义属性i0和i1控制各组分
     的启动特性。
 
+    Args:
+        n: 每个方向的网格数（节点数）。
+        size: 区域边长，m（x / y 方向范围均为 0 ~ size）。
+        porosity: 内部孔隙度（边界与注入井处用大孔隙固定压力）。
+        perm: 渗透率，m²。
+        p_init: 其余区域的初始压力，Pa。
+        p_inj: 左下角注入井的初始压力，Pa。
+        cfl: 时间步长的 CFL 限制。
+        pore_modulus: 孔隙模量，Pa。
+        s_sol: 初始固体砂饱和度（水为 ``1 - s_sol``）。
+        time_years: 求解终止时间，年。
+
     Returns:
         返回创建的Seepage模型对象。
+
+    Raises:
+        ValueError: 任一参数越界。
+
+    Modified by DeepSeek, 2026-11-26: 把网格数、区域尺寸、孔隙度 / 渗透率 /
+        孔隙模量、初始压力与注入压力、CFL、初始固体砂饱和度与求解时长提成带
+        默认值的参数；默认值与改前逐项一致（100×100 网格 / 50 m / 0.2 /
+        1e-14 m² / 1 MPa / 3 MPa / 0.2 / 200 MPa / 0.1 / 30 年），并补
+        ValueError 校验。物理公式与砂启动曲线未改。
     """
-    mesh = create_cube(x=np.linspace(0, 50, 100),  # x方向：0~50m，100个网格
-                       y=np.linspace(0, 50, 100),  # y方向：0~50m，100个网格
+    if n < 3:
+        raise ValueError(f'网格数必须 >= 3，实际 {n}')
+    if size <= 0:
+        raise ValueError(f'区域边长必须为正，实际 {size}')
+    if not 0.0 < porosity < 1.0:
+        raise ValueError(f'孔隙度必须在 (0, 1)，实际 {porosity}')
+    if perm <= 0:
+        raise ValueError(f'渗透率必须为正，实际 {perm}')
+    if p_init <= 0 or p_inj <= 0:
+        raise ValueError(f'初始压力 / 注入压力必须为正，实际 {p_init}, {p_inj}')
+    if cfl <= 0:
+        raise ValueError(f'CFL 数必须为正，实际 {cfl}')
+    if pore_modulus <= 0:
+        raise ValueError(f'孔隙模量必须为正，实际 {pore_modulus}')
+    if not 0.0 <= s_sol < 1.0:
+        raise ValueError(f'固体砂饱和度必须在 [0, 1)，实际 {s_sol}')
+    if time_years <= 0:
+        raise ValueError(f'模拟时长必须为正，实际 {time_years}')
+
+    mesh = create_cube(x=np.linspace(0, size, n),  # x方向：0~size
+                       y=np.linspace(0, size, n),  # y方向：0~size
                        z=[0, 1])  # z方向厚度1m
 
     # 所有流体组分的定义
@@ -54,32 +108,32 @@ def create():
         if abs(x - x_min) < 0.1 and abs(y - y_min) < 0.1:
             return 1e10  # 左下角注入井位置：大孔隙固定压力
         else:
-            return 0.2  # 正常孔隙度20%
+            return porosity  # 正常孔隙度
 
     def get_p(x, y, z):
-        """定义初始压力：注入井处3MPa，其余区域1MPa"""
+        """定义初始压力：注入井处取注入压力，其余区域取初始压力"""
         if abs(x - x_min) < 0.1 and abs(y - y_min) < 0.1:
-            return 3e6  # 左下角注入井：3MPa
+            return p_inj  # 左下角注入井
         else:
-            return 1e6  # 其余区域：1MPa
+            return p_init  # 其余区域
 
     def get_k(x, y, z):
-        return 1e-14
+        return perm
 
     def get_s(x, y, z):
-        """定义初始饱和度：水90%，固体砂10%"""
-        return {'h2o': 0.9, 'sol_sand': 0.1}
+        """定义初始饱和度：水与固体砂按 s_sol 分配"""
+        return {'h2o': 1.0 - s_sol, 'sol_sand': s_sol}
 
-    model = tfc.create(mesh=mesh, cfl=0.2,
+    model = tfc.create(mesh=mesh, cfl=cfl,
                        fludefs=fludefs,
-                       porosity=get_fai, pore_modulus=200e6,
+                       porosity=get_fai, pore_modulus=pore_modulus,
                        p=get_p, s=get_s, perm=get_k,
                        has_solid=True  # 启用固体相支持，追踪固体沉积
                        )
 
     tfc.set_solve(model,
                   show_cells={'dim0': 0, 'dim1': 1, 'show_t': False},  # 显示xy平面，不显示温度
-                  time_max=3600 * 24 * 365 * 30  # 模拟总时长30年
+                  time_max=3600 * 24 * 365 * time_years  # 模拟总时长
                   )
 
     # 添加压力梯度到饱和度变化率的映射曲线（砂启动函数）
@@ -144,18 +198,49 @@ def update_sand(*args, **kwargs):
     sand_config.iterate(*args, **kwargs)  # 执行实际的砂运移计算
 
 
-def test_1():
+def main(n=100, size=50.0, porosity=0.2, perm=1.0e-14,
+         p_init=1.0e6, p_inj=3.0e6, cfl=0.2, pore_modulus=200.0e6,
+         s_sol=0.1, time_years=30.0, logger=print):
     """
-    测试函数：创建模型并运行含砂流动模拟。
+    主函数：创建模型并运行含砂流动模拟。
 
     在tfc.solve的slots中注册自定义的update_sand函数，
     替换默认的砂更新逻辑。同时注册extra_plot以实时显示
     压力梯度分布。
 
+    Args:
+        n: 每个方向的网格数（节点数）。
+        size: 区域边长，m。
+        porosity: 内部孔隙度。
+        perm: 渗透率，m²。
+        p_init: 其余区域的初始压力，Pa。
+        p_inj: 左下角注入井的初始压力，Pa。
+        cfl: 时间步长的 CFL 限制。
+        pore_modulus: 孔隙模量，Pa。
+        s_sol: 初始固体砂饱和度。
+        time_years: 求解终止时间，年。
+        logger: 打印函数，传 None 则不打印。
+
     Returns:
         无返回值。
+
+    Raises:
+        ValueError: 任一参数越界。
+
+    Modified by DeepSeek, 2026-11-26: 原入口 ``test_1()`` 无参数；改为 ``main``，
+        参数透传给 create()（默认值与改前逐项一致：100×100 网格 / 50 m / 0.2 /
+        1e-14 m² / 1 MPa / 3 MPa / 0.2 / 200 MPa / 0.1 / 30 年），打印统一走
+        logger。tfc.solve 的 slots / extra_plot 配置未改。
     """
-    model = create()
+    model = create(n=n, size=size, porosity=porosity, perm=perm,
+                   p_init=p_init, p_inj=p_inj, cfl=cfl,
+                   pore_modulus=pore_modulus, s_sol=s_sol,
+                   time_years=time_years)
+
+    if logger is not None:
+        logger(f'含砂流动：{n} × {n} 网格（{size:g} × {size:g} m），'
+               f'{p_inj / 1e6:g} MPa 注入 / {p_init / 1e6:g} MPa 初始，'
+               f'模拟 {time_years:g} 年。')
 
     def extra_plot():
         show_gradient(model)  # 求解过程中实时显示压力梯度
@@ -167,4 +252,4 @@ def test_1():
 
 
 if __name__ == '__main__':
-    gui.execute(test_1, close_after_done=False)
+    gui.execute(main, close_after_done=False)

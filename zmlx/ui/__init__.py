@@ -7,8 +7,17 @@
 
 from zmlx.system import SelfPath
 from zmlx.ui.gui_buffer import (
-    gui, information, question, plot, break_point, gui_exec, open_gui,
-    open_gui_without_setup, progress, show_attrs, add_action
+    add_action,
+    break_point,
+    gui,
+    gui_exec,
+    information,
+    open_gui,
+    open_gui_without_setup,
+    plot,
+    progress,
+    question,
+    show_attrs,
 )
 
 get_path = SelfPath(__file__)

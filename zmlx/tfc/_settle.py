@@ -24,11 +24,9 @@ Modified by DeepSeek, 2026-11-20: 补状态说明 —— 移除日期已过但�
 """
 
 
+from zmlx.exts import Seepage, const_f64_ptr, f64_ptr, np
 from zmlx.system import warn
-from zmlx.exts import Seepage, np, const_f64_ptr, f64_ptr
-from zmlx.tfc._base import as_numpy
-from zmlx.tfc._base import get_face_sum, get_face_diff, get_face_left, \
-    get_face_right
+from zmlx.tfc._base import as_numpy, get_face_diff, get_face_left, get_face_right, get_face_sum
 
 warn(f'<{__name__}> will be removed after 2025-4-13',
               DeprecationWarning, stacklevel=2)

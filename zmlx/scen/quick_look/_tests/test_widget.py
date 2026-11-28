@@ -4,9 +4,8 @@ import os
 
 os.environ['QT_QPA_PLATFORM'] = 'offscreen'
 
+from zmlx.scen.quick_look._widget import QuickLookWidget, parse_control_p, parse_frac_segs, parse_tuple
 from zmlx.ui.pyqt import QtWidgets
-from zmlx.scen.quick_look._widget import (QuickLookWidget, parse_tuple,
-                                          parse_control_p, parse_frac_segs)
 
 app = QtWidgets.QApplication([])  # 单一 QApplication，供所有测试复用
 

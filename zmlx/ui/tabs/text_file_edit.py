@@ -3,7 +3,7 @@
 Modified by Claude, 2026-08-12
 """
 
-from zmlx.system import write_text, read_text
+from zmlx.system import read_text, write_text
 from zmlx.ui.gui_buffer import gui
 from zmlx.ui.pyqt import QtWidgets
 

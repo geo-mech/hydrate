@@ -12,11 +12,10 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 Modified by DeepSeek, 2026-11-20: 修正模块说明（不再重导出 numpy），并补 get_pointer 的
 Args/Returns/Notes。
 """
-from zmlx.system import warn
-from ctypes import c_double, POINTER
-
+from ctypes import POINTER, c_double
 
 from zmlx.exts import get_pointer64, np
+from zmlx.system import warn
 
 
 def get_pointer(data, dtype=None):
@@ -45,7 +44,9 @@ def get_pointer(data, dtype=None):
 
     assert np is not None
 
-    if dtype is None or dtype == c_double or dtype == float or dtype == np.float64:
+    # dtype 也可能是 ``np.dtype('float64')`` 这类对象：那里 ``==`` 成立、``is`` 不成立，
+    # 所以这里必须用 ``==``，不能按 E721 改成 ``is``。
+    if dtype is None or dtype == c_double or dtype == float or dtype == np.float64:  # noqa: E721
         return get_pointer64(data)
 
     if not data.flags.c_contiguous:

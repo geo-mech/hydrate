@@ -3,7 +3,7 @@
 Modified by Claude, 2026-08-12
 """
 
-from zmlx.exts import c_double, POINTER, np, Vector
+from zmlx.exts import POINTER, Vector, c_double, np
 
 
 def read_numpy(vec: Vector, data):

@@ -6,8 +6,8 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 
 
+from zmlx.exts import Seepage, is_array, np
 from zmlx.system import warn
-from zmlx.exts import is_array, Seepage, np
 
 
 def _get_mass(item):

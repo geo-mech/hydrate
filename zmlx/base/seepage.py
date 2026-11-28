@@ -3,7 +3,11 @@
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
 from zmlx.system import warn
-from zmlx.tfc._base import *
+from zmlx.tfc._base import as_numpy
+
+__all__ = [
+    "as_numpy",
+]
 
 _keep = [as_numpy]
 

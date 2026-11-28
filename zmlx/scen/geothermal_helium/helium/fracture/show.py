@@ -9,8 +9,7 @@
 5. 单独的裂缝网络图。
 """
 
-from zmlx import tfc, Seepage, plt
-
+from zmlx import Seepage, plt, tfc
 
 RANDOM_FRACTURE_LINE_WIDTH = 0.6
 MAIN_CHANNEL_LINE_WIDTH = 2.0

@@ -3,8 +3,8 @@
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
 
-from zmlx.system import warn
 from zmlx.kr.base import create_kr
+from zmlx.system import warn
 
 warn(
     f'The module {__name__} is deprecated and will be removed after 2026-4-15, please import from "zmlx" instead. ',
@@ -18,6 +18,7 @@ def _test1():
         print(vs[i], kg[i], kw[len(vs) - 1 - i])
 
     import numpy as np
+
     from zmlx.ui import plot
 
     def f(fig):

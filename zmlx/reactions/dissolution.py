@@ -10,10 +10,10 @@
 正负都非零）。"平衡"不是靠 ``p2t``，而是靠 ``idt``（= 溶解度 Cell 属性）+
 ``wdt = -1e8`` 和抑制剂的 ``c2t`` 这两条"温度折算式"实现的。
 
-**C++ 对应**：内核里只有通用 ``reaction_ty``（``zml/seepage/reaction.h``），本反应
+**实现说明**：内核里只有通用 ``reaction_ty``，本反应
 恰好把它的三个"非曲线"字段都用上了 —— ``na_dtemp`` / ``dtemp_weight``（= ``idt`` /
 ``wdt``，逐 Cell 温度修正）、``inhibitors[0].c2t``（浓度 → 温度修正）、``p2t``（常数
-280 K）。**溶解动力学/溶解度本身 C++ 里没有对应实现**：溶解度是 Python 侧挂上去的
+280 K）。**溶解动力学/溶解度本身内核里没有对应实现**：溶解度是 Python 侧挂上去的
 Cell 属性（``ca_sol``），内核只是把它当 ``na_dtemp`` 读出来折算成 dT。
 
 Modified by Claude, 2026-08-12
@@ -28,14 +28,14 @@ Modified by DeepSeek, 2026-11-20: 补模块说明（反应方向、ca_sol 的含
 平衡温度，**K**）、y 是速率 **1/s**；``components`` 的 ``weight`` 是**质量权重**
 （左侧为负、右侧为正，同侧之和归一到 ±1）。
 
-Modified by DeepSeek, 2026-11-20: 补「C++ 对应」—— 本反应无热效应（dheat = 0），
+Modified by DeepSeek, 2026-11-20: 补「实现说明」—— 本反应无热效应（dheat = 0），
     平衡靠 ``na_dtemp``/``dtemp_weight`` 与 ``inhibitor_ty.c2t`` 折算，溶解度本身
-    C++ 无对应实现；并补模块级参数单位约定。
+    内核无对应实现；并补模块级参数单位约定。
 """
 
-from zmlx.system import warn
 from zmlx.exts import Seepage
 from zmlx.reactions.alg import add_reaction
+from zmlx.system import warn
 
 
 def create(*, sol=None, sol_in_liq=None, liq=None, ca_sol=None, rate=1.0,
@@ -80,7 +80,7 @@ def create(*, sol=None, sol_in_liq=None, liq=None, ca_sol=None, rate=1.0,
           ``sol_in_liq`` +1，后者可以是混合物的某个组分 ``(liq, i)``）、
           ``dheat = 0``、``p2t`` = 常数 280 K、``t2q`` = 跨 ±1e8 K 的直线、
           ``na_dtemp = ca_sol``（Cell 属性）、``dtemp_weight = −1e8``、
-          ``inhibitors[0].c2t`` = 浓度 → 1e8 K。C++ 只把这些当"温度修正"来算，
+          ``inhibitors[0].c2t`` = 浓度 → 1e8 K。内核只把这些当"温度修正"来算，
           并不知道"溶解度"这个概念。
 
     Modified by DeepSeek, 2026-11-20: 补 Args/Returns/Notes（单位、弃用参数、

@@ -6,7 +6,20 @@
 # 同时，模型中还添加了CO2组分的扩散设置，从而同时考虑对流和扩散两种传质机制。
 # 主要用于演示tfc求解器中扩散模块的启用方法以及多组分输运的可视化。
 
-from zmlx import *
+from zmlx import (
+    Seepage,
+    as_numpy,
+    create_aqueous,
+    create_cube,
+    diffusion,
+    fig,
+    get_distance,
+    gui,
+    linspace,
+    np,
+    tfc,
+    time2str,
+)
 
 
 def show(model: Seepage, jx, jy, time=None):

@@ -6,8 +6,8 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 
 
+from zmlx.algs.sys import get_city, get_ipinfo
 from zmlx.system import warn
-from zmlx.algs.sys import get_ipinfo, get_city
 
 warn(f'{__name__} will be removed after 2026-4-15', DeprecationWarning,
               stacklevel=2)

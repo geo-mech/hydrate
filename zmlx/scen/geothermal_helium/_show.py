@@ -1,9 +1,9 @@
-from zmlx import tfc, Seepage, plt
+from zmlx import Seepage, plt, tfc
 
 
 def show_xz(model: Seepage):
     mask = tfc.get_cell_mask(model, yr=[-1, 1])
-    ca = tfc.cell_keys(model)
+    tfc.cell_keys(model)
 
     # 提取坐标
     x = tfc.get_x(model, mask=mask)

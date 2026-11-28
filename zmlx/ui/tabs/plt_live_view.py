@@ -353,7 +353,7 @@ class _RenderThread(QtCore.QThread):
 
         ⚠️ 为什么非要接这一下：本线程**长命**（不关标签就一直跑），而它又**不设 parent**
         （否则关标签时会被连带析构）。于是「用户直接关掉主窗口」这条路径上，没有任何
-        东西会通知它停下 —— 解释器退出时 Python 包装对象被回收，C++ 侧
+        东西会通知它停下 —— 解释器退出时 Python 包装对象被回收，内核侧
         ``~QThread()`` 发现线程还在跑，直接 ``qFatal`` → 进程 abort。接上 ``aboutToQuit``
         就能在事件循环真正退出之前把它叫停。
         """
@@ -453,8 +453,8 @@ class _RenderThread(QtCore.QThread):
 
         ⚠️ 全程只碰本线程自己的 figure / canvas（matplotlib 不是线程安全的，见模块文档）。
         """
-        from matplotlib.figure import Figure
         from matplotlib.backends.backend_agg import FigureCanvasAgg
+        from matplotlib.figure import Figure
 
         figure = Figure()
         canvas = FigureCanvasAgg(figure)

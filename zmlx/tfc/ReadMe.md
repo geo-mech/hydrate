@@ -38,8 +38,11 @@ tfc.solve(model, folder='output', time_forward=365 * 24 * 3600)
    `set_cell_ini` 会跳过 `set_pore` 与 `fill`：Cell 没有孔隙压力、也没有流体
    （`fluid_vol` / `pre` 停在哨兵值 1e-100）。
 3. **参数名写错不会抛异常。** `create(**kwargs)` 里不认识的键会被 `set_model`
-   丢掉并在 stderr 打一行 `Warning: ... arguments ignored ...`；`solve(**opt_sol)` /
-   `iterate(**opts)` 里不认识的键则**完全静默**。跑完先看一眼控制台/结果是否合理。
+   丢掉，现在会发一条 `UserWarning`（含「`permeabilty → 应写 perm`」这类提示）、
+   记进 `model.temps['ignored_kwargs']`，并由 `tfc.check_seepage()` 再报一次；
+   `solve(**opt_sol)` / `iterate(**opts)` 里不认识的键仍然**完全静默**。
+   想让未知建模参数**直接失败**（AI 生成的脚本建议这样）：`tfc.create(..., strict=True)`，
+   此时抛 `TypeError`（消息里同样有拼写建议）。
 
 ---
 
@@ -47,14 +50,21 @@ tfc.solve(model, folder='output', time_forward=365 * 24 * 3600)
 
 | 函数 | 作用 | 要点 |
 |---|---|---|
-| `tfc.create(mesh, **kwargs)` | 建模型 | 开关在签名里；`porosity/perm/p/s/temperature/denc/dist/pore_modulus/heat_cond/...` 经 `**kwargs` → `set_model`，见其 docstring「建模参数」 |
+| `tfc.create(mesh, **kwargs)` | 建模型 | 开关在签名里；`porosity/perm/p/s/temperature/denc/dist/pore_modulus/heat_cond/...` 经 `**kwargs` → `set_model`，见其 docstring「建模参数」；`strict=True` 时未知参数直接抛 `TypeError` |
 | `tfc.set_model(...)` / `set_face(...)` / `set_cell(...)` / `add_mesh(...)` | 底层建模 | 写哪些 Face/Cell/流体属性，见 `_main` 模块文档的属性表 |
 | `tfc.iterate(model, **opts)` | 推进一步 | 18 段流水线；可选 `condition / time_max / dt / slots / cond_updaters / diffusions`；返回实际迭代的模型数 |
 | `tfc.iterate_until(model, target_time=...)` | 推到目标时间 | 返回 **`(n_loop, n_iter)` 二元组** |
-| `tfc.solve(model, folder=..., **opt_sol)` | 主循环 + 定时写盘 | `time_max / time_forward / step_max / step_forward / monitor / show_cells / save_dt_min / save_dt_max`；写盘布局见 docstring |
+| `tfc.solve(model, folder=..., **opt_sol)` | 主循环 + 定时写盘 | `time_max / time_forward / step_max / step_forward / monitor / show_cells / save_dt_min / save_dt_max`；写盘布局见 docstring；**无头模式必须给终止条件**（见下） |
 | `tfc.set_solve(model, **opt)` | 把求解配置存进模型 | `solve` 先读它，本次调用的关键字再覆盖它 |
+| `tfc.check_seepage(model)` | 建模后自检 | 返回问题清单（空 list = 通过）；查 `p`/流体、`perm`/`cond`、拼错的参数、gr 三件套等 |
+| `tfc.summary(model)` | 结果快照 | 返回 dict：`time`/`step`/`dt`、`p`/`t` 的 min/mean/max、各相体积；只统计、不做物理判断 |
 
 选项细节一律看 docstring（`solve` / `iterate` / `create` 都带完整选项表）。
+
+⚠️ **`solve` 必须有终止条件**：`time_max` / `time_forward` / `step_max` /
+`step_forward` 至少给一个（也可以先用 `set_solve` 存进模型）。一个都不给时，无头模式
+会抛 `ValueError` —— 否则它会以 `time_max = 1e100` 永远推进，脚本永远不返回；确实要
+无限推进时显式传 `forever=True`。界面里手动调不受此限制（可以随时点「停止」）。
 
 ---
 
@@ -82,7 +92,7 @@ tfc.solve(model, folder='output', time_forward=365 * 24 * 3600)
 | `_time.py` | 按时间触发回调 | `tfc.timer` | `demos/hydrate/co2_disp.py` |
 | `_traj.py` | 追踪流体质点轨迹 | 直接导出 `tfc.get_cells_along` / `get_cells_along_seg` | — |
 | `_vis.py` | 流动求解时临时改粘度 | `tfc.adjust_vis` | 无 demo |
-| `_check.py` | 模型完整性检查（尚未完成） | — | `from zmlx.tfc._check import check_seepage` |
+| `_check.py` | 模型自检（`check_seepage`：返回「现象 + 原因 + 修法」清单，空 list = 通过） | 直接导出 `tfc.check_seepage` | — |
 | `config.py` | `TherFlowConfig`（**已弃用**，2027-05-25 移除） | `tfc.config` | 新代码用 `create` / `iterate` |
 | `subdomain/` | 子域拆分与并行 | 需 `from zmlx.tfc.subdomain import ...` | 只有设计说明，无 demo |
 | `tests/` | 小测试 | — | — |
@@ -164,13 +174,16 @@ tfc.solve(model, fname='case.seepage')             # 先存档当前模型，再
 
 ## 写完模型的自检清单
 
-1. `create` 时 `p` 给了吗？没给就 `model.get_cell(0).fluid_vol` 看是不是 `1e-100`。
-2. 控制台有没有 `Warning: ... arguments ignored`（参数名拼错）。
+0. **先跑 `tfc.check_seepage(model)`**：空 list 才继续。它能查出「p 没给 / perm 没生效 /
+   参数名拼错 / gr 三件套缺键 / dt 非法 / 没有流体定义」这些**不会抛异常**的错误。
+1. `create` 时 `p` 给了吗？没给就 `model.get_cell(0).fluid_vol` 看是不是 `1e-100`；
+   也可以直接 `print(tfc.summary(model))`，`fluid_volume` 全 0 / `p_mean` 异常时一眼能看出来。
+2. 控制台有没有 `忽略了未知参数`（参数名拼错，警告里会写「应写 perm」这类提示）。
 3. 只走一步：`tfc.iterate(model, dt=... 或 time_max=...)`，看 `tfc.get_time` / `get_step` 是否推进。
 4. 想只算流动就 `add_tag('disable_ther')`；想算传热就别加这个 tag，并确认 `denc` / `heat_cond` 给了。
 5. 有 `has_solid` 时确认最后一种流体是固体；有 `gr` 时确认 `fv0` / `g0` / `igr` 都存在。
 6. 时间上限写的是 `time_max` / `time_forward` / `step_max`（`solve` 的 `**opt_sol`），
-   写错不会报错。
+   写错不会报错；无头模式下一个都没给会直接抛 `ValueError`。
 
 ---
 

@@ -23,7 +23,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.react.co2_hydrate`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.reactions.co2_hydrate``；本转发层将于 **2027-10-16** 删除。',
@@ -31,8 +30,7 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.reactions.co2_hydrate import *  # noqa: F401,F403
-from zmlx.reactions.co2_hydrate import (  # noqa: F401
+from zmlx.reactions.co2_hydrate import (
     create,
     create_p2t,
     create_t2p,
@@ -42,5 +40,19 @@ from zmlx.reactions.co2_hydrate import (  # noqa: F401
     get_p,
     get_t,
     vp,
-    vt
+    vt,
 )
+
+__all__ = [
+    "create",
+    "create_p2t",
+    "create_t2p",
+    "get_dheat",
+    "get_mg_vs_mh",
+    "get_mol_mass",
+    "get_p",
+    "get_t",
+    "vp",
+    "vt",
+    "warn",
+]

@@ -2,8 +2,9 @@
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
+from zmlx.algs.sys import create_deprecated as create
+from zmlx.algs.sys import get_deprecated as get
 from zmlx.system import warn
-from zmlx.algs.sys import create_deprecated as create, get_deprecated as get
 
 _deprecated_funcs = dict(
     opath=create('zmlx.io.path', 'get_path', '2026-2-11'),

@@ -5,14 +5,15 @@ Modified by Claude, 2026-08-12
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
 
-from zmlx.system import warn
 import importlib
 
+from zmlx.system import warn
 
 warn(f'{__name__} will be removed after 2026-4-15', DeprecationWarning,
               stacklevel=2)
+from zmlx.algs.sys import create_deprecated as create
+from zmlx.algs.sys import get_deprecated as get
 from zmlx.exts import log
-from zmlx.algs.sys import create_deprecated as create, get_deprecated as get
 
 
 def deprecated_func(deprecated_name, pack_name, func_name, date=None):

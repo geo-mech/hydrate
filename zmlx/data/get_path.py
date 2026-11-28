@@ -2,12 +2,11 @@
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
-from zmlx.system import warn
 import os
-
 
 from zmlx.algs.fsys import join_paths
 from zmlx.exts import make_parent
+from zmlx.system import warn
 
 warn(
     f'The {__name__} is deprecated, please use the "path.py" in the same folder instead. '

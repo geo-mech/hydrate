@@ -24,8 +24,8 @@ Modified by DeepSeek, 2026-11-20: 补弃用边界 —— 明确 2027-05-25 移�
 """
 
 
+from zmlx.exts import FluDef, Object, Reaction, Seepage, get_average_perm, log
 from zmlx.system import warn
-from zmlx.exts import Object, Seepage, get_average_perm, Reaction, log, FluDef
 from zmlx.tfc._main import set_cell_ini
 from zmlx.utils.attr_keys import AttrKeys
 from zmlx.utils.fields import Field
@@ -424,7 +424,7 @@ class TherFlowConfig(Object):
             idx = model.reg_face_key('g0')
             face.set_attr(idx, value)
 
-        C++ 侧的语义（与 ``tfc`` 那套一致）：g0 不是 bond 的专用字段，而是 Face
+        内核侧的语义（与 ``tfc`` 那套一致）：g0 不是 bond 的专用字段，而是 Face
         自定义属性数组里的一个槽位；未设置是哨兵 ``ZML_ATTR_INF = 1.0e200``、
         ``has_attr`` 判据是 ``v*2 < 1e200``、属性索引上限 ``ZML_ATTR_NMAX = 1000``
         （越界静默丢弃）。``g0 < 0`` 是"该 Face 不参与 gr 更新"的约定。
@@ -452,7 +452,7 @@ class TherFlowConfig(Object):
         也是 ``b_g0`` 时才碰巧读对（标准注册顺序下是 3），键顺序一变就会读到别的
         属性。新代码请用 ``face.get_attr(model.get_face_key('g0'))``。
 
-        在自洽的模型上，未设置时返回 **None**：C++ 里未设置是哨兵 ``1e200``，
+        在自洽的模型上，未设置时返回 **None**：内核里未设置是哨兵 ``1e200``，
         而 Python 的 ``get_attr`` 默认范围是 ``(-1e100, 1e100)``，哨兵落在范围外
         就按"不存在"返回 ``default_val``（默认 None）。
 
@@ -1248,7 +1248,7 @@ class TherFlowConfig(Object):
         """
         利用各个Face的渗透率、面积、长度来更新Face的 **g0 属性**。
 
-        C++ 实现 ``zml::seepage::update_g0``：``g0 = (area/length) * perm``。
+        内核实现 ``zml::seepage::update_g0``：``g0 = (area/length) * perm``。
         ⚠️ 它**只写 g0，不改 cond**，也不写 igr / fv0 —— 想让 cond 立刻跟上，
         要么自己赋值一次，要么等下一次 ``update_cond``。
 

@@ -4,7 +4,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(f'{__name__} will be removed after 2027-5-25', DeprecationWarning, stacklevel=2)
 
 from zmlx.alg.sys import has_module

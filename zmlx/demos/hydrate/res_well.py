@@ -34,7 +34,29 @@
 #   生产压力：3 MPa
 #   模拟时间：20年（每天保存一次）
 
-from zmlx import *
+from zmlx import (
+    ConjugateGradientSolver,
+    LinearField,
+    SaveManager,
+    Seepage,
+    SeepageMesh,
+    as_numpy,
+    clamp,
+    create_kr,
+    create_krf,
+    get_gui_iter,
+    gui,
+    hydrate,
+    make_fname,
+    np,
+    opath,
+    path,
+    plot_xy,
+    print_tag,
+    tfc,
+    time2str,
+    tricontourf,
+)
 
 
 def create_cylinder(z, r, offset=None):
@@ -131,7 +153,7 @@ def create_mesh(radius, hyd_bottom, under_h, hyd_h):
 
 def create_ini(
         mesh, hyd_bottom, hyd_h, t_seabed, p_seabed, grad_t,
-        perm, porosity, pore_modulus, reset_sh=False):
+        perm, porosity, pore_modulus, reset_sh=False, logger=print):
     """
     创建初始场（包含各种物理属性的空间分布函数）。
 
@@ -149,9 +171,13 @@ def create_ini(
         porosity (float): 孔隙度
         pore_modulus (float): 孔隙模量（Pa）
         reset_sh (bool): 是否重新生成随机的饱和度分布
+        logger: 打印函数，传 None 则不打印。
 
     返回:
         dict: 包含各物理属性函数的字典，可直接作为hydrate.create_kwargs的输入
+
+    Modified by hydrate-b, 2026-11-26: 新增 ``logger`` 参数（默认 ``print``，
+        保持原行为），热力学平衡诊断的打印改走它。
     """
     # 尝试从文件读取已有的水合物饱和度数据
     fname = opath('res_well', 'res_well_z2s.txt')
@@ -228,9 +254,10 @@ def create_ini(
     # 计算平衡温度和压力，判断初始条件是否在水合物稳定区
     teq = ch4_hydrate.get_t(p0)      # 在当前压力下的平衡温度
     peq = ch4_hydrate.get_p(t0)      # 在当前温度下的平衡压力
-    print(f'At bottom of hydrate layer: '
-          f't = {t0 - 273.15}, p = {p0 / 1e6} MPa, teq = {teq - 273.15}, '
-          f'peq = {peq / 1e6} MPa')
+    if logger is not None:
+        logger(f'At bottom of hydrate layer: '
+               f't = {t0 - 273.15}, p = {p0 / 1e6} MPa, teq = {teq - 273.15}, '
+               f'peq = {peq / 1e6} MPa')
 
     def get_p(x, y, z):
         """
@@ -281,7 +308,8 @@ def create_ini(
 def create_model(
         radius=40., hyd_bottom=-300., under_h=100., hyd_h=60.,
         t_seabed=276.0826483615683, p_seabed=12e6, grad_t=0.04466,
-        perm=1.0e-14, porosity=0.3, pore_modulus=200e6, p_prod=3e6
+        perm=1.0e-14, porosity=0.3, pore_modulus=200e6, p_prod=3e6,
+        logger=print
 ):
     """
     创建储层-井筒耦合的完整计算模型。
@@ -300,9 +328,13 @@ def create_model(
         porosity (float): 孔隙度，默认0.3
         pore_modulus (float): 孔隙模量，默认200 MPa
         p_prod (float): 生产压力，默认3 MPa
+        logger: 打印函数，传 None 则不打印。
 
     返回:
         Seepage: 创建完成的储层-井筒耦合渗流模型
+
+    Modified by hydrate-b, 2026-11-26: 新增 ``logger`` 参数（默认 ``print``），
+        透传给 :func:`create_ini`。
     """
     # 创建储层-井筒耦合网格
     mesh = create_mesh(
@@ -315,7 +347,7 @@ def create_model(
         hyd_h=hyd_h, t_seabed=t_seabed,
         p_seabed=p_seabed, grad_t=grad_t,
         perm=perm, porosity=porosity,
-        pore_modulus=pore_modulus
+        pore_modulus=pore_modulus, logger=logger
     )
     # 创建生产井的流入动态关系（IPR曲线）
     gr = create_krf(
@@ -444,7 +476,7 @@ def plot_cells(model: Seepage, monitor=None, folder=None):
 
 
 def solve(model, time_forward=3600.0 * 24.0 * 365.0 * 10, folder=None,
-          day_save=30.0):
+          day_save=30.0, logger=print):
     """
     求解给定的渗流模型，并在求解过程中自动保存数据和绘制结果。
 
@@ -456,11 +488,16 @@ def solve(model, time_forward=3600.0 * 24.0 * 365.0 * 10, folder=None,
         time_forward (float): 向前求解的时间长度，默认10年（单位：秒）
         folder (str, optional): 数据保存根文件夹，None表示不保存
         day_save (float): 数据保存的时间间隔，默认30天
+        logger: 打印函数，传 None 则不打印。
+
+    Modified by hydrate-b, 2026-11-26: 新增 ``logger`` 参数（默认 ``print``，
+        保持原行为），目录与进度打印改走它。
     """
     assert isinstance(model, Seepage)
     if folder is not None:
         print_tag(folder)
-        print(f'Solve. folder = {folder}')
+        if logger is not None:
+            logger(f'Solve. folder = {folder}')
         if gui.exists():
             gui.title(f'Data folder = {folder}')
 
@@ -498,32 +535,92 @@ def solve(model, time_forward=3600.0 * 24.0 * 365.0 * 10, folder=None,
         save_model()                    # 保存模型（按需）
         save_cells()                    # 保存cell数据（按需）
         step = tfc.get_step(model)
-        if step % 10 == 0:
+        if step % 10 == 0 and logger is not None:
             time = time2str(tfc.get_time(model))
             dt = time2str(tfc.get_dt(model))
-            print(f'step = {step}, dt = {dt}, time = {time}')
+            logger(f'step = {step}, dt = {dt}, time = {time}')
 
 
-def execute(folder=None, time_forward=3600 * 24 * 365 * 20, **kwargs):
+def main(radius=40., hyd_bottom=-300., under_h=100., hyd_h=60.,
+         t_seabed=276.0826483615683, p_seabed=12e6, grad_t=0.04466,
+         perm=1.0e-14, porosity=0.3, pore_modulus=200e6, p_prod=3e6,
+         time_years=20.0, day_save=1.0, folder=None, logger=print):
     """
     执行完整的建模和计算流程（创建模型 + 求解计算）。
 
-    参数:
-        folder (str, optional): 数据保存文件夹
-        time_forward (int): 模拟时间长度，默认20年（单位：秒）
-        **kwargs: 传递给create_model的其他参数
+    Args:
+        radius: 储层径向范围，m。
+        hyd_bottom: 水合物层底部的 z 坐标，m。
+        under_h: 下伏层厚度，m。
+        hyd_h: 水合物层厚度，m。
+        t_seabed: 海底（z = 0）温度，K。
+        p_seabed: 海底（z = 0）压力，Pa。
+        grad_t: 地温梯度，K/m。
+        perm: 储层渗透率，m²。
+        porosity: 储层孔隙度。
+        pore_modulus: 孔隙模量，Pa。
+        p_prod: 生产井井底压力，Pa。
+        time_years: 模拟时长，年。
+        day_save: 数据保存的时间间隔，天。
+        folder: 数据保存文件夹；None 表示不写盘。
+        logger: 打印函数，传 None 则不打印。
+
+    Raises:
+        ValueError: 任一参数越界。
+
+    Modified by hydrate-b, 2026-11-26: 由 ``execute(folder=None,
+        time_forward=..., **kwargs)`` 改成显式参数的 ``main(...)``（原先传给
+        ``create_model`` 的关键词参数全部展开进签名，默认值与改前逐项一致；
+        ``time_forward`` 换成单位更直观的 ``time_years``，默认仍是 20 年）；
+        打印改走 ``logger``。
     """
-    model = create_model(**kwargs)
-    print(model)
-    solve(model=model, time_forward=time_forward, folder=folder, day_save=1.0)
+    # ── 参数校验（不靠 assert：-O 会把它去掉）──────────────────────
+    if radius <= 0:
+        raise ValueError(f'储层径向范围必须为正，实际 {radius}')
+    if hyd_h <= 0 or under_h <= 0:
+        raise ValueError(f'层厚必须为正，实际 hyd_h={hyd_h}, under_h={under_h}')
+    if t_seabed <= 0:
+        raise ValueError(f'海底温度必须为正，实际 {t_seabed}')
+    if p_seabed <= 0 or p_prod <= 0:
+        raise ValueError(f'压力必须为正，实际 p_seabed={p_seabed}, '
+                         f'p_prod={p_prod}')
+    if grad_t < 0:
+        raise ValueError(f'地温梯度不能为负，实际 {grad_t}')
+    if perm <= 0:
+        raise ValueError(f'渗透率必须为正，实际 {perm}')
+    if not 0.0 < porosity < 1.0:
+        raise ValueError(f'孔隙度必须在 (0, 1)，实际 {porosity}')
+    if pore_modulus <= 0:
+        raise ValueError(f'孔隙模量必须为正，实际 {pore_modulus}')
+    if time_years <= 0:
+        raise ValueError(f'模拟时长必须为正，实际 {time_years}')
+    if day_save <= 0:
+        raise ValueError(f'保存间隔必须为正，实际 {day_save}')
+
+    model = create_model(radius=radius, hyd_bottom=hyd_bottom,
+                         under_h=under_h, hyd_h=hyd_h,
+                         t_seabed=t_seabed, p_seabed=p_seabed,
+                         grad_t=grad_t, perm=perm, porosity=porosity,
+                         pore_modulus=pore_modulus, p_prod=p_prod,
+                         logger=logger)
+    if logger is not None:
+        logger(f'半径 {radius:g} m，水合物层 {hyd_bottom:g} ~ '
+               f'{hyd_bottom + hyd_h:g} m（厚 {hyd_h:g} m），井底 '
+               f'{p_prod / 1e6:g} MPa，模拟 {time_years:g} 年，'
+               f'每 {day_save:g} 天保存一次。')
+        logger(str(model))
+    solve(model=model, time_forward=time_years * 365 * 24 * 3600,
+          folder=folder, day_save=day_save, logger=logger)
 
 
 def _test3():
     """
     测试用例3：执行case_1的建模和计算。
     结果保存到 'res_well/case_1' 文件夹。
+
+    Modified by hydrate-b, 2026-11-26: 入口 ``execute`` 改名 ``main`` 后同步更新。
     """
-    gui.execute(lambda: execute(folder=opath('res_well', 'case_1')),
+    gui.execute(lambda: main(folder=opath('res_well', 'case_1')),
                 close_after_done=False)
 
 
@@ -531,10 +628,12 @@ def case_2():
     """
     示例case_2：执行另一组参数的建模和计算。
     结果保存到 'res_well/case_2' 文件夹。
+
+    Modified by hydrate-b, 2026-11-26: 入口 ``execute`` 改名 ``main`` 后同步更新。
     """
-    gui.execute(lambda: execute(folder=opath('res_well', 'case_2')),
+    gui.execute(lambda: main(folder=opath('res_well', 'case_2')),
                 close_after_done=False)
 
 
 if __name__ == '__main__':
-    _test3()
+    gui.execute(main, close_after_done=False)

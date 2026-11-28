@@ -1,9 +1,7 @@
-from functools import lru_cache
 import math
+from functools import lru_cache
 
 from zmlx.exts import Seepage
-from zmlx.tfc import get_dt, step_iteration
-
 from zmlx.scen.mineralization_reactor._config import (
     AQUEOUS_COMPONENTS,
     DEFAULT_DATABASE,
@@ -15,6 +13,7 @@ from zmlx.scen.mineralization_reactor._mineralization import (
     Co2StorageMineral,
     Mineralization,
 )
+from zmlx.tfc import get_dt, step_iteration
 
 
 def key_fields(model: Seepage):

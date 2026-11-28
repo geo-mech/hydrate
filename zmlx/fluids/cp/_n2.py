@@ -57,7 +57,7 @@ def n2_specific_heat(P, T):
 
 
 if __name__ == "__main__":
-    from zmlx.ui import gui
     from zmlx.fluids.cp._plot import plot_contours
+    from zmlx.ui import gui
     gui.execute(lambda: plot_contours("N2", n2_density, n2_viscosity, n2_specific_heat),
                 close_after_done=False)

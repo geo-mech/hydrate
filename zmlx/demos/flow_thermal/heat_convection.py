@@ -9,7 +9,19 @@
 # 同时，模型关闭了热传导（添加标记'disable_ther'），仅考虑对流传热机制，
 # 更加清晰地展示了流体流动对温度场的影响。添加了z0辅助变量用于追踪流体运动。
 
-from zmlx import *
+from zmlx import (
+    add_axes2,
+    add_items,
+    create_cube,
+    gui,
+    h2o,
+    item,
+    linspace,
+    np,
+    plot,
+    point_distance,
+    tfc,
+)
 
 
 def create(jx, jz,

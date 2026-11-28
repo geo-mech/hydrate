@@ -45,12 +45,12 @@
 协议细节（请求体形态、各动作权限、服务端约束、失败模式）见
 ``zmlx/_private/AUTHORIZATION_NOTES.md``。
 
-C++ 出处（源码在仓库根的 ``zml/``，不随 pip 包发布）
+实现出处（源码在仓库根的，不随 pip 包发布）
 ----------------------------------------------------
-两个类都是 ``zml.dll`` 的薄绑定，导出一律在 ``zml/dll/exports/lic.h``：
+两个类都是内核库的薄绑定，导出一律在内核：
 
 ==========================  =================================================
-Python 侧                    C++ 侧
+Python 侧                    内核侧
 ==========================  =================================================
 ``License.is_admin``        ``lic_is_admin`` → ``zml::os::this_is_admin_pc()``
 ``License.webtime``         ``lic_webtime`` → ``zml::os::webtime()``
@@ -66,8 +66,8 @@ Python 侧                    C++ 侧
 ``WebLicense.request``      ``lic_request`` → 构建期注入的 ``ZML_LICENSE_REQUEST``
 ==========================  =================================================
 
-授权数据本身是 ``zml/lic/licdata.h`` 的 ``zml::lic::licdata_ty``（序列号 /
-描述 / 有效期），查授权是 ``zml/lic/get_license.h`` 的 ``get_license()``。
+授权数据本身是 ``zml::lic::licdata_ty``（序列号 /
+描述 / 有效期），查授权是 ``get_license()``。
 
 ★ **两个「钩子」是构建期注入的宏**：``ZML_CHECK_WEB_LIC`` 与
 ``ZML_LICENSE_REQUEST`` 在本仓库里**没有定义点**（由发布构建注入）。缺失时
@@ -92,15 +92,15 @@ Python 侧                    C++ 侧
 失败行为（两类，别混）
 ----------------------
 1. **内核报错 → ``RuntimeError``**：导出都用 ``ZML_TRY`` / ``ZML_CATCH``
-   包住（``zml/try_catch.h``），C++ 异常进错误队列，由
+   包住，内核异常进错误队列，由
    :meth:`zmlx.exts._dll.DllCore.run` 转成 ``RuntimeError``（文本带
    ``文件:行号``）。⚠️ ``License`` 的成员**不兜**这个异常，照样抛；只有
    :meth:`WebLicense.check` / :meth:`WebLicense._call` 两处**刻意**把它折成
    一句文本（因为联网方法承诺永不抛异常）。
 2. **失败结果 → 一句文本**：见上面的「各动作的成功记号」一节。
 
-DLL 缺失时的默认值（**Python 侧写死**，不是 C++ 给的）：``License.is_admin``
-/ ``valid`` → ``False``，``webtime`` → ``100101``（与 C++ 的兜底值相同），
+内核库缺失时的默认值（**Python 侧写死**，不是内核给的）：``License.is_admin``
+/ ``valid`` → ``False``，``webtime`` → ``100101``（与内核的兜底值相同），
 ``desc`` / ``get_serial`` / ``create`` / ``fingerprint`` → ``""``，
 ``match_fingerprints`` → ``0.0``，``WebLicense.machine_id`` → ``""``，
 ``WebLicense.check`` / ``_call`` → ``"dll not found"``。
@@ -111,7 +111,7 @@ DLL 缺失时的默认值（**Python 侧写死**，不是 C++ 给的）：``Lice
 只有 ``WebLicense.checked_features`` 这个普通 ``set``。⚠️
 :meth:`WebLicense.check_once` 的闸门是「先查后登记」两步，**不是原子操作**：
 多线程同时用同一个 feature 调它时，可能**都去查一次**（不会崩，只是多一次
-网络请求）。需要严格只查一次请自己在外面加锁。底层 DLL 调用本身有锁（见上
+网络请求）。需要严格只查一次请自己在外面加锁。底层内核调用本身有锁（见上
 的静态缓冲区），所以并发调用不会破坏内存，只会**串行化**。
 
 Modified by Claude, 2026-08-12
@@ -122,15 +122,14 @@ Modified by DeepSeek, 2026-11-16: ``License`` 与它的**全部公开成员**标
     （不占模块命名空间）：构造实例与每次成员访问都发 ``DeprecationWarning``
     并记日志；模块内部创建单例 ``lic`` 时用 ``_quiet=True`` 跳过
 
-Modified by DeepSeek, 2026-11-20: 补模块级文档 —— C++ 出处对照表
-    （``dll/exports/lic.h``、``lic/get_license.h``、``lic/licdata.h``）、
+Modified by DeepSeek, 2026-11-20: 补模块级文档 —— 实现出处对照表
+    （内核）、
     构建期注入的两个钩子宏与 ``'c++ api not defined'``、返回 ``const char*``
     的导出共用「静态缓冲区 + 互斥锁」、``get_license()`` 的**进程级缓存**
     （``valid`` / ``desc`` 运行期不变、``load`` 之后也不刷新）、未授权时
-    ``desc`` 为空串、两类失败行为（RuntimeError vs 一句文本）、无 DLL 时
+    ``desc`` 为空串、两类失败行为（RuntimeError vs 一句文本）、内核库未加载 时
     各方法的默认值，以及 ``checked_features`` 闸门在多线程下不是原子操作。
 """
-from zmlx.system import warn
 import base64
 import binascii
 import json
@@ -139,7 +138,7 @@ from ctypes import c_bool, c_char_p, c_double, c_int
 
 from zmlx.exts._dll import DllCore, core, make_c_char_p
 from zmlx.exts._utils import app_data
-
+from zmlx.system import warn
 
 #: 机器码在请求体里的**字段名**。
 #:
@@ -183,15 +182,15 @@ class License:
     ⚠️ **本类不联网**：需要访问服务器的那些功能在 :class:`WebLicense` 上，
     单例为 :data:`web_license`。
 
-    C++ 对应：``zml/dll/exports/lic.h`` 里的那批**本机**导出（``lic_valid`` /
+    实现说明：内核里的那批**本机**导出（``lic_valid`` /
     ``lic_desc`` / ``lic_serial`` / ``lic_create`` / ``lic_load`` /
     ``lic_is_admin`` / ``lic_webtime`` / ``lic_hw_*``），数据模型是
-    ``zml/lic/licdata.h`` 的 ``licdata_ty``（序列号 + 描述 + 有效期），
-    查授权是 ``zml/lic/get_license.h`` 的 ``get_license()``。⚠️ 后者**进程内
+    ``licdata_ty``（序列号 + 描述 + 有效期），
+    查授权是 ``get_license()``。⚠️ 后者**进程内
     只问一次**（静态缓存），所以 ``valid`` / ``desc`` 在一次运行里不会变 ——
     详见模块文档的「本机授权是进程级缓存」。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 对应（``lic.h`` 的本机导出、
+    Modified by DeepSeek, 2026-11-20: 补实现说明（内核的本机导出、
         ``licdata_ty``、``get_license()`` 的进程级缓存对 ``valid`` / ``desc``
         的影响）。
     """
@@ -245,13 +244,13 @@ class License:
     def is_admin(self) -> bool:
         """检查当前计算机是否具有管理员权限。
 
-        C++ 侧是 ``lic_is_admin`` → ``zml::os::this_is_admin_pc()``
-        （``zml/os/is_admin.h``）。
+        内核侧是 ``lic_is_admin`` → ``zml::os::this_is_admin_pc()``
+。
 
         Returns:
-            bool: 是否具有管理员权限；无 DLL 时**硬返回 False**（Python 侧）。
+            bool: 是否具有管理员权限；内核库未加载 时**硬返回 False**（Python 侧）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处与无 DLL 时的默认值。
+        Modified by DeepSeek, 2026-11-20: 补实现出处与内核库未加载 时的默认值。
         """
         self._warn('License.is_admin')
         if self.core.has_dll():
@@ -265,18 +264,18 @@ class License:
 
         程序将使用此时间戳来判断软件是否已过期。
 
-        ★ C++ 侧是 ``lic_webtime``：取 ``zml::os::webtime()``，转成
+        ★ 内核侧是 ``lic_webtime``：取 ``zml::os::webtime()``，转成
         ISO 字符串后拿**第 3~8 个字符**（即 ``YYMMDD``）解析成整数 ——
         所以返回的是**六位 ``yymmdd`` 整数**（例如 ``261120``），**不是**
         Unix 时间戳、也不是 ``yyyyMMdd``。
 
         Returns:
-            int: ``yymmdd`` 形式的网络时间。无 DLL 时返回 ``100101``
-            （Python 侧写死的值，与 C++ 的 ``ZML_CATCH`` / 未启用授权检查
+            int: ``yymmdd`` 形式的网络时间。内核库未加载 时返回 ``100101``
+            （Python 侧写死的值，与内核的 ``ZML_CATCH`` / 未启用授权检查
             两个分支的兜底值相同）。
 
         Modified by DeepSeek, 2026-11-20: 说明返回值是**六位 yymmdd**（不是
-            Unix 时间戳），并补无 DLL 时的兜底值与 C++ 出处。
+            Unix 时间戳），并补内核库未加载 时的兜底值与 实现出处。
         """
         self._warn('License.webtime')
         if self.core.has_dll():
@@ -288,7 +287,7 @@ class License:
     def valid(self) -> bool:
         """检查当前计算机是否已经登录。
 
-        C++ 侧是 ``lic_valid`` → ``zml::lic::get_license().first``，其中
+        内核侧是 ``lic_valid`` → ``zml::lic::get_license().first``，其中
         ``get_license()`` 把结果**静态缓存**在进程里；并且 ``lic_valid`` 自带
         ``try/catch`` —— 取授权时抛任何异常都折成 ``False``（不抛到 Python）。
 
@@ -296,11 +295,11 @@ class License:
         登录 / ``load()`` 都不会让本属性变成 True（重启进程才会）。
 
         Returns:
-            bool: 当前计算机是否已经登录；无 DLL 时**硬返回 False**
+            bool: 当前计算机是否已经登录；内核库未加载 时**硬返回 False**
             （Python 侧）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、进程级缓存、
-            C++ 侧 try/catch 成 False，以及无 DLL 时的默认值。
+        Modified by DeepSeek, 2026-11-20: 补实现出处、进程级缓存、
+            内核侧 try/catch 成 False，以及内核库未加载 时的默认值。
         """
         self._warn('License.valid')
         if self.core.has_dll():
@@ -312,7 +311,7 @@ class License:
     def desc(self) -> str:
         """获取当前登录信息的描述。
 
-        C++ 侧是 ``lic_desc`` → ``zml::lic::get_license().second``：
+        内核侧是 ``lic_desc`` → ``zml::lic::get_license().second``：
         - 授权有效时是授权文件里的**描述文本**（离线授权由
           ``create_permanent`` 写入，固定是
           ``'A permanent offline license'``；试用授权是
@@ -321,10 +320,10 @@ class License:
         - 取授权时抛异常则返回**异常消息**（``e.what()``）。
 
         Returns:
-            str: 当前登录信息的描述；无 DLL 时返回 ``""``。
+            str: 当前登录信息的描述；内核库未加载 时返回 ``""``。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处与三种取值的区别
-            （描述 / 空串 / 异常消息），以及无 DLL 时的默认值。
+        Modified by DeepSeek, 2026-11-20: 补实现出处与三种取值的区别
+            （描述 / 空串 / 异常消息），以及内核库未加载 时的默认值。
         """
         self._warn('License.desc')
         if self.core.has_dll():
@@ -335,7 +334,7 @@ class License:
     def get_serial(self, base64: bool = True, export_all: bool = False) -> str:
         """获取当前计算机的 USB 序列号，用于注册。
 
-        ★ **它实际上不是 USB 设备的序列号**：C++ 侧 ``lic_serial`` 返回的是
+        ★ **它实际上不是 USB 设备的序列号**：内核侧 ``lic_serial`` 返回的是
         ``zml::os::get_hardware_fingerprint()``，即**本机硬件指纹**（一个由
         硬件信息拼出来的字符串）。历史名字里的「USB」只是当初用它来标识
         U 盘，现在与 U 盘无关。
@@ -346,7 +345,7 @@ class License:
             export_all: [已弃用] 该参数不再生效，将在 2027-01-01 后移除。
 
         Returns:
-            str: USB 序列号（实为硬件指纹，见上）；无 DLL 时返回 ``""``。
+            str: USB 序列号（实为硬件指纹，见上）；内核库未加载 时返回 ``""``。
 
         Raises:
             RuntimeError: 内核取指纹失败时由 ``DllCore.run`` 抛出（本方法
@@ -354,11 +353,10 @@ class License:
 
         Modified by DeepSeek, 2026-11-20: 纠正 —— 返回值是**硬件指纹**
             （``zml::os::get_hardware_fingerprint()``）而不是 USB 设备序列号；
-            补 ``base64`` 参数的实际含义、Raises 与无 DLL 时的默认值。
+            补 ``base64`` 参数的实际含义、Raises 与内核库未加载 时的默认值。
         """
         self._warn('License.get_serial')
         if export_all:
-            import warnings
 
             warn(
                 "export_all is deprecated and has no effect. "
@@ -376,7 +374,7 @@ class License:
 
         仅用于测试。
 
-        C++ 侧是 ``lic_create``：先 ``zml::base64::decode(base64_serial)``，再
+        内核侧是 ``lic_create``：先 ``zml::base64::decode(base64_serial)``，再
         ``zml::lic::licdata_ty::create_permanent(serial)``，返回
         ``licdata_ty::to_string()`` —— 那段二进制归档经
         ``zml::encryption::encrypt(..., "licdata")`` 加密后的**可打印字符串**，
@@ -392,15 +390,15 @@ class License:
                 内核会先 base64 解码，解出空串会 ``ZML_VERIFY`` 失败。
 
         Returns:
-            str: 永久授权码（加密后的授权数据字符串）；无 DLL 时返回 ``""``。
+            str: 永久授权码（加密后的授权数据字符串）；内核库未加载 时返回 ``""``。
 
         Raises:
             RuntimeError: 当前进程不是管理员、base64 解出空串、或编码/加密
                 失败（都由内核错误队列转成 ``RuntimeError``）。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处（base64 解码 →
+        Modified by DeepSeek, 2026-11-20: 补实现出处（base64 解码 →
             ``create_permanent`` → 加密序列化）、**管理员权限**这一硬限制、
-            输入必须 base64 编码，以及 Raises / 无 DLL 时的默认值。
+            输入必须 base64 编码，以及 Raises / 内核库未加载 时的默认值。
         """
         self._warn('License.create')
         if self.core.has_dll():
@@ -411,7 +409,7 @@ class License:
     def load(self, code: str):
         """将给定的登录码存储到默认位置。
 
-        C++ 侧是 ``lic_load``：``licdata_ty::from_string(code)``（解密 + 反
+        内核侧是 ``lic_load``：``licdata_ty::from_string(code)``（解密 + 反
         序列化，形态不合法会抛异常）然后 ``save(zml::os::get_zpath(
         "license.zlic"))`` —— 文件固定落在内核的 **zpath 目录**下的
         ``license.zlic``，调用方**不能**指定路径。
@@ -429,7 +427,7 @@ class License:
         Raises:
             RuntimeError: ``code`` 解不开 / 不是授权数据 / 写文件失败。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处与**固定写入路径**
+        Modified by DeepSeek, 2026-11-20: 补实现出处与**固定写入路径**
             （zpath/license.zlic）、「写完不生效」的进程级缓存原因、Raises。
         """
         self._warn('License.load')
@@ -444,10 +442,10 @@ class License:
         是**Base64 后的硬件指纹**而不是 U 盘序列号 —— 见 :meth:`get_serial`。
 
         Returns:
-            str: USB 序列号（实为 base64(硬件指纹)）；无 DLL 时返回 ``""``。
+            str: USB 序列号（实为 base64(硬件指纹)）；内核库未加载 时返回 ``""``。
 
         Modified by DeepSeek, 2026-11-20: 说明它就是 ``get_serial()`` 的别名
-            以及「实为硬件指纹」；补无 DLL 时的默认值。
+            以及「实为硬件指纹」；补内核库未加载 时的默认值。
         """
         self._warn('License.usb_serial')
         return self.get_serial()
@@ -496,15 +494,15 @@ Thanks for using.
     def fingerprint(self) -> str:
         """获取当前计算机的硬件指纹。
 
-        C++ 侧是 ``lic_hw_fingerprint`` → ``zml::os::get_hardware_fingerprint()``
+        内核侧是 ``lic_hw_fingerprint`` → ``zml::os::get_hardware_fingerprint()``
         —— 与 :meth:`get_serial` 取的是**同一个值**，区别只是这里**不做
         base64 编码**（返回原文）。
 
         Returns:
-            str: 硬件指纹字符串；无 DLL 时返回 ``""``。
+            str: 硬件指纹字符串；内核库未加载 时返回 ``""``。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、与 ``get_serial`` 的
-            关系（同值、不编码），以及无 DLL 时的默认值。
+        Modified by DeepSeek, 2026-11-20: 补实现出处、与 ``get_serial`` 的
+            关系（同值、不编码），以及内核库未加载 时的默认值。
         """
         self._warn('License.fingerprint')
         if self.core.has_dll():
@@ -515,8 +513,8 @@ Thanks for using.
     def match_fingerprints(self, fp1: str, fp2: str) -> float:
         """比较两个硬件指纹的匹配度。
 
-        C++ 侧是 ``lic_hw_match_fingerprints`` → ``zml::os::match_fingerprints``
-        （``zml/os/hardware_fingerprint.h``）。授权判定用的门限是 **0.5**
+        内核侧是 ``lic_hw_match_fingerprints`` → ``zml::os::match_fingerprints``
+。授权判定用的门限是 **0.5**
         （``licdata_ty::is_valid`` 里是 ``>= 0.5``），但本方法是纯比较，**不**
         做这个判定。
 
@@ -525,11 +523,11 @@ Thanks for using.
             fp2: 第二个指纹字符串。
 
         Returns:
-            float: 匹配度 (0.0 ~ 1.0)；任一参数为 ``None`` 时 C++ 直接返回
-            ``0.0``；无 DLL 时 Python 侧返回 ``0.0``。
+            float: 匹配度 (0.0 ~ 1.0)；任一参数为 ``None`` 时内核直接返回
+            ``0.0``；内核库未加载 时 Python 侧返回 ``0.0``。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处、授权判定门限 0.5、
-            ``None`` 入参返回 0.0，以及无 DLL 时的默认值。
+        Modified by DeepSeek, 2026-11-20: 补实现出处、授权判定门限 0.5、
+            ``None`` 入参返回 0.0，以及内核库未加载 时的默认值。
         """
         self._warn('License.match_fingerprints')
         if self.core.has_dll():
@@ -555,7 +553,7 @@ class WebLicense:
     ============================  =========  ==============================
     方法                           返回       成功的记号（只看开头）
     ============================  =========  ==============================
-    :meth:`machine_id`            ``str``    ——（空串 = 取不到 / 无 DLL）
+    :meth:`machine_id`            ``str``    ——（空串 = 取不到 / 内核库未加载）
     :meth:`check`                 ``str``    ``Yes``
     :meth:`check_once`            ``None``   ——（不返回结论，见该方法）
     :meth:`feedback`              ``str``    ``Succeed``
@@ -574,19 +572,19 @@ class WebLicense:
 
     ⚠️ **上表里除** :meth:`decode_feedback`（静态方法，纯解析）**之外的方法都不会
     抛异常**：连不上、超时、服务端报错、参数非法……一律以**一句文本**返回。
-    所以外部**不需要**再套「有没有 DLL / 有没有这个导出」的前置判断 ——
-    **没有 DLL 时它们照样返回一句描述**，照常按「返回值不是成功记号」处理即可。
+    所以外部**不需要**再套「有没有内核库 / 有没有这个导出」的前置判断 ——
+    **没有内核库时它们照样返回一句描述**，照常按「返回值不是成功记号」处理即可。
 
-    ⚠️ **本类的方法会阻塞**（底层 C++ 单次请求最长 60 秒），因此在界面里调用
+    ⚠️ **本类的方法会阻塞**（底层内核单次请求最长 60 秒），因此在界面里调用
     必须放进后台线程，**绝不能**直接在界面线程里调。
 
     热路径（如 ``Seepage.iterate()``）里请不要直接调 :meth:`check` —— 那会
     每次都联网。要「顺带查一次」请用 :meth:`check_once`。
 
-    本类对 DLL 的依赖、``check`` 为何不走薄转发、各动作的权限模型与服务端约束，
+    本类对内核库的依赖、``check`` 为何不走薄转发、各动作的权限模型与服务端约束，
     见 ``zmlx/_private/AUTHORIZATION_NOTES.md`` §4 / §6 / §8。
 
-    C++ 对应：只用三个导出（``zml/dll/exports/lic.h``）—— ``lic_machine_id``
+    实现说明：只用三个导出—— ``lic_machine_id``
     （机器码）、``lic_request``（**唯一的通用网络出口**，一整段请求体 JSON
     进去、服务端那一句文本出来）、``lic_check_web``（许可查询，刻意不走
     ``lic_request``）。后两个都只是转发给**构建期注入**的钩子
@@ -595,7 +593,7 @@ class WebLicense:
     内核的**函数级静态缓冲区**（各自带互斥锁），所以本类每次都立刻
     ``decode()``，不保留底层指针。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 对应（三个导出、两个构建期钩子、
+    Modified by DeepSeek, 2026-11-20: 补实现说明（三个导出、两个构建期钩子、
         静态缓冲区）——说明本类为什么只依赖这三个符号。
     """
 
@@ -621,7 +619,7 @@ class WebLicense:
             #    ③ **许可查询**（:meth:`check`）**刻意不走** ``lic_request``。
             self.core.use(c_char_p, "lic_check_web", c_char_p, c_bool)
             #
-            # ⚠️ 各导出的取舍、为何 check 是例外、旧 DLL 的兼容性，见
+            # ⚠️ 各导出的取舍、为何 check 是例外、旧版内核库的兼容性，见
             #    ``zmlx/_private/AUTHORIZATION_NOTES.md`` §4 / §6。
 
     # ------------------------------------------------------------------
@@ -638,18 +636,18 @@ class WebLicense:
         ⚠️ **取不到时返回空串**（不是 ``None``）—— 调用方一律按「空串 = 用不了」
         处理即可。
 
-        ★ C++ 侧是 ``lic_machine_id``，返回值是**编译期注入**的宏
-        ``ZML_HW_FINGERPRINT_SHA``（``zml/dll/exports/lic.h``）：内核**不在
+        ★ 内核侧是 ``lic_machine_id``，返回值是**构建期注入**的宏
+        ``ZML_HW_FINGERPRINT_SHA``：内核**不在
         运行时计算**它。所以：
 
-        - 同一份 DLL 在任何机器上给出**同一个**机器码；
-        - 宏没定义时 C++ 返回 ``""``（Python 侧同样是空串）；
-        - 换机器 / 指纹变了，要**换 DLL**，不是重启就行。
+        - 同一份内核库在任何机器上给出**同一个**机器码；
+        - 宏没定义时内核返回 ``""``（Python 侧同样是空串）；
+        - 换机器 / 指纹变了，要**换内核库**，不是重启就行。
 
         Returns:
-            str: 机器码字符串；无 DLL、内核返回 ``None`` 或宏未注入时返回空串。
+            str: 机器码字符串；内核库未加载、内核返回 ``None`` 或宏未注入时返回空串。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处与「机器码是编译期注入的
+        Modified by DeepSeek, 2026-11-20: 补实现出处与「机器码是构建期注入的
             常量（``ZML_HW_FINGERPRINT_SHA``），不是运行时计算」这一关键事实。
         """
         if not self.core.has_dll():
@@ -738,8 +736,8 @@ class WebLicense:
     def _call(self, body: str) -> str:
         """（私有）把一整段请求体交给 ``lic_request``，原样带回答复。
 
-        ⚠️ 只有**一处**碰 DLL 的返回：空/None 都折叠成一句描述。本方法承诺
-        **不抛异常**（``DllCore.run()`` 在 C++ 侧报告错误时会 raise RuntimeError，
+        ⚠️ 只有**一处**碰内核库的返回：空/None 都折叠成一句描述。本方法承诺
+        **不抛异常**（``DllCore.run()`` 在内核侧报告错误时会 raise RuntimeError，
         这里就地处住）。
 
         Args:
@@ -751,7 +749,7 @@ class WebLicense:
         if not self.core.has_dll():
             return "dll not found"
         # ⚠️⚠️ **必须查一次「这个导出到底在不在」**：``lic_request`` 是后加的导出，
-        #    **旧 DLL 里没有它**。判据只能用 ``is_null_func()``（``use()`` 找不到
+        #    **旧版内核库里没有它**。判据只能用 ``is_null_func()``（``use()`` 找不到
         #    符号时会登记 ``_NullFunction`` 占位符，故
         #    ``get_dll_funcs().get(name) is None`` **测不出来**）。
         if self.core.is_null_func('lic_request'):
@@ -769,7 +767,7 @@ class WebLicense:
 
         ★★ **本方法存在的意义**：服务端只有一个接口（``POST /``），靠请求体里的
         ``action`` 分流、回**一句纯文本**。有了本方法，**服务端以后再加动作，
-        只需要在调用方多写一行** —— 不用改 C++、不用重编 DLL（本类里那些
+        只需要在调用方多写一行** —— 不用改内核、不用重建内核库（本类里那些
         专用方法都是它的特例）。
 
         ★★ **本方法替你拼好请求体**：
@@ -805,7 +803,7 @@ class WebLicense:
 
         Returns:
             str: 服务端回应正文（成功或业务拒绝，见服务端协议）；或一句本地错误
-            描述（**无 DLL** / **旧 DLL 里没有 ``lic_request``** / 缺 ``action`` /
+            描述（**内核库未加载** / **旧版内核库里没有 ``lic_request``** / 缺 ``action`` /
             机器码取不到 / 连不上）。**任何情况下都不抛异常**。
             ⚠️ **判成功请按该动作的成功记号看开头**，**不要**用整串比较，也**不要**
             把某一个动作的记号拿去判另一个动作。
@@ -828,7 +826,7 @@ class WebLicense:
             web_license.request(action='version', machine_id='')
 
         Note:
-            C++ 侧是 ``lic_request(body)``（``zml/dll/exports/lic.h``）→ 构建期
+            内核侧是 ``lic_request(body)``→ 构建期
             注入的钩子 ``ZML_LICENSE_REQUEST``。已验证的两件事：
             **超时统一 60 秒**（这层拿不到 ``action`` 语义、无法分档，取长档是
             为了不让「信其实已经发出去了、却在 30 秒时被本地判超时」），
@@ -838,7 +836,7 @@ class WebLicense:
 
         Added by DeepSeek, 2026-10-10
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处（``lic_request`` + 构建期
+        Modified by DeepSeek, 2026-11-20: 补实现出处（``lic_request`` + 构建期
             钩子）、60 秒超时与空 body 不联网、钩子缺失的返回文本，以及静态
             缓冲区（先 decode 再用）。
         """
@@ -922,11 +920,11 @@ class WebLicense:
 
         Returns:
             str: 已授权返回 "Yes" 开头（可能带 `` | `` 说明段）；否则返回失败原因
-            （未授权、连不上、无 DLL 等）。
+            （未授权、连不上、内核库未加载 等）。
 
         Note:
-            C++ 侧是 ``lic_check_web(feature, read_cache)``
-            （``zml/dll/exports/lic.h``），它把两个参数原样交给**构建期注入**的
+            内核侧是 ``lic_check_web(feature, read_cache)``
+            它把两个参数原样交给**构建期注入**的
             钩子 ``ZML_CHECK_WEB_LIC(feature, read_cache)``。所谓「本地白名单 /
             按 feature 的长期缓存 / 失败到上限就冻住」都在那个钩子里，**本仓库
             看不到实现** —— 所以这里只能保证「把钩子的原文返回给你」，语义以
@@ -934,18 +932,18 @@ class WebLicense:
             脚本没注入）时返回的是 ``'c++ api not defined'``，**不**以 ``Yes``
             开头，会被正确判成失败。
 
-        Modified by DeepSeek, 2026-11-20: 补 C++ 出处（``lic_check_web`` →
+        Modified by DeepSeek, 2026-11-20: 补实现出处（``lic_check_web`` →
             构建期钩子 ``ZML_CHECK_WEB_LIC``）、缓存/白名单在钩子里而本仓库
             不可见、钩子缺失时返回 ``'c++ api not defined'``。
         """
         if not self.core.has_dll():
             return "dll not found"
         # ⚠️ 与其余方法不同：**这里不查 is_null_func**。``lic_check_web`` 是
-        #    **老导出**，正常 DLL 里恒有。
+        #    **老导出**，正常内核库里恒有。
         try:
             res = self.core.lic_check_web(make_c_char_p(feature), read_cache)
         except Exception as e:
-            # ⚠️ 防御性：本方法承诺**永不抛异常**，而 DllCore.run() 在 C++ 侧
+            # ⚠️ 防御性：本方法承诺**永不抛异常**，而 DllCore.run() 在内核侧
             #    报告错误时会 raise RuntimeError。
             return f"Failed to query the license server: {e}"
         if res is None:
@@ -972,7 +970,7 @@ class WebLicense:
         ⚠️ **本方法会联网**（走 :meth:`check`，单次请求最长 60 秒），所以它不是
         零代价的。
 
-        ⚠️ **本方法不抛异常、也不返回任何值**：一切失败（连不上、超时、无 DLL）
+        ⚠️ **本方法不抛异常、也不返回任何值**：一切失败（连不上、超时、内核库未加载）
         只把服务端原话打印出来，绝不影响迭代。授权与否的判断留给业务层
         —— 与 :meth:`License.check_once` 的取舍一致。
 
@@ -1149,7 +1147,7 @@ Thanks for using.
         Added by DeepSeek, 2026-10-05
         """
         # ⚠️ 空的日期字段**不发**（服务端把「没给」与「给了空串」都当没给，
-        #    但不发更干净 —— 与 C++ 侧那几个专用导出同一条写法）。
+        #    但不发更干净 —— 与内核侧那几个专用导出同一条写法）。
         return self._request("check_count", email=email,
                              **{"from": from_ or None, "to": to or None})
 
@@ -1311,7 +1309,7 @@ Thanks for using.
         """把一句 ``get_feedback`` 答复里的内容解成**原始字节**。
 
         ★★ **base64 的解码就在这里**。⚠️ **本方法是纯 Python 的**（不联网、
-        不碰 DLL）。
+        不碰内核库）。
 
         ⚠️ **它是静态方法、只吃一句答复**，于是调用方可以在**已经拿到答复**之后
         直接解，而不必再打一次服务端。
@@ -1419,7 +1417,7 @@ Thanks for using.
         Added by DeepSeek, 2026-10-02
         """
         # ⚠️ 空的 ``purpose`` **不发**（服务端把「没给」与「给了空串」都当没给，
-        #    但不发更干净 —— 与 C++ 侧那个专用导出同一条写法）。
+        #    但不发更干净 —— 与内核侧那个专用导出同一条写法）。
         return self._request_plain("send_code", email=email,
                                    purpose=purpose or None)
 

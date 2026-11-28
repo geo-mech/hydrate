@@ -7,8 +7,9 @@ import sys
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-from gas_mig import create, show, get_fracture_mesh
-from zmlx import *
+from gas_mig import create, get_fracture_mesh, show
+
+from zmlx import Seepage, create_cube, get_gui_iter, gui, linspace, tfc
 
 
 def solve(model: Seepage, indexes: list, fracture_model: Seepage, time_max=None, extra_plot=None):

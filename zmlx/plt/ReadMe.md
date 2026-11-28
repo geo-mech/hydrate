@@ -16,6 +16,12 @@
 
 **不要**直接 `plt.figure()` + `plt.show()`，应始终使用 `plot(on_figure, ...)`。
 
+⚠️ **回调里不要修改 `fig` 的尺寸**（`fig.set_size_inches`）：GUI 下 figure 的大小由绘图
+控件按控件像素尺寸设定，回调里改大后画布并不会跟着变大，结果只有左上角落在控件里、右侧和
+底部的子图被裁掉。需要更大的图就把标签页/窗口拉大。无界面存图（`plt.figure()` 默认
+6.4×4.8 英寸）确实需要更大画布时，只在 `if not gui.exists()` 分支里改 —— 见
+`zmlx.ui.plot` 的 Notes。
+
 ## 快速开始
 
 ```python

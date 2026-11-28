@@ -27,9 +27,11 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.demos.opath import *  # noqa: F401,F403
 
-from zmlx.demos.opath import (  # noqa: F401
-    opath,
-    set_output,
-)
+from zmlx.demos.opath import opath, set_output
+
+__all__ = [
+    "opath",
+    "set_output",
+    "warn",
+]

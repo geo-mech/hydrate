@@ -11,7 +11,7 @@ try:
 except ImportError:
     np = None
 
-from zmlx.algs.numpy_algs import text_to_numpy, numpy_to_text
+from zmlx.algs.numpy_algs import numpy_to_text, text_to_numpy
 from zmlx.ui.alg import create_action
 from zmlx.ui.gui_buffer import gui
 from zmlx.ui.pyqt import QtCore, QtWidgets

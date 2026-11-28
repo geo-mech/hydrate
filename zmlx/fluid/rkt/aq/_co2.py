@@ -23,7 +23,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.fluid.rkt.aq._co2`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.fluids.rkt.aq._co2``；本转发层将于 **2027-10-16** 删除。',
@@ -31,9 +30,11 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.fluids.rkt.aq._co2 import *  # noqa: F401,F403
-from zmlx.fluids.rkt.aq._co2 import (  # noqa: F401
-    M_CO2,
-    h2o_co2_density,
-    h2o_co2_solubility
-)
+from zmlx.fluids.rkt.aq._co2 import M_CO2, h2o_co2_density, h2o_co2_solubility
+
+__all__ = [
+    "M_CO2",
+    "h2o_co2_density",
+    "h2o_co2_solubility",
+    "warn",
+]

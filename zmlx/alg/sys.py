@@ -11,7 +11,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.alg.sys`` 已弃用（2026-10-16）：算法包已改名为 ``zmlx.algs``；'
     '本转发层将于 **2027-10-16** 删除。请改用 ``from zmlx.algs.sys import ...``。',
@@ -19,13 +18,13 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.algs.sys import *  # noqa: F401,F403
-from zmlx.algs.sys import (  # noqa: F401
+from zmlx.algs.sys import (
     add_pth_file,
     conda_install,
     create_deprecated,
     create_shortcut,
     create_ui_lnk_on_desktop,
+    first_execute,
     get_city,
     get_deprecated,
     get_desktop_path,
@@ -44,5 +43,34 @@ from zmlx.algs.sys import (  # noqa: F401
     srand,
     timing_show,
     type_assert,
-    unique
+    unique,
 )
+
+__all__ = [
+    "add_pth_file",
+    "conda_install",
+    "create_deprecated",
+    "create_shortcut",
+    "create_ui_lnk_on_desktop",
+    "first_execute",
+    "get_city",
+    "get_deprecated",
+    "get_desktop_path",
+    "get_ipinfo",
+    "get_latest_version",
+    "get_pythonw_path",
+    "has_module",
+    "import_module",
+    "install_dep",
+    "is_conda_env",
+    "listdir",
+    "log_deprecated",
+    "pip_install",
+    "py2pyc",
+    "sbatch",
+    "srand",
+    "timing_show",
+    "type_assert",
+    "unique",
+    "warn",
+]

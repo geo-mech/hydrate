@@ -2,8 +2,12 @@
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
+from zmlx.scen.icp import create_fludefs
 from zmlx.system import warn
-from zmlx.scen.icp import *
+
+__all__ = [
+    "create_fludefs",
+]
 
 _keep = [create_fludefs]
 

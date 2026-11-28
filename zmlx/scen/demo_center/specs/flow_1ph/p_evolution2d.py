@@ -10,7 +10,6 @@
 
 import numpy as np
 
-
 OPTIONS = {
     'jx': dict(label='x 方向网格数', group='网格', range=(3, 200)),
     'jy': dict(label='y 方向网格数', group='网格', range=(3, 200)),

@@ -2,7 +2,7 @@
 此脚本展示Interp1的数据结构
 """
 
-from zmlx import *
+from zmlx import Interp1, np
 
 
 def test():

@@ -27,10 +27,8 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.demos.hydrate.co2_disp import *  # noqa: F401,F403
 
-from zmlx.demos.hydrate.co2_disp import (  # noqa: F401
-    GuiIterator,
+from zmlx.demos.hydrate.co2_disp import (
     Seepage,
     Tensor3,
     add_cell_face,
@@ -43,3 +41,18 @@ from zmlx.demos.hydrate.co2_disp import (  # noqa: F401
     tfc,
     timer,
 )
+
+__all__ = [
+    "Seepage",
+    "Tensor3",
+    "add_cell_face",
+    "create",
+    "create_xz_half",
+    "execute",
+    "get_gui_iter",
+    "opath",
+    "solve",
+    "tfc",
+    "timer",
+    "warn",
+]

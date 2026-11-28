@@ -1,6 +1,3 @@
-from zmlx.seepage_meshes import create_cube
-from zmlx.tfc import create as create_tfc
-
 from zmlx.scen.mineralization_reactor._config import (
     AQUEOUS_COMPONENTS,
     DEFAULT_DATABASE,
@@ -15,6 +12,8 @@ from zmlx.scen.mineralization_reactor._seepage import (
     write_state_to_attrs,
     write_state_to_cell,
 )
+from zmlx.seepage_meshes import create_cube
+from zmlx.tfc import create as create_tfc
 
 
 def create(

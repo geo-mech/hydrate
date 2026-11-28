@@ -30,7 +30,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.ui.widgets.pg`` 已弃用（2026-10-16）：控件 ``PgConsole`` 已随插件搬到 '
     '``zmlx.ui.plugins.pg_console``；本转发层将于 **2027-10-16** 删除。'
@@ -39,7 +38,11 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.ui.plugins.pg_console import *  # noqa: F401,F403
-from zmlx.ui.plugins.pg_console import (  # noqa: F401
-    PgConsole
-)
+from zmlx.ui.plugins.pg_console import PgConsole, setup_ui, show_pg_console
+
+__all__ = [
+    "PgConsole",
+    "setup_ui",
+    "show_pg_console",
+    "warn",
+]

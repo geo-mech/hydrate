@@ -8,7 +8,7 @@
 # 类似于弹性波在介质中的传播。这对于理解非稳态渗流、水击效应等物理现象具有重要意义。
 # 通过绘制所有单元格的压力分布和所有面的流量分布，可以直观地观察压力波的传播和演化。
 
-from zmlx import *
+from zmlx import Seepage, add_axes2, add_curve2, as_numpy, gui, plot
 
 
 def set_cell(c: Seepage.Cell, p, v=1.0, dv=0.5):

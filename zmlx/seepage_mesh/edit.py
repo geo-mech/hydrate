@@ -23,7 +23,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.seepage_mesh.edit`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.seepage_meshes.edit``；本转发层将于 **2027-10-16** 删除。',
@@ -31,13 +30,15 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.seepage_meshes.edit import *  # noqa: F401,F403
 
-from zmlx.seepage_meshes.edit import (  # noqa: F401
-    SeepageMesh,
-    add_cell_face,
-    scale,
-    swap_xy,
-    swap_xz,
-    swap_yz,
-)
+from zmlx.seepage_meshes.edit import SeepageMesh, add_cell_face, scale, swap_xy, swap_xz, swap_yz
+
+__all__ = [
+    "SeepageMesh",
+    "add_cell_face",
+    "scale",
+    "swap_xy",
+    "swap_xz",
+    "swap_yz",
+    "warn",
+]

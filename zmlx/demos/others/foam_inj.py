@@ -1,4 +1,4 @@
-from zmlx import *
+from zmlx import FluDef, Tensor3, clamp, create_cube, gui, linspace, opath, tfc
 
 
 def create():

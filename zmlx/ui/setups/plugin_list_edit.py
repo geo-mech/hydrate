@@ -1114,7 +1114,7 @@ class PluginListEdit(QtWidgets.QWidget):
         self.filter_edit.setFixedWidth(200)
         self.filter_edit.setToolTip(
             '按名称、描述或文件路径筛选（不区分大小写）\n'
-            '输入后列表只显示匹配的行，其余照常');
+            '输入后列表只显示匹配的行，其余照常')
         # ⚠️ 用 ``textChanged`` 而不是 ``returnPressed``：插件只有几十个，逐键过滤
         #    的成本可以忽略，而"边打边收窄"比"按回车才生效"好用得多。
         self.filter_edit.textChanged.connect(self._on_filter_changed)

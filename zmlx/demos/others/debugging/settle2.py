@@ -1,7 +1,19 @@
 # ** desc = '测试：流动以及sand的沉降'
 # ** highlight = '#999999'
 
-from zmlx import *
+from zmlx import (
+    ConjugateGradientSolver,
+    FluDef,
+    as_numpy,
+    create_cube,
+    get_gui_iter,
+    gui,
+    np,
+    tfc,
+    time2str,
+    tricontourf,
+)
+from zmlx.tfc import _settle as settle
 
 
 def create():

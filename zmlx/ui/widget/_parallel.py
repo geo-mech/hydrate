@@ -22,7 +22,6 @@ Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统�
 """
 from zmlx.system import warn
 
-
 warn(
     '``zmlx.ui.widget._parallel`` 已弃用（2026-10-16）：请改用 '
     '``zmlx.ui.widgets._parallel``；本转发层将于 **2027-10-16** 删除。',
@@ -30,8 +29,11 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.ui.widgets._parallel import *  # noqa: F401,F403
-from zmlx.ui.widgets._parallel import (  # noqa: F401
-    CoreParallelEdit,
-    test
-)
+from zmlx.ui.widgets._parallel import CoreParallelEdit, core, test
+
+__all__ = [
+    "CoreParallelEdit",
+    "core",
+    "test",
+    "warn",
+]

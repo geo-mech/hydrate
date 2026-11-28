@@ -55,9 +55,9 @@ Modified by DeepSeek, 2026-10-16: 由 ``zmlx/ui/utils.py`` 改为包（原内容
 并收编 ``lic_utils.py`` 与 ``background_task.py``）.
 """
 
-from zmlx.ui.utils.shared import SharedValue, SharedList, SharedDict
-from zmlx.ui.utils.gui_api import GuiApi
 from zmlx.ui.utils.break_point import BreakPoint
-from zmlx.ui.utils.task_proc import TaskProc
-from zmlx.ui.utils.file_handler import FileHandler, CodeFile
 from zmlx.ui.utils.file_drop import FileDropHandler
+from zmlx.ui.utils.file_handler import CodeFile, FileHandler
+from zmlx.ui.utils.gui_api import GuiApi
+from zmlx.ui.utils.shared import SharedDict, SharedList, SharedValue
+from zmlx.ui.utils.task_proc import TaskProc

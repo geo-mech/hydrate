@@ -1,11 +1,12 @@
-from zmlx.exts import Seepage
-from zmlx.plt import add_axes2, calculate_subplot_layout
-from zmlx.fig import add_to_axes as add_items, item
-from zmlx.tfc import get_p, get_t, get_time
-from zmlx.ui import plot
 from matplotlib.tri import Triangulation
 
+from zmlx.exts import Seepage
+from zmlx.fig import add_to_axes as add_items
+from zmlx.fig import item
+from zmlx.plt import add_axes2, calculate_subplot_layout
 from zmlx.scen.mineralization_reactor._seepage import key_fields
+from zmlx.tfc import get_p, get_t, get_time
+from zmlx.ui import plot
 
 
 def show_xz(model: Seepage, caption=None, fields=None):

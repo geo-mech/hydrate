@@ -16,12 +16,12 @@
 关于反应速率、反应热、p2t/t2q 曲线的单位与符号约定，以
 :class:`zmlx.exts.Seepage.Reaction` 的 docstring 为准（本模块只是按那份约定组装数据）。
 
-**C++ 对应**：反应的数据结构、速率/温度计算与二分求解都在
-``zml/seepage/reaction.h``（``reaction_ty``），Python 的 ``Seepage.Reaction`` 是它的绑定；
-DLL 导出见 ``zml/dll/exports/reaction.h``。本模块的 dict 键与 C++ 字段的对应关系：
+**实现说明**：反应的数据结构、速率/温度计算与二分求解都在
+内核（``reaction_ty``），Python 的 ``Seepage.Reaction`` 是它的绑定；
+下表是本模块 dict 键与内核字段的对应关系：
 
 ====================  ==========================  ==============================
-dict 键               C++ 字段                    含义
+dict 键               内核字段                    含义
 ====================  ==========================  ==============================
 ``name``              ``name``                    反应名
 ``temp``              ``t0``                      参考温度 [K]（``heat`` 的参考点）
@@ -42,23 +42,22 @@ Modified by DeepSeek, 2026-11-20: 补模块说明（与 tfc ``reactions=`` 的�
     并补齐 load_reactions / add_inhibitor / create_reaction / add_reaction 的
     Args、Returns 与 dict 格式说明。
 
-Modified by DeepSeek, 2026-11-20: 补 C++ 对应 —— ``zml/seepage/reaction.h`` 的
-    ``reaction_ty`` 字段表与 ``zml/dll/exports/reaction.h`` 导出，明确 dict 键到
-    C++ 字段的映射（temp→t0、heat→dheat、idt/wdt→na_dtemp/dtemp_weight、
+Modified by DeepSeek, 2026-11-20: 补实现说明 —— 内核的
+    ``reaction_ty`` 字段表与内核导出，明确 dict 键到
+    内核字段的映射（temp→t0、heat→dheat、idt/wdt→na_dtemp/dtemp_weight、
     irate→na_rate_times）。
 
-Modified by DeepSeek, 2026-11-20: 更正一处**事实错误** —— ``p2t`` 为空时 C++ 的
+Modified by DeepSeek, 2026-11-20: 更正一处**事实错误** —— ``p2t`` 为空时内核的
     ``t_eq`` 按 0 处理（``reaction_ty::get_rate`` 里 ``if (!p2t.empty())`` 直接跳过
     减法，字段注释也是 "if this curve is empty, then t_eq is zero"），并不等于
     ``temp``；``temp``/``t0`` 只是 ``heat`` 的参考温度与温度记账基点。
 """
-from zmlx.system import warn
 import os
-
 from collections.abc import Iterable
 
 from zmlx.exts import Seepage, parse_fid
 from zmlx.io import json_ex
+from zmlx.system import warn
 
 
 def load_reactions(option, folder):
@@ -213,7 +212,7 @@ def __create_reaction(model, **opts):
                 f'The name of reaction should be string while now it is {name}',
                 UserWarning, stacklevel=3)
 
-    # 定义和 heat 对应的参考温度（**不是** p2t 为空时的平衡温度：C++ 在 p2t 为空时
+    # 定义和 heat 对应的参考温度（**不是** p2t 为空时的平衡温度：内核在 p2t 为空时
     # 按 t_eq = 0 处理；这里的 temp 只是 heat 的参考点与温度记账基点），单位为 K
     temp = opts.get('temp')
     if temp is not None:
@@ -448,31 +447,31 @@ def add_reaction(model: Seepage, data, need_id=False):
         * 典型用法：``tfc.create(reactions=[ch4_hydrate.create(...)], ...)``，
           或 ``reaction = add_reaction(model, dict); reaction.react(model, dt)``。
 
-        **C++ 侧到底怎么算**（``zml/seepage/reaction.h``，用户看不到 C++ 源码，
+        **内核侧到底怎么算**（用户看不到内核源码，
         这里写清）：
 
-        * **权重归一化**：C++ ``adjust_weights`` 会把正权重之和归一到 1、负权重之和
+        * **权重归一化**：内核 ``adjust_weights`` 会把正权重之和归一到 1、负权重之和
           归一到 -1，所以 ``weight`` 的绝对值只表达比例；左右两侧的和都不能为 0。
         * **反应温度**：先按组分算质量加权温度 ``T = Σ(m·c·T) / Σ(m·c)``
           （``c`` 是流体 ``specific_heat``、``m`` 是质量），再依次减去：
           Cell 的 ``dtemp × wdt``（``idt`` / ``wdt``）、抑制剂的 ``c2t(浓度)``、
-          ``p2t(孔隙压力)``。``p2t`` 为空时 C++ **不减**基准温度（``t_eq`` 取 0，
+          ``p2t(孔隙压力)``。``p2t`` 为空时内核 **不减**基准温度（``t_eq`` 取 0，
           见 ``reaction_ty::p2t`` 的注释），``temp`` 只决定 ``heat`` 的参考温度。
         * **净速率**：``qf = t2q(T)``、``qr = t2qr(T)``，``rate = qf - qr``；
           抑制剂的 ``exp`` / ``exp_r`` 分别乘 ``c**exp`` / ``c**exp_r``，``c2q``
-          **直接加到** 速率上；最后乘 Cell 的 ``irate``（C++ 夹到 ``[-1, 1e3]``）。
-        * **求解方式**：C++ 在可用质量范围 ``[dm_min, dm_max]`` 内对
+          **直接加到** 速率上；最后乘 Cell 的 ``irate``（内核夹到 ``[-1, 1e3]``）。
+        * **求解方式**：内核在可用质量范围 ``[dm_min, dm_max]`` 内对
           ``q = rate(T(q))`` 做 **64 步二分**，得到本步的反应量 ``dm``（1 kg 左侧
           → 右侧的份额）；温度按 ``mct += dm × dheat`` 更新（``dheat`` 正 = 放热）。
-        * **组分限制**：参与反应的流体必须是**非混合物**（C++ 要求
-          ``fluid.length == 0``），且 ``specific_heat`` 属性 > 1e-3，否则 C++ 抛错
+        * **组分限制**：参与反应的流体必须是**非混合物**（内核要求
+          ``fluid.length == 0``），且 ``specific_heat`` 属性 > 1e-3，否则内核抛错
           （Python 侧表现为断言/异常）。
 
     Modified by DeepSeek, 2026-11-20: 补完整 dict 格式、单位、返回值、警告与注册副作用。
 
-    Modified by DeepSeek, 2026-11-20: 补 C++ 算法 —— 权重归一化、反应温度的加权平均
+    Modified by DeepSeek, 2026-11-20: 补内核算法 —— 权重归一化、反应温度的加权平均
     与修正顺序、净速率与抑制剂指数、64 步二分、dm/温度更新，以及「组分必须是非混合物」
-    的限制（依据 ``zml/seepage/reaction.h``）。
+    的限制（依据内核）。
     """
     if not isinstance(data, Seepage.Reaction):
         data = __create_reaction(model, **data)

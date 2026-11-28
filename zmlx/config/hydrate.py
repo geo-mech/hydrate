@@ -4,8 +4,8 @@ Modified by Claude, 2026-08-12
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 """
+from zmlx.scen.hydrate import Config, create_caps, create_fludefs, create_opts
 from zmlx.system import warn
-from zmlx.scen.hydrate import *
 
 _keep = [create_caps, create_fludefs, create_opts]
 

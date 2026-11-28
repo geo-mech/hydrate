@@ -4,14 +4,14 @@
 是 P×T 二维插值表，``specific_heat`` 是范围内若干采样点的**平均值**（常数）。
 适用于“想要 CoolProp 的精度、但模型要跑 ``tfc``”的场合。
 
-**C++ 对应**：CoolProp 侧**内核无对应实现**；本模块的输出就是 C++ 的
-``zml/fluid.h`` 里的 ``fludef_ty`` —— 内核只消费它的 ``den`` / ``vis``
+**实现说明**：CoolProp 侧**内核无对应实现**；本模块的输出就是内核的
+内核里的 ``fludef_ty`` —— 内核只消费它的 ``den`` / ``vis``
 （``linterp2d``，用 ``get_no_external`` 取值，域外夹到边界）与常数
 ``specific_heat``。注意采样域外 CoolProp 的精度优势不再存在：插值表在域外只会
 给出边界值。
 
 Modified by DeepSeek, 2026-11-20: 新增模块 docstring（原先没有），补“采样成
-FluDef”的定位与 C++ 对应，以及域外只剩边界值这个后果。
+FluDef”的定位与实现说明，以及域外只剩边界值这个后果。
 """
 
 import numpy as np
@@ -75,6 +75,7 @@ def create_fludef(fluid, t_min=280.0, t_max=500.0, p_min=1e5, p_max=30e6,
         并说明 name 默认值、cp 均值的取法（含静默跳过）与域外行为。
     """
     from CoolProp.CoolProp import PropsSI
+
     from zmlx.exts import FluDef, Interp2
 
     fluid = fluid.lower()
@@ -118,8 +119,8 @@ def create_fludef(fluid, t_min=280.0, t_max=500.0, p_min=1e5, p_max=30e6,
 
 
 if __name__ == '__main__':
-    from zmlx.ui import gui
     from zmlx.plt import show_flu_def
+    from zmlx.ui import gui
 
     def show():
         flu = create_fludef('ch4', name='ch4_cp')

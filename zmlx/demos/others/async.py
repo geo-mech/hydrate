@@ -1,6 +1,6 @@
 import time
 
-from zmlx import *
+from zmlx import apply_async, create_async, datetime, timeit
 
 
 def func(idx):
