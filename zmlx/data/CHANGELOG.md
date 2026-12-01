@@ -1,5 +1,81 @@
 # CHANGELOG
 
+## v1.9.64 (2026-12-01)
+
+本版修复 v1.9.55（`b0d40ffcd`）引入的回归：`zmlx/tfc/_main.py` 当时把
+`from zmlx.tfc._base import *` 收窄成 27 个显式名字，导致 `tfc.seepage`（`_main`
+的历史别名）不再暴露 `_base` 的其余公开 API，`seepage.get_cell_mask` / `get_attr` /
+`get_p` 等 16 个名字全部失效；仓内 4 个文件、外部 igg-hydrate-works 19 个文件共
+94 处引用在调用时报 `module 'zmlx.tfc._main' has no attribute ...`。
+
+- **部分回退 `zmlx/tfc/_main.py`**：恢复 `from zmlx.tfc._base import *`，重新把
+  `_base` 的公开名字整体带出；`tfc.seepage.get_cell_mask` / `get_attr` / `get_p` /
+  `get_t` / `get_v` / `get_x` / `get_y` / `get_z` / `get_time_str` / `get_cell_pos` /
+  `get_cell_pre` / `get_cell_temp` / `get_cell_fv` / `get_cfl` / `list_fludefs` /
+  `create_copy_task` 共 16 个名字恢复可用。
+- **规则例外写进配置**：`pyproject.toml` 的 `[tool.ruff.lint.per-file-ignores]` 给
+  `zmlx/tfc/_main.py` 加 `F401` / `F403` / `F405`（该文件是历史再导出层，与包的
+  `__init__.py` 同类）。
+- **验证**：全库属性链审计中 `zmlx.tfc._main.*` 失效引用 94 -> 0（其余 8 条为无关的
+  Qt / 老 API 问题）；`prod_v2` 小模型端到端跑通且不再打印
+  "Error when run the extra plot"；`demo` 导入安全 170/170；pyflakes + symtable 两套
+  检查确认仓内（不含 `__Trash`）无未定义名字。
+- 版本号 1.9.63 -> 1.9.64（`pyproject.toml` 与 `zmlx/__init__.py` 两处一致）。
+
+## v1.9.63 (2026-11-30)
+
+本版新增二维 Stokes 流动的 `dr` 剪切测试（`zmlx/demos/tests/Stokes/`），并验证
+二维双向 `dr` + 完整 Laplacian 的固定点就是稳态 Stokes 方程。
+
+- **`channel_parallel.py`**：把 `xxx.py` 的平行通道束整理成 demo（`n=10`，
+  `dr=q/cond+ss*二阶差分`），与离散抛物线 `u_i=(i+1)(n-i)Δp/(2ss)` 对比。
+- **`channel_2d_layers.py`**：二维平行层；每层一个 `dr_j`，加到该层**所有** x-Face；
+  固定点为离散 Poisson 方程，和 `(j+1)(n-j)` 抛物线一致（`center/wall≈3`）。
+- **`channel_cylinder.py`**：50×30 通道圆柱绕流，左右定压、上下封闭；
+  压力/流线 + 速度矢量场两幅图；`ss=0.2`（物理粘性）、`cond=0.01`（数值辅助）、
+  `omega=0.5`（外层欠松弛）。
+- **`channel_shear.py`**：10×10、`vis=cond=1` 的早期 `alpha` 方案，保留作对照。
+- **`xxx.py`**：收录原始的平行通道测试（无 `desc`，不进入 demo 列表）。
+- **结论**：`dr=q/cond+ss∇²u` 在 `μ=1` 时消去 `q`，得到 `-ss∇²u+∇p=0`、`∇·u=0`；
+  `ss` 是物理粘性，`cond` 只影响迭代稳定性和收敛速度；降低 `cond` 可抑制发散但会减慢收敛。
+- 版本号 1.9.62 -> 1.9.63（`pyproject.toml` 与 `zmlx/__init__.py` 两处一致）。
+
+## v1.9.62 (2026-11-28)
+
+本版合并两项改动：新增 `zmlx.io.json_codec.JsonCodec`（带类型注册的对象 ↔ 纯数据
+编解码器）；`json_ex.write` 暴露 `ensure_ascii` 参数（默认输出与旧版逐字节一致）。
+
+- **新模块 `zmlx/io/json_codec.py`**：`JsonCodec.add_type()` 登记类型（缺省取类上的
+  `to_dict` / `from_dict`，也可显式传 `encode=` / `decode=`）；`encode()` 产出可直接交给
+  `json.dump` 的纯数据，`decode()` 按 `"__type__"` 标记还原对象。
+- **嵌套对象递归处理**：`to_dict` 返回的 dict 里可以直接放其他已登记对象（或含它们的
+  list / dict）；编码自动递归，解码先递归还原 payload 再交给 `from_dict`。
+- **`tuple` 默认登记**：`JsonCodec()` 在 `__init__` 里 `add_type(tuple, ...)`，把 tuple
+  编码成 `{"__type__": "tuple", "items": [...]}`，解码还原 tuple（含空 / 嵌套）；
+  `namedtuple` 等子类按普通 tuple 处理。⚠️ 每条 tuple 多一层包装、文件会变大，
+  不需要保真时请先转成 list。
+- **契约收紧**：dict 的键必须是 `str`；`"__type__"` 在所有层级都是保留字；未登记的
+  标量子类（`IntEnum`、`np.float64`、str 子类等）归一化为原生 `int` / `float` /
+  `str`，保证 `encode()` 的输出只含 JSON 原生类型；`bool` / `int` / `float` / `str` /
+  `list` / `dict` 本身不能登记（子类可以）。
+- **`zmlx.io` 导出 `JsonCodec`**：`from zmlx.io import JsonCodec`。
+- **测试**：新增 `zmlx/demos/tests/io/test_json_codec.py`（24 个用例：递归 / 嵌套、
+  tuple、dict 键与保留键、错误契约、落盘往返）。
+- **`zmlx.io.json_ex.write` 新增 `ensure_ascii=True` 参数**：原实现直接调
+  `json.dump(obj, file, indent=indent)`，用标准库默认的 `ensure_ascii=True`，于是中文一律
+  写成 `\u88c2\u7f1d` 这种转义（`"裂缝"`），读回来完全等价、但文件不可读，而调用方
+  无法改变这一点。现在参数透传给 `json.dump`：不传时输出**字节不变**，传 `False` 则中文
+  原样写入 UTF-8 文件。
+- **既有调用方一律未动**：`ptree` / `fig` / `AttrKeys` / `ui` 等处的输出保持原样（仍转义）。
+  要让某个文件可读，在那一处显式传 `ensure_ascii=False` —— 这是有意为之的行为变更，
+  不顺手改。
+- ⚠️ `ensure_ascii=False` 时目标编码必须能表示这些字符：默认 utf-8 没问题；显式传
+  `ascii`、或表示不了 emoji 的 `gbk` 之类窄编码会在写入途中失败（仍只发警告，不抛），
+  失败处之后的内容不会写入。
+- **文档**：`zmlx/io/ReadMe.md` 新增 `json_codec.py` 小节并更新 `json_ex.write` 签名；
+  `zmlx/ReadMe.md` 与 `zmlx/ui/plugins/architecture.py` 的 io 清单 / API 表同步。
+- 版本号 1.9.61 -> 1.9.62（`pyproject.toml` 与 `zmlx/__init__.py` 两处一致）。
+
 ## v1.9.61 (2026-11-28)
 
 新增 CO₂ 的**全相态**物性表 `zmlx.fluids.co2_lyx`：每个 (P, T) 节点取 NIST 给出的稳定相

@@ -1,0 +1,18 @@
+# 行尾策略：文本一律以 LF 入库（2026-11-28）
+#
+# 范围：本文件位于 projects/zml/，只覆盖 Python 侧（zmlx/ 与同级的 README、GIT.md、
+# tools/ 等）。仓库根的 zml/（C++ 内核）与 projects/ 下的其它项目不受影响。
+#
+# 背景：本机 git 的 core.autocrlf=true 来自系统级 gitconfig
+# （C:/Program Files/Git/etc/gitconfig），换行行为此前只取决于提交者的机器配置。
+# 这份文件把策略挪进仓库，让 Linux / CI / 别人的 clone 与本地一致。
+#
+# 本目录下的 blob 已全部是 LF（无需 renormalize）；仓库里既有的 CRLF blob 集中在
+# zml/ 与 projects/__Trash，不归本文件管。
+* text=auto
+
+# 批处理必须 CRLF，否则 cmd.exe 可能解析出错
+*.bat text eol=crlf
+
+# Shell 脚本必须 LF（WSL / Linux / CI 执行）
+*.sh text eol=lf

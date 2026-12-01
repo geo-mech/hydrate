@@ -439,7 +439,7 @@ zmlx/demos   create()   iterate()     tfc.get_p()   plot_on_figure()
 |---|---|---|
 | [`zmlx/utils/`](zmlx://doc/zmlx/utils/) | 高层工具 | `Field`、`GuiIterator`、`SaveManager`、`AttrKeys`、`PressureController`、`SeepageCellMonitor`、`CapillaryEffect`、`Interp2/3` |
 | [`zmlx/algs/`](zmlx://doc/zmlx/algs/) | 通用算法（无业务含义） | `linspace`、`clamp`、`time2str`、`join_paths`、`apply_async`、`list_files` |
-| [`zmlx/io/`](zmlx://doc/zmlx/io/) | 输入输出 | `opath`、`json_ex`、`read_py`、`load_txt`、`TaskFolder` |
+| [`zmlx/io/`](zmlx://doc/zmlx/io/) | 输入输出 | `opath`、`json_ex`、`JsonCodec`、`read_py`、`load_txt`、`TaskFolder` |
 | [`zmlx/filesys/`](zmlx://doc/zmlx/filesys/) | 文件系统（**已弃用**，迁到 `algs.fsys`） | 转发层 |
 | [`zmlx/fem/`](zmlx://doc/zmlx/fem/) | 有限元（开发中） | 刚度矩阵、`DynSys` |
 
@@ -1750,7 +1750,8 @@ def get_s(x, y, z):
 |---|---|---|
 | `opath` / `get_path` | `get_path(*args, tag=None, key=None)` | 输出路径。⚠️ 路径含中文 / 有异常时**返回 `None`**（不抛） |
 | `set_path` | `set_path(folder=None, tag=None, key=None)` | 设置工作目录 |
-| `json_ex.write` / `json_ex.read` | `write(path, obj, indent=2)` / `read(path, encoding=None, default=None)` | JSON 读写（读失败返回 `default`） |
+| `json_ex.write` / `json_ex.read` | `write(path, obj, encoding=None, indent=2, ensure_ascii=True)` / `read(path, encoding=None, default=None)` | JSON 读写（读失败返回 `default`；`ensure_ascii=True` 是默认值，传 `False` 则中文原样写入） |
+| `JsonCodec` | `JsonCodec()` / `add_type(the_type, *, encode=None, decode=None, name=None)` / `encode(obj)` / `decode(data)` | 对象 ↔ 纯数据编解码（`"__type__"` 类型标记，递归处理嵌套对象）；文件读写仍用 `json_ex` |
 | `load_txt` / `load_col` | `load_txt(*args, **kwargs)` / `load_col(fname=None, index=0, ...)` | 读表（**返回 list**，不是 ndarray） |
 | `read_py` / `write_py` | `read_py(path=None, ...)` / `write_py(path, data=None, **kwargs)` | Python 格式的数据文件 |
 | `TaskFolder` | `TaskFolder(*names)` | 带时间戳的任务目录 |

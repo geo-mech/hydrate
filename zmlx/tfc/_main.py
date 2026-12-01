@@ -291,6 +291,11 @@ m³/(Pa·s)）；fv0 明确为初始压力下的孔隙体积（含固体，不�
 
 Modified by DeepSeek, 2026-11-20: 文档开头补「本文结构」索引（5 张表 + 公开函数去向 +
 ReadMe 指路），方便读者在 13K 字的属性表里定位。
+
+Modified by DeepSeek, 2026-12-01: 恢复 ``from zmlx.tfc._base import *``（v1.9.55 曾收窄为
+只导入 _main 自己用到的 27 个名字）。该收窄让 ``tfc.seepage.get_cell_mask`` /
+``get_attr`` / ``get_p`` 等 16 个再导出名字全部失效 —— 仓内 4 个文件、外部
+igg-hydrate-works 19 个文件因此报 ``module 'zmlx.tfc._main' has no attribute ...``。
 """
 
 import difflib
@@ -305,38 +310,12 @@ from zmlx.exts import get_distance as point_distance
 from zmlx.reactions import add_reaction
 from zmlx.system import is_headless, warn
 from zmlx.tfc import _cap, _cond, _diff, _fluid, _heating, _inj, _prod, _sand, _solid, _step, _time
-from zmlx.tfc._base import (
-    Dict,
-    FluDef,
-    Optional,
-    Seepage,
-    ThreadPool,
-    as_numpy,
-    clamp,
-    clear_dt_next,
-    clock,
-    get_dt,
-    get_dt_next,
-    get_sat,
-    get_step,
-    get_time,
-    is_array,
-    iterate_flow,
-    iterate_thermal,
-    list_comp,
-    np,
-    os,
-    set_attr,
-    set_cfl,
-    set_dt,
-    set_dt_max,
-    set_dt_min,
-    set_dv_relative,
-    set_flow_cfl,
-    set_step,
-    set_thermal_cfl,
-    set_time,
-)
+# ``zmlx.tfc.seepage``（包 __init__ 里的 ``import zmlx.tfc._main as seepage``）是**历史再导出层**：
+# 外部代码（含 igg-hydrate-works 下的项目）大量使用 ``seepage.get_cell_mask`` /
+# ``seepage.get_attr`` / ``seepage.get_v`` 这类写法。v1.9.55 曾把它收窄成「只导入 _main
+# 自己用到的名字」，使 ``tfc.seepage.get_*`` 全部失效（2026-12 回退为整体再导出）。
+# 本文件的 F401 / F403 / F405 例外见 pyproject.toml 的 per-file-ignores。
+from zmlx.tfc._base import *  # noqa: F401,F403
 from zmlx.tfc._keys import cell_keys, face_keys, flu_keys
 from zmlx.tfc._opts import merge_opts
 from zmlx.tfc._plt import show_cells

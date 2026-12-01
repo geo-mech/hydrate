@@ -7,7 +7,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "IggHydrate"
-version = "1.9.61"
+version = "1.9.64"
 description = "IggHydrate - Comprehensive hydrate simulation tool (import as 'zmlx', conflicts with other zmlx packages - uninstall them first)"
 authors = [
     { name = "Zhaobin Zhang", email = "zhangzhaobin@mail.iggcas.ac.cn" }
@@ -110,3 +110,7 @@ known-first-party = ["zmlx"]
 # 包的 __init__.py 本来就是「再导出层」：这里 import 进来的名字是给 `from pkg import x`
 # 用的，在本文件里当然「没被使用」。按 F401 删掉等于把包级 API 删没。
 "**/__init__.py" = ["F401"]
+# zmlx/tfc/_main.py 是 zmlx.tfc.seepage 历史入口的再导出层（`from zmlx.tfc._base import *`）：
+# 它必须把 _base 的公开名字整体带出，供 `seepage.get_cell_mask` 这类外部写法使用。
+# 改成显式名单会再次造成 v1.9.55 的 `module 'zmlx.tfc._main' has no attribute ...`（2026-12）。
+"zmlx/tfc/_main.py" = ["F401", "F403", "F405"]

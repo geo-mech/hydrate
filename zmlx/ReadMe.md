@@ -37,7 +37,7 @@ Layer 0  求解内核             ../../zml/          header-only
 | `zmlx/utils/` | 高层工具 | `Field`, `GuiIterator`, `SaveManager` |
 | `zmlx/algs/` | 通用算法 | `linspace`, `join_paths`, `create_async` |
 | `zmlx/geometries/` | 几何计算 | `get_distance`, `get_angle`, `dfn2` |
-| `zmlx/io/` | 输入输出 | `opath`, `json_ex`, `read_py` |
+| `zmlx/io/` | 输入输出 | `opath`, `json_ex`, `JsonCodec`, `read_py` |
 | `zmlx/filesys/` | 文件系统 | `list_files`, `make_dirs` |
 | `zmlx/meshes/`, `seepage_mesh/` | 网格生成 | `create_cube`, `create_xz` |
 | `zmlx/fem/` | 有限元 | 有限元求解（开发中） |

@@ -53,6 +53,9 @@ Modified by DeepSeek, 2026-11-19: 复核修正 —— fv0 改为初始总流体�
 
 Modified by DeepSeek, 2026-11-20: 文档开头补「先读 tfc/ReadMe.md」的指引入口
 （三条硬规则 + 模块地图 + 配方），避免读者只看到属性表、不知道从哪开始写模型。
+
+Modified by DeepSeek, 2026-12-01: 更正 ``_main`` 再导出层的注释 —— 它已恢复
+``_base`` 的整份公开 API，``tfc.seepage.get_cell_mask`` 等名字重新可用。
 """
 
 
@@ -68,8 +71,8 @@ import zmlx.tfc._time as timer_cfg
 import zmlx.tfc._vis as adjust_vis
 from zmlx.exts import SelfPath
 
-# `_main` 只导入自己用到的名字；这里补上 `_base` 的整份 API，
-# 保证 ``zmlx.tfc`` 的包级接口（Cell / Face / Seepage 属性等）与以前一致。
+# `_main` 是 ``tfc.seepage`` 的再导出层（同样带出 `_base` 的整份公开 API）；
+# 这里再补一次，保证 ``zmlx.tfc`` 的包级接口（Cell / Face / Seepage 属性等）与以前一致。
 from zmlx.tfc._base import *  # noqa: F401,F403
 from zmlx.tfc._check import check_seepage
 from zmlx.tfc._keys import *  # noqa: F401,F403
