@@ -81,6 +81,10 @@ python zmlx/demos/test_import_all_demos.py --module flow_2ph/oil_disp_wat.py  # 
 ⚠️ `frac/` 目前只有一个空的 `__init__.py`（没有任何 demo），别照它建新目录。
 `__Trash/` 是废弃代码，不要引用或复活。
 
+⚠️ 岩体力学的**课堂**演示（原 `rock_mech/`，16 个损伤力学案例 + 参数界面配置）已迁到独立的
+教学项目 [teaching](https://gitee.com/geomech/teaching)（`teaching/damage/`），不再随 `zmlx`
+分发；那边有自己的「教学演示中心」，不占用本目录的示例中心。
+
 ## Demo 写法约定
 
 **高层 demo**（多数）用 `tfc.create()` 或场景级 helper（`hydrate.create()`、`icp.create()`）：

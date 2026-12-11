@@ -5,6 +5,17 @@ from zmlx.system import execute_once
 def setup_ui():
 
     try:
+        # ⚠️ **必须排在本函数最前面**（比下面那些 setup 都早，更在插件之前）：
+        #    它挂的是**插件命令的占位**（``get_vtk_view`` / ``show_style_sheet`` …），
+        #    插件启用后要用同名 ``gui.add_func`` 覆盖它们 —— 顺序反了，占位就会顶掉插件。
+        #    顺序契约见 ``setups/AGENTS.md`` §3；理由见该模块文档。
+        from zmlx.ui.setups.plugin_placeholders import setup_ui
+
+        setup_ui()
+    except Exception as err:
+        print(f"Error when setup plugin_placeholders: {err}")
+
+    try:
         # ⚠️ 2026-10-31 起：通知消息中心本身就在**本目录**（``setups/message.py``），
         #    不再是 ``tabs/`` 里的控件 —— 原 ``zmlx.ui.tabs.message`` 已删除、不留垫片。
         #    它带来的是「消息落盘 API + 「显示 → 通知」菜单」这整块装配，属**必加载**。
@@ -88,6 +99,17 @@ def setup_ui():
         print(f"Error when setup plugin_list_edit: {err}")
 
     try:
+        # ⚠️ 2026-10-31 起：「帮助 → 关于」也在**本目录**（``setups/about.py``），
+        #    不再是 ``tabs/`` 里的控件 —— 原 ``zmlx.ui.tabs.about`` 已删除、不留垫片。
+        #    它是软件自身的版本 / 路径 / 登录状态这一页：状态栏的版本按钮
+        #    （``widgets/version_button.py``）与 ReadMe 右键菜单都指向它 ⇒ **必加载**。
+        from zmlx.ui.setups.about import setup_ui
+
+        setup_ui()
+    except Exception as err:
+        print(f"Error when setup about: {err}")
+
+    try:
         # ⚠️ 2026-10-31 起：「帮助 → ReadMe」（欢迎页）也在**本目录**
         #    （``setups/readme_browser.py``），不再是 ``tabs/`` 里的控件 ——
         #    原 ``zmlx.ui.tabs.readme_browser`` 已删除、不留垫片。
@@ -138,6 +160,16 @@ def setup_ui():
         print(f"Error when setup open_url: {err}")
 
     try:
+        # ⚠️ 2026-12-08 起：通用 Markdown 打开也归本目录（``setups/open_md.py``）。
+        #    注册 ``gui.open_md`` 与 ``.md`` / ``.markdown`` 文件类型；做成插件的话，
+        #    「文件 → 打开」与拖放 ``.md`` 会随插件开关一起消失。
+        from zmlx.ui.setups.open_md import setup_ui
+
+        setup_ui()
+    except Exception as err:
+        print(f"Error when setup open_md: {err}")
+
+    try:
         # ⚠️ 2026-10-31 起：``gui.show_text_in_tab`` 也归本目录（``setups/text_in_tab.py``）。
         #    它与 ``setups/string_table.py`` 是**同一类东西**：把一段内容丢进窗口看的通用出口，
         #    被插件与 scen 按**命令名**调用（``scen/ai_assistant/action.py`` 用它显示回答正文）。
@@ -160,16 +192,6 @@ def setup_ui():
     except Exception as err:
         print(f"Error when setup gui_iter_edit: {err}")
 
-    try:
-        # ⚠️ 2026-10-31 起：「帮助 → 关于」也在**本目录**（``setups/about.py``），
-        #    不再是 ``tabs/`` 里的控件 —— 原 ``zmlx.ui.tabs.about`` 已删除、不留垫片。
-        #    它是软件自身的版本 / 路径 / 登录状态这一页：状态栏的版本按钮
-        #    （``widgets/version_button.py``）与 ReadMe 右键菜单都指向它 ⇒ **必加载**。
-        from zmlx.ui.setups.about import setup_ui
-
-        setup_ui()
-    except Exception as err:
-        print(f"Error when setup about: {err}")
 
     try:
         # ⚠️ 2026-10-31 起：``gui.check_license``（**已弃用**的旧授权检查）也归本目录
@@ -193,16 +215,6 @@ def setup_ui():
     #    ``plugins.load_all()`` 执行，而 ``__restore_tabs()`` 在它俩之后 —— 所以重启
     #    恢复标签页时，插件注册的 ``gui.open_xxx`` 一定已经在了。
 
-    try:
-        # ⚠️ **必须排在本函数最前面**（比下面那些 setup 都早，更在插件之前）：
-        #    它挂的是**插件命令的占位**（``get_vtk_view`` / ``show_style_sheet`` …），
-        #    插件启用后要用同名 ``gui.add_func`` 覆盖它们 —— 顺序反了，占位就会顶掉插件。
-        #    顺序契约见 ``setups/AGENTS.md`` §3；理由见该模块文档。
-        from zmlx.ui.setups.plugin_placeholders import setup_ui
-
-        setup_ui()
-    except Exception as err:
-        print(f"Error when setup plugin_placeholders: {err}")
 
     # ⚠️ 「帮助 → 加载 → Admin功能」那一批已整体移入插件
     #    ``plugins/admin_menu.py``（默认不加载）—— 里面多数是开发 / 调试用的入口，

@@ -359,8 +359,8 @@ class License:
         if export_all:
 
             warn(
-                "export_all is deprecated and has no effect. "
-                "It will be removed after 2027-01-01.",
+                "``License.get_serial(export_all=...)`` is deprecated and has no "
+                "effect (the argument is ignored). It will be removed after 2027-01-01.",
                 DeprecationWarning,
                 stacklevel=2,
             )

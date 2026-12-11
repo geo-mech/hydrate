@@ -1,5 +1,5 @@
 # ** name = '数据编辑器'
-# ** desc = '数据编辑器（Array / XY / XYZ / Interp1 / Interp2 / FluDef / Seepage）：注册「文件 → 打开 / 新建」的 7 种文件类型，并在「帮助 → 其它 → 生成测试数据」下造示例文件'
+# ** desc = '数据编辑器（Array / XY / XYZ / Interp1 / Interp2 / FluDef / Seepage）：注册「文件 → 打开 / 新建」的 7 种文件类型，并在「帮助 → 示例 → 示例数据」下造示例文件'
 # ** enabled = True
 """数据编辑器插件：把「打开 / 新建 / 造示例数据」这一整套编辑器入口挂到界面上.
 
@@ -67,6 +67,10 @@ except ImportError:
 
 from zmlx.system import execute_once
 
+#: 菜单图标：base64 内联 SVG（规格同 ``zmlx/ui/data/zml_icons/icons_src/svg/``：
+#: 128px 画布、24 单位坐标、圆角底 + 白色图形；``load_icon`` 会预渲染 7 个尺寸）。
+_ICON_DATABASE = 'base64:PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTI4IDEyOCI+PGcgdHJhbnNmb3JtPSJzY2FsZSg1LjMzMzMzKSI+PHJlY3QgeD0iMi41IiB5PSIzLjYiIHdpZHRoPSIxOSIgaGVpZ2h0PSIxNi44IiByeD0iMi44IiBmaWxsPSIjRjU5RTBCIi8+PGVsbGlwc2UgY3g9IjEyIiBjeT0iNy40IiByeD0iNiIgcnk9IjIuNSIgc3Ryb2tlPSIjZmZmIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGZpbGw9Im5vbmUiIHN0cm9rZS13aWR0aD0iMS40Ii8+PHBhdGggZD0iTTYgNy40djguOGMwIDEuNCAyLjcgMi41IDYgMi41czYtMS4xIDYtMi41VjcuNCIgc3Ryb2tlPSIjZmZmIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGZpbGw9Im5vbmUiIHN0cm9rZS13aWR0aD0iMS40Ii8+PHBhdGggZD0iTTYgMTJjMCAxLjQgMi43IDIuNSA2IDIuNXM2LTEuMSA2LTIuNSIgc3Ryb2tlPSIjZmZmIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGZpbGw9Im5vbmUiIHN0cm9rZS13aWR0aD0iMS4yIi8+PC9nPjwvc3ZnPg=='
+
 
 @execute_once(file=__file__)
 def setup_file_types():
@@ -125,12 +129,19 @@ def setup_file_types():
 
 @execute_once(file=__file__)
 def setup_actions():
-    """在「帮助 → 其它 → 生成测试数据」下挂「造一份示例文件并打开」的条目.
+    """在「帮助 → 示例 → 示例数据」下挂「造一份示例文件并打开」的条目.
 
-    ⚠️ 菜单路径 2026-10-25 由「文件 → 生成测试数据」**下沉**到「帮助 → 其它 → 生成测试数据」：
-    造示例数据是给开发者 / 试用者准备的调试入口，不是日常的文件操作，放在「文件」里
-    会让普通用户以为它是主流程的一部分。⚠️ 菜单文字不改（仍是「生成测试数据」+ 文件名），
-    只换挂载点 —— 外部脚本 / 文档里提到的是**菜单文字**，不受影响。
+    ⚠️ **2026-12-03 从「帮助」搬回「文件」**：它做的是**在工作路径里新建一个数据文件**
+    （`os.path.abspath` / 相对路径，落在工作目录），属于文件操作；放在「帮助」里既
+    与语义对不上，又让一个不重要的调试入口占了帮助的一级条目。子菜单文字同时从
+    「生成测试数据」缩到 **「示例数据」** —— 6 个条目都是"样例文件"，短名字不扎眼，
+    而且「帮助 → 示例 → 示例数据」与「文件 → 新建」正好是一对（空文件 / 带内容的样例）。
+
+    ⚠️ 历史（读旧注释时别被误导）：2026-10-25 曾把它从「文件」**下沉**到
+    「帮助 → 其它 → 生成测试数据」（理由是"调试入口，不该让普通用户以为它是主流程"），
+    2026-12-03 撤销「其它」这一层、同日又搬回「文件」—— 判据从"是不是主流程"
+    改成"**它操作的对象是什么**"：造文件 → 文件菜单。条目文件里写的仍是完整文件名，
+    用户点之前就知道会多出什么。
 
     ⚠️ 全部落在**工作路径**里（``os.path.abspath`` / 相对路径），所以菜单文字把文件名
     写全，用户点之前就知道会多出什么。
@@ -145,7 +156,7 @@ def setup_actions():
     from zmlx.ui import gui
     from zmlx.ui.widgets.editors import NumpyAlgs
 
-    menu = ['帮助', '其它', '生成测试数据']
+    menu = ['帮助', '示例', '示例数据']
 
     def test_data1():
         data = np.random.uniform(0, 2, size=[10, 3])
@@ -153,7 +164,7 @@ def setup_actions():
         NumpyAlgs.save(data, fname)
         gui.open_numpy_array(fname)
 
-    gui.add_action(menu=menu, text='ArrayExample.npy', slot=test_data1)
+    gui.add_action(menu=menu, text='ArrayExample.npy', slot=test_data1, icon=_ICON_DATABASE)
 
     def test_data2():
         x = np.linspace(0, 10, 100)
@@ -163,7 +174,7 @@ def setup_actions():
         np.save(fname, data)
         gui.open_xy_data(fname)
 
-    gui.add_action(menu=menu, text='XY数据.npy', slot=test_data2)
+    gui.add_action(menu=menu, text='XY数据.npy', slot=test_data2, icon=_ICON_DATABASE)
 
     def test_data3():
         x = np.linspace(-5, 5, 30)
@@ -175,7 +186,7 @@ def setup_actions():
         np.save(fname, data)
         gui.open_xyz_data(fname)
 
-    gui.add_action(menu=menu, text='XYZ数据.npy', slot=test_data3)
+    gui.add_action(menu=menu, text='XYZ数据.npy', slot=test_data3, icon=_ICON_DATABASE)
 
     def test_data4():
         x = np.linspace(0, 5, 20)
@@ -185,7 +196,7 @@ def setup_actions():
         data.save(fname)
         gui.open_interp1(fname)
 
-    gui.add_action(menu=menu, text='Example.interp1', slot=test_data4)
+    gui.add_action(menu=menu, text='Example.interp1', slot=test_data4, icon=_ICON_DATABASE)
 
     def test_data5():
         from zmlx.fluids import ch4
@@ -193,7 +204,7 @@ def setup_actions():
         f.den.save('Example.interp2')
         gui.open_interp2('Example.interp2')
 
-    gui.add_action(menu=menu, text='Example.interp2', slot=test_data5)
+    gui.add_action(menu=menu, text='Example.interp2', slot=test_data5, icon=_ICON_DATABASE)
 
     def test_data6():
         from zmlx.fluids import ch4
@@ -203,7 +214,7 @@ def setup_actions():
         f.save(fname)
         gui.open_fludef(fname)
 
-    gui.add_action(menu=menu, text='流体定义: Example.fludef', slot=test_data6)
+    gui.add_action(menu=menu, text='流体定义: Example.fludef', slot=test_data6, icon=_ICON_DATABASE)
 
 
 if __name__ == '__zml_plugin__':

@@ -33,6 +33,9 @@
 
 Created by DeepSeek, 2026-10-22: 从 ``main.py`` 的 ``MainWindow`` 搬出（原先那一族
     占位方法），命令名与提示文字保持不变
+Modified by DeepSeek, 2026-12-03: 删掉 ``show_changelog`` / ``show_roadmap`` 两条占位 ——
+    它们随插件 ``doc_view`` 并入 ``setups/about.py``（那边注册真实实现）；
+    本模块现在在 ``setups/__init__.py`` 里**最先**执行，留着占位会把真实实现顶掉。
 """
 
 from zmlx.system import execute_once
@@ -46,22 +49,23 @@ def _say(name, plugin):
 
 
 def get_vtk_view(*args, **kwargs):
-    """（**占位**）要使用 pyvista 视图，请先启用插件「VtkView」.
+    """（**占位**）要使用 pyvista 视图，请先启用插件「3D 演示」.
 
-    ⚠️ 真正的实现在是插件 ``plugins/vtk_view.py``（同名的模块级函数
+    ⚠️ 真正的实现在插件 ``plugins/vtk_view.py``（同名的模块级函数
     ``get_vtk_view``）；插件启用后它的 ``gui.add_func`` 会**覆盖**这里。
+    （该插件 2026-12-03 起显示名是「3D 演示」，菜单在「帮助」下（3D 球体 1 / 2）。）
     """
-    _say('get_vtk_view', 'VtkView')
+    _say('get_vtk_view', '3D 演示')
 
 
 def show_style_sheet(*args, **kwargs):
-    """（**占位**）要打开样式表编辑器，请先启用插件「样式表」.
+    """（**占位**）要打开样式表编辑器，请先启用插件「窗口样式表」.
 
     ⚠️ 真正的实现在插件 ``plugins/style_sheet_menu.py``。⚠️
     ``gui.set_style_sheet`` / ``gui.get_style_sheet`` **不受影响**（它们直接转接 Qt），
     所以禁用插件时已落盘的样式照常生效，只是没有可视化编辑器。
     """
-    _say('show_style_sheet', '样式表')
+    _say('show_style_sheet', '窗口样式表')
 
 
 def show_demo(*args, **kwargs):
@@ -101,69 +105,69 @@ def show_pg_console(*args, **kwargs):
 
 
 def open_pdf(*args, **kwargs):
-    """（**占位**）要打开 PDF，请先启用插件「PDF 查看」.
+    """（**占位**）要打开 PDF，请先启用插件「PDF 查看器」.
 
     ⚠️ 真正的实现在插件 ``plugins/pdf_view.py``（需要
     ``PyQt6-WebEngine``）。⚠️ 历史标签页的 ``gui_restore`` 里存着
     ``gui.open_pdf(...)``，所以这条命令不能消失 —— 与其它 ``show_*`` 同理。
     """
-    _say('open_pdf', 'PDF 查看')
+    _say('open_pdf', 'PDF 查看器')
 
 
 def show_timer(*args, **kwargs):
-    """（**占位**）要查看耗时统计，请先启用插件「小型查看器」.
+    """（**占位**）要查看耗时统计，请先启用插件「内置信息页」.
 
     ⚠️ 真正的实现在插件 ``plugins/viewers.py``（连同 ``TimerView``）。
     """
-    _say('show_timer', '小型查看器')
+    _say('show_timer', '内置信息页')
 
 
 def view_cwd(*args, **kwargs):
-    """（**占位**）要浏览当前工作路径，请先启用插件「小型查看器」.
+    """（**占位**）要浏览当前工作路径，请先启用插件「内置信息页」.
 
     ⚠️ 真正的实现在插件 ``plugins/viewers.py``（连同 ``CwdView``），菜单入口是
-    **「文件 → 浏览 → 工作目录」**（2026-10-26 起收进「浏览」子菜单）。
+    **「显示 → 浏览 → 工作目录」**（2026-10-26 起收进「浏览」子菜单）。
     """
-    _say('view_cwd', '小型查看器')
+    _say('view_cwd', '内置信息页')
 
 
 def show_image_browser(*args, **kwargs):
-    """（**占位**）要浏览工作路径下的图片，请先启用插件「图片浏览」.
+    """（**占位**）要浏览工作路径下的图片，请先启用插件「图片浏览器」.
 
     ⚠️ 真正的实现在插件 ``plugins/image_browser.py``（**控件 ``ImageBrowser``
     与入口都在那一个文件里**，2026-10-30 起；原先控件在 ``ui/tabs/image_browser.py``），
-    菜单入口是 **「文件 → 浏览 → 图片」**（2026-10-26 起与「工作目录」同一个子菜单）。
-    ⚠️ **2026-10-26 起新增本条占位**：原先「图片浏览」是默认启用的，所以这条命令
+    菜单入口是 **「显示 → 浏览 → 图片」**（2026-10-26 起与「工作目录」同一个子菜单）。
+    ⚠️ **2026-10-26 起新增本条占位**：原先「图片浏览器」是默认启用的，所以这条命令
     从没有过"插件被禁用"的情形；菜单合并之后它与「工作目录」并列，用户更可能直接把
     这个插件关掉 —— 那时历史标签页的 ``gui_restore``（``gui.show_image_browser()``）
     得有地方可落地，不能只剩 ``gui function <xxx> not found``。
     """
-    _say('show_image_browser', '图片浏览')
+    _say('show_image_browser', '图片浏览器')
 
 
 def show_tab_details(*args, **kwargs):
-    """（**占位**）要列出已打开的标签页，请先启用插件「小型查看器」.
+    """（**占位**）要列出已打开的标签页，请先启用插件「内置信息页」.
 
     ⚠️ 真正的实现在插件 ``plugins/viewers.py``（连同 ``TabDetailView``）。
     """
-    _say('show_tab_details', '小型查看器')
+    _say('show_tab_details', '内置信息页')
 
 
 def show_file_finder(*args, **kwargs):
-    """（**占位**）要编辑「程序路径」，请先启用插件「小型查看器」.
+    """（**占位**）要编辑「程序路径」，请先启用插件「内置信息页」.
 
     ⚠️ 真正的实现在插件 ``plugins/viewers.py``（连同 ``AppPathEdit``）。
     """
-    _say('show_file_finder', '小型查看器')
+    _say('show_file_finder', '内置信息页')
 
 
 def show_calendar(*args, **kwargs):
-    """（**占位**）要打开日历，请先启用插件「Admin 功能」.
+    """（**占位**）要打开日历，请先启用插件「开发工具」.
 
-    ⚠️ 真正的实现在插件 ``plugins/admin_menu.py``。⚠️ 那个插件默认
-    **不加载**（``# ** enabled = False``），所以默认只有这句提示。
+    ⚠️ 真正的实现在插件 ``plugins/dev_tools.py``（2026-12-03 由 ``admin_menu`` 拆出）。
+    ⚠️ 那个插件默认**不加载**（``# ** enabled = False``），所以默认只有这句提示。
     """
-    _say('show_calendar', 'Admin 功能')
+    _say('show_calendar', '开发工具')
 
 
 def show_solver_selector(*args, **kwargs):
@@ -176,26 +180,11 @@ def show_solver_selector(*args, **kwargs):
     _say('show_solver_selector', '求解器')
 
 
-def show_changelog(*args, **kwargs):
-    """（**占位**）要查看修改记录，请先启用插件「文档查看」.
-
-    ⚠️ 真正的实现在插件 ``plugins/doc_view.py``（默认**启用**）。
-    ⚠️ ``ui/tabs/about.py`` 的「日志」按钮与历史标签页都调 ``gui.show_changelog()``。
-    """
-    _say('show_changelog', '文档查看')
-
-
-def show_roadmap(*args, **kwargs):
-    """（**占位**）要查看未来工作，请先启用插件「文档查看」.
-
-    ⚠️ 真正的实现在插件 ``plugins/doc_view.py``（默认**启用**）。
-    ``ui/tabs/about.py`` 的「路线图」按钮调 ``gui.show_roadmap()``。
-    """
-    _say('show_roadmap', '文档查看')
-
-
 #: 占位命令：``[(命令名, 函数), ...]``。
 #: ⚠️ 这是**内容集合**型的复数名字（同 `editors` / `utils` 的判据），不是分层名。
+#: ★ 2026-12-03：``show_changelog`` / ``show_roadmap`` 两条**已删除** —— 它们随插件
+#:    ``doc_view`` 并入 ``setups/about.py``，而本模块在 ``setups`` 里**最先**跑，
+#:    若保留占位就会把那边注册的真实实现**顶掉**（命令变成"请先启用插件「文档查看」"）。
 PLACEHOLDERS = [
     ('get_vtk_view', get_vtk_view),
     ('show_style_sheet', show_style_sheet),
@@ -204,8 +193,6 @@ PLACEHOLDERS = [
     ('show_pg_console', show_pg_console),
     ('open_pdf', open_pdf),
     ('show_solver_selector', show_solver_selector),
-    ('show_changelog', show_changelog),
-    ('show_roadmap', show_roadmap),
     ('show_timer', show_timer),
     ('view_cwd', view_cwd),
     ('show_image_browser', show_image_browser),
@@ -217,7 +204,7 @@ PLACEHOLDERS = [
 
 @execute_once(file=__file__)
 def setup_ui():
-    """把上面 15 条**命令**挂到 ``gui`` 上（**只挂命令，不挂任何菜单项**）.
+    """把上面 13 条**命令**挂到 ``gui`` 上（**只挂命令，不挂任何菜单项**）.
 
     ⚠️ **必须在插件之前执行**：插件启用后会用同名 ``gui.add_func`` 覆盖它们。两者都在
     `main.py` 的 `__console_kernel` 里顺序执行，`setups` 在前（见

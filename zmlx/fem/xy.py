@@ -284,7 +284,8 @@ def get_matrices(
             当仅在第 j个自由度上产生单位位移（dj=1），而其他所有自由度位移为零时，
             在第 i个自由度上需要施加的节点力（或力矩）的大小。
     """
-    warn("get_matrices is deprecated, please use create_matrices instead",
+    warn("get_matrices is deprecated, please use create_face_matrices instead "
+         "(求 link 的矩阵用 create_link_matrices)",
                   DeprecationWarning,
                   stacklevel=2)
     if get_matrix is None:  # 默认使用常应变三角形单元（平面应变状态）
@@ -307,7 +308,7 @@ def create_dyn(mesh: Mesh3, face_ym, face_mu, face_density, face_thickness, get_
         face_ym为Face的杨氏模量，face_mu为Face的泊松比，face_thickness为Face的厚度, face_density为Face的密度。
         get_matrix为一个函数，用于计算一个Face的刚度矩阵。
     """
-    warn("create_dyn is deprecated, please use create_model instead",
+    warn("create_dyn is deprecated, please use the FemModel class instead",
                   DeprecationWarning,
                   stacklevel=2)
     masses = get_masses(mesh, face_density=face_density, face_thickness=face_thickness)

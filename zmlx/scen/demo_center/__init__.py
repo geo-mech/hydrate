@@ -16,7 +16,7 @@
 ====================  ==========================================================
 ``zml_plugin.py``      **插件入口**（唯一装配处）：注册 ``gui.show_demo`` / ``gui.show_demo_view`` /
                        ``gui.demo_plot`` / ``gui.has_demo_view``，
-                       挂「帮助 → 示例」；默认启用
+                       挂「帮助 → 示例 → 示例中心」；默认启用
 ``demo_view.py``       ``DemoView``（右侧栏面板）+ ``show_demo()``：列表 / 说明 /
                        运行 / 打开界面 / 打开代码 / 打开目录
 ``cases.py``           参数界面登记（不 import Qt）：``has_view`` / ``get_case`` 读 spec 的

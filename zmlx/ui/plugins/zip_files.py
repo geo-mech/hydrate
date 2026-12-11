@@ -1,11 +1,19 @@
-# ** name = '零碎文件处理'
-# ** desc = '把工作路径下的散落文件压缩成 zip，或把 zip 解压回工作路径（会显著改动文件结构，执行前二次确认）'
-# ** enabled = False
-"""文件打包/解包工具（将散落文件 zip 或 unzip）—— 菜单「操作 → 零碎文件处理」.
+# ** name = '文件工具'
+# ** desc = '对工作路径的批量文件操作：压缩 / 解压 / 添加时间标签 / 播放图片（压缩与解压会显著改动文件结构，执行前二次确认）'
+# ** enabled = True
+"""文件工具（工作路径的批量操作）—— 菜单「操作 → 文件工具」.
+
+⚠️ **2026-12-03 由「零碎文件处理」改名「文件工具」并扩编**：原来只有压缩 / 解压两项，
+而「添加时间标签」「播放图片」同为**对工作目录里文件的批量操作**，原先却挂在
+``admin_menu``（一个默认不加载的调试插件）下 —— 想用「时间标签」得先开一整套 admin。
+合并后这里是一个说得清的开关：**关掉它，就失去这四类批量文件操作**。
 
 Modified by Claude, 2026-08-12
 Modified by DeepSeek, 2026-10-18: 菜单由「帮助 → 零碎文件处理」移到「操作」下
     （压缩/解压是对工作路径的实际动作，与「运行/停止」同属一类）
+Modified by DeepSeek, 2026-12-03: 显示名改为「文件工具」；菜单「操作 → 零碎文件处理」
+    改为「操作 → 文件工具」；并入「添加时间标签」（原 admin_menu）与「播放图片」
+    （原 admin_menu）。命令名 / 菜单文字（压缩、解压）不变。
 """
 
 import os
@@ -143,7 +151,7 @@ def execute_unzip(folder, this_only=False):
 
 @execute_once(file=__file__)
 def setup_ui():
-    """把「压缩」「解压」直接挂到「**操作 → 零碎文件处理**」下.
+    """把四项「对工作路径的批量文件操作」挂到「**操作 → 文件工具**」下.
 
     ⚠️ **菜单在「操作」而不是「帮助」**（2026-10-18 移）：压缩 / 解压是**对工作路径
     的实际动作**（会改动文件结构），与「操作」里那些「运行 / 停止 / 保存」是一类；
@@ -152,7 +160,17 @@ def setup_ui():
     ⚠️ **不再有「加载 → 零碎文件处理」那一级**：本文件是插件，插件一旦被执行，
     菜单就该**当场出现** —— 让用户再点一次「加载」才生成子菜单，是把装配层的旧
     习惯带了过来，插件没有这个必要。
+
+    Modified by DeepSeek, 2026-12-03: 子菜单由「零碎文件处理」改为「文件工具」，
+        并新增「添加时间标签」「播放图片」两项（原在 ``plugins/admin_menu.py``，
+        该插件拆成 ``dev_tools`` / ``help_links`` 后这两项归到这里）。
+        压缩 / 解压的文字、确认弹窗与实现都没变。
     """
+    # ★ 2026-12-03：这两项原先由 ``admin_menu`` 注册（``操作 → 其它 → 播放图片`` 与
+    #    ``文件 → 添加时间标签``），它默认不加载 ⇒ 日常用不到。现在与压缩/解压同属
+    #    「对工作目录的文件操作」，归本插件；在函数体内 import，避免插件加载时拉重活。
+    from zmlx.algs.fsys import print_tag
+    from zmlx.ui.alg import play_images
 
     def func1():
         if not gui.question(
@@ -162,7 +180,7 @@ def setup_ui():
         execute_zip(os.getcwd())
 
     gui.add_action(
-        menu=['操作', '零碎文件处理'], text='压缩', slot=lambda: gui.start(func1),
+        menu=['操作', '文件工具'], text='压缩', slot=lambda: gui.start(func1),
     )
 
     def func2():
@@ -173,7 +191,19 @@ def setup_ui():
         execute_unzip(os.getcwd())
 
     gui.add_action(
-        menu=['操作', '零碎文件处理'], text='解压', slot=lambda: gui.start(func2),
+        menu=['操作', '文件工具'], text='解压', slot=lambda: gui.start(func2),
+    )
+
+    gui.add_action(
+        menu=['操作', '文件工具'], name='print_tag', text='添加时间标签',
+        slot=print_tag,
+        tooltip='给当前工作路径下的文件加一个时间标签（文件名前缀）',
+    )
+
+    gui.add_action(
+        menu=['操作', '文件工具'], name='play_images', text='播放图片',
+        slot=play_images,
+        tooltip='把当前工作路径下的图片当成幻灯片播放',
     )
 
 

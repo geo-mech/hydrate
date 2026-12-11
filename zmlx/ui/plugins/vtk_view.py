@@ -1,7 +1,7 @@
-# ** name = 'VtkView'
-# ** desc = '用 pyvista 做的 3D 演示：显示一个带「高程」标量着色的球体（需要安装 pyvista）'
-# ** enabled = False
-"""VTK/pyvista 可视化动作（「帮助 → VtkView」下的两个 3D 演示）.
+# ** name = '3D 演示'
+# ** desc = '用 pyvista 做的 3D 演示：「帮助 → 示例 → 3D 球体 1 / 2」两个带「高程」标量着色的球体（需要安装 pyvista）'
+# ** enabled = True
+"""VTK/pyvista 可视化动作（「帮助」下的两个 3D 演示：3D 球体 1 / 2）.
 
 算例很小：显示一个带「高程」标量着色的球体。真正干活的是 :func:`get_vtk_view`
 （它把一个 ``QtInteractor`` 开成标签页，并把 ``init(plotter)`` 跑在里面）。
@@ -34,6 +34,10 @@ Modified by DeepSeek, 2026-10-22: ``MainWindow`` 里补回一个**占位**同名
 """
 
 from zmlx.system import execute_once
+
+#: 菜单图标：base64 内联 SVG（规格同 ``zmlx/ui/data/zml_icons/icons_src/svg/``：
+#: 128px 画布、24 单位坐标、圆角底 + 白色图形；``load_icon`` 会预渲染 7 个尺寸）。
+_ICON_CUBE = 'base64:PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTI4IDEyOCI+PGcgdHJhbnNmb3JtPSJzY2FsZSg1LjMzMzMzKSI+PHJlY3QgeD0iMi41IiB5PSIzLjYiIHdpZHRoPSIxOSIgaGVpZ2h0PSIxNi44IiByeD0iMi44IiBmaWxsPSIjOEI1Q0Y2Ii8+PHBhdGggZD0iTTEyIDQuNmw2LjYgMy44djcuMkwxMiAxOS40bC02LjYtMy44VjguNHoiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBmaWxsPSJub25lIiBzdHJva2Utd2lkdGg9IjEuNCIvPjxwYXRoIGQ9Ik0xMiAxMmw2LjYtMy42TTEyIDEydjcuNE0xMiAxMkw1LjQgOC40IiBzdHJva2U9IiNmZmYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZmlsbD0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxLjIiLz48L2c+PC9zdmc+'
 
 
 def get_vtk_view(caption=None, on_top=None, init=None, oper=None):
@@ -74,7 +78,7 @@ def _show_sphere(plotter):
 
 @execute_once(file=__file__)
 def setup_ui():
-    """注册 ``gui.get_vtk_view``，并把两个演示挂到「帮助 → VtkView」下.
+    """注册 ``gui.get_vtk_view``，并把两个演示直接挂到「帮助」下（3D 球体 1 / 2）.
 
     ⚠️ **``gui.add_func`` 那行不是可有可无的**，而且它**覆盖**的是 ``MainWindow`` 里那个
     同名**占位**方法（只打印提示）：命令表是先注册占位、后注册这里的，后写者胜
@@ -82,18 +86,24 @@ def setup_ui():
 
     ⚠️ **不再有「帮助 → 加载 → VtkView」那一级**（2026-10-18 改）：插件一旦
     被执行，菜单就该**当场出现**，不必再点一次「加载」。
+
+    Modified by DeepSeek, 2026-12-03: 菜单从「帮助 → VtkView」改为**直接挂在「帮助」下**，
+        两个条目的文字由「显示球体1/2」改为「3D 球体 1/2」—— 它本来就是两个 3D 示例，
+        不该用一个插件名占一层菜单。``get_vtk_view`` 命令名与行为不变；
+        ⚠️ 两个 action 的 **name 是自动生成的**（没显式给 name），文字一改，auto 名也跟着变
+        —— 它们在 ribbon 配置 / 已保存布局里没有按名引用，因此可以接受。
     """
     from zmlx.ui import gui
 
     gui.add_func('get_vtk_view', get_vtk_view)
 
     gui.add_action(
-        menu=['帮助', 'VtkView'], text='显示球体1',
+        menu=['帮助', '示例'], text='3D 球体 1', icon=_ICON_CUBE,
         slot=lambda: gui.get_vtk_view(caption='球体1', init=_show_sphere),
     )
 
     gui.add_action(
-        menu=['帮助', 'VtkView'], text='显示球体2',
+        menu=['帮助', '示例'], text='3D 球体 2', icon=_ICON_CUBE,
         slot=lambda: gui.get_vtk_view(caption='球体2', init=_show_sphere),
     )
 

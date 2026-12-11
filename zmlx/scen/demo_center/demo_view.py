@@ -111,7 +111,7 @@ tooltip 里另有一句「有参数界面（选中后可点『打开界面』）
   公开的 :func:`scan_demo_files` 仍返回**五元组**，口径不变）。遍历 ``zmlx/demos``
   要逐个读 ``# **`` 配置，约 150 ms，在 :class:`DemoScanThread` 里跑，结果经信号
   回 GUI 线程填列表；
-- **懒创建**：本控件只在用户第一次点「帮助 → 示例」时才建（``gui.get_widget``），
+- **懒创建**：本控件只在用户第一次点「帮助 → 示例 → 示例中心」时才建（``gui.get_widget``），
   启动时不做任何示例相关的扫描；
 - 右侧栏**收不到** ``MainWindow.refresh()``（那个只调顶部当前页），所以刷新靠自己：
   ``showEvent`` 调一次 :meth:`DemoView.refresh`（带 :data:`RESCAN_INTERVAL` 闸门），
@@ -126,7 +126,7 @@ tooltip 里另有一句「有参数界面（选中后可点『打开界面』）
 **整列删除**；需要定位时用文件名 / 搜索 / 分组计数。
 
 Created by DeepSeek, 2026-10-22: 由 ``MainWindow.show_demo`` + ``__init_actions`` 里
-    那条「帮助 → 示例」菜单项合并而来
+    那条「帮助 → 示例 → 示例中心」菜单项合并而来
 Modified by DeepSeek, 2026-10-22: ``ui/tabs/demo_view.py`` 整体并入本文件
     （``DemoView`` 只有本插件在用 → 完全自含）
 Modified by DeepSeek, 2026-11-02: 按用户要求拆成「最近运行」+「全部示例」两组

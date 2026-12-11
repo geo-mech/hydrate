@@ -5,7 +5,7 @@
 
 为什么需要它
 ------------
-``zmlx`` 依赖不少第三方库（numpy / scipy / matplotlib / PyQt6 / vtk ...，
+``zmlx`` 依赖不少第三方库（numpy / scipy / matplotlib / markdown / PyQt6 / vtk ...，
 见 ``zmlx/data/dep.py``），而缺依赖时的报错往往出现在很深的地方
 （例如 ``ModuleNotFoundError: No module named 'vtk'``），用户很难一眼看出
 到底缺什么、该怎么补。本控件把这些依赖集中列出来，标明「已安装 / 未安装」；
@@ -59,6 +59,10 @@ import time
 from zmlx.system import execute_once
 from zmlx.ui.gui_buffer import gui
 from zmlx.ui.pyqt import QtCore, QtGui, QtWidgets
+
+#: 菜单图标：base64 内联 SVG（规格同 ``zmlx/ui/data/zml_icons/icons_src/svg/``：
+#: 128px 画布、24 单位坐标、圆角底 + 白色图形；``load_icon`` 会预渲染 7 个尺寸）。
+_ICON_CHECK = 'base64:PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTI4IDEyOCI+PGcgdHJhbnNmb3JtPSJzY2FsZSg1LjMzMzMzKSI+PHJlY3QgeD0iMi41IiB5PSIzLjYiIHdpZHRoPSIxOSIgaGVpZ2h0PSIxNi44IiByeD0iMi44IiBmaWxsPSIjMTBCOTgxIi8+PGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iNi42IiBzdHJva2U9IiNmZmYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZmlsbD0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxLjUiLz48cGF0aCBkPSJNOC44IDEyLjJsMi4zIDIuMyA0LjMtNC42IiBzdHJva2U9IiNmZmYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZmlsbD0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxLjciLz48L2c+PC9zdmc+'
 
 #: 标签页的标题（同时也是 ``gui.get_widget`` 的 caption）。
 CAPTION = '运行环境'
@@ -125,8 +129,8 @@ IMPORT_TO_PACKAGE = {
 #: 请回来同步**）
 #: ----------------------------------------------------------------------
 #:
-#: 1. **不列**核心依赖（``numpy`` / ``scipy`` / ``matplotlib`` / ``pyqtgraph`` /
-#:    ``PyQt6`` / ``PIL`` / ``pyvista`` / ``vtk`` …）—— 它们在「必需」组里，
+#: 1. **不列**核心依赖（``numpy`` / ``scipy`` / ``matplotlib`` / ``markdown`` /
+#:    ``pyqtgraph`` / ``PyQt6`` / ``PIL`` / ``pyvista`` / ``vtk`` …）—— 它们在「必需」组里，
 #:    由 :func:`dependency_list` 按包名去重，写在这里也是白写。
 #: 2. **不列** ``_Trash/`` *（历史垃圾目录）里的 import。
 #: 3. **不列** ``zmlx`` 自己的模块（``shapes`` / ``train`` / ``gas_mig`` /
@@ -150,8 +154,6 @@ OPTIONAL_DEPENDENCIES = [
          note='CUDA 线性求解（zmlx.exts.cuda_sol；另含 cupyx）'),
     dict(package='opencv-python', name='cv2',
          note='图像处理（zmlx.algs.image）'),
-    dict(package='markdown', name='markdown',
-         note='Markdown 渲染（zmlx.ui.widgets.md_view）'),
     dict(package='requests', name='requests',
          note='HTTP 请求（zmlx.scen.ai_assistant.chat，AI 辅助插件的必需项）'),
     dict(package='torch', name='torch',
@@ -173,7 +175,7 @@ OPTIONAL_DEPENDENCIES = [
 #: 正常情况下用不到（``zmlx.data.dep`` 是纯常量模块）；只在包被裁过、或
 #: 单独把这个文件拷出去跑的时候才会走到这里。
 FALLBACK_PACKAGES = [
-    'numpy', 'scipy', 'matplotlib', 'pyqtgraph',
+    'numpy', 'scipy', 'matplotlib', 'markdown', 'pyqtgraph',
     'PyQt6', 'PyQt6-WebEngine', 'pyqt6-qscintilla',
     'PyOpenGL',
     'pillow', 'pyvista', 'pyvistaqt', 'vtk',
@@ -1292,7 +1294,7 @@ def check_runtime_env():
 
     gui.get_widget(
         RuntimeEnvView, caption=CAPTION, on_top=True,
-        icon='set', oper=oper,
+        icon=_ICON_CHECK, oper=oper,
         tooltip='检查 zmlx 的第三方依赖是否安装，并支持一键安装')
 
 
@@ -1321,7 +1323,7 @@ def setup_ui():
     gui.add_action(
         menu='设置', name='check_runtime_env',
         text='运行环境',
-        icon='set',
+        icon=_ICON_CHECK,
         tooltip='检查 zmlx 依赖的第三方包是否已安装，缺失的可一键安装',
         slot=check_runtime_env,
         overwrite=False,

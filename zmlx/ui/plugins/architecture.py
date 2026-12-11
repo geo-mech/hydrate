@@ -1,7 +1,7 @@
-# ** name = '架构'
-# ** desc = '「帮助 → 架构」：zmlx 代码库的图文入门页（分层、子包、数据模型、物理模型、API 速查、陷阱）'
+# ** name = '架构文档'
+# ** desc = '「帮助 → 开发 → 架构」：zmlx 代码库的图文入门页（分层、子包、数据模型、物理模型、API 速查、陷阱）'
 # ** enabled = True
-"""「帮助 → 架构」：zmlx 代码库的图文入门文档.
+"""「帮助 → 开发 → 架构」：zmlx 代码库的图文入门文档.
 
 一句话：**把 ``zmlx`` 这个代码库"是什么、由什么组成、各部分怎么配合、在界面哪里点开"
 全部画出来、写清楚，并且每一条"值得点开"的文字都是链接。**
@@ -48,7 +48,7 @@
    ``[文字](zmlx://doc/路径)``   打开仓库里的文档（Markdown 视图）或源码（代码编辑器）
    ==========================  =========================================================
 
-   例：``[「帮助 → 示例」](zmlx://gui/show_demo)`` 就是"点它 = 点菜单「帮助 → 示例」"；
+   例：``[「帮助 → 示例 → 示例中心」](zmlx://gui/show_demo)`` 就是"点它 = 点菜单「帮助 → 示例 → 示例中心」"；
    ``[`zmlx/tfc/`](zmlx://doc/zmlx/tfc/)`` 就是"点它 = 打开 tfc 包的文档"。
 
 挂出来的入口
@@ -57,7 +57,7 @@
 ==========================  =====================================================
 入口                          调用
 ==========================  =====================================================
-菜单「帮助 → 架构」             :func:`show_architecture`
+菜单「帮助 → 开发 → 架构」             :func:`show_architecture`
 GUI 命令                      ``gui.show_architecture()``
 直达某一节                     ``gui.show_architecture('data_model')``
 ==========================  =====================================================
@@ -84,7 +84,7 @@ GUI 命令                      ``gui.show_architecture()``
 ------------------------------------------------------
 
 判据是 ``setups/AGENTS.md`` §1 那一条：**关掉它，软件还能不能正常用？**
-本页是纯文档页 —— 关掉它，菜单里少一个「帮助 → 架构」，建模、求解、绘图一概不受
+本页是纯文档页 —— 关掉它，菜单里少一个「帮助 → 开发 → 架构」，建模、求解、绘图一概不受
 影响，**能**。所以它属于「可关闭的扩展」，住 ``plugins/``，用户可以
 在「设置 → 插件」里关掉。
 
@@ -169,6 +169,10 @@ import os
 from zmlx.system import execute_once
 from zmlx.ui.pyqt import QtCore, QtGui, QtWidgets
 from zmlx.ui.widgets.md_view import MarkdownView
+
+#: 菜单图标：base64 内联 SVG（规格同 ``zmlx/ui/data/zml_icons/icons_src/svg/``：
+#: 128px 画布、24 单位坐标、圆角底 + 白色图形；``load_icon`` 会预渲染 7 个尺寸）。
+_ICON_BOOK = 'base64:PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTI4IDEyOCI+PGcgdHJhbnNmb3JtPSJzY2FsZSg1LjMzMzMzKSI+PHJlY3QgeD0iMi41IiB5PSIzLjYiIHdpZHRoPSIxOSIgaGVpZ2h0PSIxNi44IiByeD0iMi44IiBmaWxsPSIjMEVBNUU5Ii8+PHBhdGggZD0iTTEyIDcuNGMtMS44LTEuNC00LTEuOS02LjQtMS43djExYzIuNC0uMiA0LjYuMyA2LjQgMS43IDEuOC0xLjQgNC0xLjkgNi40LTEuN3YtMTFjLTIuNC0uMi00LjYuMy02LjQgMS43eiIgc3Ryb2tlPSIjZmZmIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGZpbGw9Im5vbmUiIHN0cm9rZS13aWR0aD0iMS40Ii8+PHBhdGggZD0iTTEyIDcuNHYxMSIgc3Ryb2tlPSIjZmZmIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGZpbGw9Im5vbmUiIHN0cm9rZS13aWR0aD0iMS4xIi8+PC9nPjwvc3ZnPg=='
 
 
 class _Catalog:
@@ -286,7 +290,7 @@ def _build_pages():
 
 | 你的目的 | 从这里走 |
 |---|---|
-| 先跑起来看看 | [「帮助 → 示例」](zmlx://gui/show_demo) —— 110 个可以直接运行的算例 |
+| 先跑起来看看 | [「帮助 → 示例 → 示例中心」](zmlx://gui/show_demo) —— 110 个可以直接运行的算例 |
 | 想知道代码怎么组织 | [全图导航](#map) → [五层架构](#layers) → [子包索引](#packages) |
 | 要写自己的算例 | [示例集导读](#demos) → [一次求解](#data_flow) → [边界条件与井](#boundary) |
 | 要查某个函数 | [API 速查](#api) —— 按包列出签名与一句话说明 |
@@ -295,7 +299,7 @@ def _build_pages():
 | 报错了 | [报错排查](#troubleshooting) |
 | 想查个词 | [术语表](#glossary) |
 
-> 本页所有**蓝色的字都可以点**：「帮助 → 示例」这类是**菜单项**（点它 = 真的去点那个菜单），
+> 本页所有**蓝色的字都可以点**：「帮助 → 示例 → 示例中心」这类是**菜单项**（点它 = 真的去点那个菜单），
 > `zmlx/tfc/` 这类是**代码或文档**，`#锚点` 这类是**本页内的小节**。
 > 顶部有「返回 / 前进 / 回到开头」，点了哪里都能退回来看。
 ''', ('overview', '从「一个算例」到「屏幕上的图」：五步与对应的代码', 900, 900)),
@@ -1224,7 +1228,7 @@ g = area * D / length
 （`__Trash/`）、调试草稿（`debugging/`）和辅助脚本。
 
 > **怎么认出一个 demo**：文件首行有 `# ** desc = '中文描述'` 注释。没有 `desc` 的文件
-> 在 [「帮助 → 示例」](zmlx://gui/show_demo) 里**不可见**。这是一条硬约定 —— 辅助模块
+> 在 [「帮助 → 示例 → 示例中心」](zmlx://gui/show_demo) 里**不可见**。这是一条硬约定 —— 辅助模块
 > 正是靠"没有 desc"才不被当成 demo 列出来。
 
 ### 怎么运行
@@ -1234,7 +1238,7 @@ python zmlx/demos/flow_1ph/darcy_1d.py            # GUI 模式（默认）
 python zmlx/demos/flow_1ph/darcy_1d.py --no-gui   # 无头模式，图保存到文件
 ```
 
-也可以直接从界面里跑：[「帮助 → 示例」](zmlx://gui/show_demo) 会列出全部 110 个 demo
+也可以直接从界面里跑：[「帮助 → 示例 → 示例中心」](zmlx://gui/show_demo) 会列出全部 110 个 demo
 （路径 / 描述 / 作者 / 运行按钮）。
 
 ### 13 个主题目录
@@ -1836,7 +1840,7 @@ xlim / ylim / legend / grid`；图元素 `fig.subplot / axes2 / axes3 / auto_lay
 `scen/rkt` —— 多数是实验性或论文复现代码，API 不稳定。
 
 ⚠️ `scen/` 下只有 `easter_eggs` 是「包自己就是一个插件」的子包（2026-10-22）：
-`zml_plugin.py` 与两个游戏模块放在同一个包里，默认不启用，挂「帮助 → 彩蛋」。
+`zml_plugin.py` 与两个游戏模块放在同一个包里，2026-12-03 起默认启用，挂「帮助 → 示例 → 彩蛋」。
 其它场景只是在包根放一个 `zml_plugin.py` 当入口（`quick_look` / `frac`），实现仍在各处。
 ⚠️ 数据编辑器一度也是这种形态（`scen/editors/`），同一天取消了 —— 控件退回
 `zmlx/ui/widgets/editors/`，装配合成 `zmlx/ui/plugins/editors.py` 一个文件。
@@ -1940,19 +1944,21 @@ python script.py --headless     # 等效
 
 ### 五个顶层菜单
 
-⚠️ 2026-10-19：原先的顶层「用户」菜单已**整体并入「帮助」**，菜单栏回到五个顶层菜单；
-并且**没有任何三级菜单**（2026-10-24 起「查询」子菜单已并入「用户」；2026-10-26 起
-「文件 → 浏览」**有一个子菜单**，仍是两级，见下）。
+菜单栏：**文件 · 显示 · 操作 · 设置 · 帮助**。
+
+⚠️ 2026-12-03：内置插件**全部默认加载**，演示类内容收进**「帮助 → 示例」子菜单**
+（用户 2026-12-03 定：不单开顶层菜单 —— 菜单栏少一个，「帮助」也回到最后）。
+
+⚠️ **顺序说明**：菜单栏顺序由 `main.py` 建菜单的先后决定；各菜单里的条目顺序 =
+`setups` 的装配顺序 + 插件登记顺序。没有声明式排序 API，要调顺序得改建菜单 / 登记的顺序。
+
+⚠️ **唯一的三级菜单**是「帮助 → 示例 → 示例中心 / 示例数据 / 彩蛋」—— 演示类都是低频
+入口，多一层可以接受；「示例中心」另有工具栏按钮兜底。
 
 ### 文件
 
-⚠️ 2026-10-26：「浏览」与「图片浏览」合并成一个**子菜单**「文件 → 浏览」，其下两项
-「工作目录」（原「文件 → 浏览」）与「图片」。两者都是「看文件」的入口，原先却分在两处
-（图片浏览还是插件提供的、可被关掉）—— 现在同进同出。
-
-⚠️ **其余条目保持原本顺序**（2026-10-26 核对过历史版本）：唯一调整是把「退出」放回
-**末尾** —— 它在历史版本里一直在最后，是 2026-10-07 加入导入 / 保存 / 导出时被夹到了
-「脚本」后面。
+⚠️ **这个菜单现在全部由 `main.py` 自己挂**，插件不再往里加条目：2026-12-03 把
+「示例数据」移到「示例」、「浏览」移到「显示」—— 于是「退出」稳稳在最后一项。
 
 | 菜单路径 | 快捷键 | 打开什么 |
 |---|---|---|
@@ -1962,13 +1968,9 @@ python script.py --headless     # 等效
 | 文件 → 脚本 | | 打开工作目录下的 `temp_code.py` |
 | 文件 → 保存 / 导入 / 导出 | `Ctrl+S` / — / `Ctrl+Shift+S` | **作用于当前标签页**（这一页有 `save_file` 才亮） |
 | 文件 → 退出 | | 关窗口（内核在跑时会先问一句） |
-| ▸ 文件 → 浏览 → [图片](zmlx://gui/show_image_browser) | | 左侧缩略图相册 + 右侧大图的图片浏览器（「图片浏览」插件提供） |
-| ▸ 文件 → 浏览 → [工作目录](zmlx://gui/view_cwd) | `Ctrl+B` | 当前目录的文件列表（「小型查看器」插件提供：双击打开文件，含子文件夹） |
 
-⚠️ 上面那张表按**真实显示顺序**写：`工作路径 → 打开 → 新建 → 脚本 → 导入 → 保存 → 导出 →
-退出`，最后才是**子菜单**「▸浏览」（``get_menu`` 让子菜单永远排在所有普通条目之后）。
-子菜单内部按**登记先后**排 —— 插件目录按文件名加载，``image_browser.py``（i）先于
-``viewers.py``（v），所以「图片」在「工作目录」之前。
+⚠️ 顺序（表即真实顺序）：`工作路径 → 打开 → 新建 → 脚本 → 导入 → 保存 → 导出 → 退出`
+（导入 / 保存 / 导出三项在「当前页没有对应能力」时隐藏）。
 
 ### 显示
 
@@ -1980,8 +1982,12 @@ python script.py --headless     # 等效
 | [显示 → 重置布局](zmlx://gui/reset_layout) | 把**右侧栏**的宽度与显示状态恢复成默认（2026-10-26 加）。⚠️ **不动窗口大小、不动样式表**，已打开的标签页也不受影响 |
 | 显示 → 耗时 | CPU 计时统计表 |
 | 显示 → 标签列表 | 已开标签页总览（开在**右侧栏**） |
-| 文件 → 浏览 → 图片 | 左侧缩略图相册 + 右侧大图的图片浏览器 |
+| ▸ 显示 → 浏览 → [图片](zmlx://gui/show_image_browser) | 左侧缩略图相册 + 右侧大图的图片浏览器（插件「图片浏览器」） |
+| ▸ 显示 → 浏览 → [工作目录](zmlx://gui/view_cwd) | 当前目录的文件列表（插件「内置信息页」；`Ctrl+B`） |
 | 显示 → 通知(N) | 通知中心（**有消息时才出现**） |
+
+⚠️ 2026-12-03：「浏览」子菜单从「文件」移到「显示」—— 它打开的是**查看器页面**（与变量 /
+耗时 / 标签列表同类）。留在「文件」里的话，插件只能在「退出」之后追加，视觉上像 bug。
 
 ### 操作
 
@@ -1996,7 +2002,7 @@ python script.py --headless     # 等效
 | 操作 → 隐藏 / 显示 | `Ctrl+H` | 右侧栏（输出面板）的显示与隐藏（两项**共用** `Ctrl+H`：任一刻只有一项可用） |
 | 操作 → 再次运行 | `F5` | 重跑上一次执行的脚本 |
 | 操作 → 关闭所有页面 | | 关掉顶部所有标签页 |
-| 操作 → 播放图片 | | 顺序播放当前目录的图片 |
+| ▸ 操作 → 文件工具 → 播放图片 | | 顺序播放当前目录的图片（插件「文件工具」，默认加载） |
 
 ⚠️ **2026-10-26 快捷键调整**（原先三处互相顶掉）：`运行` 与 `继续` 都写 `Ctrl+R`、
 `继续` 与 `再次运行` 都写 `Ctrl+Shift+R`，Qt 遇到重复快捷键时触发哪个**不确定**。
@@ -2013,81 +2019,86 @@ python script.py --headless     # 等效
 | [设置 → 求解器](zmlx://gui/show_solver_selector) | | 默认线性求解器配置 |
 | [设置 → 迭代器](zmlx://gui/show_gui_iter) | | 迭代耗时曲线 + 绘图频率参数 |
 | [设置 → 样式表](zmlx://gui/show_style_sheet) | | QSS 可视化编辑器（调字体、配色） |
-| [设置 → 运行环境](zmlx://gui/check_runtime_env) | | 检查第三方依赖（必需 16 + 可选 14），缺的可以一键安装 |
+| [设置 → 运行环境](zmlx://gui/check_runtime_env) | | 检查第三方依赖（必需 / 可选两组），缺的可以一键安装 |
+| 设置 → 创建桌面快捷方式 | | 在桌面创建启动本程序的 `.lnk`（插件「相关链接」；2026-12-03 从「帮助」移来） |
 
 ### 帮助
 
-**登录 / 反馈**是高频操作，直接放在「帮助」**一级**；账号管理与两个在线记录页
-（管理 / 登录记录 / 反馈记录）收在**唯一的**「用户」子菜单里，其余是文档类条目。
+**登录 / 反馈**是高频操作，直接放在「帮助」**一级**；其余按任务收进子菜单。
 
-⚠️ **2026-10-26 顺序回到「原本的」**：`关于` 回到最上面，其余沿用一级的登录 / 反馈 ——
-即 **关于 → ReadMe → 登录 → 反馈 → ▸用户 → 示例 / 其它**。上一版（2026-10-24）把
-`关于` 挪到了 ReadMe 之后，与更早的历史（`ReadMe → 关于 → 示例`）不一致，这次改回。
+⚠️ **2026-12-03 起「帮助」收五类内容**：关于 / ReadMe（软件本身）、登录 / 反馈 / ▸用户
+（账号）、▸开发（架构文档 + GUI 接口 + 调试）、▸链接（外部链接）、▸示例（演示 / 彩蛋 /
+示例数据）。
 
-⚠️ **2026-10-24 结构调整**：`登录` / `反馈` 从「用户」子菜单**提到一级**（高频操作
-不该点两下），`查询` 子菜单**并入「用户」**（「查记录」与「管账号」本来不是两层概念）
-⇒ 现在**只剩一个子菜单**，仍是两级、没有任何三级菜单。
+结构（**归属**，不是实际先后 —— 顺序由注册先后决定）::
 
-⚠️ **子菜单永远排在所有普通条目之后**（2026-10-26 定）：`get_menu` 新建子菜单时把它归到
-末尾、`add_action` 每次挂完条目再归位一次 —— 所以「▸用户」「▸其它」「▸浏览」总在最后一组。
-「示例」是**插件**在启动后才挂的，位置由「插件注册」与「子菜单归位」的先后决定
-（默认加载下它在「架构」之后，见下方「结构」）。
-
-历史：2026-10-19 原先**独立的顶层「用户」菜单整体并回了「帮助」**（菜单栏因此少一个
-顶层菜单），原先的 `用户 → 查询 → X` 变成 `帮助 → 查询 → X`；同日两个子菜单下移到
-文档类条目之后（原先排在最前面，太抢眼）。
-
-结构（两级，即菜单里的实际先后；默认插件全开时的实测顺序）::
-
-    帮助 ─┬─ 关于
+    帮助 ─┬─ ▸ 用户 → 管理 · 登录记录 · 反馈记录     ← 插件「用户管理」
+          │   （⚠️ 这一项由 `main.py` 在**建「帮助」时**就建好，所以它排在最前）
+          ├─ 关于
           ├─ ReadMe
           ├─ 登录
           ├─ 反馈
-          ├─ 示例        ← 插件「示例浏览」注册（晚于骨架，落在「架构」前后）
-          ├─ 架构        ← 插件「架构」（就是本页）注册
-          ├─ ▸ 其它 → 生成测试数据 …（插件「数据编辑器」）
-          └─ ▸ 用户 → 管理 · 登录记录 · 反馈记录
+          ├─ ▸ 开发 → 架构 · GUI 接口 · 命令列表 · Action 列表 ·
+          │        插件加载日志 · 系统路径 · 打开工作路径 / 数据目录 / AppData
+          ├─ ▸ 示例 → 示例中心 · 示例数据 · 3D 球体 · 压裂测试 · Quick Look · 彩蛋
+          ├─ ▸ 链接 → 主页 · 中科院 · 文章 · Issue   ← 插件「相关链接」
+          ├─ AI辅助                                 ← 插件「AI辅助」
+
+⚠️ **子菜单的位置**由「建出来的那一刻」决定（`get_menu` 的插入规则）；本页只说明归属。
+⚠️ 插件被用户关掉时，它挂的条目**整行消失** —— 不会留下点开什么都没有的空壳
+（`▸开发` / `▸链接` / `▸示例` 都是插件自己建的，插件不跑就不存在）。
 
 | 菜单路径 | 快捷键 | 打开什么 |
 |---|---|---|
+| [帮助 → 关于](zmlx://gui/show_about) | `Ctrl+Shift+A` | 版本、安装路径、Python / Qt 版本、登录状态；页内按钮还能开「日志 / 路线图」 |
 | [帮助 → ReadMe](zmlx://gui/show_readme) | `F1` | 软件说明：安装、登录、反馈、隐私 |
-| [帮助 → 关于](zmlx://gui/show_about) | `Ctrl+Shift+A` | 版本、安装路径、Python / Qt 版本、登录状态 |
-| [帮助 → 示例](zmlx://gui/show_demo) | | Demo 浏览器（110 个可运行算例） |
 | [帮助 → 登录](zmlx://gui/show_reg_tool) | | 邮箱验证码登录 |
 | [帮助 → 反馈](zmlx://gui/show_feedback) | | 给作者提交反馈 |
-| [帮助 → 用户 → 管理](zmlx://gui/show_user_admin) | | 按用户查看并修改授权的到期日与功能清单（**仅管理员**；非管理员只看到自己的信息与一条出路） |
+| [帮助 → 用户 → 管理](zmlx://gui/show_user_admin) | | 按用户查看并修改授权的到期日与功能清单（**仅管理员**） |
 | [帮助 → 用户 → 登录记录](zmlx://gui/show_check_count_view) | | 某邮箱的查询次数（按天柱状图，**要联网**） |
 | [帮助 → 用户 → 反馈记录](zmlx://gui/show_feedbacks_view) | | 某用户某天的反馈内容（**要联网**） |
-| [帮助 → 架构](zmlx://gui/show_architecture) | | **就是本页** |
+| [帮助 → 开发 → 架构](zmlx://gui/show_architecture) | | **就是本页** |
+| [帮助 → 开发 → GUI 接口](zmlx://gui/show_api_doc) | | `gui` 命令的图形化说明（搜索 / 按用途分组 / 签名与用例） |
+| [帮助 → 示例 → 示例中心](zmlx://gui/show_demo) | | Demo 浏览器（110 个可运行算例；插件「示例中心」） |
+| ▸ 帮助 → 示例 → 示例数据 → `ArrayExample.npy` / … | | 在工作路径里造一份**带内容的样例文件**并打开编辑器（插件「数据编辑器」） |
+| 帮助 → 示例 → 3D 球体 1 / 2 | | pyvista 演示（插件「3D 演示」） |
+| 帮助 → 示例 → 压裂测试 | | 三维压裂算例集入口（插件「压裂测试」） |
+| 帮助 → 示例 → Quick Look 快速评估 | | 2D 单相流快速评估（插件「Quick Look 快速评估」） |
+| ▸ 帮助 → 示例 → 彩蛋 → 连连看 / 螺螺是方块 / 特训99 | | 三个小游戏（插件「彩蛋」） |
+| [帮助 → 链接 → 主页](zmlx://gui/show_about) | | 作者 / 项目的外部链接（主页 / 中科院 / 已发表文章 / 新建 Issue） |
+| 帮助 → 开发 → 命令列表 / … | | 开发调试入口（插件「开发工具」） |
 
-### 插件的菜单（默认大多不加载）
+### 插件的菜单（2026-12-03 起全部默认加载）
 
-⚠️ **「帮助 → 加载」这一层已经空了**（2026-10-18）：原来它下面的 `Admin功能`、
-`Editors`、`Seepage功能` 三项都是「点一下才生成子菜单」，现在全部做成了**插件**。
-
-插件一被执行菜单就**当场出现**，不需要再点「加载」。当前 `plugins/` 里的：
+插件一被执行菜单就**当场出现**，不需要再点「加载」（2026-10-18 起；
+原来的「帮助 → 加载」这一层已经删掉，2026-12-03 连 `scen/frac`、`scen/quick_look`
+这两个最后的使用者也改成直接挂「帮助」）。
 
 | 插件 | 菜单 | 默认 |
 |---|---|---|
-| `image_browser` | 文件 → 浏览 → 图片 | **启用** |
-| `vtk_view` | 帮助 → VtkView | 不加载 |
-| `zip_files` | 操作 → 零碎文件处理 | 不加载 |
-| `admin_menu` | 操作 / 帮助 / 帮助→打开 / 帮助→显示 共 14 条 | 不加载 |
+| `demo_center`（显示名「示例中心」） | 帮助 → 示例 → 示例中心 | **启用** |
+| `image_browser` | 显示 → 浏览 → 图片 | **启用** |
+| `viewers`（显示名「内置信息页」） | 显示 → 浏览 → 工作目录；显示 → 耗时 / 标签列表；设置 → 路径 | **启用** |
+| `zip_files`（显示名「文件工具」） | 操作 → 文件工具 → 压缩 / 解压 / 时间标签 / 播放图片 | **启用** |
+| `vtk_view`（显示名「3D 演示」） | 帮助 → 示例 → 3D 球体 1 / 2 | **启用** |
+| `dev_tools`（显示名「开发工具」） | 帮助 → 开发 → 命令列表 / …；显示 → 日历 | **启用** |
+| `help_links`（显示名「相关链接」） | 帮助 → 链接 → 主页 / …；设置 → 创建桌面快捷方式 | **启用** |
+| `solver_menu` | 设置 → 求解器 | **启用** |
 
 ⚠️ 2026-10-22 起，原来的 `tetris` + `lianliankan` **合并成一个插件**
-`zmlx/scen/easter_eggs/`（彩蛋，默认**不启用**）：一个开关，「帮助 → 彩蛋」下两项
+`zmlx/scen/easter_eggs/`（彩蛋，2026-12-03 起**默认启用**）：一个开关，「帮助 → 示例 → 彩蛋」下两项
 （连连看 / 螺螺是方块）。它也**不在** `plugins/` 里。
 
 ⚠️ 2026-10-22 起，原来的 `editors_menu` + `seepage_menu` **合并成一个插件**
 `plugins/editors.py`（数据编辑器，默认**启用**）：它同时注册 7 种文件类型
-（「文件 → 打开 / 新建」）与「帮助 → 其它 → 生成测试数据」下 6 条示例数据
-（2026-10-25 由「文件 → 生成测试数据」下沉到「帮助 → 其它」下 —— 造示例是调试入口，
-不是日常的文件操作）。
+（「文件 → 打开 / 新建」）与「帮助 → 示例 → 示例数据」下 6 条示例数据。
+2026-10-25 曾把它从「文件」下沉到「帮助 → 其它 → 生成测试数据」，2026-12-03 撤销
+「其它」这一层、**同日又搬回「文件」并缩名为「示例数据」** —— 判据从"是不是主流程"
+改成"它操作的对象是什么"：造的是文件 → 文件菜单。
 ⚠️ 它曾一度住进 `zmlx/scen/editors/`（「包自己就是一个插件」），同日取消：控件退回
 `ui/widgets/editors/`，装配只剩这一个文件。
 
-⚠️ **想用哪个就去「设置 → 插件」里勾上，然后重启** —— 没勾的插件，它那些菜单项
-在界面上根本不出现。
+⚠️ **不想要哪个，就取消勾选再重启** —— 关掉的插件，它那些菜单项在界面上根本不出现。
 
 ### 窗口里还有什么
 
@@ -2137,7 +2148,7 @@ python script.py --headless     # 等效
 gui.show_architecture()                  # 本页
 gui.show_architecture('data_model')      # 直接跳到"核心数据模型"
 gui.show_readme()                        # 帮助 → ReadMe
-gui.show_demo()                          # 帮助 → 示例
+gui.show_demo()                          # 帮助 → 示例 → 示例中心
 gui.show_about()                         # 帮助 → 关于
 gui.show_reg_tool()                      # 帮助 → 登录
 gui.show_env_edit()                      # 设置 → 系统
@@ -2146,11 +2157,11 @@ gui.show_style_sheet()                   # 设置 → 样式表
 gui.show_solver_selector()               # 设置 → 求解器
 gui.show_file_finder()                   # 设置 → 路径
 gui.edit_setup_files()                   # 设置 → 插件
-gui.view_cwd()                           # 文件 → 浏览 → 工作目录
+gui.view_cwd()                           # 显示 → 浏览 → 工作目录
 gui.show_changelog()                     # 修改记录
 gui.show_memory()                        # 显示 → 变量
 gui.show_timer()                         # 显示 → 耗时
-gui.show_image_browser()                 # 文件 → 浏览 → 图片
+gui.show_image_browser()                 # 显示 → 浏览 → 图片
 gui.show_check_count_view()              # 帮助 → 用户 → 登录记录
 gui.show_feedbacks_view()                # 帮助 → 用户 → 反馈记录
 ```
@@ -2161,6 +2172,7 @@ gui.show_feedbacks_view()                # 帮助 → 用户 → 反馈记录
 gui.open_file('C:/path/to/model.seepage')   # 按扩展名自动选打开方式
 gui.open_code('C:/path/to/demo.py')         # 用代码编辑器打开（可以直接运行）
 gui.open_text('C:/path/to/data.txt')        # 用文本编辑器打开
+gui.open_md('C:/path/to/readme.md')         # 用 Markdown 查看器打开（toc=True 显示左侧目录）
 gui.open_image('C:/path/to/pic.png')        # 用图片查看器打开
 gui.open_url('https://gitee.com/geomech/hydrate')
 ```
@@ -2224,7 +2236,7 @@ print(gui.list_actions())      # 所有菜单项的名字
 
 ### 路线 A：只想用（改参数、跑算例）
 
-1. 打开 [「帮助 → 示例」](zmlx://gui/show_demo)，挑一个与你的问题最像的例子；
+1. 打开 [「帮助 → 示例 → 示例中心」](zmlx://gui/show_demo)，挑一个与你的问题最像的例子；
 2. 点运行，看输出与成图；
 3. 在代码编辑器里改参数（渗透率、边界压力、井位），再跑一次。
 
@@ -2269,7 +2281,7 @@ print(gui.list_actions())      # 所有菜单项的名字
 ### 顺手可以用的工具
 
 - [「设置 → 迭代器」](zmlx://gui/show_gui_iter)：跑 demo 时打开，能看见每一步耗多久；
-- [「文件 → 浏览 → 工作目录」](zmlx://gui/view_cwd)：确认相对路径的基准；
+- [「显示 → 浏览 → 工作目录」](zmlx://gui/view_cwd)：确认相对路径的基准；
 - 控制台：`gui.show_architecture()` 随时回到本页。
 ''', ('reading', '三条阅读路线', 900, 900)),
 
@@ -2546,7 +2558,7 @@ if __name__ == '__main__':
 | 文档 | 位置 | 备注 |
 |---|---|---|
 | 用户说明（随包发布） | `README.md` 与 `zmlx/data/README.md` | ⚠️ **两份必须逐字节相同** |
-| 修改记录 | [`zmlx/data/CHANGELOG.md`](zmlx://doc/zmlx/data/CHANGELOG.md) | 唯一的 CHANGELOG，每个版本一条 |
+| 修改记录 | [`zmlx/data/CHANGELOG.md`](zmlx://doc/zmlx/data/CHANGELOG.md) | 1.9.x 逐版记录在本文件；1.7.x / 1.8.x 逐版存档见同目录 |
 | 使用指南 | [`zmlx/ReadMe.md`](zmlx://doc/zmlx/ReadMe.md) | 建模方式、常见陷阱 |
 | 子包说明 | 各子包目录的 `ReadMe.md` | 与子包同生共死 |
 | 开发者规范 | 各级 `AGENTS.md` | 改代码前先读 |
@@ -2702,7 +2714,7 @@ if __name__ == '__main__':
 | [`zmlx/ui/widgets/AGENTS.md`](zmlx://doc/zmlx/ui/widgets/AGENTS.md) | **控件规范**（唯一来源）：骨架、线程生命周期、调色板取色、自测 | 写控件的人 |
 | [`zmlx/ui/tabs/AGENTS.md`](zmlx://doc/zmlx/ui/tabs/AGENTS.md) | 哪些控件归 `tabs/`、依赖方向 | 写顶层页面的人 |
 | [`zmlx/ui/AGENTS.md`](zmlx://doc/zmlx/ui/AGENTS.md) | 界面元素要不要在 `__init__.py` 转发 | 所有人 |
-| [`zmlx/data/CHANGELOG.md`](zmlx://doc/zmlx/data/CHANGELOG.md) | 每个版本改了什么 | 想知道"什么时候变的" |
+| [`zmlx/data/CHANGELOG.md`](zmlx://doc/zmlx/data/CHANGELOG.md) | 每个版本改了什么（1.9.x 逐版在本文件；1.7.x / 1.8.x 存档见同目录） | 想知道"什么时候变的" |
 | [`zmlx/data/ROADMAP.md`](zmlx://doc/zmlx/data/ROADMAP.md) | 未来工作 | 想参与的人 |
 | 各子包的 `ReadMe.md` | 该子包的设计、关键函数、常见用法 | 深入某个包时 |
 
@@ -3312,7 +3324,7 @@ class _Figure(QtWidgets.QWidget):
     def _draw_reading(self, painter, palette, dark):
         """三条阅读路线."""
         lanes = [
-            ('路线 A\n只想用', ['帮助 → 示例', '跑起来', '改参数再跑']),
+            ('路线 A\n只想用', ['帮助 → 示例 → 示例中心', '跑起来', '改参数再跑']),
             ('路线 B\n要建模', ['找最像的 demo', 'scen/', 'tfc/']),
             ('路线 C\n改行为', ['先试 fluids/\nreactions/', '再改 tfc/', '最后才内核']),
         ]
@@ -3627,7 +3639,8 @@ class _ArchitectureView(QtWidgets.QWidget):
         （``scrollToAnchor`` 与历史栈都要求"目标就在文档里"）。
 
         ⚠️ 标题一律写成 **Markdown 语法**（``## 标题``），不写裸 ``<h2>``：``MarkdownView``
-        有两条渲染路径（装了 ``markdown`` 库 → HTML；没装 → Qt 自带 ``setMarkdown``），
+        有两条渲染路径（``markdown`` 已是核心依赖，正常安装走 HTML；源码 / 裁剪环境没装则
+        回退 Qt 自带 ``setMarkdown``），
         后者会把裸 HTML 块后面的内容整段吞掉，而 :meth:`_current_key` 要靠
         ``blockFormat().headingLevel()`` 认标题。
         """
@@ -4200,7 +4213,7 @@ class _ArchitectureView(QtWidgets.QWidget):
         name = (name or '').strip()
         if len(name) == 0:
             return True
-        if name == 'show_architecture':       # 「帮助 → 架构」指向本页自己
+        if name == 'show_architecture':       # 「帮助 → 开发 → 架构」指向本页自己
             self.content.home()
             return True
         try:
@@ -4260,23 +4273,23 @@ class _ArchitectureView(QtWidgets.QWidget):
         return self._open_path(path)
 
     def _open_markdown(self, path, caption):
-        """用 ``MarkdownView`` 开一个标签页显示文档（与「帮助 → ReadMe」同一套控件）."""
+        """用 ``gui.open_md`` 开一个标签页显示文档（与「帮助 → ReadMe」同一套控件）.
+
+        Modified by DeepSeek, 2026-12-08: 由直接建 ``MarkdownView`` 改为调用通用
+            ``gui.open_md``（``auto_restore=False``，与历史行为一致）。
+        """
         try:
-            from zmlx.system import read_text
             from zmlx.ui.gui_buffer import gui as _gui
             if not _gui.exists():
                 raise RuntimeError('当前没有 GUI')
-            text = read_text(path, encoding='utf-8')
-            if not text:
+            widget = _gui.open_md(
+                path,
+                caption=caption or os.path.basename(path),
+                on_top=True,
+                auto_restore=False,
+            )
+            if widget is None:
                 raise FileNotFoundError(path)
-            base = os.path.dirname(path)
-
-            def oper(widget):
-                widget.set_markdown(text, base_url=base)
-                widget.set_status(path)
-
-            _gui.get_widget(the_type=MarkdownView, caption=caption or os.path.basename(path),
-                            on_top=True, icon='info', oper=oper)
             return True
         except Exception as err:
             print('Warning: 打开文档 <%s> 失败: %s' % (path, err))
@@ -4313,7 +4326,7 @@ class _ArchitectureView(QtWidgets.QWidget):
 
 
 # ======================================================================
-# 入口：菜单「帮助 → 架构」
+# 入口：菜单「帮助 → 开发 → 架构」
 # ======================================================================
 
 def show_architecture(page=None):
@@ -4364,19 +4377,25 @@ def _open(page=None):
 
 @execute_once(file=__file__)
 def setup_ui():
-    """注册 GUI 命令与菜单项（由 ``plugins.load_all`` 执行本文件时触发）."""
+    """注册 GUI 命令与菜单项（由 ``plugins.load_all`` 执行本文件时触发）.
+
+    Modified by DeepSeek, 2026-12-03: 菜单从「帮助 → 架构」改为收进「帮助 → 开发」（与调试入口同一个子菜单）——
+        三个只读文档页（架构 / GUI 接口 / 日志路线图）统一收进「文档」子菜单；
+        ``name='architecture'``、命令名与页面本身都没变。
+    """
     from zmlx.ui.gui_buffer import gui as _gui
 
     # 命令：菜单项与 gui.show_architecture() 指向**同一个**函数，不会两边各写一套
     _gui.add_func('show_architecture', _open)
 
-    # 菜单：「帮助 → 架构」。⚠️ 菜单标题必须与 main.py 里逐字一致（'帮助'），
-    # 否则 get_menu 会另建一个同名顶层菜单，界面上就会出现两个「帮助」。
+    # 菜单：「帮助 → 开发 → 架构」。⚠️ 菜单标题必须与 main.py / setups 里逐字一致
+    # （'帮助' / '开发'），否则 get_menu 会另建一个同名菜单，界面上就会出现两个「帮助」
+    # 或两个「文档」。
     _gui.add_action(
-        menu='帮助',
+        menu=['帮助', '开发'],
         name='architecture',
         text=_Catalog.TITLE,
-        icon='info',
+        icon=_ICON_BOOK,
         tooltip='zmlx 代码库的图文入门：分层结构、子包职责、核心数据模型、物理模型、'
                 'API 速查、示例导读、界面地图（支持返回 / 前进）',
         slot=show_architecture,

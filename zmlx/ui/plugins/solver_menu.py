@@ -1,6 +1,6 @@
 # ** name = '求解器'
-# ** desc = '「设置 → 求解器」：选择并配置本机使用的求解器后端（默认不加载）'
-# ** enabled = False
+# ** desc = '「设置 → 求解器」：选择并配置本机使用的求解器后端'
+# ** enabled = True
 """「设置 → 求解器」：求解器配置面板 + 命令 + 菜单项，合成一个可关闭的单元.
 
 =======================  ========================================================
@@ -23,11 +23,11 @@ GUI 命令                  ``gui.show_solver_selector()``
   （⚠️ **命令名不能改**：已保存的标签页里存着 ``gui_restore =
   "gui.show_solver_selector()"``，重启时按原文重放）。
 
-为什么默认不加载
-----------------
+为什么 2026-12-03 起默认加载
+----------------------------
 
-求解器选择是**装好一次就不用再动**的设置；多数用户从不让它出现在界面上。
-它仍然随包分发 —— 需要在「设置 → 插件」里勾上，重启后「设置 → 求解器」才出现。
+求解器是**装好一次就不用再动**的设置，原先默认不加载。2026-12-03 用户要求
+「内置插件全部默认打开」，于是打开 —— 代价只是「设置」里多一行；配好之后没人再点它。
 
 ⚠️ 本插件被禁用时 ``gui.show_solver_selector()`` 由
 ``setups/plugin_placeholders.py`` 的**占位**兜底（只打印一句提示），历史标签页
@@ -42,6 +42,10 @@ Modified by DeepSeek, 2026-10-22: ``MainWindow.show_solver_selector`` 与控件
 
 from zmlx.system import execute_once
 from zmlx.ui.pyqt import QtCore, QtGui, QtWidgets
+
+#: 菜单图标：base64 内联 SVG（规格同 ``zmlx/ui/data/zml_icons/icons_src/svg/``：
+#: 128px 画布、24 单位坐标、圆角底 + 白色图形；``load_icon`` 会预渲染 7 个尺寸）。
+_ICON_TUNE = 'base64:PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTI4IDEyOCI+PGcgdHJhbnNmb3JtPSJzY2FsZSg1LjMzMzMzKSI+PHJlY3QgeD0iMi41IiB5PSIzLjYiIHdpZHRoPSIxOSIgaGVpZ2h0PSIxNi44IiByeD0iMi44IiBmaWxsPSIjMzM0MTU1Ii8+PHBhdGggZD0iTTYuMiA4LjRoMTEuNk02LjIgMTJoMTEuNk02LjIgMTUuNmgxMS42IiBzdHJva2U9IiNmZmYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZmlsbD0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxLjMiIG9wYWNpdHk9Ii44Ii8+PGNpcmNsZSBjeD0iOS40IiBjeT0iOC40IiByPSIxLjYiIGZpbGw9IiMzMzQxNTUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIxLjQiLz48Y2lyY2xlIGN4PSIxNC44IiBjeT0iMTIiIHI9IjEuNiIgZmlsbD0iIzMzNDE1NSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjEuNCIvPjxjaXJjbGUgY3g9IjEwLjgiIGN5PSIxNS42IiByPSIxLjYiIGZpbGw9IiMzMzQxNTUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIxLjQiLz48L2c+PC9zdmc+'
 
 # ── 求解器元数据 ──────────────────────────────────────────────────────
 
@@ -574,7 +578,7 @@ def setup_ui():
 
     gui.add_action(
         menu='设置', name='solver',
-        text='求解器',
+        text='求解器', icon=_ICON_TUNE,
         slot=show_solver_selector,
         overwrite=False,
     )

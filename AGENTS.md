@@ -57,6 +57,20 @@ committed as usual but are **outside** version-number / CHANGELOG tracking.
 
 **IGG-Hydrate** is a reservoir multi-field coupling simulator (Thermal-Hydraulic-Mechanical-Chemical).
 
+## 什么该进 `zmlx`：只放核心，非核心做外部插件
+
+⚠️ **2026-12-08 定**：`zmlx/` 是对外发布的库，**只放所有使用者共享的核心能力**（求解器、
+物理模型、插件机制、公共控件、稳定 API）。课程演示、课题算例、单项目的界面 / 脚本 / 数据
+**一律放外部插件**（在 [geomech](https://gitee.com/geomech) 下建独立仓库，按 `zmlx/ui/plugins/AGENTS.md` 写
+`zml_plugin.py` 接入，通过 `gui.*` 使用 zmlx），**不要往 `zmlx/` 里塞**。
+
+- 判据：这段代码是「软件能力」，还是「某个课程 / 课题 / 项目的用法」？后者 → 外部。
+- **除非绝对有必要**，否则放外部；不确定时按非核心处理，不要「先塞进来再说」。
+- 确实必须进核心时，在提交信息里写清「为什么非进不可」。
+- 参照：2026-12-08 把 16 个岩体力学教学案例从 `zmlx/demos/rock_mech/` 整体迁到
+  [teaching](https://gitee.com/geomech/teaching)，zmlx 只保留插件机制。
+- 完整判据表见仓库根 `AGENTS.md` 的「仓库边界」一节。
+
 ## 写模拟代码时的文档入口
 
 模型代码（`tfc`）的规则、最短模板与常见陷阱，先读 **`zmlx/tfc/ReadMe.md`**：「推进 TFC

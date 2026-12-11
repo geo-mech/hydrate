@@ -18,7 +18,7 @@ demo 文件只留 `# ** desc` / `# ** highlight` + `main` + 物理代码。
 
 | 怎么进 | 说明 |
 |---|---|
-| 菜单「帮助 → 示例」 | 日常入口，打开 / 切到右侧栏的示例面板 |
+| 菜单「帮助 → 示例 → 示例中心」 | 日常入口，打开 / 切到右侧栏的示例面板 |
 | 命令 `gui.show_demo()` | 脚本 / 控制台；重启时 `gui_restore` 重放的就是它 |
 | 命令 `gui.show_demo_view(file)` | 直接打开某个 demo 的参数界面 |
 | 命令 `gui.demo_plot(file, kernel, ...)` | 参数同 `gui.plot`，多一个 `demo_file`；界面已打开时画在它的标签容器里，否则退回 `gui.plot` |
@@ -202,7 +202,7 @@ def hint(options):             # 返回一行随参数变化的提示
 
 | 文件 | 职责 |
 |---|---|
-| `zml_plugin.py` | 插件入口：注册 `show_demo` / `show_demo_view` / `has_demo_view`，挂「帮助 → 示例」；**默认启用** |
+| `zml_plugin.py` | 插件入口：注册 `show_demo` / `show_demo_view` / `has_demo_view`，挂「帮助 → 示例 → 示例中心」；**默认启用** |
 | `demo_view.py` | 右侧栏示例面板 + `show_demo()`：列表 / 说明 / 运行 / 打开界面 / 打开代码 / 打开目录 |
 | `cases.py` | 界面登记：`has_view` / `get_case` 读 spec 的 `# **` 注释；没有 spec 时退回 demo 旧 `has_option` |
 | `spec.py` | spec 路径映射 / 只读元数据 / import / `check_all()` 自检 |

@@ -43,14 +43,29 @@
 - **完整** —— 一个文件（以及它自己 import 的模块）就能实现整个功能。
 
 这是**努力方向**，不是准入门槛。现有内置插件（本目录里 **17 个**，外加住在 `scen/`
-下的**自包含**插件 `zmlx/scen/easter_eggs/` 与 `zmlx/scen/demo_center/`）的实际形态：
+下的**自包含**插件 `zmlx/scen/easter_eggs/`、`zmlx/scen/demo_center/`、
+`zmlx/scen/ai_assistant/` 等）的实际形态：
 
 | 形态 | 数量 | 代表 | 是否合法 |
 |---|---|---|---|
-| **完全自含**：控件 + 算法 + 资源都在插件文件里 | 8 | `runtime_env` / `easter_eggs`（两个游戏各是一个自含模块）/ `style_sheet_menu`（连 `StyleSheetEdit` 一起）/ `fn2_view`（连 `Fn2Widget` 一起）/ `pg_console`（连 `PgConsole` 一起）/ `viewers`（连 `TimerView` / `CwdView` / `TabDetailView` / `AppPathEdit` 四个小控件一起）/ `doc_view`（2026-10-22 由 `MainWindow.show_changelog` / `show_roadmap` / `_show_md` 搬来；自含，但没自带控件）/ `architecture`（2026-10-31 由 `setups/` 搬来；自含的文档页）—— 后几个都是 2026-10-22 / 10-31 由 `ui/tabs/`、`MainWindow` 或 `setups/` 并入 | ✅ |
+| **完全自含**：控件 + 算法 + 资源都在插件文件里 | 8 | `runtime_env` / `easter_eggs`（两个游戏各是一个自含模块）/ `style_sheet_menu`（连 `StyleSheetEdit` 一起）/ `fn2_view`（连 `Fn2Widget` 一起）/ `pg_console`（连 `PgConsole` 一起）/ `viewers`（连 `TimerView` / `CwdView` / `TabDetailView` / `AppPathEdit` 四个小控件一起）/ `api_doc`（连 `ApiDocView` 一起）/ `architecture`（2026-10-31 由 `setups/` 搬来；自含的文档页）—— 后几个都是 2026-10-22 / 10-31 由 `ui/tabs/`、`MainWindow` 或 `setups/` 并入 | ✅ |
 | **半自含**：算法在文件内，界面借用 `gui` 的通用控件 | 2 | `zip_files` / `pdf_view`（借用 QtWebEngine） | ✅ |
-| **只有入口**：控件在 `main.py` / `ui/widgets/` / `ui/tabs/`，文件里只有装配代码 | 2 | `admin_menu` / `editors`（全是 `gui.reg_file_type` + `gui.add_action`，控件在 `ui/widgets/editors/`） | ✅ |
+| **只有入口**：控件在 `main.py` / `ui/widgets/` / `ui/tabs/`，文件里只有装配代码 | 3 | `dev_tools` / `help_links`（2026-12-03 由 `admin_menu` 拆出）/ `editors`（全是 `gui.reg_file_type` + `gui.add_action`，控件在 `ui/widgets/editors/`） | ✅ |
 | **入口 + 控件**：本来是「只有入口」，后来把「只有它在用」的控件也并了进来 | 3 | `solver_menu`（`SolverSelector`，2026-10-22）/ `image_browser`（`ImageBrowser` 连同 3 个后台线程，2026-10-30 由 `ui/tabs/image_browser.py` 整体并入，原模块删除、不留垫片）/ `user_admin`（`UserAdminView` 连同 `_Jobs` / `_Worker` 后台线程，2026-10-31 由 `setups/user_admin.py` + `ui/tabs/user_admin_view.py` + `ui/tabs/check_count_view.py` 合并，原模块删除、不留垫片；现住 `UserAdminView` 与 `CheckCountView` 两个控件） | ✅ |
+
+⚠️ **2026-12-03 的两次形态变化**（都不是「拆着玩」，是按「关掉它，我失去什么」这句
+判据重判的结果）：
+
+- `doc_view` **不再是插件**：它只注册 `show_changelog` / `show_roadmap` 两条命令，
+  **从来没有过自己的菜单项**（唯一入口是「关于」页的按钮与右键菜单）—— 可关性没有意义，
+  已并入 `setups/about.py`，插件文件删除（名单里的旧记录由 `_registry._retired_paths()`
+  直接丢弃）。
+- `admin_menu` **拆成两个**：`dev_tools`（命令列表 / Action 列表 / 插件加载日志 / 系统路径 /
+  打开工作路径 / 数据目录 / AppData / 日历）与 `help_links`（主页 / 中科院 / 已发表文章 /
+  新建 Issue；另挂「设置 → 创建桌面快捷方式」）。2026-12-03 起**两者都默认加载**（用户要求内置插件
+  全部默认打开）。
+  原来那五类东西塞在一个开关里，"关掉它我失去什么"说不清，而且想要「时间标签」
+  得先开一整套 admin。用户对旧插件的勾选由 `_relocated_paths()` 迁给 `dev_tools`。
 
 **后两种同样合法**，而且在某些情况下**更正确**：
 
@@ -235,17 +250,44 @@ zmlx/ui/plugins/
 
 ## 2. 加一个内置插件：六步
 
+⚠️ **先别急着在本目录新建文件：它该进 `zmlx` 吗？** 本目录的文件随 `pip install` 分发、要背
+版本号与兼容性 —— **课程演示、课题算例、单项目的界面 / 流程一律不要加到这里**，做成独立的
+**外部插件**（在 [geomech](https://gitee.com/geomech) 下建独立仓库，入口写 `zml_plugin.py`，用 `gui.*` 接入 zmlx，
+不改 zmlx 源码）。只有「关掉它软件就不完整 / 多数用户都需要」的功能才做内置。判据与完整说明
+见仓库根 [`../../../AGENTS.md`](../../../AGENTS.md) 的「仓库边界：核心留在 zmlx，非核心做成外部插件」一节。
+（2026-12-08 范式：16 个岩体力学教学案例整体迁到 [teaching](https://gitee.com/geomech/teaching)。）
+
 1. **在本目录新建文件**（文件名**不要**以 `_` 开头 —— 那会被当成机制代码、不会被执行；
    也**不要**叫 `zml_plugin.py` —— 那是外部插件的标准名，语义完全不同）。
 2. **顶部写元数据**（`algs.code_config` 只 `exec` 这些注释行，**不会执行插件体**）：
 
    ```python
-   # ** name = '图片浏览'
+   # ** name = '图片浏览器'
    # ** desc = '扫描工作路径下的图片，左侧缩略图相册 + 右侧大图预览'
    # ** enabled = False      # 彩蛋 / 依赖可选库 / 实验性：默认不加载
    ```
 
    三项都可选：没 `name` 用文件名，没 `desc` 显示「（无描述）」，没 `enabled` 视为启用。
+
+   ⚠️ **`# ** name` 怎么起**（2026-12-03 定）：它是用户在「设置 → 插件」里看到的**唯一**
+   线索（那一列的空间是充足的），所以判据是 —— **不看 `desc` 也能猜出这个开关管什么**。
+   在满足这一条的前提下**尽量短**：
+
+   - ❌ 单字 / 缩写（`架构`、`插件`、`样式表`）；✅ 补一个名词把范围说清（`架构文档`、`窗口样式表`）；
+   - ❌ 把实现细节塞进名字（依赖库、线程模型、文件后缀、包名 —— 那些属于 `desc`）；
+     ✅ `3D 演示` 而不是 `3D 演示（pyvista）`；
+   - ❌ 把**菜单文字**重复一遍（名字说的是"这个开关"，菜单项说的是"这个入口"）：
+     `文件工具` 插件挂「操作 → 文件工具」，名字与菜单同名是巧合而非规则；
+   - ⚠️ **改 `name` 要同步 `../setups/plugin_placeholders.py`**：占位提示里写的就是
+     「请先启用插件「<name>」」，两处对不上会让用户按名字找不到那个插件。
+
+   ⚠️ **菜单项要显式给 `icon`**（2026-12-03 定）：`add_action` 新建条目时若
+     `icon=None` 会回落到「设置里的默认图标」—— 现在那个默认图标是 **python**，于是
+     没写图标的条目在菜单里长得一模一样（「图片」「示例数据」「彩蛋」都中过招）。
+     图标名见 `zmlx/ui/data/zml_icons/`；没有合适的就把 **base64 SVG 字符串直接定义在
+     使用它的那个文件里**（一个图标一个常量，**不建共享的图标模块** —— 免得目录里
+     多出一堆只有长字符串的文件）。规格与 `icons_src/svg/` 一致：128px 画布、
+     `scale(5.33333)` 到 24 单位、圆角底 + 白色图形。
 
    ⚠️ 另有**两个只读不生效**的预留键（2026-10-23 加，给将来的插件依赖用）：
 
@@ -306,12 +348,14 @@ zmlx/ui/plugins/
 > 自己的菜单 slot）会报 `gui function <xxx> not found`，而插件默认不加载、**极容易漏测**。
 
 ⚠️ **推荐的补救形态：占位函数放在 `../setups/plugin_placeholders.py`，插件
-`add_func` 覆盖它。**（2026-10-22 定；现有 **15 条**：`get_vtk_view`、
+`add_func` 覆盖它。**（2026-10-22 定；现有 **13 条**：`get_vtk_view`、
 `show_style_sheet`、`show_demo`、`show_fn2`、`show_pg_console`、`open_pdf`、
 `show_solver_selector`、`show_timer`、`view_cwd`、`show_image_browser`、`show_tab_details`、
-`show_file_finder`、`show_calendar`、`show_changelog`、`show_roadmap` —— 全部实测确认
-「占位 → 插件覆盖」生效。⚠️ `show_image_browser` 是 2026-10-26 补的：「文件 → 浏览」
-子菜单合并之后，关掉「图片浏览」插件时历史标签页得有地方落地。）
+`show_file_finder`、`show_calendar` —— 全部实测确认
+「占位 → 插件覆盖」生效。⚠️ `show_image_browser` 是 2026-10-26 补的：「显示 → 浏览」
+子菜单合并之后，关掉「图片浏览」插件时历史标签页得有地方落地。
+⚠️ `show_changelog` / `show_roadmap` 两条 2026-12-03 **已删**：它们随插件 `doc_view`
+并入 `setups/about.py`，而占位模块在 `setups` 里**最先**跑 —— 留着会把真实实现顶掉。）
 
 ⚠️⚠️ **占位只占「命令」，不占「菜单项」**（2026-10-25 定，别再往回加）：
 
@@ -358,7 +402,7 @@ zmlx/ui/plugins/
 ```python
 # setups/plugin_placeholders.py —— 占位：只给指引，不 import 可选库
 def get_vtk_view(*args, **kwargs):
-    _say('get_vtk_view', 'VtkView')
+    _say('get_vtk_view', '3D 演示')
 
 PLACEHOLDERS = [('get_vtk_view', get_vtk_view), ...]
 
@@ -395,8 +439,8 @@ def setup_ui():
 
 ⚠️ 占位里**不要写实现**（尤其不要 import 可选库）：真正的逻辑只有插件里那一份。
 
-⚠️ **禁用的插件同样受益**：比如 `admin_menu` 默认不加载，它那条 `show_calendar` 的
-占位会一直生效 —— 用户调用 `gui.show_calendar()` 看到的是一句「请先启用『Admin 功能』
+⚠️ **禁用的插件同样受益**：比如 `dev_tools` 被用户关掉时，它那条 `show_calendar` 的
+占位会一直生效 —— 用户调用 `gui.show_calendar()` 看到的是一句「请先启用『开发工具』
 插件」，而不是 `gui function <show_calendar> not found`。
 
 ⚠️ **加/删插件命令时同步这里**：占位表 `PLACEHOLDERS` 与插件名（`# ** name`）必须对得上；
@@ -456,12 +500,15 @@ def setup_ui():
 
 ## 4. 别放错地方：`plugins/` 还是 `setups/`
 
+⚠️ 本节回答的是「**已经决定进 zmlx 之后**」的内部分工。更前面的那一问 —— **该不该进 zmlx** ——
+见 §2 开头的提示与仓库根 `AGENTS.md` 的「仓库边界」一节：非核心功能优先放**外部插件**。
+
 判据：**关掉它，软件还能不能正常用？**
 
 | 放哪 | 收什么 | 用户能关掉吗 |
 |---|---|---|
 | 本目录（`plugins/`） | 可关闭的**非核心功能**：工具、演示、彩蛋、文档页、管理 / 查询页 | ✅ 能 |
-| [`../setups/`](../setups/) | **必加载**的装配：目前只剩「插件命令的占位」（`plugin_placeholders.py`） | ❌ 不能 |
+| [`../setups/`](../setups/) | **必加载**的装配：关于 / ReadMe / 登录 / 反馈 / 插件面板 / 系统设置 / 运行环境…，以及「插件命令的占位」（`plugin_placeholders.py`） | ❌ 不能 |
 
 把「必须存在、否则界面上会出现悬空命令」的东西做成插件，是错的 —— 这也正是
 `plugin_placeholders.py` 留在 `setups/` 的理由（它必须**先于**插件注册）。
@@ -500,6 +547,9 @@ def setup_ui():
    用户勾开过的彩蛋**静默**退回默认关闭。现有规则在
    `_registry.migrate_builtin_paths()`（由 `_alg._scan_once()` 调用）；再搬动时要在那里
    补一条规则，并保证**标记原样保留**、新旧记录**合并**（否则同一插件会被执行两次）。
+   ⚠️ **2026-12-03 起还有第二张表**：插件**整个消失**（并进 `setups/`，不再是插件）时，
+   要把旧路径加进 `_registry._retired_paths()` —— 那条记录会被**直接丢弃**，
+   否则「设置 → 插件」里永远留一行「缺失」（`doc_view.py` 就是这一例）。
 4. **`gui.add_func` 的命令名不能与 `MainWindow` 方法同名**，也不能事后改名（标签页状态
    里存的就是那串原文）。详见 [`../AGENTS.md`](../AGENTS.md) §3。
    ⚠️ **准确的例外**（2026-10-22 定）：把一个方法搬进插件后，**不要**在 `MainWindow`

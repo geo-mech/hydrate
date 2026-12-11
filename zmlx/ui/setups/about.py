@@ -108,11 +108,8 @@ running``）——不是异常，Python 侧兜不住。
 环境变量 ``show_easter_egg`` 也随之作废（不再读取）。
 
 两个游戏现在是**插件**（``zmlx/scen/easter_eggs/``，入口 ``zml_plugin.py``），
-都声明了 ``# ** enabled = False`` —— **默认不加载**。想去玩的话：
-
-1. 「设置 → 插件」里勾选对应的游戏；
-2. 重启界面；
-3. 菜单「**帮助 → 彩蛋**」下会出现各自的入口。
+2026-12-03 起**默认加载**，入口在「帮助 → 示例 → 彩蛋」下；
+想关掉就在「设置 → 插件」里取消勾选「彩蛋」并重启。
 
 这样「要不要彩蛋」变成了一件**显式、可管理**的事（插件列表里看得见、能勾），
 比藏在一个环境变量后面更容易发现，也不会出现在正式演示里。
@@ -131,7 +128,7 @@ Modified by DeepSeek, 2026-10-11: 「安装路径」提到最前面（它是最�
 Modified by WorkBuddy, 2026-10-16: 「彩蛋」按钮改为默认不显示，仅环境变量 show_easter_egg=Yes 时出现
 Modified by DeepSeek, 2026-10-18: 移除「彩蛋」按钮与 show_easter_egg 环境变量 ——
     两个游戏改由插件机制管理（plugins/ 里声明 enabled = False，勾选后菜单
-    「帮助 → 彩蛋」出现入口）
+    「帮助 → 示例 → 彩蛋」出现入口）
 Modified by DeepSeek, 2026-10-26: 「代码行数」那一行最后一列加「架构」按钮（→ 帮助 → 架构）
 Modified by DeepSeek, 2026-11-16: 「版本号」一行改为**只显示** `zmlx.__version__`（不再带
     `core.version`）；内核库那一行挪到它的**下一行**，标题由「当前版本」改为「内核库版本」
@@ -140,10 +137,22 @@ Modified by DeepSeek, 2026-11-16: 行标题「代码行数」改为「Python代�
 Modified by DeepSeek, 2026-11-16: 菜单 slot 去掉 `print(lic.desc)` 那层包装 ——
     `License` / `lic` 已弃用，现在菜单直接调 `show_about`
 Modified by DeepSeek, 2026-11-26: 界面文字中性化 —— 「关于」页两行标题改为「构建信息」「接口数量」，取值逻辑不变。
+Modified by DeepSeek, 2026-12-03: 并入原插件 ``plugins/doc_view.py``（该插件已删除）——
+    ``show_changelog`` / ``show_roadmap`` / ``_show_md`` 搬到这里，命令名不变；
+    理由：那两条命令的**唯一入口一直是本页**（「日志 / 路线图」按钮 + 右键菜单），
+    做成可关闭的插件既没有独立菜单，也没人会单独关掉它。同时把右键菜单的两个
+    外部链接改为调用 ``zmlx.ui.alg.open_*``（与 ``plugins/help_links.py`` 同一套）。
+Modified by DeepSeek, 2026-12-07: 「修改记录 / 未来工作」页改用 ``MarkdownView`` ——
+    指向本包 ``zmlx/data/`` 的文档链接（如发布仓的 ``CHANGELOG-1.8.x.md``）改为在
+    应用内开新标签显示本地副本；其它链接仍交给 ``open_url``。详见 :func:`_show_md`。
+Modified by DeepSeek, 2026-12-08: 上述两页改走通用 ``gui.open_md``（内部仍是
+    ``MarkdownView``），链接回调 / 恢复命令 / 不自动恢复都由它的参数表达。
 """
 
+import os
+
 from zmlx.system import app_data, execute_once
-from zmlx.ui.alg import open_url
+from zmlx.ui.alg import open_gitee_geomech_hydrate, open_iggcas, open_url
 from zmlx.ui.gui_buffer import gui
 from zmlx.ui.pyqt import QtCore, QtWidgets, QWebEngineView, qt_name
 from zmlx.ui.utils.lic_utils import is_admin_by_web_license
@@ -471,8 +480,8 @@ class About(QtWidgets.QTableWidget):
             elif label == "Python解释器":
                 # ★ 彩蛋**不在这里**（2026-10-18 移走）：两个游戏现在是插件
                 #   （``zmlx/scen/easter_eggs/``，一个入口挂两项菜单），声明了
-                #   ``# ** enabled = False``（默认不加载）。用户在
-                #   「设置 → 插件」里勾上之后，菜单「帮助 → 彩蛋」下会出现
+                #   2026-12-03 起默认加载。用户在「设置 → 插件」里
+                #   关掉之后，菜单「帮助 → 示例 → 彩蛋」随之消失；开着时其下会出现
                 #   各自的入口 —— **菜单就是开关**，本页不必再放一个按钮、
                 #   也不必再看 ``show_easter_egg`` 环境变量。
                 pass
@@ -734,14 +743,190 @@ class About(QtWidgets.QTableWidget):
         menu.addAction("路线图", gui.show_roadmap)
         menu.addAction("登录", gui.show_reg_tool)
         menu.addAction("登录记录", gui.show_check_count_view)
-        menu.addAction(
-            "打开IGG-Hydrate主页", lambda: open_url("https://gitee.com/geomech/hydrate")
-        )
+        menu.addSeparator()
+        # ⚠️ 与 ``plugins/help_links.py`` 用**同一套** ``zmlx.ui.alg.open_*``（2026-12-03）：
+        #    此前这里是写死的 ``open_url(网址)``，与那个插件的实现是两份 ——
+        #    同一个链接两处维护，改一处就会不一致。
+        menu.addAction("打开IGG-Hydrate主页", open_gitee_geomech_hydrate)
         menu.addAction(
             "打开中科院地质与地球物理研究所主页",
-            lambda: open_url("http://www.igg.cas.cn/"),
+            open_iggcas,
         )
         menu.popup(event.globalPos())
+
+
+# ============================================================
+# 文档页：修改记录 / 未来工作（原插件 plugins/doc_view.py，2026-12-03 并入本文件）
+# ============================================================
+
+def show_changelog():
+    """显示 CHANGELOG.md（同样是 GUI 命令 ``gui.show_changelog()``）.
+
+    读的是**随包发布**的 ``zmlx/data/CHANGELOG.md``（不是工作目录里的同名文件），
+    按版本倒序排列 —— 最上面就是当前版本。
+
+    入口：本页（「关于」）的「日志」按钮与右键菜单。⚠️ **没有独立的菜单项** ——
+    它从来没有过（原来的插件 ``doc_view`` 也只注册命令、不挂菜单）。
+
+    Returns:
+        None: 只负责开标签页（已经开着就切过去），没有返回值。
+
+    Example:
+        >>> gui.show_changelog()
+
+    Created by DeepSeek, 2026-10-22: 由 ``MainWindow.show_changelog`` 搬进插件
+        ``plugins/doc_view.py``，命令名与行为保持不变。
+    Modified by DeepSeek, 2026-12-03: 随插件并入 ``setups/about.py``（插件删除），
+        命令名、读的文件、标签页标题都不变。
+    """
+    _show_md("CHANGELOG.md", "修改记录", restore="gui.show_changelog()")
+
+
+def show_roadmap():
+    """显示 ROADMAP.md（同样是 GUI 命令 ``gui.show_roadmap()``）.
+
+    内容来自**随包发布**的 ``zmlx/data/ROADMAP.md``：已排期的工作与放弃的事项。
+    想改路线图请改那个文件，不要在这里写死。
+
+    入口：本页（「关于」）的「路线图」按钮与右键菜单（同上，没有独立菜单项）。
+
+    Returns:
+        None: 只负责开标签页（已经开着就切过去），没有返回值。
+
+    Example:
+        >>> gui.show_roadmap()
+
+    Created by DeepSeek, 2026-10-22: 由 ``MainWindow.show_roadmap`` 搬进插件
+        ``plugins/doc_view.py``，命令名与行为保持不变。
+    Modified by DeepSeek, 2026-12-03: 随插件并入 ``setups/about.py``（插件删除）。
+    """
+    _show_md("ROADMAP.md", "未来工作", restore="gui.show_roadmap()")
+
+
+#: 由链接打开 ``zmlx/data`` 文档时用的标签页标题（未列出的用文件名去掉 ``.md``）
+_DOC_CAPTIONS = {
+    'README.md': 'ReadMe',
+    'CHANGELOG.md': '修改记录',
+    'CHANGELOG-1.8.x.md': '修改记录 1.8.x',
+    'CHANGELOG-1.7.x.md': '修改记录 1.7.x',
+    'ROADMAP.md': '未来工作',
+}
+
+
+def _doc_name_of_link(url, folder):
+    """把指向本包 ``zmlx/data/`` 的链接认成文件名；认不出返回 ``None``.
+
+    只认三类目标（且 ``zmlx/data/<name>`` 必须真的存在）：
+
+    1. 发布仓的在线地址，如
+       ``https://gitee.com/geomech/hydrate/blob/master/zmlx/data/CHANGELOG-1.8.x.md``；
+    2. ``file://`` 地址（Qt 解析相对链接后可能给出这种形式）；
+    3. 相对链接（如 ``CHANGELOG-1.8.x.md``），只允许解析到**当前文档同一目录**。
+
+    ``#锚点``、``mailto:``、其它站点一律返回 ``None``，由调用方退回默认动作。
+
+    Args:
+        url: 链接目标（``QTextBrowser.anchorClicked`` 给出的原文）。
+        folder: 当前文档所在目录（``zmlx/data/``），用来解析相对链接。
+
+    Returns:
+        str: 存在的 ``zmlx/data`` 内的 ``*.md`` 文件名；认不出时 ``None``。
+
+    Created by DeepSeek, 2026-12-07: 让「修改记录」页里的发布仓链接改为打开本地存档。
+    """
+    from urllib.parse import unquote, urlparse
+
+    from zmlx.data import get_path as data_path
+
+    parsed = urlparse(url)
+    path = unquote(parsed.path).replace('\\', '/')
+    if parsed.scheme in ('http', 'https'):
+        if parsed.netloc.lower() != 'gitee.com':
+            return None
+        if not path.startswith('/geomech/hydrate/'):
+            return None
+        if '/zmlx/data/' not in path:
+            return None
+        name = os.path.basename(path)
+    elif parsed.scheme == 'file':
+        if '/zmlx/data/' not in path:
+            return None
+        name = os.path.basename(path)
+    elif parsed.scheme == '':
+        if len(path) == 0:
+            return None
+        target = os.path.normpath(os.path.join(folder, path))
+        if os.path.dirname(target) != os.path.normpath(folder):
+            return None
+        name = os.path.basename(target)
+    else:
+        return None
+    if not name.lower().endswith('.md'):
+        return None
+    if not os.path.isfile(data_path(name)):
+        return None
+    return name
+
+
+def _show_md(filename, caption, restore=None):
+    """加载并显示随包发布的 Markdown 文档.
+
+    文档（README / CHANGELOG / ROADMAP 及它们的存档）只存在于包内 ``zmlx/data/``
+    目录：仓库根目录已不再保留副本，因此直接读包内那一份 —— pip 安装环境与开发环境
+    读到的是同一个文件，不再需要任何同步步骤。
+
+    ⚠️ **2026-12-08 起改用通用 :func:`zmlx.ui.setups.open_md.open_md`**：文档里的链接
+    不再一律丢给系统浏览器。指向本包 ``zmlx/data/`` 的文档（例如发布仓里的
+    ``CHANGELOG-1.8.x.md``）会由 :func:`_doc_name_of_link` 认出来，**在应用内开一个
+    新标签页**显示本地副本；认不出的链接交给 ``MarkdownView`` 的默认动作（``#锚点``
+    原地跳，其余走 :func:`zmlx.ui.alg.open_url`）。
+
+    Args:
+        filename: 要显示的 md 文件名（如 ``CHANGELOG.md``）。
+        caption: 标签页标题。
+        restore: **公开入口**给出的「重启后如何还原这个标签页」的 GUI 命令
+            （如 ``'gui.show_changelog()'``）。``None`` 表示不设。⚠️ 由链接打开的
+            存档页不传它 —— 与 ReadMe 的「Demo ReadMe」标签页一样，重启后不自动恢复。
+
+    ⚠️ **恢复命令必须由公开入口传进来，不能在这里写死**：本函数**不是** GUI 命令
+    （名字以 ``_`` 开头），而 ``gui_restore`` 会被存进标签页状态、重启时按原样用
+    ``gui.xxx(...)`` 重放。这里若硬写 ``gui._show_md(...)``，重放时就会报
+    ``gui function <_show_md> not found``（见 ``zmlx/ui/utils/gui_api.py`` 的
+    ``GuiApi.__proc``），标签页再也打不开。
+
+    ⚠️ 实现原样搬自 ``MainWindow._show_md``，只把 ``self.get_widget`` 换成
+    ``gui.get_widget``（本函数可能在任意线程被调，``gui`` 会派发到 GUI 线程）。
+
+    Created by DeepSeek, 2026-10-22: 由 ``MainWindow._show_md`` 搬进插件。
+    Modified by DeepSeek, 2026-12-03: 随插件并入 ``setups/about.py``，实现未改。
+    Modified by DeepSeek, 2026-12-07: 改用 ``MarkdownView`` + 链接回调 —— 指向本包
+        ``zmlx/data/`` 的文档（发布仓的 ``CHANGELOG-1.8.x.md`` 等）在应用内开新标签，
+        不再一律交给系统浏览器。
+    Modified by DeepSeek, 2026-12-08: 改用通用 ``gui.open_md``（内部仍是
+        ``MarkdownView``）；链接回调 / 恢复命令 / 不自动恢复都由 ``open_md`` 的参数表达。
+    """
+    from zmlx.data import get_path as data_path
+    from zmlx.ui import gui
+
+    path = data_path(filename)
+    folder = os.path.dirname(path)
+
+    def on_link(url):
+        name = _doc_name_of_link(url, folder)
+        if name is None:
+            return False  # #锚点 / 外链：交给 MarkdownView 的默认动作
+        _show_md(name, _DOC_CAPTIONS.get(name, os.path.splitext(name)[0]))
+        return True
+
+    gui.open_md(
+        path,
+        caption=caption,
+        on_top=True,
+        toc=False,
+        restore=restore,
+        auto_restore=(restore is not None),
+        link_callback=on_link,
+    )
 
 
 # ============================================================
@@ -779,8 +964,17 @@ def setup_ui():
     ⚠️ **菜单的 slot 就是 ``show_about`` 本身**（2026-11-16 起）：原先它包了一层
     ``about()``，只为了先 ``print(lic.desc)`` 再开页。``lic``（``License``）已弃用，
     那行授权描述与这层包装一起去掉 —— 于是「从菜单进去」与「调命令」是同一条路径。
+
+    Modified by DeepSeek, 2026-12-03: 补注册 ``gui.show_changelog`` / ``gui.show_roadmap``
+        —— 这两条命令原由插件 ``plugins/doc_view.py`` 注册，插件已并入本文件；
+        命令名不能变（「关于」页的按钮、右键菜单与历史标签页的 ``gui_restore`` 都按原文调）。
     """
     gui.add_func('show_about', show_about)
+
+    # ★ 2026-12-03：原插件 ``doc_view`` 的两条命令（插件已删除，见 ``show_changelog``）。
+    #    ⚠️ 它们**没有独立菜单项**：入口就是本页的「日志 / 路线图」按钮与右键菜单。
+    gui.add_func('show_changelog', show_changelog)
+    gui.add_func('show_roadmap', show_roadmap)
 
     def not_running():
         return not gui.is_running()

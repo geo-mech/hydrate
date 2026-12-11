@@ -8668,6 +8668,7 @@ class Seepage(HasHandle, HasCells):
         返回所有指定元素的属性 <作为Vector返回>.
 
         警告: 请使用 <Seepage.cells_write> 和 <Seepage.faces_write> 函数代替。
+        ⚠️ 注意接口不同：新接口把属性写进调用方给的 ``pointer``，**不再返回 Vector**。
         此函数将在2024-6-14之后移除。
 
         Args:
@@ -8679,8 +8680,8 @@ class Seepage(HasHandle, HasCells):
             Vector: 包含指定元素属性的Vector对象
         """
         warn(
-            'please use function <Seepage.cells_write> '
-            'and <Seepage.faces_write> instead. '
+            'please use <Seepage.cells_write> / <Seepage.faces_write> instead '
+            '(note: they write into the given pointer — the new API no longer returns a Vector). '
             'Will remove after 2024-6-14', DeprecationWarning, stacklevel=2)
         if not isinstance(buffer, Vector):
             buffer = Vector()
@@ -8707,6 +8708,7 @@ class Seepage(HasHandle, HasCells):
         设置所有指定元素的属性
 
         警告: 请使用 <Seepage.cells_read> 和 <Seepage.faces_read> 函数代替。
+        ⚠️ 注意接口不同：新接口从调用方给的 ``pointer`` 读入，**不再接收 Vector**。
         此函数将在2024-6-14之后移除。
 
         Args:
@@ -8715,8 +8717,8 @@ class Seepage(HasHandle, HasCells):
             index (int, optional): 属性的索引，默认为None
         """
         warn(
-            'please use function <Seepage.cells_read> '
-            'and <Seepage.faces_read> instead. '
+            'please use <Seepage.cells_read> / <Seepage.faces_read> instead '
+            '(note: they read from the given pointer — the new API no longer takes a Vector). '
             'will be removed after 2024-6-14', DeprecationWarning, stacklevel=2)
         assert isinstance(value, Vector)
         if key == 'cells':

@@ -1,4 +1,4 @@
-# ** name = '样式表'
+# ** name = '窗口样式表'
 # ** desc = '「设置 → 样式表」：可视化选择字体 / 配色 / 圆角生成 QSS，或直接编辑样式表文本；落盘后下次启动自动生效'
 # ** enabled = True
 """样式表插件：`StyleSheetEdit` 控件 + `gui.show_style_sheet` 命令 + 「设置 → 样式表」菜单项.
@@ -13,7 +13,7 @@
 `ui/tabs/__init__.py` 删掉那条 import；弃用垫片 `ui/widget/style_sheet_edit.py` 与
 `ui/widget/__init__.py` 的 `_PLUGINS` 表改指本模块。
 
-**默认启用**：与「求解器」（默认不加载）不同 —— 样式表是**用户随时会调**的外观设置
+**默认启用**：与「求解器」（2026-12-03 起也默认启用）相比，样式表是**用户随时会调**的外观设置
 （换字体、调字号、改配色），藏起来会让人以为软件不能改外观。做成插件只是为了让它
 **可被禁用**（例如管理员统一部署时锁掉外观），而不是为了默认收起它。
 （「运行环境」2026-11-01 起也改为默认启用了 —— 它同属「装了软件就要能看见」的那类
@@ -80,6 +80,10 @@ from zmlx.system import app_data, execute_once, read_text, write_text
 from zmlx.ui import gui, settings
 from zmlx.ui.alg import create_action
 from zmlx.ui.pyqt import QAction, QtCore, QtGui, QtWidgets
+
+#: 菜单图标：base64 内联 SVG（规格同 ``zmlx/ui/data/zml_icons/icons_src/svg/``：
+#: 128px 画布、24 单位坐标、圆角底 + 白色图形；``load_icon`` 会预渲染 7 个尺寸）。
+_ICON_PALETTE = 'base64:PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTI4IDEyOCI+PGcgdHJhbnNmb3JtPSJzY2FsZSg1LjMzMzMzKSI+PHJlY3QgeD0iMi41IiB5PSIzLjYiIHdpZHRoPSIxOSIgaGVpZ2h0PSIxNi44IiByeD0iMi44IiBmaWxsPSIjOEI1Q0Y2Ii8+PHBhdGggZD0iTTEyIDUuNGE2LjYgNi42IDAgMCAwIDAgMTMuMmMxIDAgMS43LS44IDEuNy0xLjcgMC0uNi0uMy0xLS42LTEuNC0uMy0uNC0uNS0uNy0uNS0xLjIgMC0xIC44LTEuOCAxLjgtMS44aDEuMmEzLjQgMy40IDAgMCAwIDMuNC0zLjRjMC0yLjQtMy0zLjctNy0zLjd6IiBzdHJva2U9IiNmZmYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZmlsbD0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxLjQiLz48Y2lyY2xlIGN4PSI4LjYiIGN5PSI5LjQiIHI9IjEuMSIgZmlsbD0iI2ZmZiIvPjxjaXJjbGUgY3g9IjEyIiBjeT0iOCIgcj0iMS4xIiBmaWxsPSIjZmZmIi8+PGNpcmNsZSBjeD0iMTUuMiIgY3k9IjkuNiIgcj0iMS4xIiBmaWxsPSIjZmZmIi8+PC9nPjwvc3ZnPg=='
 
 
 class _Qss:
@@ -1090,7 +1094,7 @@ def show_style_sheet():
         the_type=StyleSheetEdit,
         caption='样式表',
         on_top=True,
-        icon='set',
+        icon=_ICON_PALETTE,
         oper=oper,
         tooltip='可视化设置字体/配色等并生成样式表(QSS)；也可以直接编辑样式表文本',
     )
@@ -1108,7 +1112,7 @@ def setup_ui():
     gui.add_action(
         menu='设置', name='edit_window_style',
         text='样式表',
-        icon='set',
+        icon=_ICON_PALETTE,
         tooltip='设置窗口样式表：可视化选择字体/配色/圆角，也可以直接编辑 QSS 文本',
         slot=show_style_sheet,
         overwrite=False,

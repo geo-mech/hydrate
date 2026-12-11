@@ -1,5 +1,5 @@
 # ** name = '示例中心'
-# ** desc = '示例浏览（右侧栏面板）+ 通用参数界面：帮助 → 示例；含 show_demo_view / has_demo_view'
+# ** desc = '示例浏览（右侧栏面板）+ 通用参数界面：帮助 → 示例 → 示例中心；含 show_demo_view / has_demo_view'
 """示例中心 — 插件入口（**唯一的装配处**）.
 
 ⚠️ **2026-11-10 起默认启用**：原来的「示例浏览」插件（``ui/plugins/demo_menu.py``）
@@ -13,7 +13,7 @@
 ``gui.show_demo_view(file)``      打开任意 demo 的通用参数界面（没有 ``has_option`` 时只打开脚本）
 ``gui.demo_plot(file, kernel, ...)`` 在参数界面的标签容器里绘图；界面没打开时退回 ``gui.plot``
 ``gui.has_demo_view(file)``       判断某个 demo 文件**有没有**参数界面（bool，找不到时为 False）
-「帮助 → 示例」菜单项              给用户点（图标 / 工具栏与原来的「示例浏览」一致）
+「帮助 → 示例 → 示例中心」菜单项              给用户点（图标 / 工具栏与原来的「示例浏览」一致）
 ================================  =============================================
 
 ⚠️ **装配只能写在这个文件里**：插件机制 ``exec`` 的只有 ``zml_plugin.py``；它
@@ -46,7 +46,7 @@ Modified by DeepSeek, 2026-11-09: 去掉 ``cases.register_commands()`` 与 ``COM
 Modified by DeepSeek, 2026-11-09: 新增命令 ``gui.has_demo_view(file)`` —— 判断某个 demo
     文件有没有参数界面（与 ``show_demo_view`` 配对，供「要不要显示入口按钮」用）
 Modified by DeepSeek, 2026-11-10: 按用户要求**默认启用**，并接管原「示例浏览」插件的
-    ``gui.show_demo`` 与「帮助 → 示例」；``demo_view.py`` 从 ``ui/plugins/demo_menu.py``
+    ``gui.show_demo`` 与「帮助 → 示例 → 示例中心」；``demo_view.py`` 从 ``ui/plugins/demo_menu.py``
     搬入，卡片墙 ``view.py`` 删除。
 Modified by DeepSeek, 2026-11-11: 删除 ``gui.show_demo_center`` 弃用别名 —— 示例中心是
     新包，旧命令/旧路径一律不留垫片。
@@ -137,7 +137,16 @@ def has_demo_view(file):
 
 @execute_once(file=__file__)
 def setup_ui():
-    """注册命令与菜单项（插件被加载时跑一次）."""
+    """注册命令与菜单项（插件被加载时跑一次）.
+
+    ⚠️ **保持「帮助 → 示例 → 示例中心」一级**（2026-12-03 一度被收进「「帮助 → 示例 → 示例中心」（旧路径）」，
+    同日改回）：它是示例的**唯一主入口**（还带工具栏按钮），加一层子菜单等于每次多一次
+    点击。子菜单只留给「并列、没有主次」的条目（如「文档」「彩蛋」）。
+
+    Modified by DeepSeek, 2026-12-03: 曾改为「「帮助 → 示例 → 示例中心」（旧路径）」，同日**改回**
+        「帮助 → 示例 → 示例中心」（理由见上）。``name='demo'``、命令名、工具栏按钮与
+        ``is_visible``（``HIDE_DEMO_MENU``）全程未变。
+    """
     from zmlx.system import app_data
     from zmlx.ui import gui
 
@@ -151,11 +160,11 @@ def setup_ui():
     # ⚠️ 也不按示例注册 ``gui.show_demo_xxx()`` 命令：所有界面走 ``show_demo_view(file)``。
 
     gui.add_action(
-        menu='帮助',
+        menu=['帮助', '示例'],
         name='demo',
         icon='demo',
         tooltip=None,
-        text='示例',
+        text='示例中心',
         slot=show_demo,
         on_toolbar=True,
         is_enabled=None,

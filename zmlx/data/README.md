@@ -57,7 +57,7 @@
 1. 确保操作系统为Windows 10/11, x64<sup>①</sup>; Linux
    系统参考 [issues/IJWXWF](https://gitee.com/geomech/hydrate/issues/IJWXWF);
 2. 安装[Python](https://www.python.org/) (64位, 3.9+, 推荐3.12+)<sup>②</sup> 并安装
-   `PyQt6, pyqt6-qscintilla, PyQt6-WebEngine, numpy, scipy, matplotlib`等Python包<sup>③</sup>;
+   `PyQt6, pyqt6-qscintilla, PyQt6-WebEngine, numpy, scipy, matplotlib, markdown`等Python包<sup>③</sup>;
 3. 安装[git](https://git-scm.com/)并确保`git`命令可用;
 4. 使用[git](https://git-scm.com/)来拉取代码 (首次安装：`git clone https://gitee.com/geomech/hydrate.git`; 后续更新:
    `git pull`);
@@ -121,14 +121,14 @@ python zmlx/demos/flow_2ph/wat_disp_oil.py --no-gui     # 命令行模式
 
 - **接口**：只新增（新函数、带默认值的新参数），不删除、不改名、不改已有签名的含义。
 - **结果**：同样的输入，算出来的数不变。唯一例外是**明确的错误** —— 这类修复会在
-  [CHANGELOG](zmlx/data/CHANGELOG.md) 里标 `[行为变更]`，并说明影响面。
+  [CHANGELOG](https://gitee.com/geomech/hydrate/blob/master/zmlx/data/CHANGELOG.md) 里标 `[行为变更]`，并说明影响面。
 - 需要更准的物理模型或更快的算法时，我们**新增函数**并保留旧函数（标记弃用，一年后移除），
-  不会原地改掉它。完整规则见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+  不会原地改掉它。完整规则见 [CONTRIBUTING.md](https://gitee.com/geomech/hydrate/blob/master/CONTRIBUTING.md)。
 
 ### 协作/开发
 
 欢迎并感谢您成为[IGG-Hydrate](https://gitee.com/geomech/hydrate)的开发者。
-完整的协作约定（改动边界、兼容性要求、提交与 PR、评审标准）见 [CONTRIBUTING.md](CONTRIBUTING.md)；
+完整的协作约定（改动边界、兼容性要求、提交与 PR、评审标准）见 [CONTRIBUTING.md](https://gitee.com/geomech/hydrate/blob/master/CONTRIBUTING.md)；
 下面 5 条是最常用的速查：
 
 1. 请只修改自己创建的文件(以避免冲突);
@@ -194,7 +194,7 @@ python zmlx/demos/flow_2ph/wat_disp_oil.py --no-gui     # 命令行模式
 ### 许可证与引用
 
 本软件可免费用于学术研究，发表文章时请声明使用了本软件；商业使用须联系作者获得许可。
-完整条款见 [LICENSE](LICENSE)。
+完整条款见 [LICENSE](https://gitee.com/geomech/hydrate/blob/master/LICENSE)。
 
 引用时建议注明软件名称与版本号（`python -c "import zmlx; print(zmlx.__version__)"`）；
 建模方法本身的引用，见上文「简介」中列出的对应论文。

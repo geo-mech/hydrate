@@ -75,6 +75,10 @@ from zmlx.system import execute_once
 from zmlx.ui import gui
 from zmlx.ui.pyqt import QtCore, QtGui, QtWidgets
 
+#: 菜单图标：base64 内联 SVG（规格同 ``zmlx/ui/data/zml_icons/icons_src/svg/``：
+#: 128px 画布、24 单位坐标、圆角底 + 白色图形；``load_icon`` 会预渲染 7 个尺寸）。
+_ICON_ITERATIONS = 'base64:PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTI4IDEyOCI+PGcgdHJhbnNmb3JtPSJzY2FsZSg1LjMzMzMzKSI+PHJlY3QgeD0iMi41IiB5PSIzLjYiIHdpZHRoPSIxOSIgaGVpZ2h0PSIxNi44IiByeD0iMi44IiBmaWxsPSIjMEVBNUU5Ii8+PHBhdGggZD0iTTYuNiAxMmE1LjQgNS40IDAgMCAxIDkuMi0zLjgiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBmaWxsPSJub25lIiBzdHJva2Utd2lkdGg9IjEuNSIvPjxwYXRoIGQ9Ik0xNy40IDEyYTUuNCA1LjQgMCAwIDEtOS4yIDMuOCIgc3Ryb2tlPSIjZmZmIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGZpbGw9Im5vbmUiIHN0cm9rZS13aWR0aD0iMS41Ii8+PHBhdGggZD0iTTE2LjIgNS40djMuNGgtMy40IiBzdHJva2U9IiNmZmYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZmlsbD0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxLjUiLz48cGF0aCBkPSJNNy44IDE4LjZ2LTMuNGgzLjQiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBmaWxsPSJub25lIiBzdHJva2Utd2lkdGg9IjEuNSIvPjwvZz48L3N2Zz4='
+
 #: 没有数据时显示的提示。
 NO_DATA_TEXT = '暂无迭代数据'
 
@@ -453,7 +457,7 @@ def setup_ui():
     gui.add_action(
         menu="设置",
         name="gui_iter",
-        text="迭代器",
+        text="迭代器", icon=_ICON_ITERATIONS,
         slot=lambda: show_gui_iter(on_top=True),
         overwrite=False,
     )

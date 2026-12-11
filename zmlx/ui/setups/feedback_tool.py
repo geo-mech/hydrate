@@ -143,6 +143,10 @@ from zmlx.system import execute_once, get_hash, make_parent, read_text, write_te
 from zmlx.ui.gui_buffer import gui
 from zmlx.ui.pyqt import QtCore, QtGui, QtWidgets
 
+#: 菜单图标：base64 内联 SVG（规格同 ``zmlx/ui/data/zml_icons/icons_src/svg/``：
+#: 128px 画布、24 单位坐标、圆角底 + 白色图形；``load_icon`` 会预渲染 7 个尺寸）。
+_ICON_CHAT = 'base64:PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTI4IDEyOCI+PGcgdHJhbnNmb3JtPSJzY2FsZSg1LjMzMzMzKSI+PHJlY3QgeD0iMi41IiB5PSIzLjYiIHdpZHRoPSIxOSIgaGVpZ2h0PSIxNi44IiByeD0iMi44IiBmaWxsPSIjMTBCOTgxIi8+PHBhdGggZD0iTTUuMiA2LjZoMTMuNmExLjUgMS41IDAgMCAxIDEuNSAxLjV2NmExLjUgMS41IDAgMCAxLTEuNSAxLjVoLTYuMkw4LjIgMTl2LTMuNEg1LjJhMS41IDEuNSAwIDAgMS0xLjUtMS41di02YTEuNSAxLjUgMCAwIDEgMS41LTEuNXoiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBmaWxsPSJub25lIiBzdHJva2Utd2lkdGg9IjEuNCIvPjxwYXRoIGQ9Ik03LjYgMTBoOE03LjYgMTIuOGg1IiBzdHJva2U9IiNmZmYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZmlsbD0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxLjIiLz48L2c+PC9zdmc+'
+
 #: 界面上的字数提示阈值（**不是**硬限制）。这里取 2000 字符只是提醒用户
 #: 「写这么长就够了」；真正的上限由服务端说了算，所以本地永不截断。
 SOFT_LIMIT = 2000
@@ -961,7 +965,7 @@ def show_feedback(text=None):
         FeedbackTool,
         caption=caption,
         on_top=True,
-        icon="info",
+        icon=_ICON_CHAT,
         oper=oper,
         init=init,
     )
@@ -987,7 +991,7 @@ def setup_ui():
         menu="帮助",
         name="feedback",
         text="反馈",
-        icon="info",
+        icon=_ICON_CHAT,
         slot=show_feedback,
         is_enabled=not_running,
         overwrite=False,

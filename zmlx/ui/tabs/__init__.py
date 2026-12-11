@@ -121,7 +121,7 @@ from zmlx.ui.tabs.reg_tool import RegTool
 #    整体并入插件 ``plugins/solver_menu.py``；包级老路径仍可用（末尾惰性转发）。
 # ⚠️ ``StringTable`` 2026-10-31 **不再在这里**：通用字符串表格连同命令
 #    ``gui.show_string_table`` 一起搬进 ``setups/string_table.py``（它是给插件 / scen /
-#    脚本用的通用出口，`admin_menu` 与 `ai_assistant` 按命令名调用它），
+#    脚本用的通用出口，`dev_tools` 与 `ai_assistant` 按命令名调用它），
 #    原模块删除、**不留垫片**（包级 `__getattr__` 也**没有**它的转发）。
 #    新代码请写 ``from zmlx.ui.setups.string_table import StringTable``，
 #    或直接用 ``gui.show_string_table(data, caption)``。

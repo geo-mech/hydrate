@@ -9,9 +9,11 @@
   路径下都可用）, 其余链接交给系统浏览器（在 IGG-Hydrate 里则是 GUI 标签页）打开.
 
 **默认优先用第三方 ``markdown`` 库**: 设置 ``MarkdownView.SETTING_KEY``（即
-``md_by_html``）默认为 ``'Yes'`` —— 只要装了 ``markdown`` 库, 就把 md 转成 HTML 再
-``setHtml`` 渲染（表格 / 脚注 / 自定义 CSS 等效果更完整）; 没装则回退到 Qt 自带的
-``QTextBrowser.setMarkdown()``, 并提醒一次. 把该项写成 ``'No'`` 可以强制只用 Qt 实现.
+``md_by_html``）默认为 ``'Yes'`` —— ``markdown`` 自 2026-12-07 起是核心依赖
+（``pyproject.toml``），正常安装 / ``pip install .`` 都有，因此默认就把 md 转成 HTML 再
+``setHtml`` 渲染（表格 / 脚注 / 自定义 CSS 等效果更完整）; 源码运行或裁剪环境没装时
+回退到 Qt 自带的 ``QTextBrowser.setMarkdown()``, 并提醒一次. 把该项写成 ``'No'``
+可以强制只用 Qt 实现.
 该设置由 ``app_data.getenv`` 读取, 每次渲染时重新读取, 因此改完设置再
 ``set_markdown()`` 即可生效.
 
@@ -24,6 +26,8 @@
     from zmlx.ui.widgets import MarkdownView
 
 Created by DeepSeek, 2026-10-06
+Modified by DeepSeek, 2026-12-08: 把 ``get_headings()`` 从 ReadMe 正文类上移到本控件，
+    供 ``gui.open_md(toc=True)`` 的通用左侧目录使用（行为与原方法一致）。
 """
 
 import importlib.util
@@ -107,6 +111,31 @@ class MarkdownView(TextBrowser):
             raise ValueError('link callback must be callable or None')
         self._link_callback = callback
 
+    def get_headings(self):
+        """返回正文里的标题列表 ``[(level, text, anchor)]``（按文档顺序）.
+
+        从**已渲染的文档**里读（而不是重新解析 Markdown 源码），因此与当前显示的内容
+        必然一致，且不依赖渲染方式 —— Qt 自带 ``setMarkdown`` 与 markdown 库 ``setHtml``
+        两条路径都通用。``anchor`` 复用 :meth:`_slugify`，与
+        :meth:`_scroll_to_anchor` 的匹配规则同源，保证按它一定跳得过去。
+
+        Returns:
+            list[tuple[int, str, str]]: 每项为 (标题层级, 标题文本, 锚点名)。
+
+        Modified by DeepSeek, 2026-12-08: 从 ReadMe 正文类上移到本控件，实现未改。
+        """
+        result = []
+        block = self.document().begin()
+        while block.isValid():
+            level = block.blockFormat().headingLevel()
+            if level > 0:
+                text = block.text().strip()
+                anchor = self._slugify(text)
+                if len(anchor) > 0:
+                    result.append((level, text, anchor))
+            block = block.next()
+        return result
+
     # ------------------------------------------------------------------
     # 渲染方式设置, 以及可选的第三方库
     # ------------------------------------------------------------------
@@ -143,11 +172,11 @@ class MarkdownView(TextBrowser):
         try:
             return importlib.util.find_spec('markdown') is not None
         except Exception as err:
-            print(f'Warning: failed to look up the optional module <markdown>: {err}')
+            print(f'Warning: failed to look up the module <markdown>: {err}')
             return False
 
     def _get_markdown(self):
-        """按需导入可选的第三方 ``markdown`` 库（不在模块顶层导入）.
+        """按需导入第三方 ``markdown`` 库（不在模块顶层导入）.
 
         只会在设置要求 HTML 渲染、并且 :meth:`_has_markdown` 已确认库存在时被调用, 所以
         这里的失败基本只剩"装了但装坏了"这一种可能; 仍然告警并返回 ``None``, 由调用方
@@ -160,8 +189,8 @@ class MarkdownView(TextBrowser):
         try:
             import markdown
         except Exception as err:  # 未安装(或安装已损坏)都按"不可用"处理
-            print(f'Warning: the optional module <markdown> is not available: {err}\n'
-                  f'可选的 markdown 库不可用, MarkdownView 将回退到 Qt 自带的 setMarkdown。\n'
+            print(f'Warning: the module <markdown> is not available: {err}\n'
+                  f'markdown 库不可用（核心依赖，本环境未安装）, MarkdownView 将回退到 Qt 自带的 setMarkdown。\n'
                   f'如需完整效果, 请运行:  pip install markdown')
             return None
         return markdown
@@ -179,7 +208,7 @@ class MarkdownView(TextBrowser):
             return True
         if not self._warned_no_lib:
             self._warned_no_lib = True
-            print(f'MarkdownView: 环境里没有可选的 markdown 库, 本次用 Qt 自带的 setMarkdown 渲染;'
+            print(f'MarkdownView: 环境里没有 markdown 库（核心依赖，本环境未安装）, 本次用 Qt 自带的 setMarkdown 渲染;'
                   f' 装上之后会自动优先用它（pip install markdown）。\n'
                   f'要固定用 Qt 实现, 把设置 {self.SETTING_KEY} 改成 No:'
                   f' {app_data.root("env", self.SETTING_KEY)}')

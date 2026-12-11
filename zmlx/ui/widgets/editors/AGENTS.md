@@ -34,7 +34,7 @@
 `zmlx/scen/editors/`（「只有那个插件在用」），同一天又**搬回本子包** —— 判据错了：
 **「只有插件在用」不代表它是插件的东西**，它们是纯控件（`field_edit` 连 `zmlx.exts`
 都不 import），而「包自己就是一个插件」的形态应该只装装配代码。现在：控件在本子包，
-**装配**（`gui.reg_file_type` 那 7 条 + 「帮助 → 其它 → 生成测试数据」6 条）在
+**装配**（`gui.reg_file_type` 那 7 条 + 「帮助 → 示例 → 示例数据」6 条）在
 [`../../plugins/editors.py`](../../plugins/editors.py) 一个文件里。
 下文凡提 `seepage_edit` / `field_edit` 的地方，指的就是**本子包**里的那两个模块。
 

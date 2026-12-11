@@ -1,23 +1,30 @@
-# ** name = '小型查看器'
-# ** desc = '四个小标签页入口：耗时（TimerView）、浏览→工作目录（CwdView）、标签列表（TabDetailView）、路径（AppPathEdit）'
+# ** name = '内置信息页'
+# ** desc = '内置只读信息页：耗时（显示 → 耗时）、标签列表（显示 → 标签列表）、工作目录（显示 → 浏览 → 工作目录）、搜索路径（设置 → 路径）'
 # ** enabled = True
-"""小型查看器插件：四个「show_xxx + 专属控件」组合收进一个文件.
+"""信息页插件：四个「show_xxx + 专属控件」组合收进一个文件.
 
-⚠️ **它们是插件（可关闭）**：这四个入口原先都以 ``MainWindow`` 公开方法的形式常驻在
+⚠️ **它是插件（可关闭）**：这四个入口原先都以 ``MainWindow`` 公开方法的形式常驻在
 界面骨架里。它们的共同点是 —— **每个方法只做一件事：把某个小控件开成标签页**，
 而那个控件**只有它自己用**。按 ``plugins/AGENTS.md`` §0.2 收成「完全自含」：
 禁用本插件时连这些控件代码一起不加载。
+
+⚠️ **2026-12-03 改了显示名**：原名「小型查看器」说了等于没说（「小」不是判据）。
+现在叫「内置信息页」—— 它们的共同任务是「**打开一个只读的信息页**」；
+菜单仍按各自所属的顶层菜单分散（见下表），这是**对的**：把「工作目录」挪到「显示」
+下面反而更难找。⚠️ **文件名 ``viewers.py`` 没改**（``widgets/base.py`` 与 4 个
+``widget/*.py`` 垫片都按这个路径 import，改名要动 5 处 + 文档）；
+``# ** name`` 才是用户在「设置 → 插件」里看到的名字。
 
 ============================  =================  ========  ==========================
 命令                           控件               原行数     原菜单（在 __init_actions）
 ============================  =================  ========  ==========================
 ``gui.show_timer``             ``TimerView``        92       显示 → 耗时
-``gui.view_cwd``               ``CwdView``          87       文件 → 浏览 → 工作目录
+``gui.view_cwd``               ``CwdView``          87       显示 → 浏览 → 工作目录
 ``gui.show_tab_details``       ``TabDetailView``   158       显示 → 标签列表
 ``gui.show_file_finder``       ``AppPathEdit``      43       设置 → 路径
 ============================  =================  ========  ==========================
 
-⚠️ 2026-10-26：「浏览」那一项从「文件 → 浏览」下沉到**子菜单**「文件 → 浏览 → 工作目录」，
+⚠️ 2026-10-26：「浏览」那一项从「显示 → 浏览」下沉到**子菜单**「显示 → 浏览 → 工作目录」，
 与「图片」（插件 ``image_browser``）并列 —— 两者都是「看文件」的入口。子菜单由
 ``MainWindow.get_menu`` 按标题缺则新建，两个插件谁先加载都能合并进**同一个**子菜单，
 互不依赖；子菜单**在「文件」里的位置**由 ``get_menu`` 统一决定（插在第一个普通条目
@@ -48,7 +55,7 @@ Created by Claude, 2026-08-12
 Modified by DeepSeek, 2026-10-22: ``MainWindow`` 的四个 ``show_xxx`` 方法、
     ``ui/tabs/{timer_view,cwd_view,tab_detail_view,app_path_edit}.py`` 与
     ``__init_actions`` 里对应的四条 ``add_action`` 全部并入本插件
-Modified by DeepSeek, 2026-10-26: 「浏览」改挂到「文件 → 浏览 → 工作目录」（与
+Modified by DeepSeek, 2026-10-26: 「浏览」改挂到「显示 → 浏览 → 工作目录」（与
     ``image_browser`` 的「图片」合成子菜单）；命令名 / action name / Ctrl+B 均未变
 """
 
@@ -61,6 +68,11 @@ from zmlx.exts import make_parent, timer
 from zmlx.system import execute_once
 from zmlx.ui.gui_buffer import gui
 from zmlx.ui.pyqt import QtCore, QtWidgets
+
+#: 菜单图标：base64 内联 SVG（规格同 ``zmlx/ui/data/zml_icons/icons_src/svg/``：
+#: 128px 画布、24 单位坐标、圆角底 + 白色图形；``load_icon`` 会预渲染 7 个尺寸）。
+_ICON_TABS = 'base64:PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTI4IDEyOCI+PGcgdHJhbnNmb3JtPSJzY2FsZSg1LjMzMzMzKSI+PHJlY3QgeD0iMi41IiB5PSIzLjYiIHdpZHRoPSIxOSIgaGVpZ2h0PSIxNi44IiByeD0iMi44IiBmaWxsPSIjMzM0MTU1Ii8+PHJlY3QgeD0iNS40IiB5PSI2LjIiIHdpZHRoPSIxMC40IiBoZWlnaHQ9IjguNCIgcng9IjEuNSIgc3Ryb2tlPSIjZmZmIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGZpbGw9Im5vbmUiIHN0cm9rZS13aWR0aD0iMS40Ii8+PHBhdGggZD0iTTggOWg1TTggMTEuNGgzLjQiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBmaWxsPSJub25lIiBzdHJva2Utd2lkdGg9IjEuMiIvPjxwYXRoIGQ9Ik05LjIgMThoOS40YTEuNiAxLjYgMCAwIDAgMS42LTEuNlY4LjYiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBmaWxsPSJub25lIiBzdHJva2Utd2lkdGg9IjEuNCIvPjwvZz48L3N2Zz4='
+_ICON_FOLDER = 'base64:PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTI4IDEyOCI+PGcgdHJhbnNmb3JtPSJzY2FsZSg1LjMzMzMzKSI+PHJlY3QgeD0iMi41IiB5PSIzLjYiIHdpZHRoPSIxOSIgaGVpZ2h0PSIxNi44IiByeD0iMi44IiBmaWxsPSIjRjU5RTBCIi8+PHBhdGggZD0iTTUuMiA4aDRsMS40IDEuOGg3LjhhMS40IDEuNCAwIDAgMSAxLjQgMS40djUuNmExLjQgMS40IDAgMCAxLTEuNCAxLjRINS4yQTEuNCAxLjQgMCAwIDEgMy44IDE2LjhWOS40QTEuNCAxLjQgMCAwIDEgNS4yIDh6IiBzdHJva2U9IiNmZmYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZmlsbD0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxLjQiLz48L2c+PC9zdmc+'
 
 
 class TimerView(QtWidgets.QTableWidget):
@@ -483,7 +495,7 @@ def show_timer():
 def view_cwd():
     """显示（或切到）「浏览」标签页 —— 当前工作目录的文件列表.
 
-    菜单入口是「文件 → 浏览 → 工作目录」（2026-10-26 起收进子菜单），但标签页标题
+    菜单入口是「显示 → 浏览 → 工作目录」（2026-10-26 起收进子菜单），但标签页标题
     **仍是「浏览」**：``get_widget`` 按「类型 + 标题」复用，标题一改就会多出一页；
     标签列表 / ``gui_restore`` 里记着的也是这一页。
 
@@ -569,7 +581,7 @@ def setup_ui():
     # ⚠️ 但**子菜单里的条目顺序**仍取决于登记先后：插件目录按**文件名**排，
     #    ``image_browser.py``（i）先于本文件（v）⇒ 默认界面里「图片」在「工作目录」之前。
     gui.add_action(
-        menu=['文件', '浏览'], name='view_cwd',
+        menu=['显示', '浏览'], name='view_cwd',
         icon='cwd',
         text='工作目录',
         shortcut='Ctrl+B',
@@ -585,12 +597,12 @@ def setup_ui():
     gui.add_action(
         menu='显示', name='tab_details',
         tooltip='列出已经打开的标签页（可以切过去或关掉），等同于标签栏右键的「列出标签」',
-        text='标签列表',
+        text='标签列表', icon=_ICON_TABS,
         slot=show_tab_details,
     )
     gui.add_action(
         menu='设置', name='search',
-        icon='set',
+        icon=_ICON_FOLDER,
         text='路径',
         slot=show_file_finder,
     )

@@ -1,5 +1,5 @@
 # ** name = 'GUI 接口文档'
-# ** desc = '「帮助 → GUI 接口」：把 gui 命令表列成一个可搜索、可按用途筛选、带签名与用例的说明页（注册 gui.show_api_doc）'
+# ** desc = '「帮助 → 开发 → GUI 接口」：把 gui 命令表列成一个可搜索、可按用途筛选、带签名与用例的说明页（注册 gui.show_api_doc）'
 # ** enabled = True
 """「帮助 → GUI 接口」：``gui`` 命令的**图形化说明书**.
 
@@ -131,7 +131,7 @@ Qt 三个模块            建本页**自己的**控件（``QWidget`` / ``QSplit
 :func:`_make_action`（``QAction`` + ``load_icon``，取不到图标就退化成纯文字）。
 
 ⚠️ **命令名一旦发布不能改**（标签页状态存的是 ``gui.show_api_doc()`` 这串原文，重启时按
-原文重放）。所以 ``setup_ui`` 里用 ``gui.add_func`` 显式注册它，写法同 ``doc_view.py``。
+原文重放）。所以 ``setup_ui`` 里用 ``gui.add_func`` 显式注册它，写法同 ``setups/about.py``。
 
 ⚠️ **菜单标题必须与 ``main.py`` 里逐字一致（``'帮助'``）**，否则 ``get_menu`` 会另建一个
 同名顶层菜单，界面上出现两个「帮助」。
@@ -146,6 +146,10 @@ import types
 
 from zmlx.system import execute_once
 from zmlx.ui.pyqt import QtCore, QtGui, QtWidgets
+
+#: 菜单图标：base64 内联 SVG（规格同 ``zmlx/ui/data/zml_icons/icons_src/svg/``：
+#: 128px 画布、24 单位坐标、圆角底 + 白色图形；``load_icon`` 会预渲染 7 个尺寸）。
+_ICON_API = 'base64:PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTI4IDEyOCI+PGcgdHJhbnNmb3JtPSJzY2FsZSg1LjMzMzMzKSI+PHJlY3QgeD0iMi41IiB5PSIzLjYiIHdpZHRoPSIxOSIgaGVpZ2h0PSIxNi44IiByeD0iMi44IiBmaWxsPSIjMzM0MTU1Ii8+PHBhdGggZD0iTTkuNiA4LjRMNiAxMmwzLjYgMy42TTE0LjQgOC40TDE4IDEybC0zLjYgMy42IiBzdHJva2U9IiNmZmYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZmlsbD0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxLjYiLz48cGF0aCBkPSJNMTMgNy4ybC0yIDkuNiIgc3Ryb2tlPSIjZmZmIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGZpbGw9Im5vbmUiIHN0cm9rZS13aWR0aD0iMS40Ii8+PC9nPjwvc3ZnPg=='
 
 _TITLE = 'GUI 接口'
 _RESTORE = 'gui.show_api_doc()'
@@ -1855,7 +1859,12 @@ def _open(name=None):
 
 @execute_once(file=__file__)
 def setup_ui():
-    """注册命令与菜单项（由 ``plugins.load_all`` 执行本文件时触发）."""
+    """注册命令与菜单项（由 ``plugins.load_all`` 执行本文件时触发）.
+
+    Modified by DeepSeek, 2026-12-03: 菜单从「帮助 → GUI 接口」改为
+        菜单从「帮助 → GUI 接口」改为**收进「帮助 → 开发」**（与架构页、调试入口同一个子菜单）；
+        ``name='api_doc'``、命令名与页面本身都没变。
+    """
     from zmlx.ui.gui_buffer import gui
 
     # ⚠️⚠️ **命令表里必须指向 ``_open``（真正开标签页的那个），不能指向 ``show_api_doc``**：
@@ -1871,10 +1880,10 @@ def setup_ui():
     # ⚠️ ``slot`` 用 ``_open`` 而不是 ``show_api_doc``：点菜单时本来就在 GUI 线程，
     #    直接开页即可；再经 ``gui.command`` 派发一次纯属绕路（也是上面那个自递归的入口）。
     gui.add_action(
-        menu='帮助',
+        menu=['帮助', '开发'],
         text='GUI 接口',
         name='api_doc',
-        icon='info',
+        icon=_ICON_API,
         tooltip='gui 命令的图形化说明：列出所有 gui.xxx()，带签名、参数、返回值、'
                 '说明与用例（支持搜索 / 按用途分组）',
         slot=lambda: gui.show_api_doc(), overwrite=False,

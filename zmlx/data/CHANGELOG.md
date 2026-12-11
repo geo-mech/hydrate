@@ -1,5 +1,306 @@
 # CHANGELOG
 
+## v1.9.77 (2026-12-11)
+
+修掉「`zml.dll` 保存 `.bin` / `.txt` 时 access violation」的根因：预编译 Boost 是 vc142（VS2019 编），而 `build.bat` 用 VS2026 的 v14.5x 编译，两代 MSVC 对 `boost::archive` 里空基类 `interface_oarchive` 的布局差一个字节，序列化一写入就读到野指针。Windows 构建现在固定为 **v142（MSVC 14.29）**，与 Boost 库同代。
+
+- **`zmlx/exts/build.bat`**：用 `vcvars64.bat -vcvars_ver=14.29` 强制 v142，显式链接 `vc142` 的 Boost 静态库；去掉 `-D BOOST_THROW_EXCEPTION`（一直触发 C4005 宏重定义警告）。
+- **验证**：`dumpbin /headers` 显示 DLL 的 linker version 为 14.29；`Interp2` / `FluDef` 的 `.xml`、`.bin`、`.txt` 存读，以及 50 Cell / 85 Face 模型的三种格式 round-trip 全部通过。
+
+## v1.9.76 (2026-12-11)
+
+修复三个流体数据生成脚本里被 **SciPy 1.14 移除**的 `scipy.interpolate.interp2d`，
+脚本重新可用。**仓库内已有的 `den.txt` / `vis.txt` 未替换**，物性表数值不变。
+
+- **`fluids/{h2o_gas, ch4_lyx, co2}/create_data.py`**：`interp2d(a, b, z, kind='linear')`
+  改为 `RectBivariateSpline(a, b, z.T, kx=1, ky=1)`。二者在 SciPy 内部走同一底层例程
+  `bisplrep(kx=1, ky=1, s=0)`，数值等价；但 z 的形状要求**相反**（interp2d 要
+  `(len(b), len(a))`，RBS 要 `(len(a), len(b))`），必须转置。此前这三个模块一导入就抛
+  `NotImplementedError`。
+- **`get_density` / `get_viscosity`**：由 `d(t, p)[0]` 改为 `float(d(t, p, grid=False))`。
+  `grid=True` 返回 `(1, 1)` 数组，`float()` 会 `TypeError`；同时消除了原返回值（长度 1 的
+  ndarray）经 ctypes 回调转 `c_double` 时触发的 NumPy「ndim > 0 数组转标量」弃用警告。
+- **验证**：节点回代误差 **0**；与手写双线性插值最大差 **2.3e-13**；端点 (1 MPa, 250 K)
+  与现有表逐位相同（7.1376 / 23.435 / 7.9721）；三个脚本端到端生成 `den.txt` / `vis.txt`
+  成功；全库导入 **1437 → 1443** 成功、失败 **45 → 39**，`interp2d` 相关失败归零。
+- **未一并替换现有表**：重跑结果与仓库内表的中间点差 0.1%~1%，来源是内核
+  `Interp2.create` 的采样网格（旧表域 30.1 MPa/301 K，新表 30.0 MPa/300 K），属改结果的
+  B 类改动，需单独决定。
+
+## v1.9.75 (2026-12-08)
+
+把**岩体力学教学演示**迁出 zmlx，交给独立教学项目
+[teaching](https://gitee.com/geomech/teaching)（`teaching/damage/`）。zmlx 只保留插件机制与
+所有使用者共享的核心内容；课程 / 专题演示不再进 `zmlx/`。
+
+- **移除** `zmlx/demos/rock_mech/`：16 个损伤力学课堂演示、公共工具 `common.py` 与素材交接单
+  `ReadMe.md` 一并迁走（案例代码与默认参数逐字保留，只把公共导入改成 `teaching.damage.common`）。
+- **移除** `zmlx/scen/demo_center/specs/rock_mech/`：16 份参数界面配置迁到
+  `teaching/damage/specs/`，改由 teaching 自己的「教学演示中心」使用；zmlx 的示例中心不再
+  列出这些案例。
+- **文档**：`zmlx/demos/AGENTS.md` 的目录表去掉 `rock_mech` 并注明去向；
+  `zmlx/ui/plugins/AGENTS.md` 增加「加内置插件前先判该不该进 zmlx」的提示；仓库根与
+  `projects/zml/AGENTS.md` 新增「仓库边界」规则（核心留在 zmlx，非核心做成外部插件）。
+- **验证**：`python -m zmlx.scen.demo_center.spec` 111 个 spec 全部通过；`list_demo_files()`
+  不再返回 `rock_mech` 条目；迁移后的 16 个案例在 teaching 项目中逐个无界面运行通过。
+
+## v1.9.74 (2026-12-08)
+
+修复 ReadMe 里的文档链接：CHANGELOG 改为发布仓绝对地址，并在应用内用 `gui.open_md`
+打开本地副本；CONTRIBUTING.md / LICENSE 改为发布仓绝对地址；ReadMe 里的
+`zmlx/demos` 在「示例中心」插件被禁用时退回打开 Gitee 的 demos 页面，不再静默无反应。
+**没有改计算逻辑。**
+
+- **链接识别**：`_ReadMeContent._on_link` 复用 `about._doc_name_of_link`，凡指向
+  `zmlx/data/*.md` 的 Gitee 绝对地址 / `file://` / 相对链接都走 `gui.open_md`；
+  其它本地 `.md` 也走 `gui.open_md`，无 GUI 时再回退 `open_url`。
+- **README**：根 `README.md` 与 `zmlx/data/README.md` 同步改链接，两份 hash 相同。
+- **示例中心**：`_show_demo` 先检查 `gui.show_demo` 是否占位；插件禁用时抛错，
+  `_on_link` 回退 `open_url` 打开 Gitee 的 demos 页面。
+- **恢复语义**：`open_md(auto_restore=False)` 不再删除已有 `gui_restore`，避免从
+  ReadMe 复用「修改记录」标签页时把 `gui.show_changelog()` 清掉。
+- **验证**：点击 CHANGELOG 在应用内打开「修改记录」；CONTRIBUTING / LICENSE 交给
+  `open_url`；`zmlx/demos` 打开右侧「示例」面板；`zmlx/demos/ReadMe.md` 打开本地
+  「Demo ReadMe」；两份 README 的链接不再有缺失的本地目标。
+
+## v1.9.73 (2026-12-08)
+
+新增通用 Markdown 打开命令 `gui.open_md(path, caption=None, on_top=True, toc=False,
+restore=None, auto_restore=True, link_callback=None)`（`zmlx/ui/setups/open_md.py`）：
+用 `MarkdownView` 渲染任意本地 `.md`，`toc=True` 时使用新的通用目录控件
+`zmlx/ui/widgets/markdown_browser.py::MarkdownBrowser`；同时把 `.md` / `.markdown`
+注册给文件处理器，「文件 → 打开」与拖放也会走渲染。**没有改计算逻辑。**
+
+- **命令**：接受 `str` / `PathLike`；`base_url` 设为文件所在目录，相对图片 / 链接可解析；
+  默认写 `gui_restore`，`auto_restore=False` 时不写；路径非法 / 不存在时只打印提示、不抛异常。
+- **链接**：相对 `.md` 继续开新标签，图片走 `gui.open_image`；`#锚点` 与外部网址交给
+  `MarkdownView` 默认动作；绝对路径 / `file://` 也支持；`link_callback` 可覆盖默认处理。
+- **目录**：新增通用控件 `MarkdownBrowser`（左目录 + `MarkdownView` 正文）；
+  `toc=True` 直接用它。`ReadMeBrowser` 改为它的 ReadMe 专用子类并**标记弃用**
+  （2027-12-08 删除），只为外部兼容保留；目录 / 滚动同步逻辑不再重复。
+  `MarkdownView.get_headings()` 上移到控件层，供任意文档建目录。
+- **统一**：`about._show_md`（修改记录 / 路线图）、`_show_demo_readme`、架构页
+  `_open_markdown`、以及 `show_readme` 都改走 `gui.open_md`；ReadMe 通过
+  `content_factory=_ReadMeContent` + `keep_link_callback=True` 保留专用正文 / 链接 / 右键，
+  不再直接建 `ReadMeBrowser`。
+- **高级参数**：`content_factory` / `keep_link_callback` 供 ReadMe 这类专用正文使用；
+  `icon` / `tooltip` 控制标签页外观。
+- **注册**：`setups/open_md.py::setup_ui()` 注册 `gui.open_md` 与
+  `gui.add_file_handler('Markdown 文档', ['.md', '.markdown'], ...)`；在
+  `setups/__init__.py` 登记，启动即有。
+- **文档**：`setups/AGENTS.md` 的 setup 清单 17 → 18；架构页「通用开页」示例补 `gui.open_md`。
+- **验证**：`toc=False` / `toc=True` 各开一个标签页；相对 `.md` 链接开新标签；
+  `gui.open_file('.md')` 走同一命令；ReadMe / Changelog / Demo ReadMe / 架构页文档链接
+  均能打开；`gui_restore` 可重放；启动无 Qt 导入错误。
+
+## v1.9.72 (2026-12-07)
+
+从 git 历史找回 1.7.x 的逐版修改记录，整理为
+[`CHANGELOG-1.7.x.md`](CHANGELOG-1.7.x.md)：v1.7.1 – v1.7.24 的原文（原 1.7.x 段有跳号），
+并在主 CHANGELOG 的 v1.8.0 条目与 1.8.x 存档头部加上链接。**只新增一个 Markdown 文件与
+链接，没有改代码逻辑。**
+
+- **来源**：旧根 `projects/zml/CHANGELOG.md` 在 v1.8.44 时点的版本（git `3a20fc0af`），
+  从 `## v1.7.24` 截到 `## v1.7.0` 之前，逐字保留。
+- **缺口说明**：原 1.7.x 段本身有合并 / 跳号 —— `v1.7.8` – `v1.7.9`、`v1.7.11` –
+  `v1.7.12`、`v1.7.14` – `v1.7.17`、`v1.7.19` – `v1.7.22` 没有独立标题；本档不补写。
+- **文档地图**：`architecture.py` 的修改记录表补上 1.7.x 存档入口。
+- **核对**：恢复正文与 git 原文逐字一致；`## v1.7.*` 标题 12 个，与原文相同。
+
+## v1.9.71 (2026-12-07)
+
+从 git 历史找回 1.8.x 的逐版修改记录，整理为
+[`CHANGELOG-1.8.x.md`](CHANGELOG-1.8.x.md)：v1.8.1 – v1.8.38 的原文（v1.8.39 – v1.8.44
+当时并入 v1.8.38 条目），并在主 CHANGELOG 的 v1.9.0 条目加上链接。
+**只新增一个 Markdown 文件与链接，没有改代码逻辑。**
+
+- **来源**：旧根 `projects/zml/CHANGELOG.md` 在 v1.8.44 时点的版本（git `3a20fc0af`），
+  从 `## v1.8.38` 截到 `## v1.8.0` 之前，逐字保留。
+- **缺口说明**：原 1.8.x 段本身有合并 / 跳号 —— `v1.8.2` – `v1.8.4`、`v1.8.36`、
+  `v1.8.39` – `v1.8.44` 没有独立标题；本档不补写、不重排。
+- **文档地图**：`architecture.py` 的修改记录表补上 1.8.x 存档入口。
+- **核对**：恢复正文与 git 原文逐字一致；`## v1.8.*` 标题 34 个，与原文相同。
+
+## v1.9.70 (2026-12-07)
+
+把 `markdown` 加入核心依赖：`pyproject.toml` 的 `dependencies` 与
+`zmlx/data/dep.py` 的清单同步，`pip install .` / `install_dep` 都会带上它；
+「设置 → 运行环境」里它从「可选」移到「必需」。ReadMe / 修改记录 / 架构页等
+`MarkdownView` 页面因此默认走第三方库的 HTML 渲染（表格 / 代码块效果更好），
+不再要求用户自己装。**没有改计算逻辑；缺库时的 Qt 回退路径保留。**
+
+- **依赖清单**：`pyproject.toml` 增加 `markdown`；`dep.py` 的 `package_names` /
+  `import_names` / `package_notes` 同步；`runtime_env.py` 从可选清单移除并补进
+  `FALLBACK_PACKAGES`；Windows 上必需项由 13 增至 14，可选由 14 减至 13
+  （非 Windows 必需 13）。
+- **文档**：`README.md` 与 `zmlx/data/README.md` 的安装依赖示例补上 `markdown`；
+  `zmlx/ui/ReadMe.md` 的 `MarkdownView` 说明与运行环境清单更新，删掉过期的
+  「必需 16 / 可选 14」计数；`architecture.py` 的同一处计数同步。
+- **AI 辅助**：`env_check.py` / `ReadMe.md` / `markdown.py` 的说明改为
+  「`requests` 仍是插件可选；`matplotlib` / `markdown` 已是核心依赖」；缺失时
+  内置 Markdown 渲染与 Qt 回退仍然可用。
+- **核对**：`markdown` 3.11.2 在 WinPython 环境可导入；`core_dependencies()` /
+  `dependency_list()` 计数与清单一致；两份 README 的 `git hash-object` 相同。
+
+## v1.9.69 (2026-12-07)
+
+把 `zmlx/data/常见岩石的比热、密度、热导率.jpg` 中的表格转录为文字版
+[`常见岩石的比热、密度、热导率.md`](常见岩石的比热、密度、热导率.md)：空气、水、冰
+与常见岩石 / 土 / 回填材料的比热、密度、热导率、热扩散率，共 22 行；数值逐格对照，
+单位、空白格与可辨认的 `*` 脚注标记按原表保留。**只新增一个 Markdown 文件，没有改代码
+与计算逻辑。**
+
+- **表格内容**：22 行 × 5 列（岩石名称 / 比热 / 密度 / 热导率 / 热扩散率）；空白格用
+  `—` 表示，范围用 `a~b` 表示，均与原表一致。
+- **单位照录**：`J/kg℃`、`kg/m³`、`w/m℃`、`m²/d`；文中注明 `w/m℃` 即 `W/(m·K)`、
+  `J/kg℃` 即 `J/(kg·K)`。
+- **脚注**：原表底部被裁切 —— 「湿页岩」「干页岩」及最后五种回填材料名称后的上标标记、
+  以及 `*` 的脚注原文均不可见，md 里已如实说明「未转录」；`*` 本身保留在名称后。
+- **原始图片**：`常见岩石的比热、密度、热导率.jpg` **保留未删**，md 末尾有相对链接，
+  方便逐格核对。
+- **核对**：逐行比对 22 行 × 5 列；最后两行（10% / 30% 膨润土）热导率区间在原表中相同
+  （均为 `2.08~2.42`），已按原样转录并在 md 里注明。
+
+## v1.9.68 (2026-12-07)
+
+「修改记录 / 未来工作」页的文档链接改为**在应用内开新标签**：`_show_md` 由裸
+`TextBrowser` 改为 `MarkdownView`，并新增发布仓链接识别 —— 命中本包
+`zmlx/data/*.md` 且本地存在时，用本地副本开新标签；`#锚点` 与其它外链仍走默认动作。
+**只改 `zmlx/ui/setups/about.py`（`_show_md` + 两个 helper + docstring），没有改计算逻辑。**
+
+- **`_show_md` 改用 `MarkdownView`**：`set_markdown(text, base_url=zmlx/data)` +
+  `set_link_callback(on_link)`；主 CHANGELOG 里的 Gitee 绝对链接保持原样，线上照常可点。
+- **新增 `_doc_name_of_link(url, folder)`**：识别 `gitee.com/geomech/hydrate` 的
+  `blob` / `raw` 地址、`file://` 地址与同目录相对链接；要求 `zmlx/data/<name>.md`
+  真实存在，否则返回 `None`（回退到 `open_url`）。
+- **标签页**：`CHANGELOG-1.8.x.md` → 「修改记录 1.8.x」；回链 `CHANGELOG.md` 复用
+  「修改记录」。`gui.get_widget` 按「类型 + 标题」复用，重复点击不叠页；由链接打开的
+  存档页不设 `gui_restore`（与 ReadMe 的「Demo ReadMe」一致）。
+- **验证**：链接识别 12 个用例全过；WinPython 3.13 + offscreen 实开界面，点存档链接
+  生成对应标签，重复点击不叠页，回链复用原标签。
+
+## v1.9.67 (2026-12-06)
+
+新增 `zmlx/demos/rock_mech/damage/`：岩体力学课堂的 16 个**损伤力学**交互案例（本构沙盘、蠕变寿命、
+本构标定、RVE 尺度效应、卸载法测损伤、密度法与 CT 对照、泊松比悖论、能量法、脆性模型谱系、
+三种极限情形、损伤与渗透率、疲劳累积、Gurson 孔洞软化、软化段网格敏感性、Mazars 拉压、
+微孔洞贯通），配套 `common.py` 提供统一样式与逐帧播放器。
+
+- **按章/专题分层**：`rock_mech/` 只放课程公共工具（`common.py`：样式、`play`、`grid_axes`），案例按专题进子目录 —— 目前只有 `rock_mech/damage/`（损伤力学）；后续断裂力学、渗流力学、数值计算等各建一个同级子目录，specs 的路径同步镜像。每个案例的 `# ** desc` 与标签页标题都以「损伤力学」开头，示例列表中可直接按关键词筛。
+- **按课件补齐三个新案例**（对着《09 岩石损伤力学概述》的 91 页逐页核过）：
+  `d09_brittle_models`（二次式 / Loland / 分段线性 / 分段曲线 四条演化方程同屏，P46–55）、
+  `d10_limit_cases`（无损伤 Hoff / 无蠕变 / 耦合三条路，补上 P68 那句「需由数值积分计算」的结果）、
+  `d11_damage_permeability`（微剪切 → 开度 → k=a³/12 → 卸载残留残余开度，P26 通向第 10 章）。
+- **再补五个（对着整章 91 页逐页筛「不动手就只能背」的地方）**：
+  `d12_fatigue`（P24 疲劳：变幅谱 D 阶梯、Miner 线性 vs Marco-Starkey 非线性）、
+  `d13_gurson`（P44 孔洞体积分数如何让 Gurson 屈服面塌陷）、
+  `d14_localization`（P46「软化段网格敏感性」→ 按断裂能正则化，σ–ε 随网格变、σ–w 不变，
+  给第 9 章下断裂力学铺路）、`d15_mazars`（P49–51 拉压双损伤与加权）、
+  `d16_void_coalescence`（P18 微孔洞长大→韧带架桥→贯通的示意动画）。
+- **两个案例补温度维度**：`d02` 增 `T_c` / `Q_kj`，第四条子图画 log tR–1/T 直线（P56 的
+  `ε̇ ∝ exp(−Q/RT)`）；`d08` 增 `T_c`，围压—破裂能画出 25 ℃ 基准与当前温度两条线，
+  并给出「常压 −25%、220 MPa −10%」的数值（P84、P85 的「温度影响随围压减弱」）。
+- **每份 spec 的 tip 写上「放映时机」**（如「讲完 P42 的 D=1-Ẽ/E0 后放」），
+  课堂鼠标悬停就知道该点哪个，不必记 16 个文件名。
+- **新增 `rock_mech/damage/ReadMe.md`（素材交接单）**：给负责把演示插进课件的人/Agent 用 ——
+  16 个案例的页码映射、图上内容、可调参数与默认/范围、图注原文、截图文件名、
+  32 张截图的统一裁切框（`x 606–2096, y 60–1266`）、现场演示操作路径，
+  以及明确列出「不要硬凑演示」的页。此文件不参与运行，只作交付文档。
+- **页码按现行课件重标**：原 docstring 里的页码是旧版编号（如 d01 P39–41 → 现 P40–42、
+  d07 P62–65 → 现 P69–72、d08 P71–79 → 现 P79–86）。
+- **播放改用仓库设施**：绘图只走 `plot(...)`（有界面进主窗口标签页，无界面存 PNG），
+  播放循环每帧 `gui.break_point()` + `gui.progress(...)`，主窗口工具栏的「暂停 / 继续 /
+  停止」因此有作用点；不再各自 `FuncAnimation + plt.show()`。
+- **不再改全局 `rcParams`**：中文字体、配色、前景色都包在单次绘制的 `plt.rc_context` 里
+  （原来的写法一 import 就把整个进程的 matplotlib 样式改掉）。前景色**必须**一并钉死 ——
+  主窗口切暗色主题时 `MatplotWidget._apply_theme()` 会套 `dark_background`（深底白字），
+  只钉底色就成了白底白字、图例文字整块消失。
+- **import 安全**：顶层只有 import / 常量 / 函数定义，图与随机数据生成全部挪进 `main()`；
+  9 个模块（8 个 demo + `common.py`）通过 `test_import_all_demos.py --isolate`。
+- **课堂上一律直接跑界面**：`play()` 只在有界面时逐帧播放、无界面时出末帧 PNG，
+  **不提供视频导出**（原脚本的 `FuncAnimation` + MP4 那条路已删除，也不再依赖
+  `imageio-ffmpeg`）。
+- **参数进 `main()` 签名**（E0 / σc / εc / 帧数 / 停留时间…），`main()` 仍可无参调用；
+  原脚本的 matplotlib 滑块删除 —— 它与 `plot(clear=True)` 每帧重建 figure 直接冲突，
+  需要参数界面请走 `scen/demo_center/specs/`。
+- **接入示例中心**：新增 `zmlx/scen/demo_center/specs/rock_mech/damage/` 十六份 spec（与 16 个案例一一对应）。参数按
+  「本构参数 / 荷载 / 几何 / 统计 / CT 口径 / 对照点 / 温度 / 播放控制」分组，带单位、范围与
+  小数位；两个可选钩子都写了：`draw_sketch` 按当前参数画形状预览（纯闭式采样，不迭代、
+  不积分），`hint` 实时给出派生量（a/b 系数、Kachanov 寿命、温度因子、真实孔隙率、
+  卸载模量范围、双标量 ν、峰后 Wd/W、k0 与倍数）。点「开始计算」后的结果图自动落在
+  参数界面内（`plot` 重定向），逐帧播放期间「暂停 / 停止」照常可用。
+- **`common.grid_axes()`：按画布宽高比排版**。同一张图要在主窗口标签页（约 12–13 英寸）
+  和参数界面（约 8.5 英寸）两处显示，三个面板挤一行时窄画布会把坐标标签、对数刻度、
+  图例压到叠字甚至裁掉 —— 现在宽画布排一行、窄画布自动折成两行（多余格子隐藏），
+  边距也由它统一给，不再各处 `subplots_adjust`。
+- **示意图与结果图统一「白纸黑字」**：`specs` 里的 `draw_sketch` 一律包一层 `_paper`
+  （`rc_context` 钉住前景/背景色），否则暗色主题下示意图是黑底 + 深灰线，而结果图是
+  白底。示意图里的颜色也改成显式色值 —— `'C0'`..`'C3'` 是 `prop_cycle` 别名，界面主题
+  会换掉整条色环，实测 `C0` 变成了浅青。
+- **顺带修正的教学数值 / 标注**：阶梯加载史的色带边界改由 `steps` 累加（原写死 3600 h，
+  与实际 σ 段累计 3700 h 不符）；有效应力由 `σ/(1−D)` 改为代数等价的 `E0ε`（D→1 附近
+  数值稳定）；07 的拉梅系数统一用 GPa（原柱高是 MPa、刻度却除过 1000、轴标签写 MPa）；
+  SimHei 缺字形的 `− ² ³ ½ Ê` 改用 ASCII / mathtext，避免图例与刻度出现方块。
+- **d04 课堂要点更正**：原写「L 增大 10 倍，波动约降为 1/√10」，把「标准差 ∝ 1/√V」与
+  L 和 V 的关系弄混了 —— 取样窗口是二维方形，V = L²，所以标准差 ∝ 1/L，边长增大 10 倍
+  （体积增大 100 倍）时波动降为 1/10。文件头「课堂要点」注释与 `main()` 的 `print`
+  两处同步更正，图与数值结果不变。
+
+## v1.9.66 (2026-12-03)
+
+修一处插件里的弃用调用，并纠正几处**过期的弃用提示**（都不改逻辑）。
+
+- **文件工具 → 添加时间标签**：`zip_files.py` 原先 `from zmlx.exts import print_tag`，
+  触发 `DeprecationWarning: zmlx.exts.print_tag is deprecated ... use
+  zmlx.algs.fsys.print_tag`；改为从 `zmlx.algs.fsys` 导入。这段是 `admin_menu` 时期
+  留下的旧写法（2026-12-03 拆分时原样搬过来的）。
+- **纠正弃用提示里指向“不存在的替代”**（只改提示文字 / docstring）：
+  - `fem/xy.create_dyn`：原提示让用 `create_model`，该名字不存在 → 改为 `FemModel` 类；
+  - `fem/xy.get_matrices`：原提示让用 `create_matrices`，该名字不存在 → 改为
+    `create_face_matrices`（link 的矩阵用 `create_link_matrices`）；
+  - `Seepage.get_attrs` / `set_attrs`：补一句「新接口直接写/读调用方给的
+    `pointer`，不再收发 `Vector`」，避免被当成同名替换；
+  - `License.get_serial(export_all=...)`：提示里点明弃用的是**参数**（且已被忽略），
+    不是整个方法。
+
+## v1.9.65 (2026-12-03)
+
+内置插件全面整理：**17 个内置插件（含 `scen/` 下的自包含插件）现在全部默认加载**，
+菜单按任务重新归类 —— 演示类收进「帮助 → 示例」子菜单，「帮助」里只留帮助 / 账号 / 开发 /
+链接 / 演示。全部改动落在 `plugins/`、`scen/`、`setups/`，**没有动 `main.py` 的逻辑**。
+
+- **插件拆分 / 合并**：`admin_menu` 拆成 `dev_tools`（开发调试，命令名与行为不变）与
+  `help_links`（外部链接）；`doc_view` 并入 `setups/about.py`（它只注册
+  `show_changelog` / `show_roadmap` 两条命令、从来没有自己的菜单项，可关性没有意义）；
+  `zip_files`（显示名「文件工具」）收编「添加时间标签」「播放图片」。
+- **显示名规范化**（17 个）：判据是「不看 `desc` 也能猜出这个开关管什么」，满足后尽量短 ——
+  `VtkView` → `3D 演示`、`小型查看器` → `内置信息页`、`零碎文件处理` → `文件工具`、
+  `样式表` → `窗口样式表` 等；`setups/plugin_placeholders.py` 的提示文字同步。
+- **菜单重排**（只改插件的挂载点）：
+  - 演示类收进「帮助 → 示例」子菜单（不单开顶层菜单）：示例中心 / 示例数据 /
+    3D 球体 1·2 / 压裂测试 / Quick Look / 彩蛋；
+  - 「文件」只剩 `main.py` 自己挂的条目（示例数据 → 示例、浏览 → 显示），`退出` 回到最后；
+  - 「帮助」由 16 项收成 9 项：关于 / ReadMe / 登录 / 反馈 / ▸用户 / ▸示例 / ▸开发 /
+    ▸链接 / AI辅助；「▸文档」并入「▸开发」（架构 + GUI 接口也是开发者内容，且「命令列表」
+    本来就直通 GUI 接口页）。
+  - 「创建桌面快捷方式」从「帮助」一级移到「设置」（桌面集成类；放「文件」会落到
+    「退出」之后 —— 插件只能往菜单末尾追加）。
+- **菜单图标**（2026-12-03）：补齐「设置」「帮助 → 开发」「帮助 → 示例」「显示」里缺图标
+  的条目，并消掉「多项共用一个图标」：原先没给 `icon` 的条目会回落到默认图标（= python），
+  现在「设置」9 项各有独立图标（系统 / 样式表 / 求解器 / 运行环境 / 迭代器 / 路径 / 插件 /
+  界面桥 / 创建桌面快捷方式），「开发」9 项也各不相同。
+  新图标用 `base64:` 内联 SVG 表示（18 个），**分别定义在使用它的那个插件文件里**
+  （不建共享模块）；规格与 `zml_icons/icons_src/svg/` 一致（128px 画布、24 单位坐标、
+  圆角底 + 白色图形），`load_icon` 对 SVG 预渲染 16/24/32/48/64/128/256 七个尺寸。
+- **`setups` 顺序**：`plugin_placeholders` 回到**最前**（`AGENTS.md` 一直这么写，代码此前
+  排在最后），「关于」提到「ReadMe」之前。
+- **插件机制**：`_registry` 新增 `_retired_paths()` —— 插件被并进 `setups/`、不再是插件时，
+  名单里的旧记录**直接丢弃**（否则「设置 → 插件」永远留一行「缺失」）；`admin_menu` 的
+  勾选 / 优先级迁给 `dev_tools`（`_relocated_paths()`）。
+- ⚠️ **已知遗留**：「帮助」里「用户」排在最前，仍由 `main.py` 在建「帮助」时就建好该子菜单
+  决定；菜单栏顺序与各菜单内部顺序也仍由建菜单 / 登记顺序决定 —— 要调整得改 `main.py`，
+  本次按约定未动。
+
 ## v1.9.64 (2026-12-01)
 
 本版修复 v1.9.55（`b0d40ffcd`）引入的回归：`zmlx/tfc/_main.py` 当时把
@@ -1809,6 +2110,9 @@ AI 辅助可写脚本、执行脚本并读回控制台输出（可自己调试�
 ## v1.9.0 (2026-10-21)
 插件体系定稿、包名统一为复数、界面层集中修缮、登录 / 反馈链路收敛、日志与警告体系统一；以下要点汇总本次发布周期内的全部改动。
 
+更早的 1.8 系列逐版记录（v1.8.1 – v1.8.44）见
+[CHANGELOG-1.8.x.md](https://gitee.com/geomech/hydrate/blob/master/zmlx/data/CHANGELOG-1.8.x.md)。
+
 - **插件体系定稿**：用「名单 + high/normal/low 三档优先级 + 禁用」取代浮点 rank；插件一律在独立命名空间执行（`__name__` 为 `'__zml_plugin__'`，兼容老写法并有警告），内置插件下沉 `plugins/builtin/`，文件名主推 `zml_plugin.py`；一批可选功能（图片浏览、样式表、VtkView、求解器、运行环境、彩蛋等 13 个）改为插件；`zmlx.ui.exts` → `zmlx.ui.plugins`。「设置 → 插件」重做为七列表格，名称 / 描述由插件头部 `# ** name` / `# ** desc` 自报，扫描移到后台线程，刷新只更新状态、不再整表重建。
 - **包名统一改为复数（11 个包）**：`ui/widget`→`widgets`、`utility`→`utils`、`alg`→`algs`、`fluid`→`fluids`、`react`→`reactions`、`geometry`→`geometries`、`mesh`→`meshes`、`seepage_mesh`→`seepage_meshes`、`script`→`scripts`、`kr`→`krs`、`demo`→`demos`，除 `demo` 外均留兼容垫片（导入即发 `DeprecationWarning`，2027-10-16 删除）；`ui/widget` 下的顶层控件迁入 `ui/tabs/`。
 - **界面层修缮**：状态栏拆成独立控件、修掉暂停点自死锁导致界面卡死、后台线程被连带析构导致的进程 abort、双击单元格在 WSLg 下段错误；新增图片浏览器、「帮助 → 架构」入门页、「标签列表」入口与自动刷新、用户管理页、运行环境检测；「设置 → 系统变量」按代码实际默认值重做；线程 / 控制台规则成文并新增 `ui.utils.thread_runner`，绘图（`MatplotWidget`）改为与线程无关、重图不再卡界面。
@@ -1817,6 +2121,10 @@ AI 辅助可写脚本、执行脚本并读回控制台输出（可自己调试�
 
 ## v1.8.0 (2026-08-10)
 install_dep 支持 conda 优先回退 pip，About 用 Markdown 显示 CHANGELOG，Memory 显示标准文档。
+
+更早的 1.7 系列逐版记录（v1.7.1 – v1.7.24）见
+[CHANGELOG-1.7.x.md](https://gitee.com/geomech/hydrate/blob/master/zmlx/data/CHANGELOG-1.7.x.md)。
+
 - 帮助菜单新增「修改记录」「未来工作」「检查更新」三个入口，并新增基于 git 的安全更新（CLI + pygit2 双后端）。
 - UI 优化：DemoView 改为三列布局 + 排序 + 自适应行高 + 列宽约束，desc 列支持 HTML 渲染并按 13 个文件夹分类高亮、补上作者列；环境变量页改为滚动区表单布局 + 复选框 / 下拉框 / 数字框等智能控件；About 改为分组表单 + 可点击链接 + 8 个关键依赖检测与一键安装，版本号行的「日志」按钮用 Markdown 显示 CHANGELOG，同时移除硬件码显示及按钮；Memory 支持在 GUI 里显示 Markdown 标准模式文档。
 - `install_dep` 统一 conda / pip 接口：优先 `conda install`，失败回退 pip；并新增 Windows 桌面启动器与一键编译脚本。

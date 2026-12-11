@@ -48,7 +48,7 @@
 | ~~`AppPathEdit`~~ | **已搬走**（2026-10-22）→ `plugins/viewers.py` | 只有「设置 → 路径」入口在用 |
 | ~~`CheckCountView`~~ | **已搬走**（2026-10-31）→ `plugins/user_admin.py` | 随 `gui.show_check_count_view` 整体并入插件，原模块 `check_count_view.py` 删除、**不留垫片**（包级 `__getattr__` 也**没有**补转发 —— 与 2026-10-22 那批不同，这是用户明确要求的）。生命周期钩子（`cleanup_before_tab_close` + `refresh` + `showEvent`、`_Worker` / `_PrefillWorker` / `_UserListWorker` + 模块级 `_RUNNING_WORKERS`）一字未改 |
 | ~~`CodeHistoryView`~~ | **已搬走**（2026-10-31）→ `setups/code_history_view.py` | 脚本执行历史被**控制台**与**代码编辑器**的右键菜单按命令名 `gui.show_code_history(...)` 调用（两处都在 `widgets/`，是通用控件）⇒ 属必加载的装配。同批接管了 `MainWindow.show_code_history`。原模块与 `widget/code_history_view.py` 垫片删除、**不留垫片** |
-| ~~`CwdView`~~ | **已搬走**（2026-10-22）→ `plugins/viewers.py` | 只有「文件 → 浏览 → 工作目录」入口在用 |
+| ~~`CwdView`~~ | **已搬走**（2026-10-22）→ `plugins/viewers.py` | 只有「显示 → 浏览 → 工作目录」入口在用 |
 | ~~`DemoView`~~ | **已搬走**（2026-10-22）→ 2026-11-11 起在 `scen/demo_center/demo_view.py` | 只有「示例浏览 / 示例中心」插件在用，随 `show_demo` 并入插件 |
 | ~~`EnvEdit`~~ | **已搬走**（2026-10-31）→ `setups/env_edit.py` | 「设置 → 系统」改的是**全局配置**、属产品功能（不该让用户在「设置 → 插件」里关掉），且带菜单项与快捷键 `Ctrl+E` ⇒ 属必加载的装配。同批接管了 `MainWindow.show_env_edit` 与那条 `add_action`。原模块与 `widget/env_edit.py` 垫片删除、**不留垫片** |
 | ~~`FeedbackTool`~~ | **已搬走**（2026-10-31）→ `setups/feedback_tool.py` | 它是**出问题时的唯一出口**（ReadMe 的「新建Issue」链接指向它，别处也用它预填现场信息）⇒ 属必加载的装配。同批接管了 `MainWindow.show_feedback` 与那条 `add_action`（含 `text` 参数与「每段 text 各占一页 / 只在 `init` 里填」的语义；`is_enabled` 改用 `not gui.is_running()`）。原模块与 `widget/feedback_tool.py` 垫片删除、**不留垫片**。生命周期钩子（`cleanup_before_tab_close` + `save_file` + `need_save` + `showEvent`）一字未改 |

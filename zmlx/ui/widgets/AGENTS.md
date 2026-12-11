@@ -465,7 +465,7 @@ self.setIcon(QtGui.QIcon(pixmap))                     # ✅ 不受样式表 / �
 | 原生 `QPainter` 绘图（简单展示图别用 matplotlib） | `gui_iter_edit.py`、`plugins/user_admin.py` |
 | `app_data` 开关 + 复选框 | `_parallel.py`（`CoreParallelEdit`）、`env_edit.py` |
 | 从**包级**路径取本目录的控件 | `from zmlx.ui.widgets import CodeEdit, CoreParallelEdit, OutputWidget, TabWidget` —— ⚠️ `CoreParallelEdit` 2026-10-31 起**也**在包级转发里了（原只能走子模块路径 `widgets._parallel`） |
-| Markdown / 可选库 / 设置键 / 右键勾选项 | `md_view.py` |
+| Markdown / 依赖回退 / 设置键 / 右键勾选项 | `md_view.py` |
 | 模块级「干净」的样板（常量与生成器装进私有命名空间类） | `style_sheet_menu.py`（`_Qss`） |
 | 参数 + 产物双模式的落盘判据 / 取色按钮（图标画色块） / 转接 gui API 而不动 `MainWindow` | `style_sheet_menu.py`（`StyleSheetEdit`、`_ColorButton`） |
 | 按链接文字就地处理（不开浏览器） | `readme_browser.py`（微信 → 本地二维码、注册 → `gui.show_reg_tool()`、`zmlx/demos` → `gui.show_demo()`） |

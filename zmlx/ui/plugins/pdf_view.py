@@ -1,4 +1,4 @@
-# ** name = 'PDF 查看'
+# ** name = 'PDF 查看器'
 # ** desc = '用内置浏览器（QtWebEngine）打开 PDF：注册 gui.open_pdf 命令与 .pdf 文件类型（需要安装 PyQt6-WebEngine）'
 # ** enabled = True
 """PDF 查看插件：注册 ``gui.open_pdf`` 命令 + ``.pdf`` 文件类型.

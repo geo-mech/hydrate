@@ -1,6 +1,9 @@
 """README.md 控件（左侧标题目录 + 右侧正文）+ 命令 ``gui.show_readme`` + 「帮助 → ReadMe」菜单项.
 
-**本文件自含**：控件 :class:`ReadMeBrowser`、入口 :func:`show_readme`、菜单项与命令都在这里。
+**本文件包含 ReadMe 专用正文**：:class:`_ReadMeContent`、入口 :func:`show_readme`、
+菜单项与命令都在这里；左侧目录 / 滚动同步的通用逻辑在
+``zmlx.ui.widgets.markdown_browser.MarkdownBrowser``。``ReadMeBrowser`` 自
+2026-12-08 起已弃用（2027-12-08 删除），只为外部兼容保留。
 
 ⚠️ **2026-10-31 由 ``zmlx/ui/tabs/readme_browser.py`` 搬到 ``setups/``**（原模块删除、
 **不留垫片**），同时把 `MainWindow.show_readme` 的方法体与「帮助 → ReadMe」那条
@@ -56,24 +59,26 @@ README.md 控件（左侧标题目录 + 右侧正文）.
 本文件提供两个类:
 
 - :class:`_ReadMeContent`（私有）: ReadMe 的**正文**. 继承
-  :class:`~zmlx.ui.widget.md_view.MarkdownView` —— ReadMe 本质就是一个 Markdown 文档, 交给
-  MarkdownView 渲染即可, 于是自动获得「装了 ``markdown`` 库就转 HTML 渲染、否则回退 Qt 自带
-  ``setMarkdown``」的行为、右键菜单里的渲染方式开关, 以及文档内 ``#锚点`` 原地跳转.
-- :class:`ReadMeBrowser`（对外）: 本控件, 一个 ``QWidget`` 容器 —— 内部用 ``QSplitter`` 并排
-  摆放**左侧标题目录**（``QTreeWidget``）和**右侧正文**（``_ReadMeContent``）, 效果类似
-  GitHub / gitee 在线仓库的侧边目录: 点目录项跳到对应小节, 滚动正文时目录高亮当前小节.
+  :class:`~zmlx.ui.widgets.md_view.MarkdownView` —— ReadMe 本质就是一个 Markdown 文档, 交给
+  MarkdownView 渲染即可, 于是自动获得「``markdown``（核心依赖）转 HTML 渲染、源码环境
+  未装时回退 Qt 自带 ``setMarkdown``」的行为、右键菜单里的渲染方式开关, 以及文档内
+  ``#锚点`` 原地跳转.
+- :class:`ReadMeBrowser`（对外）: ReadMe **专用**容器, 继承通用
+  :class:`~zmlx.ui.widgets.markdown_browser.MarkdownBrowser`（``QSplitter`` + 左目录 +
+  右正文）；只负责把正文换成 ``_ReadMeContent``，目录 / 滚动同步逻辑在父类里。
+  ``gui.open_md(toc=True)`` 直接用父类，不再经过本类。
 
 ⚠️ 对外的类型名（``ReadMeBrowser``）与构造签名（``ReadMeBrowser(parent=None)``）**保持不变**,
 因此 ``show_readme()`` 等处无需任何改动.
 
-目录数据取自**已渲染的文档**（``_ReadMeContent.get_headings()``, 读 ``QTextDocument`` 里的
+目录数据取自**已渲染的文档**（``MarkdownView.get_headings()``, 读 ``QTextDocument`` 里的
 heading 块）, 而不是重新解析 markdown 源码 —— 这样目录与正文必然一致, 且两条渲染路径都通用.
 点击跳转复用 MarkdownView 现成的 ``_scroll_to_anchor``.
 
 正文里点击链接的处理见 :meth:`_ReadMeContent._on_link`: 除了交给
 :func:`zmlx.ui.alg.open_url`, ReadMe 里那几个"能在本地做"的链接会被就地处理 ——
 微信/联系作者 → 显示本地二维码图片; 帮助 → 用户 → 登录 → 打开登录控件; ``zmlx/demo`` → 打开 GUI
-自带的 Demo 浏览器; ``zmlx/demos/ReadMe.md`` → 用 MarkdownView 打开本地文件;
+自带的 Demo 浏览器; ``zmlx/demos/ReadMe.md`` → 用 ``gui.open_md`` 打开本地文件;
 新建Issue → 打开 GUI 自带的反馈工具。
 
 另有一类**gui 链接** ``zmlx://gui/<gui 函数名>``: 点它等于点了对应的那个菜单项（见
@@ -87,22 +92,30 @@ Modified by DeepSeek, 2026-10-06: 改为继承 MarkdownView（原先直接继承
 Modified by DeepSeek, 2026-10-06: 给 ReadMe 里的几个链接加上本地处理（微信二维码 / 登录 / Demo 浏览器等）
 Modified by DeepSeek, 2026-10-07: 拆为 _ReadMeContent(正文) + ReadMeBrowser(左目录容器)，逻辑仍只在本文件内
 Modified by DeepSeek, 2026-10-10: 支持 ``zmlx://gui/<gui 函数名>``（正文里点一下就打开对应页面）
+Modified by DeepSeek, 2026-12-08: 目录/滚动同步逻辑上移到
+    ``zmlx.ui.widgets.markdown_browser.MarkdownBrowser``；本文件的
+    ``ReadMeBrowser`` 改为它的 ReadMe 专用子类，默认行为不变。
 """
 
 import os
 
-from zmlx.system import app_data, execute_once, log
+from zmlx.system import app_data, execute_once, log, warn
 from zmlx.ui.alg import create_action, open_url
 from zmlx.ui.gui_buffer import gui
 from zmlx.ui.pyqt import QtCore, QtWidgets
+from zmlx.ui.widgets.markdown_browser import MarkdownBrowser
 from zmlx.ui.widgets.md_view import MarkdownView
+
+#: 菜单图标：base64 内联 SVG（规格同 ``zmlx/ui/data/zml_icons/icons_src/svg/``：
+#: 128px 画布、24 单位坐标、圆角底 + 白色图形；``load_icon`` 会预渲染 7 个尺寸）。
+_ICON_BOOK = 'base64:PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTI4IDEyOCI+PGcgdHJhbnNmb3JtPSJzY2FsZSg1LjMzMzMzKSI+PHJlY3QgeD0iMi41IiB5PSIzLjYiIHdpZHRoPSIxOSIgaGVpZ2h0PSIxNi44IiByeD0iMi44IiBmaWxsPSIjMEVBNUU5Ii8+PHBhdGggZD0iTTEyIDcuNGMtMS44LTEuNC00LTEuOS02LjQtMS43djExYzIuNC0uMiA0LjYuMyA2LjQgMS43IDEuOC0xLjQgNC0xLjkgNi40LTEuN3YtMTFjLTIuNC0uMi00LjYuMy02LjQgMS43eiIgc3Ryb2tlPSIjZmZmIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGZpbGw9Im5vbmUiIHN0cm9rZS13aWR0aD0iMS40Ii8+PHBhdGggZD0iTTEyIDcuNHYxMSIgc3Ryb2tlPSIjZmZmIiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIGZpbGw9Im5vbmUiIHN0cm9rZS13aWR0aD0iMS4xIi8+PC9nPjwvc3ZnPg=='
 
 
 class _ReadMeContent(MarkdownView):
     """ReadMe 正文（原 ReadMeBrowser 的实现, 逻辑未变）.
 
-    只负责把 markdown 渲染出来、并处理链接点击; 「左侧目录」由本文件末尾的
-    :class:`ReadMeBrowser` 容器提供.
+    只负责把 markdown 渲染出来、并处理链接点击; 「左侧目录」由
+    :class:`~zmlx.ui.widgets.markdown_browser.MarkdownBrowser` 容器提供.
     """
 
     # 每次载入完 ReadMe 之后发出, 供容器按新正文重建左侧目录
@@ -148,29 +161,6 @@ class _ReadMeContent(MarkdownView):
                 caption='IGG-Hydrate',
                 icon='home'
             )
-
-    def get_headings(self):
-        """返回正文里的标题列表 ``[(level, text, anchor)]``（按文档顺序）.
-
-        从**已渲染的文档**里读（而不是重新解析 markdown 源码）, 因此与当前显示的内容必然
-        一致, 且不依赖渲染方式 —— Qt 自带 ``setMarkdown`` 与 markdown 库 ``setHtml`` 两条
-        路径都通用. ``anchor`` 复用 :meth:`_slugify`, 与 :meth:`_scroll_to_anchor` 的匹配
-        规则同源, 保证按它一定跳得过去.
-
-        Returns:
-            list[tuple[int, str, str]]: 每项为 (标题层级, 标题文本, 锚点名).
-        """
-        result = []
-        block = self.document().begin()
-        while block.isValid():
-            level = block.blockFormat().headingLevel()
-            if level > 0:
-                text = block.text().strip()
-                anchor = self._slugify(text)
-                if len(anchor) > 0:
-                    result.append((level, text, anchor))
-            block = block.next()
-        return result
 
     def _collect_anchors(self):
         """把文档里的链接收集成 ``{链接文字: href}``.
@@ -271,9 +261,26 @@ class _ReadMeContent(MarkdownView):
                 except Exception as err:
                     print(f'Warning: 本地处理 <{url}> 失败, 改为打开网页: {err}')
                     break
+        from zmlx.data import get_path as data_path
+        from zmlx.ui.setups.about import _DOC_CAPTIONS, _doc_name_of_link
+
+        name = _doc_name_of_link(url, os.path.dirname(data_path('CHANGELOG.md')))
+        if name is not None:
+            gui.open_md(
+                data_path(name),
+                caption=_DOC_CAPTIONS.get(name, os.path.splitext(name)[0]),
+                auto_restore=False,
+            )
+            return True
         target = url
         if '://' not in url and not url.startswith('mailto:') and self._base_dir is not None:
             path = os.path.normpath(os.path.join(self._base_dir, url))
+            if os.path.isfile(path) and path.lower().endswith(('.md', '.markdown')):
+                try:
+                    gui.open_md(path, caption=os.path.basename(path), auto_restore=False)
+                    return True
+                except Exception as err:
+                    print(f'Warning: 本地 Markdown <{path}> 打开失败: {err}')
             if os.path.exists(path):
                 target = path
         open_url(url=target)
@@ -357,7 +364,20 @@ class _ReadMeContent(MarkdownView):
 
     @staticmethod
     def _show_demo():
-        """打开 GUI 自带的 Demo 浏览器（等价于菜单/工具栏里的 Demo 入口）."""
+        """打开 GUI 自带的 Demo 浏览器（等价于菜单/工具栏里的 Demo 入口）.
+
+        Modified by DeepSeek, 2026-12-08: 插件「示例中心」被禁用时，
+            ``gui.show_demo`` 是占位函数（只打印提示、不建页面）；这里先识别出来并
+            抛错，让 ``_on_link`` 退回打开 Gitee 的 demos 页面，而不是静默无反应。
+        """
+        if not gui.exists():
+            raise RuntimeError('当前没有 GUI')
+        func = gui.get_func('show_demo')
+        if func is None:
+            raise RuntimeError('找不到 gui.show_demo')
+        doc = getattr(func, '__doc__', '') or ''
+        if '占位' in doc:
+            raise RuntimeError('插件「示例中心」未启用')
         gui.show_demo()
 
     @staticmethod
@@ -372,184 +392,51 @@ class _ReadMeContent(MarkdownView):
 
     @staticmethod
     def _show_demo_readme():
-        """用 MarkdownView 打开本地的 ``zmlx/demos/ReadMe.md``（而不是去开 gitee 网页）.
+        """用 ``gui.open_md`` 打开本地的 ``zmlx/demos/ReadMe.md``（而不是去开 gitee 网页）.
 
         ⚠️ 目录名用**新名** ``demos``：``demos/`` 由 ``demo/`` 改名为复数，
         ``get_path('demo', ...)`` 会拼出已不存在的 ``zmlx/demo/ReadMe.md``，
         于是本地处理失败、退回 ``open_url`` 去开网页。
+
+        Modified by DeepSeek, 2026-12-08: 改用 ``gui.open_md``（``auto_restore=False``）。
         """
         from zmlx import get_path
-        from zmlx.system import read_text
         path = get_path('demos', 'ReadMe.md')
-        text = read_text(path, encoding='utf-8') if os.path.isfile(path) else None
-        if text is None:
+        if not os.path.isfile(path):
             raise FileNotFoundError(f'未找到本地的 {path}')
-
-        def oper(w):
-            w.set_markdown(text, base_url=os.path.dirname(path))
-            w.set_status(path)
-
-        gui.get_widget(the_type=MarkdownView, caption='Demo ReadMe',
-                       on_top=True, icon='info', oper=oper)
+        gui.open_md(path, caption='Demo ReadMe', on_top=True, auto_restore=False)
 
 
-class ReadMeBrowser(QtWidgets.QWidget):
-    """ReadMe 控件: 左侧标题目录 + 右侧正文.
+class ReadMeBrowser(MarkdownBrowser):
+    """ReadMe 专用容器：左侧目录 + ``_ReadMeContent`` 正文.
 
-    对外的类型名与构造签名都和改造前一致（``ReadMeBrowser(parent=None)``）, 因此
-    ``show_readme()`` 等处无需任何改动.
+    ReadMe 页（``gui.show_readme``）用它；默认载入 ``zmlx/data/README.md``，并保留
+    ``_ReadMeContent`` 的专用链接 / 右键增强。**通用** Markdown 目录页请直接用
+    :class:`~zmlx.ui.widgets.markdown_browser.MarkdownBrowser`
+    （``gui.open_md(toc=True)`` 就是这么用的），不需要再经过本类。
 
-    Attributes:
-        content: 右侧正文, :class:`_ReadMeContent` 实例（保留原控件的全部能力:
-            渲染方式开关 / 链接就地处理 / 状态栏提示等）.
-        toc: 左侧目录树（``QTreeWidget``）; 每项用 ``UserRole`` 存对应标题的锚点.
+    ⚠️ **2026-12-08 起弃用**：``show_readme`` 已改走
+    ``gui.open_md(..., content_factory=_ReadMeContent, keep_link_callback=True)``；
+    本类只为外部兼容保留，**2027-12-08 删除**。新代码请用 ``gui.open_md`` /
+    ``MarkdownBrowser``，不要再用本类。
+
+    构造签名保持 ``ReadMeBrowser(parent=None)``；``content`` / ``plain`` 是关键字参数。
+    ``plain=True`` 仍可新建空白 ``MarkdownView``（兼容旧调用；新代码用 MarkdownBrowser）。
+
+    Modified by DeepSeek, 2026-12-08: 目录/滚动同步逻辑上移到 MarkdownBrowser，
+        本类只负责「ReadMe 默认正文」；同日起弃用。
     """
 
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.content = _ReadMeContent()  # 构造时就已经完成了一次载入
-        self.toc = self._create_toc()
-        self._syncing = False  # 防止「点击目录 -> 滚动正文 -> 回写高亮」来回打环
-
-        splitter = QtWidgets.QSplitter(QtCore.Qt.Orientation.Horizontal)
-        splitter.setChildrenCollapsible(False)
-        splitter.addWidget(self.toc)
-        splitter.addWidget(self.content)
-        splitter.setStretchFactor(0, 0)
-        splitter.setStretchFactor(1, 1)
-        splitter.setSizes([220, 780])
-
-        layout = QtWidgets.QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(splitter)
-
-        # 正文「重新载入ReadMe」之后目录要跟着重建, 否则目录会与正文脱节
-        self.content.markdown_loaded.connect(self.reload_toc)
-        self.toc.itemClicked.connect(self._on_toc_clicked)
-        self.content.verticalScrollBar().valueChanged.connect(self._sync_toc)
-        self.reload_toc()  # 构造时那次载入发生在 connect 之前, 这里补建一次
-
-    # ------------------------------------------------------------------
-    # 目录
-    # ------------------------------------------------------------------
-    def reload_toc(self):
-        """按当前正文重建左侧目录.
-
-        标题层级做**归一化**（减去文档里的最小层级）: README 里只有 ``###`` / ``####``,
-        若按绝对层级缩进, 整列会平白缩到第三级; 归一化后 ``###`` 顶格、``####`` 缩进一级
-        —— GitHub 的侧边目录也是这么处理的.
-        """
-        tree = self.toc
-        tree.clear()
-        headings = self.content.get_headings()
-        if len(headings) == 0:
-            return
-        base = min(level for level, _, _ in headings)
-        stack = []  # [(深度, item)], 用来把标题挂成层级树
-        for level, text, anchor in headings:
-            item = QtWidgets.QTreeWidgetItem([text])
-            item.setData(0, QtCore.Qt.ItemDataRole.UserRole, anchor)
-            item.setToolTip(0, text)
-            depth = level - base
-            while len(stack) > 0 and stack[-1][0] >= depth:
-                stack.pop()
-            if len(stack) == 0:
-                tree.addTopLevelItem(item)
-            else:
-                stack[-1][1].addChild(item)
-            stack.append((depth, item))
-        tree.expandAll()
-        self._sync_toc()
-
-    @staticmethod
-    def _create_toc():
-        """创建左侧目录树（单列、无表头）."""
-        tree = QtWidgets.QTreeWidget()
-        tree.setHeaderHidden(True)
-        tree.setColumnCount(1)
-        tree.setIndentation(14)
-        tree.setUniformRowHeights(True)
-        tree.setMinimumWidth(120)
-        return tree
-
-    def _on_toc_clicked(self, item, column):
-        """点击目录项: 滚动正文到对应标题.
-
-        复用 MarkdownView 现成的 ``_scroll_to_anchor`` —— 它在两种渲染路径下都能定位
-        （先走 Qt 的 ``scrollToAnchor``, 找不到再按标题文本匹配）, 不必另写一套.
-        """
-        anchor = item.data(0, QtCore.Qt.ItemDataRole.UserRole)
-        if not anchor:
-            return
-        self._syncing = True
-        try:
-            self.content._scroll_to_anchor(anchor)
-            self._align_to_top(anchor)
-        finally:
-            self._syncing = False
-        self._sync_toc()         # 点击后立刻把高亮修正到这一小节
-        self.content.setFocus()  # 焦点还给正文, 方便紧接着用滚轮
-
-    def _align_to_top(self, anchor):
-        """把锚点所在标题精确对齐到视口顶部.
-
-        ``_scroll_to_anchor`` 走的是 Qt 的 ``scrollToAnchor``, 只保证标题"可见"（可能
-        停在视口**底部**）; 目录跳转期望它停在**顶部** —— GitHub 的侧边目录就是这个行为,
-        顺带也让高亮落回正确的小节.
-        """
-        block = self._find_heading_block(anchor)
-        if block is None or not block.isValid():
-            return
-        rect = self.content.document().documentLayout().blockBoundingRect(block)
-        self.content.verticalScrollBar().setValue(int(rect.top()))
-
-    def _find_heading_block(self, anchor):
-        """按锚点找到对应的标题块（找不到返回 ``None``）."""
-        block = self.content.document().begin()
-        while block.isValid():
-            if block.blockFormat().headingLevel() > 0:
-                if self.content._slugify(block.text().strip()) == anchor:
-                    return block
-            block = block.next()
-        return None
-
-    def _sync_toc(self):
-        """正文滚动时, 把目录高亮同步到当前所在的小节."""
-        if self._syncing:
-            return
-        anchor = self._current_anchor()
-        if anchor is None:
-            return
-        item = self._find_toc_item(anchor)
-        if item is None or item is self.toc.currentItem():
-            return
-        self._syncing = True
-        try:
-            self.toc.setCurrentItem(item)
-            self.toc.scrollToItem(item)
-        finally:
-            self._syncing = False
-
-    def _current_anchor(self):
-        """视口顶部所在小节对应的锚点（还没到第一个标题时返回 ``None``）."""
-        cursor = self.content.cursorForPosition(QtCore.QPoint(0, 0))
-        block = cursor.block()
-        while block.isValid():
-            if block.blockFormat().headingLevel() > 0:
-                anchor = self.content._slugify(block.text().strip())
-                return anchor if len(anchor) > 0 else None
-            block = block.previous()
-        return None
-
-    def _find_toc_item(self, anchor):
-        """按锚点在目录树里查对应项（深度优先; 找不到返回 ``None``）."""
-        stack = [self.toc.topLevelItem(i) for i in range(self.toc.topLevelItemCount())]
-        while len(stack) > 0:
-            item = stack.pop()
-            if item.data(0, QtCore.Qt.ItemDataRole.UserRole) == anchor:
-                return item
-            stack.extend(item.child(i) for i in range(item.childCount()))
-        return None
+    def __init__(self, parent=None, *, content=None, plain=False):
+        warn(
+            'ReadMeBrowser 已弃用（2026-12-08）：请改用 gui.open_md(..., toc=True) '
+            '或 MarkdownBrowser；本类将在 2027-12-08 删除。',
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        if content is None:
+            content = MarkdownView() if plain else _ReadMeContent()
+        super().__init__(parent, content=content)
 
 
 # ============================================================
@@ -570,21 +457,25 @@ def show_readme():
     ⚠️ **先查 ``app_data.get('show_readme')``**：那是一个**可替换实现**的历史扩展点
     （与「启动时是否显示」用的 ``getenv('show_readme')`` 是两个不同的键，见模块文档）。
     有人接管就调它、不再自己开标签页 —— 这层间接**原样保留**，别当成冗余删掉。
+
+    Modified by DeepSeek, 2026-12-08: 改走
+        ``gui.open_md(..., content_factory=_ReadMeContent, keep_link_callback=True)``，
+        不再直接创建 ``ReadMeBrowser``。
     """
     f = app_data.get("show_readme")
     if callable(f):
         f()
     else:
-        def oper(w):
-            w.gui_restore = """gui.show_readme()"""
-
-        gui.get_widget(
-            ReadMeBrowser,
-            caption="ReadMe",
-            on_top=True,
-            icon="info",
-            oper=oper,
-            tooltip="显示ReadMe信息，与IGG-Hydrate网站首页的ReadMe保持一致",
+        from zmlx.data import get_path as data_path
+        gui.open_md(
+            data_path('README.md'),
+            caption='ReadMe',
+            toc=True,
+            restore='gui.show_readme()',
+            content_factory=_ReadMeContent,
+            keep_link_callback=True,
+            icon=_ICON_BOOK,
+            tooltip='显示ReadMe信息，与IGG-Hydrate网站首页的ReadMe保持一致',
         )
 
 
@@ -605,7 +496,7 @@ def setup_ui():
     gui.add_action(
         menu="帮助",
         name="readme",
-        icon="info",
+        icon=_ICON_BOOK,
         text="ReadMe",
         shortcut="F1",
         slot=show_readme,

@@ -636,7 +636,7 @@ class MainWindow(QtWidgets.QMainWindow):
         #    分成两段才看得出这不是同一类东西。
         #    ⚠️ 分隔线只能**插在末尾**（``get_menu(menu).addSeparator()``），所以它的位置
         #    就是「注册到这里」的位置：这条必须在「导入」**之前**注册。
-        #    ⚠️ 本菜单插件不会往里挂条目（唯一相关的是「文件 → 浏览」那个**子菜单**，
+        #    ⚠️ 本菜单插件不会往里挂条目（唯一相关的是「显示 → 浏览」那个**子菜单**，
         #    由 ``image_browser`` 插件建），所以线不会被后挂的条目挤到下面。
         self.add_action(menu="文件", text="---")
 
@@ -960,7 +960,7 @@ class MainWindow(QtWidgets.QMainWindow):
         #    已保存的界面布局都按 name 定位这个动作）—— 见 ``ReadMe.md``「命名遗留」一节。
 
         # ★ 「设置 → 求解器」**不在这里**（2026-10-18 移）：那一行 ``add_action``
-        #    已搬进插件 ``plugins/solver_menu.py``（默认不加载）。
+        #    已搬进插件 ``plugins/solver_menu.py``（2026-12-03 起默认加载）。
         #    ⚠️ 2026-10-22 起 ``show_solver_selector`` 方法**也搬过去了**（连同控件），
         #    命令由那边 `gui.add_func` 注册；本类**不留**同名方法 —— 见
         #    「``show_solver_selector`` 已搬到插件」那段注释。
@@ -1053,10 +1053,10 @@ class MainWindow(QtWidgets.QMainWindow):
         #    ``not gui.is_running()`` —— ``is_running`` 本来就会被自动注册成同名命令，
         #    所以两者是同一个函数，语义不变。
 
-        # ⚠️ 「帮助 → 示例」2026-10-22 **已搬到插件**，2026-11-10 起在
+        # ⚠️ 「帮助 → 示例 → 示例中心」2026-10-22 **已搬到插件**，2026-11-10 起在
         #    ``scen/demo_center/zml_plugin.py``（默认启用）：菜单项与 ``gui.show_demo``
         #    命令都由那边的 ``setup_ui()`` 注册。
-        #    ⚠️ 这里**不要再加菜单项** —— 加回来会出现**两个**「帮助 → 示例」。
+        #    ⚠️ 这里**不要再加菜单项** —— 加回来会出现**两个**「帮助 → 示例 → 示例中心」。
         #    ``gui.show_demo`` 的**占位**在 ``setups/plugin_placeholders.py`` 里。
 
         # ---- 第 4 组：「用户」子菜单（条目在插件；位置 = 紧跟「反馈」之后）----
@@ -1354,7 +1354,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 #
                 #    为什么不是「追加到末尾」：插件（``scen/demo_center`` 等）在启动后才往菜单里
                 #    **追加**普通条目，子菜单于是被挤到它们后面（实测「帮助 → 用户」跑到
-                #    「示例」之后、「文件 → 浏览」跑到「更新」之后）。
+                #    「示例」之后、「显示 → 浏览」跑到「更新」之后）。
                 #    为什么不是「第一个普通条目之前」：``get_menu`` 在构造期就会被调用
                 #    （本类 ``__init_actions`` 末尾），那时普通条目还没挂完 —— 子菜单会落到
                 #    最前面（实测「帮助 → 用户」跑到了「关于」头上）。
@@ -2936,7 +2936,7 @@ class MainWindow(QtWidgets.QMainWindow):
     #    ⚠️ 本类**不留方法**；占位在 ``setups/plugin_placeholders.py``。
 
     # ⚠️ `view_cwd` 2026-10-22 **已搬到插件** `plugins/viewers.py`
-    #    （默认启用）：方法、`CwdView` 控件与「文件 → 浏览 → 工作目录」菜单项都在那边
+    #    （默认启用）：方法、`CwdView` 控件与「显示 → 浏览 → 工作目录」菜单项都在那边
     #    （2026-10-26 起收进「浏览」子菜单，与「图片」并列）；本类**不留方法**；
     #    占位在 ``setups/plugin_placeholders.py``。
 

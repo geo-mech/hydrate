@@ -499,16 +499,27 @@ def migrate_builtin_paths():
     否则插件会被**执行两次**（:func:`zmlx.ui.plugins.get_files` 会给出两个路径）。
     标记按 :func:`_Flags.merge` 合并，更早的那条记录的表态优先。
 
+    Modified by DeepSeek, 2026-12-03: 新增第三类 —— :func:`_retired_paths` 点名的
+        「**不再是插件**」的旧文件（``doc_view.py`` 并入 ``setups/about.py``）：
+        记录**直接丢掉**，不改写、不保留（保留会永远显示「缺失」）。
+
     Returns:
-        bool: 真的改写/合并了记录返回 True（没有旧记录时返回 False）。
+        bool: 真的改写 / 合并 / 丢弃了记录返回 True（没有旧记录时返回 False）。
     """
     folder = os.path.dirname(os.path.abspath(__file__))
     legacy = os.path.join(folder, 'builtin')
     moved = _relocated_paths()
+    retired = _retired_paths()
     result = []
     pos = {}  # 规范化路径 -> 在 result 里的下标
     changed = False
     for path, flags in get_entries():
+        if norm(path) in retired:
+            # ★ 2026-12-03：插件文件已经不存在（并入 setups 了）—— 记录直接丢掉，
+            #    否则它会永远显示成「缺失」。用户在这个插件上的勾选也随之作废
+            #    （它已经不是插件了，没有"启用/禁用"可言）。
+            changed = True
+            continue
         target = moved.get(norm(path), None)
         if target is None and norm(os.path.dirname(path)) == norm(legacy):
             candidate = os.path.join(folder, os.path.basename(path))
@@ -531,6 +542,34 @@ def migrate_builtin_paths():
     return changed
 
 
+def _retired_paths():
+    """``{规范化(旧路径)}`` —— 文件已删除、名单记录要**直接丢掉**的内置插件.
+
+    ★ 2026-12-03 新增。与 :func:`_relocated_paths` 的区别：那边是「换个地方继续做插件」，
+    这边是「**不再是插件**」—— 记录既不能保留（会永远显示「缺失」），也不能改写到
+    别的插件上（会平白给那个插件加一条用户没做过的选择）。
+
+    目前的规则（两条旧位置都认，理由同 :func:`_relocated_paths`）：
+
+    ==============================  ==============================================
+    旧路径                           去向
+    ==============================  ==============================================
+    ``plugins/doc_view.py``         ``setups/about.py``（命令 ``gui.show_changelog`` /
+    （含 ``plugins/builtin/``）      ``gui.show_roadmap`` 并进去，插件文件删除）
+    ==============================  ==============================================
+
+    Returns:
+        set: 规范化后的旧路径集合。
+    """
+    folder = os.path.dirname(os.path.abspath(__file__))
+    legacy = os.path.join(folder, 'builtin')
+    result = set()
+    for name in ('doc_view.py',):
+        result.add(norm(os.path.join(legacy, name)))
+        result.add(norm(os.path.join(folder, name)))
+    return result
+
+
 def _relocated_paths():
     """``{规范化(旧路径): 新路径}`` —— 「合并搬迁」的内置插件.
 
@@ -538,7 +577,8 @@ def _relocated_paths():
     旧记录就指向不存在的文件 —— ``load_all`` 会把它当成「文件缺失」**静默跳过**，而
     新路径没有任何记录，于是用户的启用选择凭空消失。
 
-    目前有三条规则（前两条是 2026-10-22 的搬迁，第三条是 2026-11-10 的示例入口合并）：
+    目前有四条规则（前两条是 2026-10-22 的搬迁，第三条是 2026-11-10 的示例入口合并，
+    第四条是 2026-12-03 的 admin 拆分）：
 
     ==============================  ==============================================
     旧路径                           新入口
@@ -548,7 +588,16 @@ def _relocated_paths():
     ``builtin/tetris.py`` +         ``zmlx/scen/easter_eggs/zml_plugin.py``
     ``builtin/lianliankan.py``
     ``builtin/demo_menu.py``        ``zmlx/scen/demo_center/zml_plugin.py``
+    ``builtin/admin_menu.py``       ``plugins/dev_tools.py``（2026-12-03 拆分后的调试那一半）
     ==============================  ==============================================
+
+    ★ 2026-12-03：``admin_menu`` 拆成 ``dev_tools`` + ``help_links``（两者现都默认加载）。
+    用户对旧插件的勾选/优先级**迁给 ``dev_tools``**（它是"那个开关"的直系后继）；
+    ``help_links`` 是新文件，没有旧记录 ⇒ 用自报默认值。
+
+    ★ 2026-12-03：另有 :func:`_retired_paths` —— ``doc_view`` 并入
+    ``setups/about.py`` 后**插件文件删除**，记录要直接**丢掉**（不是改写到别的插件），
+    否则「设置 → 插件」里会永远留一行「缺失」。
 
     ⚠️ **每个旧名都认两个目录**：2026-10-19 ~ 2026-11-10 之间的记录在
     ``plugins/builtin/`` 下，更早的（2026-10-19 之前）在 ``plugins/`` 根 —— 两条都要
@@ -585,6 +634,8 @@ def _relocated_paths():
          PLUGIN_NAME),
         # 示例浏览并入示例中心（2026-11-10）：旧内置插件 → scen 包入口
         (('demo_menu.py',), os.path.join(scen, 'demo_center'), PLUGIN_NAME),
+        # admin 拆分（2026-12-03）：旧插件 → 调试那一半（默认值同样是"不加载"）
+        (('admin_menu.py',), folder, 'dev_tools.py'),
     ]
     result = {}
     for old_names, new_folder, new_name in batches:
@@ -662,9 +713,9 @@ def is_disabled(path):
                                 没写就是启用
     ==========================  ==========================================
 
-    ⚠️ 这是刻意的：``enabled = False`` 是插件自报的**默认值**，不是强制开关。
-    彩蛋默认不加载，但用户一旦在「设置 → 插件」里勾上，就以用户的为准 ——
-    否则「默认关着」就变成了「永远不能开」。
+    ⚠️ 这是刻意的：``enabled = ...`` 是插件自报的**默认值**，不是强制开关。
+    用户一旦在「设置 → 插件」里表过态，就以用户的为准 —— 否则「默认值」就变成了
+    「永远不能改」。
 
     ⚠️ 默认值从插件文件读（``# ** enabled = ...``），由 :func:`zmlx.ui.plugins.
     get_meta` 提供；本模块不 import 它（会循环导入），而由包入口在运行时注入
@@ -821,8 +872,8 @@ def set_disabled(path, disabled=True):
 def clear_choice(paths=None):
     """清掉「用户对启用状态的表态」，回到**跟插件默认值走**.
 
-    「恢复默认」用它：清完之后，``enabled = False`` 的插件（彩蛋）会重新变成
-    默认不加载，而不是保留用户上次的勾选。
+    「恢复默认」用它：清完之后，每个插件都回到自己声明的默认值
+    （内置插件 2026-12-03 起都声明启用），而不是保留用户上次的勾选。
 
     Args:
         paths: 插件文件路径（单个 ``str`` 或列表）；``None`` 表示**全部插件**。

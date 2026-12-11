@@ -36,7 +36,7 @@ Modified by DeepSeek, 2026-11-26: 包文档由开发者备忘改为面向用户�
 """
 
 # 版本号：必须与 pyproject.toml 中的 version 保持一致（提交时同步更新，见 AGENTS.md）
-__version__ = "1.9.64"
+__version__ = "1.9.77"
 
 
 def version_at_least(version):

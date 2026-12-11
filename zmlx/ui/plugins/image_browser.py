@@ -1,8 +1,8 @@
-# ** name = '图片浏览'
+# ** name = '图片浏览器'
 # ** desc = '扫描工作路径下的图片，左侧缩略图相册 + 右侧大图预览，支持连续播放'
 """图片浏览器（ImageBrowser — 浏览 / 预览 / 动画播放工作路径下的图片）+ 菜单入口.
 
-**本文件自含**：控件 :class:`ImageBrowser` 与它挂到界面上的入口（「文件 → 浏览 → 图片」）
+**本文件自含**：控件 :class:`ImageBrowser` 与它挂到界面上的入口（「显示 → 浏览 → 图片」）
 都在这里，不再从 ``zmlx.ui.tabs`` 导入任何东西。
 
 **用途**：方便查看计算产生的图片结果。打开即扫描「工作路径」里的图片，左侧是缩略图
@@ -155,11 +155,11 @@
 =======================  ============================================
 入口                       调用
 =======================  ============================================
-菜单「文件 → 浏览 → 图片」    :func:`show_image_browser`
+菜单「显示 → 浏览 → 图片」    :func:`show_image_browser`
 GUI 命令                  ``gui.show_image_browser()``
 =======================  ============================================
 
-⚠️ **2026-10-26 起菜单项是「文件 → 浏览」的子菜单项**（原先直接挂在「文件 → 图片浏览」）：
+⚠️ **2026-10-26 起菜单项是「显示 → 浏览」的子菜单项**（原先直接挂在「文件 → 图片浏览」）：
 「工作目录」浏览（插件 ``viewers`` 的 ``view_cwd``）与「图片」都是「看文件」的入口，
 两者合成一个子菜单，用户不必在两个位置各找一次。
 
@@ -212,7 +212,7 @@ Modified by DeepSeek, 2026-10-22: ``ImageView`` 与 ``open_image`` 一度并入�
 Modified by DeepSeek, 2026-10-22: 同日**还原** —— ``open_image`` 是底层能力（欢迎页在
     ``MainWindow`` 构造期就要用），控件回 ``ui/tabs/img.py``、命令回 ``MainWindow``；
     本插件只留「相册浏览」
-Modified by DeepSeek, 2026-10-26: 菜单项搬到「文件 → 浏览」子菜单下（文字「图片」）；
+Modified by DeepSeek, 2026-10-26: 菜单项搬到「显示 → 浏览」子菜单下（文字「图片」）；
     命令名 ``gui.show_image_browser`` 与 action name 均未变
 Modified by DeepSeek, 2026-10-30: 控件 ``ImageBrowser`` 由 ``ui/tabs/image_browser.py``
     整体并入本文件（原文件删除、**不留垫片**）；命令名 / action name / 控件的公开接口
@@ -232,6 +232,10 @@ import sys
 
 from zmlx.system import execute_once
 from zmlx.ui.pyqt import QtCore, QtGui, QtWidgets
+
+#: 菜单图标：base64 内联 SVG（规格同 ``zmlx/ui/data/zml_icons/icons_src/svg/``：
+#: 128px 画布、24 单位坐标、圆角底 + 白色图形；``load_icon`` 会预渲染 7 个尺寸）。
+_ICON_IMAGE = 'base64:PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTI4IDEyOCI+PGcgdHJhbnNmb3JtPSJzY2FsZSg1LjMzMzMzKSI+PHJlY3QgeD0iMi41IiB5PSIzLjYiIHdpZHRoPSIxOSIgaGVpZ2h0PSIxNi44IiByeD0iMi44IiBmaWxsPSIjMTRCOEE2Ii8+PHJlY3QgeD0iNC44IiB5PSI2LjIiIHdpZHRoPSIxNC40IiBoZWlnaHQ9IjExLjYiIHJ4PSIxLjgiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBmaWxsPSJub25lIiBzdHJva2Utd2lkdGg9IjEuNCIvPjxjaXJjbGUgY3g9IjkuMiIgY3k9IjEwIiByPSIxLjYiIGZpbGw9IiNmZmYiLz48cGF0aCBkPSJNNS42IDE2LjRsNC4yLTQuMiAzIDMgMi42LTIuNCAzLjQgMy40IiBzdHJva2U9IiNmZmYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgZmlsbD0ibm9uZSIgc3Ryb2tlLXdpZHRoPSIxLjUiLz48L2c+PC9zdmc+'
 
 
 class _Worker(QtCore.QThread):
@@ -1924,9 +1928,9 @@ def setup_ui():
         # ⚠️ 2026-10-26：菜单路径由 ``'文件'`` 改为 ``['文件', '浏览']``（子菜单合并，
         #    见模块文档）。``name='image_browser'`` 与 ``gui.show_image_browser()``
         #    **都不变** —— 那是 ribbon 配置 / 已保存的界面布局 / 历史标签页的定位依据。
-        menu=['文件', '浏览'],
+        menu=['显示', '浏览'],
         name='image_browser',
-        text='图片',
+        text='图片', icon=_ICON_IMAGE,
         slot=show_image_browser,
         overwrite=False,
     )

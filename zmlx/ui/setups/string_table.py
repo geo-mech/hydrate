@@ -13,7 +13,7 @@
 判据是 ``setups/AGENTS.md`` §1 那条：**关掉它，软件还能不能正常用？**
 
 - ``gui.show_string_table`` 是一个**通用的「把一堆字符串丢进表格窗口看」的出口**，
-  被**插件**与 **scen** 直接调用：``plugins/admin_menu.py``（4 处：命令列表 /
+  被**插件**与 **scen** 直接调用：``plugins/dev_tools.py``（4 处：命令列表 /
   Action 列表 / 运行日志 / 系统路径）与 ``scen/ai_assistant/action.py``。
   做成插件的话，关掉它这些调用方就会报「找不到命令」。
 - 它也不只是「被装配层打开成页面的顶层控件」：入口带**参数**（``data`` / ``caption`` /
@@ -34,7 +34,7 @@
 =========================  ==================================================
 
 ⚠️ **命令名与签名都不能改**：历史标签页的 ``gui_restore`` 存的就是那串原文；
-``admin_menu`` / ``ai_assistant`` 按名字调它。
+``dev_tools`` / ``ai_assistant`` 按名字调它。
 
 ⚠️⚠️ **两处容易被改坏的地方**（搬过来时原样保留了，别"顺手优化"掉）：
 
@@ -151,7 +151,7 @@ def show_string_table(data, caption=None, data_columns=3):
     ⚠️ ``set_parent=True`` **不是可选项**：原调用就是这样传的，见模块文档。
 
     ⚠️ **标签页按「控件类型 + 标题」复用**：同标题再调一次只是切过去并重填数据；
-    想让两次数据各占一页，就得给不同的 ``caption``。这正是 ``admin_menu`` 那几处
+    想让两次数据各占一页，就得给不同的 ``caption``。这正是 ``dev_tools`` 那几处
     各传各的标题的原因。
     """
     opts = dict(data=data, caption=caption, data_columns=data_columns)
@@ -176,6 +176,6 @@ def setup_ui():
     """注册命令 ``gui.show_string_table``（由 ``setups/__init__.py`` 调用）.
 
     ⚠️ 本文件**不挂菜单项**：它是给插件 / scen / 脚本用的**通用出口**，
-    由调用方自己决定什么时候弹这个表格（``admin_menu`` 就是一个典型调用方）。
+    由调用方自己决定什么时候弹这个表格（``dev_tools`` 就是一个典型调用方）。
     """
     gui.add_func('show_string_table', show_string_table)

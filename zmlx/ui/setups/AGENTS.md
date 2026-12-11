@@ -207,12 +207,12 @@ execute()
 ⚠️ **一个必须先想清楚的陷阱**：`MainWindow` 的公开方法会**自动**变成 `gui.xxx`（见
 `__init_gui_api`）。所以把一个方法搬出 `MainWindow` 时，**它的命令名会一起消失** ——
 必须在新的家显式 `gui.add_func('旧命令名', 新函数)`，否则原来的调用方（尤其那些
-**默认不加载、容易被漏测**的插件）会报 `gui function <xxx> not found`。
+**可能被用户关掉、容易被漏测**的插件）会报 `gui function <xxx> not found`。
 
 ⚠️ 反过来说：**「看着像 GUI 辅助函数」不是搬进本目录的理由**。硬塞进来会让本目录从
 「装配层」退化成杂物间，`main.py` 的减重也换不来什么（那些方法往往只有几行）。
 
-## 5. 现状（17 个文件）
+## 5. 现状（18 个文件）
 
 | 文件 | 挂的是什么 | 为什么是「必加载」 |
 |---|---|---|
@@ -221,17 +221,18 @@ execute()
 | `code_history_view.py` | 命令 `gui.show_code_history(folder, caption=None)`（**无菜单项**） | **必加载**：控制台的右键菜单「脚本运行历史」（`widgets/output_widget.py`）与代码编辑器的「编辑历史」（`widgets/code_edit.py`）都按**命令名**调它 —— 做成插件的话，关掉它这两个菜单项就变成「找不到命令」 |
 | `output_history_view.py` | 命令 `gui.show_output_history()`（**无菜单项**），开「输出历史」标签页 | **必加载**：控制台右键菜单「输出历史」（`widgets/output_widget.py`）按**命令名**调它，与 `code_history_view.py` 是**同一条链** |
 | `env_edit.py` | 设置 → 系统（`gui.show_env_edit`，`Ctrl+E`） | **必加载**：它改的是**全局配置**（界面标签位置 / 启动画面 / 控制台宽度…），改完对整个软件生效，属产品功能 —— 不该让用户在「设置 → 插件」里关掉；且带菜单项与快捷键，不是「只被打开成页面」的控件 |
-| `string_table.py` | 命令 `gui.show_string_table(data, caption=None, data_columns=3)`（**无菜单项**，**返回那个 widget**） | **必加载**：它是给**插件 / scen / 脚本**用的通用出口 ——`plugins/admin_menu.py`（4 处）与 `scen/ai_assistant/action.py` 都按**命令名**调它；做成插件的话，那些调用方在插件关掉时就会「找不到命令」 |
+| `string_table.py` | 命令 `gui.show_string_table(data, caption=None, data_columns=3)`（**无菜单项**，**返回那个 widget**） | **必加载**：它是给**插件 / scen / 脚本**用的通用出口 ——`plugins/dev_tools.py`（4 处）与 `scen/ai_assistant/action.py` 都按**命令名**调它；做成插件的话，那些调用方在插件关掉时就会「找不到命令」 |
 | `plugin_list_edit.py` | 设置 → 插件（`gui.edit_setup_files`，action `setup_files`） | **必加载**：它是**插件机制的开关面板本身** —— 做成插件就成了「关掉『开关』」的循环，用户一取消勾选就再也找不回「启用 / 禁用插件」这个入口。⚠️ **2026-11-06 重做成四段式管理页**（顶部说明 + 全局动作 / 四列表格 / 右侧详情 / 底栏统计），控件本体由 `QTableWidget` 改成 `QWidget` 容器（表格在 `self.table`），**类名 / 命令名 / action name 未变**；描述 / 来源 / 临时加载按钮都在右侧详情里 |
-| `readme_browser.py` | 帮助 → ReadMe（`gui.show_readme`，`F1`，**工具栏按钮**） | **必加载**：它是**欢迎页** —— `main.py` 的 `__on_show` 启动时按 `show_readme` 设置自动打开；做成插件会与「启动时显示欢迎页」这个设置互相打架。且带菜单项 / 快捷键 / 工具栏按钮，不是「只被打开成页面」的控件 |
+| `readme_browser.py` | 帮助 → ReadMe（`gui.show_readme`，`F1`，**工具栏按钮**）；`show_readme` 现在经 `gui.open_md(..., content_factory=_ReadMeContent)` 打开；`ReadMeBrowser` 已弃用（2027-12-08 删除），只留外部兼容 | **必加载**：它是**欢迎页** —— `main.py` 的 `__on_show` 启动时按 `show_readme` 设置自动打开；做成插件会与「启动时显示欢迎页」这个设置互相打架。且带菜单项 / 快捷键 / 工具栏按钮，不是「只被打开成页面」的控件 |
 | `license_register.py` | 帮助 → 登录（`gui.show_reg_tool`，action `reg`） | **必加载**：登录与授权检查是**软件本身**的一部分 —— 状态栏按钮（`widgets/license_button.py`）与 `exts/_lic.py` 的失败引导都按命令名调它；做成插件的话「关掉登录」既无意义又危险。⚠️ 名字是历史叫法：它开的是 `LicenseRegister`，不是 `RegTool` |
 | `feedback_tool.py` | 帮助 → 反馈（`gui.show_feedback(text=None)`，action `feedback`，`is_enabled=not gui.is_running()`） | **必加载**：它是**出问题时的唯一出口** —— ReadMe 的「新建Issue」链接指向它，别处也用它预填现场信息；做成插件正好在最需要它时把它关掉。且带菜单项，不是「只被打开成页面」的控件 |
 | `open_url.py` | 命令 `gui.open_url(url, caption=None, on_top=None, zoom_factor=None, icon=None)`（**无菜单项**） | **必加载**：它是 `zmlx.ui.alg.open_url`（全仓打开网址 / 本地 HTML 的**统一入口**）背后的**标签页实现** —— `alg.open_url` 在需要开标签页时正是调它；关掉它，「开网页」就只剩系统浏览器。⚠️ **与 `alg.open_url` 同名但两回事** |
+| `open_md.py` | 命令 `gui.open_md(path, caption=None, on_top=True, toc=False, ...)`（**无菜单项**）；把 `.md` / `.markdown` 注册给文件处理器 | **必加载**：通用 Markdown 打开入口 —— 修改记录 / 路线图 / Demo ReadMe / 架构页文档链接已统一到它；`toc=True` 的目录容器是 `widgets/MarkdownBrowser`，`ReadMeBrowser` 是它的 ReadMe 专用子类；「文件 → 打开」「拖放 `.md`」「脚本主动打开」需要稳定的公开命令名 |
 | `text_in_tab.py` | 命令 `gui.show_text_in_tab(text, caption=None, on_top=None)`（**无菜单项**） | **必加载**：与 `string_table.py` 同类 —— 把一段内容丢进窗口看的**通用出口**，`scen/ai_assistant/action.py` 按**命令名**调它显示回答正文；做成插件的话，那个调用方在插件关掉时就会「找不到命令」。⚠️ 控件本体（`widgets/TextBrowser`）不在这里 |
 | `gui_iter_edit.py` | 设置 → 迭代器（`gui.show_gui_iter`，action `gui_iter`） | **必加载**：这一页**不是用户点开的** —— `GuiIterator._plot_timing()` 在第一次绘图时直接 import 这个控件类并开标签页；做成插件的话那个自动化调用方根本不知道自己被关了。且带菜单项 |
-| `about.py` | 帮助 → 关于（`gui.show_about`，`Ctrl+Shift+A`） | **必加载**：软件自身的版本 / 路径 / 登录状态页 —— 状态栏版本按钮（`widgets/version_button.py`）与 `readme_browser.py` 的右键菜单都按命令名调它；做成插件的话那两个入口就「找不到命令」。⚠️ 菜单的 slot 直接是 `show_about`（2026-11-16 起；原先那层先 `print(lic.desc)` 的包装随 `License` / `lic` 弃用一起删了） |
+| `about.py` | 帮助 → 关于（`gui.show_about`，`Ctrl+Shift+A`）；另注册 `gui.show_changelog` / `gui.show_roadmap`（原插件 `doc_view`，2026-12-03 并入 —— 它们**没有独立菜单项**，入口就是本页的按钮与右键菜单） | **必加载**：软件自身的版本 / 路径 / 登录状态页 —— 状态栏版本按钮（`widgets/version_button.py`）与 `readme_browser.py` 的右键菜单都按命令名调它；做成插件的话那两个入口就「找不到命令」。⚠️ 菜单的 slot 直接是 `show_about`（2026-11-16 起；原先那层先 `print(lic.desc)` 的包装随 `License` / `lic` 弃用一起删了） |
 | `check_license.py` | 命令 `gui.check_license()`（**无菜单项**，**已弃用**） | **必加载**：它是旧授权检查的**已弃用命令**，全仓无调用方，但原先是公开方法、自动注册成 `gui.check_license` —— 外部脚本可能在调；搬走时显式补了 `gui.add_func`，否则外部调用会从「一条弃用警告」变成「找不到命令」。⚠️ **不挂菜单、不加自动触发点**；弃用期到 **2027-10-05**，届时整体删除。⚠️ 2026-11-16 起它**只发一条弃用警告**（读本机授权的旧判据已随 `License` 退役，命令不再检查任何东西） |
-| `plugin_placeholders.py` | **15 条插件命令的占位**（`gui.get_vtk_view` / `gui.show_style_sheet` / …） | 必须**先于插件**挂上：插件启用后要用同名 `gui.add_func` 覆盖它。⚠️ 在 `__init__.py` 里**排第一位** |
+| `plugin_placeholders.py` | **13 条插件命令的占位**（`gui.get_vtk_view` / `gui.show_style_sheet` / …） | 必须**先于插件**挂上：插件启用后要用同名 `gui.add_func` 覆盖它。⚠️ 在 `__init__.py` 里**排第一位** |
 | `__init__.py` | 编排：逐个 `try` 调用上面一个 | —— |
 
 ⚠️ **本目录 2026-10-31 先缩到 1 个 setup、同日晚些又加入 `message.py`**：「帮助 → 用户」整块（管理 / 登录记录 /
@@ -265,7 +266,7 @@ import Qt 控件）。现在它作为插件被 `exec`，顶层那句 import 只�
 ## 6. 验收
 
 ```bash
-# 1. 本目录文件数（应为 17：__init__ + 16 个 setup）
+# 1. 本目录文件数（应为 18：__init__ + 17 个 setup）
 ls zmlx/ui/setups/*.py | wc -l
 
 # 2. 编排表里每个模块都被登记了（漏登记 = 静默不生效）
