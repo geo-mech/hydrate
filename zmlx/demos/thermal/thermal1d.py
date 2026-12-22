@@ -1,3 +1,5 @@
+# ⚠️ 写法标注（2026-12-12）：本文件有更推荐的写法，详见下一行；保留文件供对照。
+# ** legacy = "底层热传导，与 thermal.py / thermal2.py 重复；解析对拍可并入 thermal.py"
 # 1D benchmark field of heat conduction
 """
 一维热传导基准算例（半无限长杆），采用 Seepage 求解器直接求解。

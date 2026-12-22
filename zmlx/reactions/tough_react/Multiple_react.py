@@ -7,8 +7,8 @@ log₁₀K 拟合成 Arrhenius 形式并画图 + 打印表格。
 与 ``Single_react.py``（只匹配第一个、要求物种完全相等）的区别：这里用
 **子集**匹配（``species ⊆ pool``），因此一个反应物池可以命中多条反应。
 
-⚠️ 顶层代码在**导入时**就会执行（要读当前工作目录下的 ``reaction data/aqueous.txt``），
-只适合直接运行。
+脚本入口是 ``main()``（仅直接运行时执行）；import 本模块不会读文件。脚本真正运行时
+仍需当前工作目录下的 ``reaction data/aqueous.txt``。
 
 **实现说明**：只做解析/拟合/画图，**不调用 ``zmlx.reactions.alg``**，因此不进内核；
 内核不认识 ToughReact 数据库与 Arrhenius 拟合，多个反应也只是 Python 侧的多条
@@ -21,6 +21,9 @@ Modified by DeepSeek, 2026-11-20: 补脚本说明（子集匹配、与 Single_re
     arrhenius_fit / plot_results 的 Args、Returns 与单位。
 
 Modified by DeepSeek, 2026-11-20: 补「实现说明」—— 纯拟合脚本，不进内核。
+
+Modified by DeepSeek, 2026-12-22: 顶层读文件/绘图代码收进 main() 并加 __main__ 守卫，
+    修复 import 即因 cwd 无数据库而失败的问题；直接运行行为不变。
 """
 import warnings
 from typing import Dict, List
@@ -197,13 +200,19 @@ def plot_results(T, k, A, Ea, title):
 
 
 # ---------- 主程序 ----------
-file_path = "reaction data/aqueous.txt"
-reactions = extract_reaction_blocks(file_path)
-matched_list = match_all_reactions(user_reactant_pool, reactions)
+def main():
+    """直接运行脚本：读取 cwd 下的 ToughReact 数据库，匹配多条反应并绘图."""
+    file_path = "reaction data/aqueous.txt"
+    reactions = extract_reaction_blocks(file_path)
+    matched_list = match_all_reactions(user_reactant_pool, reactions)
 
-if matched_list:
-    for match in matched_list:
-        A, Ea, k_vals = arrhenius_fit(T_kelvin, match['log10_k'])
-        plot_results(T_kelvin, k_vals, A, Ea, match['title'])
-else:
-    print("未找到与所提供反应物匹配的反应。请检查拼写和格式。")
+    if matched_list:
+        for match in matched_list:
+            A, Ea, k_vals = arrhenius_fit(T_kelvin, match['log10_k'])
+            plot_results(T_kelvin, k_vals, A, Ea, match['title'])
+    else:
+        print("未找到与所提供反应物匹配的反应。请检查拼写和格式。")
+
+
+if __name__ == '__main__':
+    main()

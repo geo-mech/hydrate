@@ -297,15 +297,18 @@ def time2str(s):
     Returns:
         str: 时间的字符串表示，格式为 'x.xxns', 'x.xxus', 'x.xxms', 'x.xxs',
         'x.xxm', 'x.xxh', 'x.xxd' 或 'x.xxy'。
+
+    Modified by core-audit, 2026-12-22: 单位阈值改用 abs(s) 判断，修复负数
+        （例如 -5.0 秒被显示成 -5000000000.00ns）的单位选择；正数结果不变。
     """
     if abs(s) < 200:
-        if s > 2.0:
+        if abs(s) > 2.0:
             return '%.2fs' % s
         s *= 1000
-        if s > 2.0:
+        if abs(s) > 2.0:
             return '%.2fms' % s
         s *= 1000
-        if s > 2.0:
+        if abs(s) > 2.0:
             return '%.2fus' % s
         s *= 1000
         return '%.2fns' % s

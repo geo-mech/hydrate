@@ -341,22 +341,21 @@ class Interp1(HasHandle):
         Note:
             需要保证 xmin < xmax 且 dx > 0（这两个是 Python 侧 ``assert``）。
 
-            ⚠️ 采样在 **Python 侧**完成（这里不调用内核的 ``create_linterp``）：
+            采样在 **Python 侧**完成（这里不调用内核的 ``create_linterp``）：
             ``n = int((xmax - xmin) / dx) + 1``、实际步长 ``(xmax - xmin) / n``，
-            但只采 ``i = 0 .. n-1`` 共 **n** 个点，因此最后一个采样点是
-            ``xmax - (xmax - xmin) / n``，**没有覆盖到 xmax**；表的有效域是
-            ``[xmin, xmax - 步长]``，``is_inner(xmax)`` 为 False。内核的
-            ``create_linterp``用 ``for_range`` 采 n+1 个点、
-            两端都覆盖，``Interp2.create`` / ``Interp3.create`` 走的就是内核那条路。
+            采 ``i = 0 .. n`` 共 **n + 1** 个点，**包含 xmax**，因此表的有效域是
+            ``[xmin, xmax]``，与 ``Interp2.create`` / ``Interp3.create`` 一致。
 
         Modified by DeepSeek, 2026-11-20: 补 Python 侧自采样与内核 for_range 的差异
             （末点不到 xmax），给出实际有效域。
+        Modified by core-audit, 2026-12-22: 补上最后一个采样点 xmax（原为 i=0..n-1
+            漏掉上界）；由区间 [xmin, xmax) 改为两端闭合。
         """
         assert xmin < xmax and dx > 0
         n = int((xmax - xmin) / dx) + 1
         dx = (xmax - xmin) / n
         vx = [xmin, xmin + dx]
-        vy = [get_value(xmin + dx * i) for i in range(n)]
+        vy = [get_value(xmin + dx * i) for i in range(n + 1)]
         self.set_xy(vx, vy)
 
     core.use(c_bool, 'interp1_empty', c_void_p)

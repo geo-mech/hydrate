@@ -12,17 +12,11 @@
   （Thomson, Brobst & Hankinson 1982, AIChE J. 28(4) 671-676），饱和体积取自
   ``chemicals`` 包（Antoine 蒸气压 → 饱和液相体积）；原文标注 ``TEMP = (100-600)K``；
 - 粘度：``conf/liqu_viscosity/c11h24.py``，Mehrotra & Svrcek (1986) 的压缩沥青
-  粘度式（与 :mod:`zmlx.fluids.oil` 同一个式子）。
+  粘度式（与 :mod:`zmlx.fluids.oil` 同一个式子），``b3=0.00511938`` 保留压力项。
 
-⚠ **已知缺陷（数据侧，本模块改不了）**：那个粘度关联式里 ``b3 = int(0.00511938)``
-被截断成 ``0``，压力项因此消失，生成的 ``vis.txt`` **与压力无关**（实测固定
-``T=400 K`` 时，``P=1 MPa`` 与 ``P=40 MPa`` 的 ``vis`` 完全相同）。密度仍有正常的
-压力依赖。要修得改 ``conf/liqu_viscosity/c11h24.py`` 并重新生成 ``vis.txt``。
-
-**有效范围**：实测 ``xrange()/yrange()`` = (1.0e6, 4.1e7) Pa × (280, 601) K ——
-比 ``create_data.py`` 里的 ``p_max=40e6`` / ``t_max=600`` 各多一步（``.txt`` 是
-旧版内核的 ``Interp2.create`` 存的，那时 ``dx`` 被当作实际步长）。**域外查询被夹到
-最近的边界值**，不报错、不外推。
+**有效范围**：重新生成的 ``vis.txt`` 是 (1.0e6, 4.0e7) Pa × (280, 600) K；
+``den.txt`` 仍是旧内核生成的 (1.0e6, 4.1e7) Pa × (280, 601) K（比生成器参数
+多一步）。两者对域外查询都夹到最近的边界值，不报错、不外推。
 
 **实现说明**：**内核无对应实现**。内核只有水与甲烷的关联式
 （内核），没有十一烷的任何模型；内核只通过 ``FluDef``
@@ -38,6 +32,9 @@ Modified by DeepSeek, 2026-11-20: 补数据表来源/采样范围与默认比热
 Modified by DeepSeek, 2026-11-20: **修正错误** —— 原文写“域外查询由插值器外推”，
 实际是夹到边界值；同时补相态、两个关联式的文献出处、实测有效域、粘度与压力无关
 的已知缺陷，以及内核无对应实现的说明。
+
+Modified by DeepSeek, 2026-12-22: **修正错误** —— 恢复粘度关联式 ``b3`` 的浮点
+系数并重新生成 ``vis.txt``，压力依赖不再丢失；有效范围与生成器参数一致。
 """
 import os
 
@@ -59,13 +56,16 @@ def create(name=None, specific_heat=None):
         ``tfc.create(fludefs=[...])``。
 
     Notes:
-        ``vis`` 表与压力无关（见模块 docstring 的已知缺陷），所以它实际只是
-        ``T`` 的函数；``den`` 随 P、T 都变。本函数只加载数据、不重算。
+        ``den`` / ``vis`` 均随 P、T 变化，由 ``create_data.py`` 的关联式生成；
+        本函数只加载数据、不重算。
 
     Modified by DeepSeek, 2026-11-20: 新增函数 docstring（原先没有），补 Args/Returns。
 
     Modified by DeepSeek, 2026-11-20: **修正错误** —— “域外由插值器外推”改为
         “夹到边界值”；补粘度表与压力无关的提示。
+
+    Modified by DeepSeek, 2026-12-22: 删除粘度与压力无关的旧说明，默认表已用修正
+        后的关联式重新生成。
     """
     if specific_heat is None:
         specific_heat = 2157.82  # J/kg K

@@ -20,6 +20,9 @@
 Modified by DeepSeek, 2026-10-16
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
+
+Modified by DeepSeek, 2026-12-22: 目标脚本改为 main() 后不再生成模块级结果变量；
+    转发层只导出 main，避免 import 时因缺少运行期名字而 ImportError。
 """
 from zmlx.system import warn
 
@@ -30,75 +33,9 @@ warn(
     stacklevel=2,
 )
 
-from zmlx.reactions.tough_react.thermo_loader import (
-    T_C,
-    T_K,
-    K_query,
-    K_vals,
-    Kv,
-    T_query,
-    Tc,
-    f,
-    i,
-    intercept,
-    invT,
-    k,
-    k_norm,
-    kn,
-    line,
-    lines,
-    lnK,
-    lnK_query,
-    lnKv,
-    log10K,
-    log10K_values,
-    m,
-    n,
-    name_line,
-    names,
-    nums,
-    parts,
-    reactants,
-    slope,
-    species,
-    species_tokens,
-    target_block,
-    tokens,
-)
+from zmlx.reactions.tough_react.thermo_loader import main
 
 __all__ = [
-    "K_query",
-    "K_vals",
-    "Kv",
-    "T_C",
-    "T_K",
-    "T_query",
-    "Tc",
-    "f",
-    "i",
-    "intercept",
-    "invT",
-    "k",
-    "k_norm",
-    "kn",
-    "line",
-    "lines",
-    "lnK",
-    "lnK_query",
-    "lnKv",
-    "log10K",
-    "log10K_values",
-    "m",
-    "n",
-    "name_line",
-    "names",
-    "nums",
-    "parts",
-    "reactants",
-    "slope",
-    "species",
-    "species_tokens",
-    "target_block",
-    "tokens",
+    "main",
     "warn",
 ]

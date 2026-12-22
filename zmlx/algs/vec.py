@@ -22,9 +22,14 @@ def read_numpy(vec: Vector, data):
         数据**，与它原来的长度无关。
 
     Modified by DeepSeek, 2026-11-20: 补 Args/Returns/Notes（原文档一句，未说明会改 size）。
+    Modified by core-audit, 2026-12-22: 先转成 float64 连续数组再读取，避免非 float64
+        （如 int32）按 c_double 解释而读出垃圾值/越过原数组内存。
     """
     assert np is not None
-    data = np.ascontiguousarray(data)  # 如果不是C连续的内存，必须强制转换
+    # 必须同时保证 dtype=float64：read_memory 按 double（8 字节）读取，
+    # 直接把 int32/float32 的地址转成 POINTER(c_double) 会读错数据，甚至越过
+    # 原数组的缓冲区。
+    data = np.ascontiguousarray(data, dtype=np.float64)
     vec.size = len(data)
     vec.read_memory(data.ctypes.data_as(POINTER(c_double)))
 
@@ -39,15 +44,26 @@ def write_numpy(vec: Vector, data):
             越界写。
 
     Returns:
-        numpy.ndarray: 被写入的数组；输入非 C 连续时返回的是
+        numpy.ndarray: 被写入的数组；输入非 C 连续或 dtype 不是 float64 时返回的是
         ``np.ascontiguousarray`` 得到的**副本**（这时调用方要用返回值，原数组没有
         被改写）。
 
+    Raises:
+        ValueError: ``data`` 的元素总数小于 ``vec.size``（继续写会越界）。
+
     Modified by DeepSeek, 2026-11-20: 补 Args/Returns（说明长度要求与「返回的可能
     是副本」）。
+    Modified by core-audit, 2026-12-22: 先转成 float64 连续数组；写入前检查长度，
+        短数组抛 ValueError（原先会按 vec.size 越界写目标缓冲区）。
     """
     assert np is not None
-    data = np.ascontiguousarray(data)  # 如果不是C连续的内存，必须强制转换
+    # 与 read_numpy 相同：底层 write_memory 按 vec.size 个 double 写入，
+    # 先转换 dtype 才能保证内存布局与写入宽度一致。
+    data = np.ascontiguousarray(data, dtype=np.float64)
+    if data.size < vec.size:
+        raise ValueError(
+            f'write_numpy: data has only {data.size} elements, '
+            f'but vec.size is {vec.size}')
     vec.write_memory(data.ctypes.data_as(POINTER(c_double)))
     return data
 

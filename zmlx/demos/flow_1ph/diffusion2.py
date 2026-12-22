@@ -1,5 +1,6 @@
-# ** desc = '单相流盐度扩散：两个高盐斑块（左下与右上）在浓度梯度下同时向外扩散，展示多源扩散的叠加过程'
+# ** desc = '【旧写法】单相流盐度扩散：两个高盐斑块（左下与右上）在浓度梯度下同时向外扩散，展示多源扩散的叠加过程'
 # ** highlight = '#4575b4'
+# ** legacy = "手搭 Seepage + diffusion.iterate；推荐 tfc.create + diffusion.add_setting + tfc.solve（参考 aqueous/test_2.py）"
 """单相渗流 + 盐度分子扩散：**两个**高盐斑块同时向四周扩散。
 
 模型

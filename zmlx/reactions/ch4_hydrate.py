@@ -5,7 +5,7 @@
 
 * **相平衡数据**：温度-压力曲线 ``vt`` / ``vp``（取自 Tough+Hydrate 的手册；
   ``vt`` 单位 K，``vp`` 单位 Pa），以及 :func:`get_p` / :func:`get_t` 的插值查询、
-  :func:`create_t2p` / :func:`create_p2t` 的加密插值对象；
+  :func:`create_t2p` / :func:`create_p2t` 保留原始节点的分段线性插值对象；
 * **反应工厂** :func:`create`：返回描述「水合物 ⇌ 甲烷气 + 水」的 dict，可直接交给
   :func:`zmlx.reactions.alg.add_reaction` 或 ``tfc.create(reactions=[...])``。
   该反应是**平衡态**的（速率给得很大，局部瞬时达到相平衡），也是
@@ -36,6 +36,8 @@ Modified by DeepSeek, 2026-11-20: 补模块说明（数据单位、create 的用
 Modified by DeepSeek, 2026-11-20: 补「实现说明」—— 相平衡曲线 (vp, vt) 与 mg/dheat
     只是 Python 侧数据，内核里仅成为 ``reaction_ty`` 的 p2t/components/dheat/t0；
     并补模块级参数单位约定。
+
+Modified by Codex, 2026-12-21: 相平衡插值对象保留原表节点，防止重采样改变反应方向。
 """
 
 
@@ -105,12 +107,12 @@ def create_t2p():
     返回「温度 → 压力」的插值对象（用于查某温度下的相平衡压力）。
 
     Returns:
-        Interp1: x 为温度（**K**）、y 为压力（**Pa**）；已用
-            ``to_evenly_spaced(300)`` 加密到 300 个均匀点以便快速查表。
+        Interp1: x 为温度（**K**）、y 为压力（**Pa**），保留相平衡表的原始节点。
 
     Modified by DeepSeek, 2026-11-20: 补 Returns 与坐标轴单位（此前无 docstring）。
+    Modified by Codex, 2026-12-21: 去掉等温间隔重采样，保持与 get_p 的分段线性插值一致。
     """
-    return Interp1(x=vt, y=vp).to_evenly_spaced(300)
+    return Interp1(x=vt, y=vp)
 
 
 def create_p2t():
@@ -118,12 +120,13 @@ def create_p2t():
     返回「压力 → 温度」的插值对象（即 ``Reaction.p2t`` 需要的方向）。
 
     Returns:
-        Interp1: x 为压力（**Pa**）、y 为温度（**K**）；可直接赋给
-            ``Seepage.Reaction.p2t``（该属性要求 x=压力、y=基准温度）。
+        Interp1: x 为压力（**Pa**）、y 为温度（**K**）；可用
+            ``reaction.p2t.clone(create_p2t())`` 复制到反应的压力曲线。
 
     Modified by DeepSeek, 2026-11-20: 补 Returns 与坐标轴单位（此前无 docstring）。
+    Modified by Codex, 2026-12-21: 去掉等压间隔重采样，避免低压区温度偏差导致反应反向。
     """
-    return Interp1(x=vp, y=vt).to_evenly_spaced(300)
+    return Interp1(x=vp, y=vt)
 
 
 def get_mg_vs_mh(nh=6.0):

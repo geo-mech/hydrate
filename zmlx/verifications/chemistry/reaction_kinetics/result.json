@@ -1,0 +1,165 @@
+{
+  "schema": 1,
+  "name": "reaction_kinetics",
+  "title": "恒速不可逆反应动力学",
+  "environment": {
+    "zmlx": "1.9.103",
+    "kernel_build": 261211,
+    "kernel_sha256": "aad2e6c3fe778bd095c905529a1088d8351f9186c2c46d68e62692acb7d5e993",
+    "platform": "Windows",
+    "machine": "AMD64",
+    "python": "3.13.2",
+    "numpy": "2.4.0rc1",
+    "scipy": "1.16.2",
+    "parallel_enabled": false
+  },
+  "inputs": {
+    "pore_volume_m3": 0.25,
+    "reference_K": 300.0,
+    "rate_per_s": 0.05,
+    "heat_J_kg": 1.0,
+    "initial_saturation": 1.0,
+    "dt_s": 1.0,
+    "steps": 10,
+    "active_K": 301.0,
+    "inactive_K": 300.0,
+    "observation_steps": [
+      2,
+      4,
+      6,
+      8,
+      10
+    ]
+  },
+  "checks": [
+    {
+      "label": "初始总质量",
+      "value": 250.0,
+      "expected": 250.0,
+      "unit": "kg",
+      "tolerance": 1e-09,
+      "error": 0.0,
+      "passed": true
+    },
+    {
+      "label": "恒速阶段反应速率",
+      "value": 0.05,
+      "expected": 0.05,
+      "unit": "1/s",
+      "tolerance": 1e-12,
+      "error": 0.0,
+      "passed": true
+    },
+    {
+      "label": "2 s 剩余反应物质量",
+      "value": 225.00000002083237,
+      "expected": 225.0,
+      "unit": "kg",
+      "tolerance": 1e-06,
+      "error": 2.0832374048040947e-08,
+      "passed": true
+    },
+    {
+      "label": "4 s 剩余反应物质量",
+      "value": 200.00000006944103,
+      "expected": 200.0,
+      "unit": "kg",
+      "tolerance": 1e-06,
+      "error": 6.944102892703086e-08,
+      "passed": true
+    },
+    {
+      "label": "6 s 剩余反应物质量",
+      "value": 175.0000001458266,
+      "expected": 175.0,
+      "unit": "kg",
+      "tolerance": 1e-06,
+      "error": 1.458265899145772e-07,
+      "passed": true
+    },
+    {
+      "label": "8 s 剩余反应物质量",
+      "value": 150.00000024998866,
+      "expected": 150.0,
+      "unit": "kg",
+      "tolerance": 1e-06,
+      "error": 2.4998865910674795e-07,
+      "passed": true
+    },
+    {
+      "label": "10 s 剩余反应物质量",
+      "value": 125.00000038192579,
+      "expected": 125.0,
+      "unit": "kg",
+      "tolerance": 1e-06,
+      "error": 3.8192578699636215e-07,
+      "passed": true
+    },
+    {
+      "label": "反应物与产物总质量守恒",
+      "value": 0.0,
+      "expected": 0.0,
+      "unit": "kg",
+      "tolerance": 1e-08,
+      "error": 0.0,
+      "passed": true
+    },
+    {
+      "label": "恒温控制最大温度漂移",
+      "value": 5.5552504818479065e-09,
+      "expected": 0.0,
+      "unit": "K",
+      "tolerance": 1e-06,
+      "error": 5.5552504818479065e-09,
+      "passed": true
+    },
+    {
+      "label": "低于参考温度时的最大质量变化",
+      "value": 6.357902485737422e-14,
+      "expected": 0.0,
+      "unit": "kg",
+      "tolerance": 1e-09,
+      "error": 6.357902485737422e-14,
+      "passed": true
+    }
+  ],
+  "passed": true,
+  "samples": {
+    "records": {
+      "2": {
+        "left": 225.00000002083237,
+        "right": 24.999999979167598,
+        "expected": 225.0
+      },
+      "4": {
+        "left": 200.00000006944103,
+        "right": 49.99999993055896,
+        "expected": 200.0
+      },
+      "6": {
+        "left": 175.0000001458266,
+        "right": 74.99999985417337,
+        "expected": 175.0
+      },
+      "8": {
+        "left": 150.00000024998866,
+        "right": 99.99999975001134,
+        "expected": 150.0
+      },
+      "10": {
+        "left": 125.00000038192579,
+        "right": 124.99999961807421,
+        "expected": 125.0
+      }
+    },
+    "active_K": 301.0,
+    "inactive_K": 300.0,
+    "rate_per_s": 0.05,
+    "initial_kg": 250.0,
+    "columns": [
+      "left_kg",
+      "right_kg",
+      "expected_left_kg"
+    ]
+  }
+}

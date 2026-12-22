@@ -557,9 +557,21 @@ def _do_convert(i_path, o_path, convert=None, keep_file=True, create_data=None,
                 index=None, count=None, t_beg=None):
     """
     执行转化过程. 返回是否成功
+
+    Modified by core-audit, 2026-12-22: 转换前记录旧输出的 stat，转换后要求输出
+        文件存在且确已更新（或原先不存在），否则判失败并保留源文件；失败时打印
+        异常类型与消息（不再静默吞掉原因）；``keep_file=False`` 时输入输出同路径
+        不删源文件。
     """
     from zmlx.algs.base import time2str
+    try:
+        before = os.stat(o_path)
+        before_key = (before.st_mtime_ns, before.st_size, before.st_ino)
+    except OSError:
+        before_key = None
+
     succeed = False
+    error = None
     try:
         if convert is not None:
             convert(i_path, o_path)
@@ -568,8 +580,23 @@ def _do_convert(i_path, o_path, convert=None, keep_file=True, create_data=None,
             data.load(i_path)
             data.save(o_path)
         succeed = True
-    except Exception:
-        pass
+    except Exception as err:
+        error = err
+
+    if succeed:
+        # 回调不抛异常不等于真的写出了新文件：可能是空转换，也可能只有上一次
+        # 留下的旧输出。必须先验证输出确实存在且与转换前不同，才能宣称成功、
+        # 才允许 keep_file=False 删除源文件。
+        try:
+            after = os.stat(o_path)
+            if not os.path.isfile(o_path):
+                raise OSError(f'输出路径不是普通文件: {o_path}')
+            after_key = (after.st_mtime_ns, after.st_size, after.st_ino)
+            if before_key is not None and after_key == before_key:
+                raise RuntimeError(f'转换没有更新已存在的输出文件: {o_path}')
+        except Exception as err:
+            succeed = False
+            error = err
 
     try:
         name = os.path.basename(o_path)
@@ -587,14 +614,26 @@ def _do_convert(i_path, o_path, convert=None, keep_file=True, create_data=None,
     if succeed:
         if not keep_file:
             try:
-                if os.path.isfile(o_path):
+                same_path = (
+                    os.path.normcase(os.path.abspath(i_path))
+                    == os.path.normcase(os.path.abspath(o_path)))
+                if not same_path:
+                    try:
+                        same_path = os.path.samefile(i_path, o_path)
+                    except OSError:
+                        pass
+                if not same_path and os.path.isfile(o_path):
                     os.remove(i_path)
             except Exception:
                 pass
         print(f'{info}"{i_path}" -> "{name}" Succeed!')
         return True
     else:
-        print(f'{info}"{i_path}" -> "{name}" Failed!')
+        if error is not None:
+            print(f'{info}"{i_path}" -> "{name}" Failed! '
+                  f'({type(error).__name__}: {error})')
+        else:
+            print(f'{info}"{i_path}" -> "{name}" Failed!')
         return False
 
 

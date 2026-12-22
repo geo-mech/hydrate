@@ -32,6 +32,8 @@
 同一套（2026-12-03 起；此前那边是写死的 URL，与本文件是两份实现）。
 """
 
+import os
+
 from zmlx.system import execute_once
 
 
@@ -104,10 +106,19 @@ def setup_ui():
     #    2026-12-03 从「帮助」一级移到「设置」：它做的是「桌面集成」（建一个 .lnk），
     #    与「设置 → 路径」同类；**不放「文件」** —— 「文件」收的是工作目录里的数据文件，
     #    而且插件只能往菜单末尾追加，会落到「退出」之后。
+    def create_ui_lnk():
+        from zmlx import get_path
+
+        icon = get_path("..", "tools", "app.ico")
+        if not os.path.isfile(icon):
+            icon = None
+
+        create_ui_lnk_on_desktop(icon=icon)
+
     gui.add_action(
         menu='设置', name='create_lnk', text='创建桌面快捷方式', icon='app',
         tooltip='在当前用户的桌面创建一个启动本程序的快捷方式',
-        slot=create_ui_lnk_on_desktop,
+        slot=create_ui_lnk,
         overwrite=False,
     )
 

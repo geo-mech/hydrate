@@ -20,6 +20,9 @@
 Modified by DeepSeek, 2026-10-16
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
+
+Modified by DeepSeek, 2026-12-22: 适配目标模块的 main() 守卫，只转发稳定函数/常量；
+    原先由 import 副作用产生的运行期结果变量不再在导入时生成。
 """
 from zmlx.system import warn
 
@@ -31,50 +34,26 @@ warn(
 )
 
 from zmlx.reactions.tough_react.Kf_Kr_interpolation import (
-    A,
-    Ea,
-    Keq_dense,
     T_celsius_raw,
     T_kelvin_dense,
     T_kelvin_raw,
     arrhenius_fit,
     compute_reverse_k,
     extract_reaction_blocks,
-    file_path,
-    k_rev_raw,
-    k_vals_raw,
-    kf_dense,
-    kr_dense,
-    logK_clip,
-    match,
     match_all_reactions,
-    matched_list,
     plot_dense_results,
-    reactions,
     user_reactant_pool,
 )
 
 __all__ = [
-    "A",
-    "Ea",
-    "Keq_dense",
     "T_celsius_raw",
     "T_kelvin_dense",
     "T_kelvin_raw",
     "arrhenius_fit",
     "compute_reverse_k",
     "extract_reaction_blocks",
-    "file_path",
-    "k_rev_raw",
-    "k_vals_raw",
-    "kf_dense",
-    "kr_dense",
-    "logK_clip",
-    "match",
     "match_all_reactions",
-    "matched_list",
     "plot_dense_results",
-    "reactions",
     "user_reactant_pool",
     "warn",
 ]

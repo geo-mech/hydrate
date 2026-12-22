@@ -1,5 +1,6 @@
 # ** desc = '油页岩原位转化圆柱模型：柱坐标网格（z[-15,15]m、r[0,50]m），中心竖直井电加热50kW，热-流-化学耦合模拟干酪根热解10年'
 # ** highlight = '#542788'
+# ** style = "可统一写法：用 icp.create 替代手工拼 fludefs/reactions"
 #
 # 本案例模拟油页岩或重油的原位转化（In-situ Conversion Process, ICP）过程：
 # 在圆柱形区域内，通过竖直井进行电加热，使干酪根（kerogen）热解转化为油气。

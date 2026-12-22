@@ -85,6 +85,11 @@ def setup_ui():
                    slot=show_xxx, overwrite=False)    # 菜单项：已存在就跳过
 ```
 
+常用命令的精选清单（约 40 条，含无头行为与「模块级函数 vs `gui.*` 命令」的差别）见
+[`gui_api.md`](gui_api.md)；全量以**源码 docstring** 为准（无头也能读，见那份文档 §9），
+GUI 里的 `gui.show_api_doc()` 只是它的图形化渲染。无头枚举全部命令：
+`python -m zmlx gui_api [--json] [--grep 关键字]`（静态扫描，不需要 Qt）。
+
 ⚠️ **`overwrite` 的含义**（2026-10-27 由 `overwritable` 改名，完整说明见
 [`plugins/AGENTS.md`](plugins/AGENTS.md) 的「`overwrite` 到底管什么」）：
 

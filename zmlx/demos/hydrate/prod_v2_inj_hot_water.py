@@ -1,5 +1,6 @@
 # ** desc = '水合物开发：注热水 + 降压，固定相对渗透率。竖直二维剖面，先注 50°C 热水分解水合物，再降压产气。'
 # ** highlight = '#00bfff'
+# ** style = "可统一写法：用 tfc.set_solve 替代 set_text(key='solve')"
 
 from zmlx import Seepage, Tensor3, add_cell_face, gui, hydrate, tfc
 from zmlx.seepage_meshes.hydrate import create_xz

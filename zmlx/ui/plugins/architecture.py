@@ -529,7 +529,7 @@ zmlx/demos   create()   iterate()     tfc.get_p()   plot_on_figure()
 ### 与内核有关的坑
 
 - **必须是 64 位 Python**：与本机内核库的位数不一致会加载失败；
-- **Windows 建议装 VC 运行库**：[VC_redist.x64.exe](https://gitee.com/geomech/hydrate/attach_files)；
+- **Windows 建议装 VC 运行库**：[VC_redist.x64.exe](https://gitee.com/geomech/zmlx/attach_files)；
 - **安装路径不能有中文**：`import zmlx` 时会检查并警告（`contain_chinese`）；
 - **不要改 `zml/` 下的内核源码**：那份由作者单独维护，改了会在下一次同步时被覆盖。
 
@@ -2174,7 +2174,7 @@ gui.open_code('C:/path/to/demo.py')         # 用代码编辑器打开（可以�
 gui.open_text('C:/path/to/data.txt')        # 用文本编辑器打开
 gui.open_md('C:/path/to/readme.md')         # 用 Markdown 查看器打开（toc=True 显示左侧目录）
 gui.open_image('C:/path/to/pic.png')        # 用图片查看器打开
-gui.open_url('https://gitee.com/geomech/hydrate')
+gui.open_url('https://gitee.com/geomech/zmlx')
 ```
 
 ### 通用开页
@@ -2558,7 +2558,7 @@ if __name__ == '__main__':
 | 文档 | 位置 | 备注 |
 |---|---|---|
 | 用户说明（随包发布） | `README.md` 与 `zmlx/data/README.md` | ⚠️ **两份必须逐字节相同** |
-| 修改记录 | [`zmlx/data/CHANGELOG.md`](zmlx://doc/zmlx/data/CHANGELOG.md) | 1.9.x 逐版记录在本文件；1.7.x / 1.8.x 逐版存档见同目录 |
+| 修改记录 | [`zmlx/data/CHANGELOG.md`](zmlx://doc/zmlx/data/CHANGELOG.md) | 1.10.0 起每版一条汇总；1.7.x / 1.8.x / 1.9.x 逐版存档见同目录 |
 | 使用指南 | [`zmlx/ReadMe.md`](zmlx://doc/zmlx/ReadMe.md) | 建模方式、常见陷阱 |
 | 子包说明 | 各子包目录的 `ReadMe.md` | 与子包同生共死 |
 | 开发者规范 | 各级 `AGENTS.md` | 改代码前先读 |
@@ -2632,7 +2632,7 @@ if __name__ == '__main__':
 
 | 现象 | 原因 | 办法 |
 |---|---|---|
-| `Error load library from <...zml.dll>. Message = [WinError 126] 找不到指定的模块` | 找到了内核库但**它依赖的库缺失**——最常见是**没装 VC 运行库** | 装 [VC_redist.x64.exe](https://gitee.com/geomech/hydrate/attach_files)（**必须是 x64**），装完重启程序 |
+| `Error load library from <...zml.dll>. Message = [WinError 126] 找不到指定的模块` | 找到了内核库但**它依赖的库缺失**——最常见是**没装 VC 运行库** | 装 [VC_redist.x64.exe](https://gitee.com/geomech/zmlx/attach_files)（**必须是 x64**），装完重启程序 |
 | 同上，但 `Message` 是 `[WinError 193] 不是有效的 Win32 应用程序` | **位数不匹配**：64 位 Python 去加载 32 位内核库（或反过来） | 换成 **64 位 Python**，并确认 `zml.dll` 也是 64 位 |
 | `Error load library from <zml.dll>. Message = ...`（路径是裸文件名） | **根本没找到内核库** | 确认它在 `zmlx/exts/` 目录下 |
 | `Warning: can not find function <xxx> in <...>` | **内核库与 Python 代码版本不匹配**（旧库 / 新代码） | 让两者同源同版本。用 `python -m zmlx.exts` 看内核构建时间 |
@@ -2714,7 +2714,7 @@ if __name__ == '__main__':
 | [`zmlx/ui/widgets/AGENTS.md`](zmlx://doc/zmlx/ui/widgets/AGENTS.md) | **控件规范**（唯一来源）：骨架、线程生命周期、调色板取色、自测 | 写控件的人 |
 | [`zmlx/ui/tabs/AGENTS.md`](zmlx://doc/zmlx/ui/tabs/AGENTS.md) | 哪些控件归 `tabs/`、依赖方向 | 写顶层页面的人 |
 | [`zmlx/ui/AGENTS.md`](zmlx://doc/zmlx/ui/AGENTS.md) | 界面元素要不要在 `__init__.py` 转发 | 所有人 |
-| [`zmlx/data/CHANGELOG.md`](zmlx://doc/zmlx/data/CHANGELOG.md) | 每个版本改了什么（1.9.x 逐版在本文件；1.7.x / 1.8.x 存档见同目录） | 想知道"什么时候变的" |
+| [`zmlx/data/CHANGELOG.md`](zmlx://doc/zmlx/data/CHANGELOG.md) | 每个版本改了什么（1.10.0 起每版一条汇总；1.7.x / 1.8.x / 1.9.x 存档见同目录） | 想知道"什么时候变的" |
 | [`zmlx/data/ROADMAP.md`](zmlx://doc/zmlx/data/ROADMAP.md) | 未来工作 | 想参与的人 |
 | 各子包的 `ReadMe.md` | 该子包的设计、关键函数、常见用法 | 深入某个包时 |
 

@@ -7,6 +7,20 @@ from zmlx.exts import DynSys, LinearExpr
 
 
 def add_elements(dyn, elements, matrices):
+    """把各单元的刚度矩阵累加到 DynSys 的节点受力表达式。
+
+    Args:
+        dyn: 已设置好自由度数量的 DynSys。
+        elements: 各单元关联的自由度索引列表。
+        matrices: 与 elements 一一对应的单元刚度矩阵。
+
+    Raises:
+        IndexError, TypeError: 矩阵缺行/缺列或元素不可用，由索引/运算直接抛出。
+        ValueError: 某单元刚度矩阵的对角元素为负。
+
+    Modified by DeepSeek, 2026-12-22: 不再用 try/except 吞掉逐项组装异常；
+        非法矩阵必须显式失败，避免返回缺少刚度项的错误模型。
+    """
     # 设置单元刚度矩阵
     assert len(elements) == len(matrices), "单元的数量必须与单元刚度矩阵的数量相同"
     n_dof = dyn.size
@@ -25,13 +39,11 @@ def add_elements(dyn, elements, matrices):
                 i_dof1 = element[i1]
                 assert 0 <= i_dof1 < n_dof, f"单元{i_elem}的自由度索引{i_dof1}超出范围"
                 # 刚度矩阵的元素
-                try:
-                    k = matrix[i0][i1]
-                    if i0 == i1:
-                        assert k >= 0, f"单元{i_elem}的刚度矩阵元素({i0},{i1})必须非负"
-                    lexpr.add(index=i_dof1, weight=-k)
-                except Exception as e:
-                    print(f"单元{i_elem}的刚度矩阵元素({i0},{i1})出错：{e}")
+                k = matrix[i0][i1]
+                if i0 == i1 and not k >= 0:
+                    raise ValueError(
+                        f"单元{i_elem}的刚度矩阵元素({i0},{i1})必须非负")
+                lexpr.add(index=i_dof1, weight=-k)
 
 
 def create_dyn(

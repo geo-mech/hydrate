@@ -20,6 +20,9 @@
 Modified by DeepSeek, 2026-10-16
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
+
+Modified by DeepSeek, 2026-12-22: 适配目标模块的 main() 守卫，只转发稳定函数/常量；
+    原先由 import 副作用产生的运行期结果变量不再在导入时生成。
 """
 from zmlx.system import warn
 
@@ -31,36 +34,22 @@ warn(
 )
 
 from zmlx.reactions.tough_react.Multiple_react import (
-    A,
-    Ea,
     T_celsius,
     T_kelvin,
     arrhenius_fit,
     extract_reaction_blocks,
-    file_path,
-    k_vals,
-    match,
     match_all_reactions,
-    matched_list,
     plot_results,
-    reactions,
     user_reactant_pool,
 )
 
 __all__ = [
-    "A",
-    "Ea",
     "T_celsius",
     "T_kelvin",
     "arrhenius_fit",
     "extract_reaction_blocks",
-    "file_path",
-    "k_vals",
-    "match",
     "match_all_reactions",
-    "matched_list",
     "plot_results",
-    "reactions",
     "user_reactant_pool",
     "warn",
 ]

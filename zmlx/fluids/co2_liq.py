@@ -30,6 +30,9 @@ Modified by DeepSeek, 2026-11-20: **修正错误** —— 原文写“域外查�
 实际 ``Interp2.get`` 默认 ``no_external=True``、内核 ``set_fluid_property`` 用
 ``get_no_external``，两边都是**夹到边界值**、不进行外推；同时补数据出处与
 内核无对应实现的说明。
+
+Modified by WorkBuddy, 2026-12-21: 注明本模块只是 ``nist.co2.create`` 的转发（含
+两相线性过渡区）；需要全相态、近饱和更准确的 CO₂ 物性请用 :mod:`zmlx.fluids.co2_lyx`。
 """
 from zmlx.fluids.nist.co2 import create
 

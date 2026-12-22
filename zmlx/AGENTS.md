@@ -22,6 +22,7 @@ model = tfc.create(
     porosity=0.3, perm=1e-14,               # 建模参数，经 **kwargs 透传给 set_model
     p=10e6, s={'h2o': 1}, temperature=280,  # p 必给（见硬规则 2）
     dt_max=3600 * 24,
+    strict=True,                             # 写错建模参数名直接 TypeError（推荐）
 )
 
 problems = tfc.check_seepage(model)         # 自检：空列表 = 通过
@@ -29,7 +30,7 @@ if problems:
     print('\n'.join(problems))
 print(tfc.summary(model))                   # 量级快照（时间/压力/温度/各相体积，可选）
 
-tfc.solve(model, folder='output', time_forward=365 * 24 * 3600)
+tfc.solve(model, folder='output', time_forward=365 * 24 * 3600, strict=True)
 ```
 
 `tfc.create()` 的 `**kwargs` **不是**普通关键字参数，而是「建模参数」：`porosity` /
@@ -50,6 +51,9 @@ tfc.solve(model, folder='output', time_forward=365 * 24 * 3600)
    `tfc.check_seepage()` 会再报一次。看到「忽略了未知参数」就停下来改，不要继续算。
    **给 AI 生成的脚本建议加 `strict=True`**：`tfc.create(..., strict=True)` 会把未知
    参数直接变成 `TypeError`（消息里同样有拼写建议），从根上杜绝「参数没生效」。
+   `tfc.iterate(..., strict=True)`、`tfc.solve(..., strict=True)`、
+   `tfc.set_solve(model, strict=True, ...)` 同样检查各自的选项键（默认仍容忍，
+   但未知键会记进 `model.temps['ignored_iterate_opts']` / `['ignored_solve_opts']`）。
 
 ---
 
@@ -78,12 +82,13 @@ python my_case.py --no-gui     # 无头；gui.* 调用自动变成空操作
 | 1. 建模型 | `tfc.create(mesh, fludefs=[...], p=..., s=..., ...)` |
 | 2. 自检 | `tfc.check_seepage(model)` —— 空列表才继续 |
 | 3. 看快照 | `print(tfc.summary(model))` —— 时间/步长/压力温度范围/各相体积，一次看全 |
-| 4. 走一步 | `tfc.iterate(model, dt=3600)`（`int` / `float` 都行），看 `get_time` / `get_step` |
-| 5. 小跑 | `tfc.solve(model, step_max=10, folder=None)`，再 `summary` 确认在变 |
-| 6. 正式跑 | `tfc.solve(model, folder='output', time_forward=...)` |
+| 4. 走一步 | `tfc.iterate(model, dt=3600, strict=True)`（`int` / `float` 都行），看 `get_time` / `get_step` |
+| 5. 小跑 | `tfc.solve(model, step_max=10, folder=None, strict=True)`，再 `summary` 确认在变 |
+| 6. 正式跑 | `tfc.solve(model, folder='output', time_forward=..., strict=True)` |
 
 自检能发现的典型问题：没给 `p`（Cell 无流体）、`perm` 没生效（所有 `cond` = 0）、
-参数名拼错、配了 `gr` 但 `fv0`/`g0`/`igr` 键不全、`dt` 非法、没有流体定义。
+参数名拼错、配了 `gr` 但 `fv0`/`g0`/`igr` 键不全或 `igr` 编号越界、`dt` 非法、
+没有流体定义、`iterate` / `solve` 的未知选项没生效。
 
 调试用取值函数都在 `tfc` 命名空间：`tfc.get_time` / `get_step` / `get_dt` /
 `get_p` / `get_t` / `get_x`（`get_*` 返回 numpy 数组，可用 `shape=` 整形）；
@@ -148,6 +153,7 @@ print(tfc.check_seepage(model))                  # 空列表 = 通过
 
 | 要查什么 | 去哪 |
 |---|---|
+| 某个 API 有没有 / 签名 / 完整 docstring | `python -m zmlx api --grep 关键词`；`python -m zmlx api tfc.create` 看全文；`--module tfc` 看子包、`--json` 结构化 |
 | 建模全流程、常见陷阱 | `demos/ReadMe.md` |
 | `create` / `iterate` / `solve` 的参数 | `tfc/ReadMe.md`，以及同名函数的 docstring |
 | `Seepage` / `Cell` / `Face` / `FluDef` 的属性与单位 | `exts/_seepage.py` 的 docstring |
@@ -155,19 +161,23 @@ print(tfc.check_seepage(model))                  # 空列表 = 通过
 | 相渗 / gr 曲线（`create_kr` / `create_krf`） | `krs/base.py` 与 `krs/ReadMe.md` |
 | 化学反应（`create_reaction`） | `reactions/ReadMe.md` |
 | 可运行的完整例子（100+ 个） | `demos/` 下各子目录；`demos/ReadMe.md` 有索引 |
+| 基础物理过程的参考解、误差和复算方法 | [数值验证](verifications/ReadMe.md)，运行 `python -m zmlx.verifications` |
 
 写新案例时**优先复制一个同类 demo 再改**（`demos/flow_1ph/` 最简单、`demos/hydrate/`
 是场景级完整例子），比从零拼 API 可靠得多。
 
-要找具体某个 demo 时，别靠猜文件名 —— 122 个 demo 都带一句话描述，直接列出来筛：
+要找具体某个 demo 时，别靠猜文件名 —— 127 个 demo 都带一句话描述，直接检索：
 
 ```python
-from zmlx.demos import list_demo_files     # 返回 [(绝对路径, 描述), ...]
+from zmlx.demos import find_demos           # 返回结构化 dict 列表
 
-for path, desc in list_demo_files():
-    if '水合物' in desc:
-        print(path, '|', desc)
+for item in find_demos('水合物 降压'):
+    print(item['relpath'], '|', item['desc'], '|', item['main_signature'])
 ```
+
+命令行（无需界面）: ``python -m zmlx find_demo 水合物 --json``；搜索范围含相对路径、
+``desc``、模块文档、入口签名和写法标注；`--regex` 可用正则、`--limit N` 限制条数。
+需要全部条目时调用原接口 `list_demo_files()`（返回 `[(绝对路径, 描述), ...]`）。
 
 demo 都是 **import 安全**的：也可以直接 `from zmlx.demos.hydrate import prod_v2`，
 调用它的 `create(...)` 拿到一个现成模型，再按需改参数（比从零写省一多半代码）。

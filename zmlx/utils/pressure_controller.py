@@ -68,6 +68,8 @@ class PressureController(Seepage.CellData):
 
         fv = min(v0 + v1, fv)
         dv = v0 - fv  # 需要拿走的体积
+        if dv == 0:
+            return
 
         buf = Seepage.FluData()
 

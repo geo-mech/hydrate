@@ -92,7 +92,11 @@ def _pygit2_fetch(repo, remote='origin'):
 
 
 def _pygit2_compare(repo, remote='origin', branch='master'):
-    """pygit2 版本：比较本地/远程 HEAD。"""
+    """pygit2 版本：比较本地/远程 HEAD，返回 ``(behind, ahead, error)``。
+
+    Modified by core-audit, 2026-12-22: 修正 ``merge_base`` 判断时 ahead / behind
+        的赋值对调（本地领先被报成落后，反之亦然）。
+    """
     try:
         local = repo.head.target
         remote_ref = f'refs/remotes/{remote}/{branch}'
@@ -105,10 +109,14 @@ def _pygit2_compare(repo, remote='origin', branch='master'):
             # 用 rev-list 等效逻辑
             repo.get(local)
             merge_base = repo.merge_base(local, remote_oid)
+            # merge_base == local 表示本地是远程的祖先（只缺远程的新提交，
+            # 即 behind）；反之 merge_base == remote_oid 表示本地领先 ahead。
+            # modified by core-audit, 2026-12-22: 修正原先 ahead / behind
+            #     赋值对调，否则只落后会报“本地领先”，只领先会被当成要合并。
             if merge_base != local:
-                behind = 1  # 远程有新提交
-            if merge_base != remote_oid:
                 ahead = 1  # 本地有新提交
+            if merge_base != remote_oid:
+                behind = 1  # 远程有新提交
         return behind, ahead, ''
     except KeyError:
         return 0, 0, f'远程分支 "{remote}/{branch}" 不存在（请先 fetch）'

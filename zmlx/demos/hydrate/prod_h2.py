@@ -24,7 +24,7 @@
 #   孔隙度：0.3（储层区域）
 #   模拟时间步长：最小1秒，最大10天
 
-from zmlx import Seepage, add_cell_face, create_cube, gui, hydrate, np
+from zmlx import Seepage, add_cell_face, create_cube, gui, hydrate, is_headless, np
 
 
 def create(jx=70, jy=50, x_max=70.0, y_max=50.0, s_hyd=0.4,
@@ -131,7 +131,8 @@ def show(model: Seepage, jx, jy, caption=None):
 def main(jx=70, jy=50, x_max=70.0, y_max=50.0, s_hyd=0.4,
          p_res=10e6, p_well=3e6, t_res=285.0,
          perm=1.0e-14, porosity=0.3, denc=5.0e6, denc_bound=1.0e20,
-         dt_min=1.0, dt_max=24.0 * 3600 * 10, cfl=0.1, logger=print):
+         dt_min=1.0, dt_max=24.0 * 3600 * 10, cfl=0.1, logger=print,
+         step_max=None):
     """
     主函数：创建模型并启动求解（没有时间上限，算到用户停止）。
 
@@ -152,6 +153,9 @@ def main(jx=70, jy=50, x_max=70.0, y_max=50.0, s_hyd=0.4,
         dt_max: 最大时间步长，s。
         cfl: CFL 数，控制数值稳定性。
         logger: 打印函数，传 None 则不打印。
+        step_max: 最多推进多少步；默认 None。界面模式下不限制（由用户点停止），
+            无头模式（``--no-gui``）自动用有限步数（当前为 20），
+            否则没有用户能停止，会因缺少终止条件而报错。
 
     Raises:
         ValueError: 任一参数越界。
@@ -159,6 +163,10 @@ def main(jx=70, jy=50, x_max=70.0, y_max=50.0, s_hyd=0.4,
     Modified by hydrate-b, 2026-11-26: 入口参数化（几何 / 物性 / 边界 / 步长），
         默认值与改前 ``create(70, 50, xr=[-70, 70], yr=[-50, 50])`` 逐项一致；
         打印改走 ``logger``。
+
+    Modified by DeepSeek, 2026-12-15: 新增 ``step_max=None`` 参数；无头模式下自动
+    使用 20 步作为终止条件（v1.9.60 起无头 solve 无终止条件会抛 ValueError，
+    这个 demo 原先因此失败）。界面模式下仍不限制，行为不变。
     """
     # ── 参数校验（不靠 assert：-O 会把它去掉）──────────────────────
     if jx < 2 or jy < 2:
@@ -193,7 +201,12 @@ def main(jx=70, jy=50, x_max=70.0, y_max=50.0, s_hyd=0.4,
                f'储层 {p_res / 1e6:g} MPa → 井底 {p_well / 1e6:g} MPa，'
                f'水合物饱和度 {s_hyd:g}，初始温度 {t_res:g} K。')
     # 启动求解，每个时间步后调用show函数显示更新后的状态
-    hydrate.solve(model, extra_plot=lambda: show(model, jx, jy))
+    if step_max is None and is_headless():
+        step_max = 20
+    solve_kwargs = {'extra_plot': lambda: show(model, jx, jy)}
+    if step_max is not None:
+        solve_kwargs['step_max'] = step_max
+    hydrate.solve(model, **solve_kwargs)
 
 
 if __name__ == '__main__':

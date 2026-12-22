@@ -136,6 +136,9 @@ class UniformProfile:
         """
         if os.path.isfile(fname):
             dat = np.loadtxt(fname)
+            if dat.ndim == 1:
+                # count=1 时文件只有一行，loadtxt 返回一维数组；补成 (1, 2)
+                dat = dat.reshape(1, -1)
             x, y = dat[:, 0], dat[:, 1]
         else:
             if xlim is None:

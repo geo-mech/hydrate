@@ -97,9 +97,24 @@ def open_md(path, caption=None, on_top=True, toc=False, restore=None,
         raise ValueError('content_factory 必须是可调用对象或 None')
 
     def on_link(url):
-        """处理相对链接：``.md`` 继续开标签，图片走图片查看器，其余交给默认动作."""
+        """处理相对链接：``.md`` 继续开标签，图片走图片查看器，其余交给默认动作.
+
+        ``zmlx://gui/<命令名>`` 与 ReadMe 的专用链接协议保持一致：在 GUI 里调用那个
+        gui 命令（例如 ``zmlx://gui/show_env_edit``），不把它丢给系统浏览器。
+        """
         if not isinstance(url, str) or len(url) == 0 or url.startswith('#'):
             return False
+        if url.startswith('zmlx://gui/'):
+            name = url[len('zmlx://gui/'):].split('/')[-1]
+            func = gui.get_func(name) if gui.exists() else None
+            if func is None:
+                print(f'Warning: Markdown 链接 <{url}> 找不到对应的 gui 函数，已忽略')
+                return True
+            try:
+                func()
+            except Exception as err:
+                print(f'Warning: 执行 gui.{name}() 失败: {err}')
+            return True
         if os.path.isabs(url):
             target = url
         else:
@@ -117,7 +132,9 @@ def open_md(path, caption=None, on_top=True, toc=False, restore=None,
             return False
         ext = os.path.splitext(target)[1].lower()
         if ext in ('.md', '.markdown'):
-            open_md(target, caption=os.path.basename(target))
+            # 与 ReadMe / 关于页的文档链接一致：从链接打开的文档不写 gui_restore，
+            # 否则点进去看过的存档页会在每次重启时自动弹回来。
+            open_md(target, caption=os.path.basename(target), auto_restore=False)
             return True
         if ext in ('.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp'):
             gui.open_image(target, caption=os.path.basename(target))

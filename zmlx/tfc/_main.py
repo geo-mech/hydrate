@@ -305,7 +305,7 @@ from numbers import Real
 from typing import List, Tuple, Union
 
 from zmlx.algs import join_cols, join_paths, print_tag
-from zmlx.exts import SeepageMesh, Tensor3, app_data, get_average_perm, make_parent
+from zmlx.exts import FluDef, SeepageMesh, Tensor3, app_data, get_average_perm, make_parent
 from zmlx.exts import get_distance as point_distance
 from zmlx.reactions import add_reaction
 from zmlx.system import is_headless, warn
@@ -317,7 +317,7 @@ from zmlx.tfc import _cap, _cond, _diff, _fluid, _heating, _inj, _prod, _sand, _
 # 本文件的 F401 / F403 / F405 例外见 pyproject.toml 的 per-file-ignores。
 from zmlx.tfc._base import *  # noqa: F401,F403
 from zmlx.tfc._keys import cell_keys, face_keys, flu_keys
-from zmlx.tfc._opts import merge_opts
+from zmlx.tfc._opts import SOLVE_OPT_KEYS, check_opts, merge_opts
 from zmlx.tfc._plt import show_cells
 from zmlx.ui import gui, progress, show_attrs
 from zmlx.utils import Field, GuiIterator, SaveManager, SeepageCellMonitor, get_gui_iter
@@ -440,7 +440,9 @@ def _apply_reactions(*models, pool=None):
             pool.sync()  # 等待放入pool中的任务执行完毕
 
 
-def iterate(*local_opts: Union[Seepage, dict], pool: Optional[ThreadPool] = None, **global_opts) -> int:
+def iterate(*local_opts: Union[Seepage, dict], pool: Optional[ThreadPool] = None,
+            strict: bool = False, model: Optional[Seepage] = None,
+            **global_opts) -> int:
     """
     在时间上向前迭代一次：按固定顺序执行 TFC 的全部过程。tfc 设计的最终目标，
     就是模型的求解只需要调用这一个函数。
@@ -449,6 +451,15 @@ def iterate(*local_opts: Union[Seepage, dict], pool: Optional[ThreadPool] = None
         *local_opts: 每个模型一个参数，可以是 ``Seepage`` 对象，也可以是
             ``dict(model=..., **选项)``（逐个模型覆盖全局选项）。
         pool: 线程池。模型数 > 1 时用于并行（为 None 会发 UserWarning）。
+        strict: 为 True 时，``**global_opts`` / 局部 dict 里出现下面列表之外的键会直接抛
+            ``TypeError``（消息含拼写建议），不会带着「没生效的选项」继续跑；默认 False
+            保持历史行为（静默接受、记录到 ``model.temps['ignored_iterate_opts']``，
+            ``tfc.check_seepage`` 会提示）。给 AI 生成或手写的新脚本建议用
+            ``tfc.iterate(model, strict=True, ...)``。
+        model: 可选的关键字写法，等价于把单个模型放进位置参数：
+            ``tfc.iterate(model=m, ...)`` 与 ``tfc.iterate(m, ...)`` 完全等价。
+            它主要是兼容既有外部脚本的写法；与位置参数同时给会抛 ``TypeError``，
+            多个模型请全部用位置参数。
         **global_opts: 所有模型共享的选项，见下方「可用的选项」。
 
     可用的选项（``**global_opts`` / 每个 dict 里的键，后者覆盖前者）：
@@ -464,6 +475,9 @@ def iterate(*local_opts: Union[Seepage, dict], pool: Optional[ThreadPool] = None
             用于自定义 cond 修正；
         diffusions (list[callable])：额外的扩散更新器，按 ``update(model, dt)``
             调用（在 ``_cap`` 之前）。
+        react_bufs (list)：化学反应用的缓冲区列表（每项对应一个反应，通常是
+            ``get_pointer64(array)`` 得到的指针，数组长度 >= ``cell_number``）；
+            不传时反应的 ``buf=None``。
 
     Returns:
         int: 实际迭代的模型数量；所有模型都被 condition / time_max 跳过时返回 0
@@ -484,8 +498,10 @@ def iterate(*local_opts: Union[Seepage, dict], pool: Optional[ThreadPool] = None
 
         副作用：调用前清空 ``dt_next`` 建议；结束时 ``time += dt``、``step += 1``，
         并在未禁用时用 ``dt_next`` 更新下一步的 ``dt``（夹在 dt_min / dt_max 之间）。
-        本次的选项字典会存到 ``model.temps['iterate_opts']``，**不认识的键不会报错**，
-        只是留在里面不生效。
+        本次的选项字典会存到 ``model.temps['iterate_opts']``。默认情况下**不认识的键
+        不会报错**（可能只是留在里面不生效）；未知键名同时记录到
+        ``model.temps['ignored_iterate_opts']``，``tfc.check_seepage`` 会给出提示。
+        ``strict=True`` 时未知键直接抛 ``TypeError``。
 
     示例::
 
@@ -508,6 +524,16 @@ def iterate(*local_opts: Union[Seepage, dict], pool: Optional[ThreadPool] = None
     （如 ``dt=3600``）时转成 float 使用，与 ``dt=3600.0`` 结果一致；非实数
     （如字符串）改为抛 TypeError。原先的 assert 在 ``python -O`` 下会被去掉，
     等于校验形同虚设。
+
+    Modified by DeepSeek, 2026-12-15: 新增 ``strict`` 选项键校验（未知键抛 TypeError，
+    带拼写建议）；默认路径仍静默容忍，但把未知键名记到
+    ``model.temps['ignored_iterate_opts']`` 供 ``check_seepage`` 复查。
+    Modified by DeepSeek, 2026-12-15: 无效的位置参数 / dict 里的 model 从 assert 改为 TypeError（python -O 也不会跳过校验）。
+    Modified by DeepSeek, 2026-12-15: 「可用的选项」补 ``react_bufs``。
+
+    Modified by DeepSeek, 2026-12-15: 支持 ``iterate(model=m, ...)`` 关键字写法 ——
+    此前 ``model=`` 会落进 ``**global_opts`` 被静默忽略、实际迭代 0 个模型（外部
+    igg-hydrate-works 里有多个这样的调用）；现在与位置参数 ``iterate(m, ...)`` 等价。
     """
     if gui.exists():  # 添加断点，从而使得在这里可以暂停和终止
         gui.break_point()
@@ -515,20 +541,35 @@ def iterate(*local_opts: Union[Seepage, dict], pool: Optional[ThreadPool] = None
     # 需要被迭代的模型列表
     models = []
 
+    if model is not None:
+        if len(local_opts) > 0:
+            raise TypeError(
+                'tfc.iterate: 已经用位置参数传了模型，就不要再传 model=...；'
+                '多个模型请全部用位置参数，例如 tfc.iterate(model1, model2)。')
+        local_opts = (model,)
+
     for local_opt in local_opts:
-        assert isinstance(local_opt, (Seepage, dict)), f'local_opt must be Seepage or dict. local_opt = {local_opt}'
+        if not isinstance(local_opt, (Seepage, dict)):
+            raise TypeError(
+                f'tfc.iterate: 每个位置参数必须是 Seepage 或选项 dict，'
+                f'实际是 {type(local_opt).__name__}: {local_opt!r}')
         # 解析出model
         if isinstance(local_opt, dict):
             local_opt = local_opt.copy()  # 使得这个列表，后续还可以使用
             model = local_opt.pop('model', None)
-            assert isinstance(model, Seepage), f'The model is not Seepage. model = {model}'
+            if not isinstance(model, Seepage):
+                raise TypeError(
+                    f'tfc.iterate: 选项 dict 里的 model 必须是 Seepage，'
+                    f'实际是 {type(model).__name__}: {model!r}')
         else:
-            assert isinstance(local_opt, Seepage), f'The model is not Seepage. model = {local_opt}'
             model = local_opt
             local_opt = {}
 
         # 所有用来迭代的选项
         opts = merge_opts(global_opts, local_opt)
+
+        # 未知选项校验：默认只记录（check_seepage 会提示），strict=True 直接报错。
+        model.temps['ignored_iterate_opts'] = check_opts(opts, 'iterate', strict=strict)
 
         # 判断是否满足迭代的条件. 如果满足条件，则继续迭代；否则，跳过该模型。
         condition = opts.pop('condition', None)
@@ -673,7 +714,8 @@ def parallel_iterate(*args, **kwargs):
 
 def iterate_until(*local_opts: Union[Seepage, dict], pool: Optional[ThreadPool] = None,
                   target_time: float = 1.0e200,
-                  n_loop_max: int = 9999999999, **global_opts):
+                  n_loop_max: int = 9999999999,
+                  model: Optional[Seepage] = None, **global_opts):
     """
     反复调用 :func:`iterate`，直到所有模型都达到 ``target_time``（或跑满
     ``n_loop_max`` 次）。返回实际循环次数与累计迭代的模型次数。
@@ -683,8 +725,10 @@ def iterate_until(*local_opts: Union[Seepage, dict], pool: Optional[ThreadPool] 
         pool: 线程池，透传给每轮的 :func:`iterate`。
         target_time: 目标时间 [s]。``>= 1e30`` 视为「无限」（永远达不到），
             此时函数会发 UserWarning，并要求 ``n_loop_max < 999999999``，
-            否则 assert 失败 —— 这是防止无限循环的保护。
+            否则抛 ValueError —— 这是防止无限循环的保护。
         n_loop_max: 最多循环多少次；默认 9999999999。
+        model: 可选的关键字写法，等价于把单个模型放进位置参数；
+            与位置参数同时给会抛 ``TypeError``。
         **global_opts: 透传给 :func:`iterate` 的全局选项
             （``dt`` / ``slots`` / ``cond_updaters`` / ``diffusions`` 等）。
 
@@ -699,16 +743,30 @@ def iterate_until(*local_opts: Union[Seepage, dict], pool: Optional[ThreadPool] 
         print(f'循环 {n_loop} 轮，共迭代 {n_iter} 个模型步')
 
     Modified by DeepSeek, 2026-11-20: 补 Args / Returns / 示例 —— 说明 ``target_time``
-    的 1e30 哨兵、``n_loop_max`` 的保护断言，以及返回的是 **(n_loop, n_iter) 二元组**
+    的 1e30 哨兵、``n_loop_max`` 的保护条件（不满足时抛 ValueError），以及返回的是 **(n_loop, n_iter) 二元组**
     （此前只写了一句“并行地迭代”，调用方很容易把它当 int 用）。
+    Modified by DeepSeek, 2026-12-15: 无限目标时间下的 n_loop_max 限制从 assert 改为 ValueError。
+
+    Modified by DeepSeek, 2026-12-15: 支持 ``iterate_until(model=m, ...)`` 关键字
+    写法（等价于位置参数）；与位置参数同时给抛 TypeError。
     """
+    if model is not None:
+        if len(local_opts) > 0:
+            raise TypeError(
+                'tfc.iterate_until: 已经用位置参数传了模型，就不要再传 model=...；'
+                '多个模型请全部用位置参数。')
+        local_opts = (model,)
+
     if target_time < 1.0e30:
         def condition(m: Seepage):
             return get_time(m) < target_time
     else:  # 目标时间永远无法达到
         warn('target_time is infinite, so the condition is None.', UserWarning, stacklevel=2)
         # 此时，由于不检查时间终点，因此，必须对迭代次数有限制，以防止死循环
-        assert n_loop_max < 999999999, f'n_loop_max must be less than 999999999 when target_time is infinite. n_loop_max = {n_loop_max}'
+        if not n_loop_max < 999999999:
+            raise ValueError(
+                f'target_time 为无穷大（>= 1e30）时必须限制循环次数：'
+                f'n_loop_max 应小于 999999999，当前为 {n_loop_max!r}')
         condition = None
 
     n_iter = 0  # 执行迭代的model的数量
@@ -847,6 +905,7 @@ def solve(
         seepage_ext: str = '.seepage',
         plot_gui_only=None,  # 是否只在gui模式下绘图
         forever: bool = False,
+        strict: bool = False,
         **opt_sol
 ):
     """
@@ -864,8 +923,10 @@ def solve(
     1. 模型 text 配置 ``'solve'``（用 :func:`set_solve` 随模型保存的默认值）；
     2. 本次调用的命名参数与 ``**opt_sol``。
 
-    ⚠️ ``**opt_sol`` 里**不认识的键会被静默忽略**（不报错、也不生效）。
-    把 ``time_max`` 拼错，等价于「没有时间上限」。
+    ⚠️ ``**opt_sol`` 里**不认识的键默认会被静默忽略**（不报错、也不生效）。
+    把 ``time_max`` 拼错，等价于「没有时间上限」。给新脚本建议传 ``strict=True``：
+    未知键直接抛 ``TypeError``（带拼写建议）；默认 False 时未知键名记录到
+    ``model.temps['ignored_solve_opts']`` 并由 ``tfc.check_seepage`` 提示。
 
     Args:
         model: 要推进的模型；为 None 时必须给 ``fname``，此时从该文件加载模型。
@@ -904,9 +965,14 @@ def solve(
             在那里，只能杀进程）。确实需要无限推进（例如自己写循环、靠
             ``monitor`` 观察）时传 ``forever=True`` 显式关闭该检查。
             界面里手动调 ``solve`` 不受影响（界面上可以随时点「停止」）。
+        strict: 为 True 时，``**opt_sol`` / ``opt_iter`` 里出现未知键直接抛
+            ``TypeError``（消息含拼写建议），在开始推进之前就失败；默认 False 保持
+            历史行为（静默忽略，并把键名记到 ``model.temps['ignored_solve_opts']`` /
+            ``model.temps['ignored_iterate_opts']`` 供 ``check_seepage`` 复查）。
+            给 AI 生成或手写的新脚本建议显式传 ``strict=True``。
         **opt_sol: 求解控制项，见下方「可用的 opt_sol 键」。
 
-    可用的 ``opt_sol`` 键（不认识的键被**静默忽略**）：
+    可用的 ``opt_sol`` 键（默认不认识的键被**静默忽略**，``strict=True`` 时报错）：
         time_max (float)：推进到的绝对时间 [s]；
         time_forward (float)：从当前时间起再推进多少秒（等价 ``time_max = t0 + 它``）；
         step_max (int)：推进到的绝对步数；
@@ -953,6 +1019,11 @@ def solve(
     终止条件」的检查 —— 原先 ``tfc.solve(model)`` 在脚本里会以 1e100 的时间上限
     无限推进，且没有任何提示（实测会一直打印 step 行、永不返回）。现在这种调用
     直接抛 ValueError（消息里给三种正确写法），确实要无限推进时传 forever=True。
+
+    Modified by DeepSeek, 2026-12-15: 新增 ``strict`` 选项键校验（``opt_sol`` 与
+    ``opt_iter`` 的未知键直接抛 TypeError）；默认路径仍静默忽略但记录未知键名到
+    ``model.temps``，由 ``check_seepage`` 提示。
+    Modified by DeepSeek, 2026-12-15: seepage_ext / gui_iter 的校验从 assert 改为 ValueError / TypeError。
     """
     model, folder = _prepare_model(model=model, folder=folder, fname=fname)
     if not isinstance(model, Seepage):
@@ -967,6 +1038,7 @@ def solve(
     else:
         opt1 = {}
     opt_sol = merge_opts(opt1, opt_sol)
+    model.temps['ignored_solve_opts'] = check_opts(opt_sol, 'solve', strict=strict)
 
     # 创建monitor(同时，还保留了之前的配置信息)
     monitors = opt_sol.get('monitor')
@@ -995,8 +1067,10 @@ def solve(
             return clamp(time * 0.05, save_dt_min, save_dt_max)
 
     # 执行数据的保存
-    assert len(seepage_ext) >= 2
-    assert seepage_ext.startswith('.')
+    if not isinstance(seepage_ext, str) or len(seepage_ext) < 2 or not seepage_ext.startswith('.'):
+        raise ValueError(
+            f'tfc.solve: seepage_ext 应为带点号的扩展名（如 ".seepage"），'
+            f'实际是 {seepage_ext!r}')
     save_model = SaveManager(
         join_paths(folder, 'models'), save=model.save,
         ext=seepage_ext,
@@ -1082,7 +1156,10 @@ def solve(
     if gui_iter is None:
         gui_iter = get_gui_iter(iterate, plot=plot)
     else:  # 使用已有的配置(这样，方便多个求解过程，使用全局的iter)
-        assert isinstance(gui_iter, GuiIterator)
+        if not isinstance(gui_iter, GuiIterator):
+            raise TypeError(
+                f'tfc.solve: gui_iter 应为 GuiIterator，'
+                f'实际是 {type(gui_iter).__name__}')
         gui_iter.iterate = iterate
         gui_iter.plot = plot
 
@@ -1171,6 +1248,7 @@ def solve(
         opt_iter = {}
     if slots is not None:  # 优先级高于opt_iter
         opt_iter['slots'] = slots
+    model.temps['ignored_iterate_opts'] = check_opts(opt_iter, 'iterate', strict=strict)
 
     def main_loop():  # 主循环
         if folder is not None:  # 设置 matplotlib 自动保存路径
@@ -1268,6 +1346,8 @@ def get_inited(
         Seepage 模型对象
 
     Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
+    Modified by DeepSeek, 2026-12-15: gravity 长度不是 3 时从 assert 改为 ValueError。
+    Modified by DeepSeek, 2026-12-15: fludefs 传单个 FluDef 时抛 TypeError（提示放进列表）。
     """
     model = Seepage(path=path)
 
@@ -1289,6 +1369,10 @@ def get_inited(
     # 添加流体的定义和反应的定义 (since 2023-4-5)
     model.clear_fludefs()  # 首先，要清空已经存在的流体定义.
     if fludefs is not None:
+        if isinstance(fludefs, FluDef):
+            raise TypeError(
+                'fludefs 必须是流体定义的列表，例如 '
+                "fludefs=[create_h2o(name='h2o')]；不要直接传单个 FluDef。")
         for flu in fludefs:
             model.add_fludef(FluDef.create(flu))
 
@@ -1298,7 +1382,10 @@ def get_inited(
             add_reaction(model, r)
 
     if gravity is not None:
-        assert len(gravity) == 3
+        if len(gravity) != 3:
+            raise ValueError(
+                f'gravity 必须是长度为 3 的向量 [gx, gy, gz]（单位 m/s²），'
+                f'实际是 {gravity!r}')
         model.gravity = gravity
         if point_distance(gravity, [0, 0, -10]) > 1.0:
             print(f'Warning: In general, gravity should be [0,0, -10], '
@@ -1496,6 +1583,9 @@ def create(
     Modified by DeepSeek, 2026-11-27: 新增 ``strict`` 参数（未知建模参数直接抛
     TypeError）；未知参数的说明从「stderr 一行 Warning」改为「UserWarning + 拼写
     建议 + 记进 model.temps['ignored_kwargs']」。
+    Modified by DeepSeek, 2026-12-15: gravity / kr / prods / texts 的输入校验从 assert 改为 TypeError / ValueError（消息含实际值与要求）。
+    Modified by DeepSeek, 2026-12-15: mesh 非 SeepageMesh / fludefs 传单个 FluDef 时
+    抛 TypeError（含实际类型或正确写法）。
     """
     model = Seepage()
     if warnings_ignored is None:  # 忽略掉的警告
@@ -1533,6 +1623,10 @@ def create(
     # 添加流体的定义和反应的定义 (since 2023-4-5)
     model.clear_fludefs()  # 首先，要清空已经存在的流体定义.
     if fludefs is not None:
+        if isinstance(fludefs, FluDef):
+            raise TypeError(
+                'fludefs 必须是流体定义的列表，例如 '
+                "fludefs=[create_h2o(name='h2o')]；不要直接传单个 FluDef。")
         for flu in fludefs:
             model.add_fludef(FluDef.create(flu))
 
@@ -1543,7 +1637,10 @@ def create(
 
     # 设置重力
     if gravity is not None:
-        assert len(gravity) == 3
+        if len(gravity) != 3:
+            raise ValueError(
+                f'tfc.create: gravity 必须是长度为 3 的向量 [gx, gy, gz]'
+                f'（单位 m/s²），实际是 {gravity!r}')
         model.gravity = gravity
         if point_distance(gravity, [0, 0, -9.8]) > 1.0:
             if 'gravity' not in warnings_ignored:
@@ -1584,7 +1681,10 @@ def create(
                 idx, val = item
                 model.set_kr(index=idx, kr=val)
             else:
-                assert len(item) == 3
+                if len(item) != 3:
+                    raise ValueError(
+                        f'tfc.create: kr 的每项应为 (编号, Interp1) 或 '
+                        f'(编号, 饱和度数组, kr数组)，实际是 {item!r}')
                 idx, x, y = item
                 model.set_kr(index=idx, saturation=x, kr=y)
 
@@ -1618,12 +1718,19 @@ def create(
         if isinstance(prods, dict):
             prods = [prods, ]
         for item in prods:
-            assert isinstance(item, dict)
+            if not isinstance(item, dict):
+                raise TypeError(
+                    f'tfc.create: prods 的每一项必须是 dict（如 '
+                    f'{{"index": 0, "t": [0, 1e20], "p": [3e6, 3e6]}}），'
+                    f'实际是 {type(item).__name__}: {item!r}')
             _prod.add_setting(model, **item)
 
     # 添加文本属性
     if texts is not None:
-        assert isinstance(texts, dict)
+        if not isinstance(texts, dict):
+            raise TypeError(
+                f'tfc.create: texts 必须是 dict（键 → 文本），'
+                f'实际是 {type(texts).__name__}')
         for key, value in texts.items():
             model.set_text(key=key, text=value)
 
@@ -1655,8 +1762,17 @@ def add_mesh(model: Seepage, mesh: SeepageMesh):
     perm/cond/g0/g_heat。
 
     Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
+    Modified by DeepSeek, 2026-12-15: model 类型校验从 assert 改为 TypeError。
+    Modified by DeepSeek, 2026-12-15: mesh 非 SeepageMesh（例如误传路径字符串）时抛
+    TypeError，消息里含实际类型与对象。
     """
-    assert isinstance(model, Seepage), f'add_mesh expect Seepage, but got {type(model).__name__}'
+    if not isinstance(model, Seepage):
+        raise TypeError(
+            f'add_mesh: model 必须是 Seepage，实际是 {type(model).__name__}')
+    if mesh is not None and not isinstance(mesh, SeepageMesh):
+        raise TypeError(
+            f'add_mesh: mesh 必须是 SeepageMesh（create_cube / create_xz 的返回值），'
+            f'实际是 {type(mesh).__name__}: {mesh!r}')
 
     if mesh is not None:
         ca_vol = cell_keys(model).vol
@@ -1870,7 +1986,7 @@ def set_model(
 
         对每个Face会调用 :func:`set_face`，但**只传** ``perm`` / ``heat_cond`` /
         ``igr`` / ``bk_g``；因此 ``area`` / ``length`` 必须已经存在（通常由
-        :func:`add_mesh` 或之前的 :func:`set_face` 写入，否则断言失败）。
+        :func:`add_mesh` 或之前的 :func:`set_face` 写入，否则抛 ``ValueError``）。
         本函数写 ``perm`` / ``cond`` / ``g_heat``（``heat_cond`` 不为 None 时），
         ``bk_g=True`` 时再写 ``g0``，``igr`` 不为 None 时写 ``igr``；``rate`` /
         ``inertia`` 不在这里写（见本模块模块文档的 Face 属性表）。
@@ -1910,15 +2026,24 @@ def set_model(
 
     Modified by DeepSeek, 2026-11-19: 复核修正 —— fv0 含固体；g0/g_heat/igr 都只在
     对应参数/开关开启时写。
+    Modified by DeepSeek, 2026-12-15: model / mesh 类型与数量校验、_AttrId 场缺 mesh 的校验从 assert 改为 TypeError / ValueError（带实际值/原因）。
     """
-    assert isinstance(model, Seepage), f'set_model expect Seepage, but got {type(model).__name__}'
+    if not isinstance(model, Seepage):
+        raise TypeError(f'set_model: model 必须是 Seepage，实际是 {type(model).__name__}')
     if len(ignores) > 0:
         _warn_ignored_args(model, ignores, strict=strict)
 
     if mesh is not None:
-        assert isinstance(mesh, SeepageMesh)
-        assert mesh.cell_number == model.cell_number
-        assert mesh.face_number == model.face_number
+        if not isinstance(mesh, SeepageMesh):
+            raise TypeError(f'set_model: mesh 必须是 SeepageMesh，实际是 {type(mesh).__name__}')
+        if mesh.cell_number != model.cell_number:
+            raise ValueError(
+                f'set_model: mesh 的 Cell 数（{mesh.cell_number}）与模型的 '
+                f'Cell 数（{model.cell_number}）不一致；请确认 mesh 已用 add_mesh 加进模型')
+        if mesh.face_number != model.face_number:
+            raise ValueError(
+                f'set_model: mesh 的 Face 数（{mesh.face_number}）与模型的 '
+                f'Face 数（{model.face_number}）不一致；请确认 mesh 已用 add_mesh 加进模型')
 
     def as_field(value):
         if isinstance(value, _AttrId):
@@ -1938,6 +2063,17 @@ def set_model(
     igr = as_field(igr)
     bk_fv = as_field(bk_fv)
     bk_g = as_field(bk_g)
+
+    if mesh is None:
+        for field_name, field_value in (
+                ('porosity', porosity), ('pore_modulus', pore_modulus),
+                ('denc', denc), ('dist', dist), ('temperature', temperature),
+                ('p', p), ('s', s), ('perm', perm), ('heat_cond', heat_cond),
+                ('igr', igr), ('bk_fv', bk_fv), ('bk_g', bk_g)):
+            if isinstance(field_value, _AttrId):
+                raise ValueError(
+                    f'set_model: 参数 {field_name} 使用了 _AttrId（网格属性索引），'
+                    f'必须同时传 mesh=...（当前 mesh=None）')
 
     comp_names = list_comp(model)
 
@@ -2096,7 +2232,7 @@ def set_cell_ini(cell: Seepage.Cell, ca_mc, ca_t, fa_t, fa_c, pos=None, vol=1.0,
         pore_modulus_range (tuple or None, optional): 孔隙模量的有效范围，
             默认为None。
     Raises:
-        AssertionError: 如果孔隙模量不在有效范围内，或者孔隙度小于1.0e-6。
+        ValueError: 如果孔隙模量不在有效范围内，或者孔隙度小于1.0e-6。
 
     Notes:
         写 Cell 的 ``temperature``（ca_t）与 ``mc``（= vol*denc），并通过
@@ -2116,9 +2252,11 @@ def set_cell_ini(cell: Seepage.Cell, ca_mc, ca_t, fa_t, fa_c, pos=None, vol=1.0,
     v0，不是字段）；p 不为 None 时才调用 set_fluid_property。
 
     Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
+    Modified by DeepSeek, 2026-12-15: cell / pore_modulus / porosity 的校验从 assert 改为 TypeError / ValueError（消息含实际值）。
     """
     model = cell.model
-    assert isinstance(model, Seepage)
+    if not isinstance(model, Seepage):
+        raise TypeError('set_cell_ini: cell 必须属于 Seepage 模型（cell.model 不是 Seepage）')
 
     if pos is not None:
         cell.pos = pos
@@ -2131,12 +2269,17 @@ def set_cell_ini(cell: Seepage.Cell, ca_mc, ca_t, fa_t, fa_c, pos=None, vol=1.0,
 
     if pore_modulus is not None:
         if pore_modulus_range is None:
-            assert 1e6 < pore_modulus < 10000e6
+            low, high = 1.0e6, 10000e6
         else:
-            assert pore_modulus_range[0] < pore_modulus < pore_modulus_range[1]
+            low, high = pore_modulus_range[0], pore_modulus_range[1]
+        if not (low < pore_modulus < high):
+            raise ValueError(
+                f'pore_modulus 必须在 ({low:g}, {high:g}) Pa 之间，'
+                f'实际是 {pore_modulus!r}')
 
     if porosity is not None:
-        assert 1.0e-6 < porosity
+        if not (porosity > 1.0e-6):
+            raise ValueError(f'porosity 必须大于 1e-6，实际是 {porosity!r}')
 
     # 确保在给定的这个p下，孔隙度等于设置的值.
     if p is not None and vol is not None and porosity is not None and pore_modulus is not None:
@@ -2252,8 +2395,10 @@ def set_cell(
     （初始压力下的孔隙体积），不要先 pop 再备份。
 
     Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
+    Modified by DeepSeek, 2026-12-15: cell 类型校验从 assert 改为 TypeError。
     """
-    assert isinstance(cell, Seepage.Cell)
+    if not isinstance(cell, Seepage.Cell):
+        raise TypeError(f'set_cell: cell 必须是 Seepage.Cell，实际是 {type(cell).__name__}')
     ca = cell_keys(cell.model)
     fa = flu_keys(cell.model)  # 流体的属性id
 
@@ -2323,7 +2468,7 @@ def set_face(
         本函数写哪些属性（键都是模型注册键，``Face`` 没有同名成员）：
 
         - ``area`` / ``length`` / ``perm``：给了参数就写；没给就读 Face 上已有的值
-          （**必须已存在**，否则断言失败）。
+          （**必须已存在**，否则抛 ``ValueError``）。
         - ``cond``：总是重算并写入 ``area*perm/length``（内核成员，不是自定义属性）。
         - ``g0``：``bk_g=True``（默认）时把同一个值写入 Face 的 ``g0`` 自定义属性。
         - ``g_heat``：**只有**给了 ``heat_cond`` 才写（``area*heat_cond/length``）。
@@ -2354,28 +2499,35 @@ def set_face(
     整个模型都不会进入 update_cond；若键已注册且该 Face 有旧 g0，则继续用旧值。
 
     Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
+    Modified by DeepSeek, 2026-12-15: face 类型、area / length / perm 范围或缺失的校验从 assert 改为 TypeError / ValueError（消息含实际值）。
     """
-    assert isinstance(face, Seepage.Face)
+    if not isinstance(face, Seepage.Face):
+        raise TypeError(f'set_face: face 必须是 Seepage.Face，实际是 {type(face).__name__}')
     fa = face_keys(face.model)
 
     if area is not None:
-        assert 0 <= area <= 1.0e30
+        if not (0 <= area <= 1.0e30):
+            raise ValueError(f'set_face: area 必须在 [0, 1e30] m² 内，实际是 {area!r}')
         face.set_attr(fa.area, area)
     else:
         area = face.get_attr(fa.area)
-        assert area is not None
-        assert 0 <= area <= 1.0e30
+        if area is None:
+            raise ValueError(
+                'set_face: Face 上还没有 area，请传 area=... 或先 add_mesh 写入几何')
+        if not (0 <= area <= 1.0e30):
+            raise ValueError(f'set_face: 已有 area 不在 [0, 1e30] m² 内：{area!r}')
 
     if length is not None:
-        assert 0 < length <= 1.0e30
+        if not (0 < length <= 1.0e30):
+            raise ValueError(f'set_face: length 必须在 (0, 1e30] m 内，实际是 {length!r}')
         face.set_attr(fa.length, length)
     else:
         length = face.get_attr(fa.length)
-        assert length is not None
-        assert 0 < length <= 1.0e30
-
-    assert area >= 0
-    assert length > 0
+        if length is None:
+            raise ValueError(
+                'set_face: Face 上还没有 length，请传 length=... 或先 add_mesh 写入几何')
+        if not (0 < length <= 1.0e30):
+            raise ValueError(f'set_face: 已有 length 不在 (0, 1e30] m 内：{length!r}')
 
     if perm is not None:
         if callable(perm):
@@ -2390,12 +2542,15 @@ def set_face(
             p1 = face.get_cell(1).pos
             perm = perm.get_along([p1[i] - p0[i] for i in range(3)])
             perm = max(perm, 0.0)
-        assert 0 <= perm <= 1.0e10
+        if not (0 <= perm <= 1.0e10):
+            raise ValueError(f'set_face: perm 必须在 [0, 1e10] m² 内，实际是 {perm!r}')
         face.set_attr(fa.perm, perm)
     else:
         perm = face.get_attr(fa.perm)
-        assert perm is not None
-        assert 0 <= perm <= 1.0e10
+        if perm is None:
+            raise ValueError('set_face: Face 上还没有 perm，请传 perm=...（单位 m²）')
+        if not (0 <= perm <= 1.0e10):
+            raise ValueError(f'set_face: 已有 perm 不在 [0, 1e10] m² 内：{perm!r}')
 
     g0 = area * perm / length
     face.cond = g0
@@ -2426,8 +2581,10 @@ def add_cell(model: Seepage, *args, **kwargs):
     然后使用 set_cell 函数设置该单元格的初始状态，并返回这个单元格对象。
 
     Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
+    Modified by DeepSeek, 2026-12-15: model 类型校验从 assert 改为 TypeError。
     """
-    assert isinstance(model, Seepage), f'add_cell expect Seepage, but got {type(model).__name__}'
+    if not isinstance(model, Seepage):
+        raise TypeError(f'add_cell: model 必须是 Seepage，实际是 {type(model).__name__}')
     cell = model.add_cell()
     set_cell(cell, *args, **kwargs)
     return cell
@@ -2464,8 +2621,10 @@ def add_face(model: Seepage, cell0, cell1, *args, **kwargs):
     模型都不会更新；键已注册时才是逐条跳过。
 
     Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
+    Modified by DeepSeek, 2026-12-15: model 类型校验从 assert 改为 TypeError。
     """
-    assert isinstance(model, Seepage), f'add_face expect Seepage, but got {type(model).__name__}'
+    if not isinstance(model, Seepage):
+        raise TypeError(f'add_face: model 必须是 Seepage，实际是 {type(model).__name__}')
     face = model.add_face(cell0, cell1)
     if face is not None:  # 应该是必然不为None的
         set_face(face, *args, **kwargs)
@@ -2488,8 +2647,12 @@ def append_cells_and_faces(model: Seepage, other: Seepage):
         ``add_cell(data=...)`` / ``add_face(data=...)`` 一起复制。
 
     Modified by DeepSeek, 2026-11-20: 补 Args / Returns（原为 65 字）。
+    Modified by DeepSeek, 2026-12-15: model / other 类型校验从 assert 改为 TypeError。
     """
-    assert isinstance(model, Seepage), f'append_cells_and_faces expect Seepage, but got {type(model).__name__}'
+    if not isinstance(model, Seepage):
+        raise TypeError(f'append_cells_and_faces: model 必须是 Seepage，实际是 {type(model).__name__}')
+    if not isinstance(other, Seepage):
+        raise TypeError(f'append_cells_and_faces: other 必须是 Seepage，实际是 {type(other).__name__}')
     # Add all the cells
     cell_n0 = model.cell_number
     for c in other.cells:
@@ -2505,7 +2668,7 @@ def append_cells_and_faces(model: Seepage, other: Seepage):
             model.get_cell(cell_n0 + c1.index), data=f)
 
 
-def set_solve(model: Seepage, **kw):
+def set_solve(model: Seepage, *, strict: bool = False, **kw):
     """
     把求解控制项写进模型的 text 配置 ``'solve'``（与已有配置合并，同名键覆盖）。
 
@@ -2516,12 +2679,14 @@ def set_solve(model: Seepage, **kw):
 
     Args:
         model: Seepage 模型；配置存在它的 text 属性里，随 ``model.save`` 一起存档。
+        strict: 为 True 时，``**kw`` 里出现 ``solve`` 的 ``opt_sol`` 选项之外的键直接抛
+            ``TypeError``（带拼写建议），不写入模型；默认 False 保持历史行为。
         **kw: 求解控制项，键与 :func:`solve` 的 ``**opt_sol`` 相同：
             ``time_max`` / ``time_forward`` / ``step_max`` / ``step_forward`` /
             ``monitor`` / ``show_cells`` / ``save_dt_min`` / ``save_dt_max``。
 
-    ⚠️ 不认识的键会被原样存进模型，:func:`solve` 既不报错、也不会使用它；
-    参数名写错等于没设置。
+    ⚠️ 默认不认识的键会被原样存进模型，:func:`solve` 既不报错、也不会使用它；
+    参数名写错等于没设置。传 ``strict=True`` 可以让未知键当场抛 ``TypeError``。
 
     Returns:
         None
@@ -2533,8 +2698,14 @@ def set_solve(model: Seepage, **kw):
 
     Modified by DeepSeek, 2026-11-20: 补完整 docstring —— 说明写入位置、与
     :func:`solve` 的默认值/覆盖关系、可用的键、未知键被静默保存的后果。
+
+    Modified by DeepSeek, 2026-12-15: 新增 ``strict`` 选项键校验（未知键抛 TypeError）；
+    默认路径不变（仍原样保存）。
+    Modified by DeepSeek, 2026-12-15: model 类型校验从 assert 改为 TypeError。
     """
-    assert isinstance(model, Seepage), f'set_solve expect Seepage, but got {type(model).__name__}'
+    if not isinstance(model, Seepage):
+        raise TypeError(f'set_solve: model 必须是 Seepage，实际是 {type(model).__name__}')
+    check_opts(kw, 'solve', strict=strict)
     text = model.get_text(key='solve')
     if len(text) > 0:
         options = eval(text)

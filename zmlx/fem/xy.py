@@ -494,11 +494,15 @@ class FemModel:
         设置节点的位移
         """
         assert self._dyn is not None
+        assert node_id is not None and dim is not None and value is not None
         assert dim == 0 or dim == 1, f"dim must be 0 or 1, but got {dim}"
         self._dyn.set_pos(node_id * 2 + dim, value)
     def get_force(self, *, node_id=None, dim=None):
         """
-        返回节点的力
+        返回节点的**外加力常数项**（``p2f.c``），不包含 ``−K·x`` 的刚度项。
+
+        若要计算当前位移下的总节点力 / 残差，请用
+        ``dyn.get_lexpr_value(dyn.get_p2f(i))``。
         """
         assert self._dyn is not None
         if node_id is None:
@@ -519,7 +523,7 @@ class FemModel:
 
     def set_force(self, *, node_id=None, dim=None, value=None):
         """
-        设置节点的位移
+        设置节点的外力（写入 ``p2f.c`` 常数项）
         """
         assert self._dyn is not None
         assert dim == 0 or dim == 1, f"dim must be 0 or 1, but got {dim}"

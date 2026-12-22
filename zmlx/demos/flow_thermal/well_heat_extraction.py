@@ -1,5 +1,6 @@
 # ** desc = '井截面取热：二维储层中一口定压生产井，井单元按井径收缩与相邻单元连接；岩石热量经导热与对流补给井，统计采热功率；储层地质力学，教学，第二讲'
 # ** highlight = '#e31a1c'
+# ** style = "可统一写法：用 tfc.get_t 替代 get_ca(model.get_cell_key('temperature'))"
 """井截面取热（单文件版）.
 
 由外部 ``thermal`` 案例的 ``geothermal/cases/case_02.py`` 整理而来，把网格、

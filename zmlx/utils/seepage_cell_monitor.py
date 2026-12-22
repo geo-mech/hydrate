@@ -121,11 +121,18 @@ class SeepageCellMonitor:
             (时间数组, 累积质量数组 [kg]) | None: 失败时返回 None。
         """
         try:
-            if index is not None and index < len(self.vm):
-                return self.vt, self.vm[index]
+            if index is not None:
+                idx = index + len(self.vm) if index < 0 else index
+                if not (0 <= idx < len(self.vm)):
+                    raise IndexError(
+                        f'index {index} out of range for {len(self.vm)} components')
+                return self.vt, self.vm[idx]
             vm = self.vm[0].copy()
             for i in range(1, len(self.vm)):
-                vm += self.vm[i]
+                other = self.vm[i]
+                assert len(other) == len(vm)
+                # 逐元素相加（不能写 vm += other：那是列表拼接）
+                vm = [a + b for a, b in zip(vm, other)]
             if np is None:
                 return self.vt, vm
             else:

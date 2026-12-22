@@ -138,5 +138,5 @@ if __name__ == '__main__':
     win = MainWindow()
     gui.set(win.get_gui_api())
     setup_ui()
-    open_url(sys.argv[1] if len(sys.argv) > 1 else 'https://gitee.com/geomech/hydrate')
+    open_url(sys.argv[1] if len(sys.argv) > 1 else 'https://gitee.com/geomech/zmlx')
     sys.exit(app.exec())

@@ -1,3 +1,8 @@
+"""planar_stress_quad8 单元的刚度矩阵。
+
+Modified by Codex, 2026-12-21: 修正非对称雅可比矩阵下的形函数梯度变换。
+"""
+
 try:
     import numpy as np
 except ImportError:
@@ -62,6 +67,8 @@ def calc_stiffness(nodes, E: float, mu: float, thickness: float = 1.0):
 
     Returns:
         np.ndarray: 16x16的单元刚度矩阵
+
+    Modified by Codex, 2026-12-21: 按自然坐标分行定义的雅可比矩阵，用逆转置将形函数行梯度变换到物理坐标。
     """
     assert np is not None, "numpy没有安装"
     assert E > 0, f"杨氏模量必须大于0, but got {E}"
@@ -98,7 +105,7 @@ def calc_stiffness(nodes, E: float, mu: float, thickness: float = 1.0):
             detJ = np.linalg.det(J)
             invJ = np.linalg.inv(J)
 
-            dNdx = dN @ invJ  # (8, 2)
+            dNdx = dN @ invJ.T  # (8, 2)
 
             B = np.zeros((3, 16))
             for i in range(8):

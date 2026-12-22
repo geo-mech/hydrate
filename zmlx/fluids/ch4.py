@@ -10,7 +10,9 @@ by 张召彬
 **实现说明**：``get_ch4_density`` / ``get_ch4_viscosity``
 （Sanchez et al., 2018, JGR-Solid Earth, Eq. 2 / Eq. 18）用的是同两个公式；内核把
 T 夹到 270~290 K、P 夹到 0.1~40 MPa。Python 侧把 T、P 分别夹到
-``[t_min, t_max]`` / ``[p_min, p_max]``。默认域与内核完全一致。
+``[t_min, t_max]`` / ``[p_min, p_max]``。默认插值表的压力下限为 1 MPa，高于内核公式的 0.1 MPa。
+默认经验式在约 39.068 MPa 以上出现负的等温密度斜率，不能将采样区间直接
+视为物理适用区间。运行 python -m zmlx.verifications --case methane 核对偏差。
 
 Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
 
@@ -18,6 +20,7 @@ Modified by DeepSeek, 2026-11-20: 补相态/模型类型/默认采样范围与�
 
 Modified by DeepSeek, 2026-11-20: 补实现说明（Sanchez 2018
 Eq. 2/18）与两边的夹取范围。
+Modified by Codex, 2026-12-21: 区分 Python 与内核压力下限，标出高压非单调区。
 """
 
 import math
@@ -40,7 +43,8 @@ def create(t_min=270, t_max=290, p_min=1e6, p_max=40e6, name=None):
             * (1 + 0.025 * P/1MPa - 0.000645 * (P/1MPa) ** 2)
         μ = 10.3e-6 * (1 + 0.053 * (P/1MPa) * (280 / T) ** 3)
 
-    两边都把 T 夹到 ``[t_min, t_max]``、P 夹到 ``[p_min, p_max]``。
+    插值表将 T、P 限制在所选范围。高压端密度在约 39.068 MPa 达到极大值后
+    随压力下降，涉及该区间的压缩性计算请先核对独立物性数据。
 
     Args:
         t_min / t_max: 温度采样范围 [K]，默认 270 / 290；断言
@@ -50,8 +54,8 @@ def create(t_min=270, t_max=290, p_min=1e6, p_max=40e6, name=None):
         name: 写入 ``FluDef.name`` 的名字；None（默认）则保持空串 ``''``。
 
     Returns:
-        FluDef: 甲烷定义。``den`` / ``vis`` 是 P×T 插值表（p 步长 0.1 MPa、
-        T 步长 1 K），``specific_heat`` 为常数：``data_version.ch4 >= 221024``
+        FluDef: 甲烷定义。``den`` / ``vis`` 是 P×T 插值表（p 期望步长 0.1 MPa、
+        T 期望步长 1 K），``specific_heat`` 为常数：``data_version.ch4 >= 221024``
         （数据版本不早于 2022-10-24）时是 2225.062344139651 J/(kg·K)，更早的
         数据版本退回旧值 1000。可直接用于 ``tfc.create(fludefs=[...])``。
 
@@ -59,6 +63,7 @@ def create(t_min=270, t_max=290, p_min=1e6, p_max=40e6, name=None):
     比热的版本条件）。
 
     Modified by DeepSeek, 2026-11-20: 补内置公式与内核的对应。
+    Modified by Codex, 2026-12-21: 说明采样边界和高压端密度斜率，保留原物性公式。
     """
 
     assert 250 < t_min < t_max < 500

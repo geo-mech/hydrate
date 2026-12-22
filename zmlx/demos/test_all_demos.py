@@ -6,6 +6,12 @@
     python test_all_demos.py --jobs 8     # 使用 8 个线程并行
     python test_all_demos.py --timeout 30 # 每个 demo 超时 30 秒
     python test_all_demos.py --verbose    # 显示每个 demo 的运行输出
+
+退出码：0 表示没有失败/运行错误；有失败或运行出错返回 1
+（超时沿用原报告的分类，单独列出、不算错误）。
+
+Modified by DeepSeek, 2026-12-22: main() 返回退出码并由入口 sys.exit，
+    修复失败仍退出 0。
 """
 
 import os
@@ -194,6 +200,12 @@ def main():
         f.write("\n".join(log_lines))
     print(f"\n日志已保存到: {log_path}")
 
+    # 供调用方（python -m zmlx test / CI）判断本轮是否出现失败或运行错误。
+    # 超时沿用原报告的「计算量大，非错误」分类，不纳入失败退出码。
+    if failed or error_list:
+        return 1
+    return 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

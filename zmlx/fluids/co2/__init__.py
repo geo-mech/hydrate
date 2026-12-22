@@ -11,8 +11,9 @@
 - 300 K / 30 MPa：本表 662.3 kg/m³，参考 959.7（比值 0.69）
 
 所以要算**液态/密相/超临界** CO₂ 的密度，请用 :func:`zmlx.fluids.cp.co2_density`
-或 :mod:`zmlx.fluids.nist.co2`（后者是 NIST 实测表，含液相行，与 CoolProp 吻合到
-约 1%），**不要**用本模块。高压段（≥6 MPa）的网格值几乎是严格线性的
+或 :mod:`zmlx.fluids.co2_lyx`（全相态、0.1 MPa 网格，节点取 NIST 稳定相），
+**不要**用本模块。:mod:`zmlx.fluids.nist.co2` 是 1 MPa 网格的 NIST 表，单相区
+与 CoolProp 吻合，但近饱和区受 1 MPa 网格限制只是气液两相的线性过渡。高压段（≥6 MPa）的网格值几乎是严格线性的
 （每加 1 MPa 密度 +20 kg/m³、每升 10 K 密度 −20 kg/m³），这也说明它不是高保真的
 稠密相数据。
 
@@ -47,6 +48,9 @@ Modified by DeepSeek, 2026-11-20: **修正错误** —— 相态原写“随 P�
 密相”，实测该表全程是**气相支**：在 CO₂ 实际为液态/密相处比 CoolProp 的参考值低
 0.21~0.69 倍（数据见上表）。补“密相 CO₂ 请改用 cp/ 或 nist.co2”的指引，并记录
 高压段网格值近似线性这一旁证。
+
+Modified by WorkBuddy, 2026-12-21: 订正密相 CO₂ 的推荐模块 —— ``nist.co2`` 近饱和区
+受 1 MPa 网格限制，改为推荐全相态的 ``co2_lyx``。
 """
 
 # Modified by DeepSeek, 2026-10-17: warnings.warn -> zmlx.system.warn（弃用统计）
@@ -81,7 +85,7 @@ def create(name=None):
         ⚠ **这是气相侧的表**：CO₂ 实际为液态/密相时（压力高于饱和线），它给出的
         密度远低于真实值（如 250 K/5 MPa 给 227 kg/m³，参考 EOS 是 1059；300 K/
         30 MPa 给 662，参考是 960）。建稠密相 CO₂ 模型请改用
-        :func:`zmlx.fluids.cp.co2_density` 或 :mod:`zmlx.fluids.nist.co2`。
+        :func:`zmlx.fluids.cp.co2_density` 或 :mod:`zmlx.fluids.co2_lyx`。
 
     Modified by DeepSeek, 2026-11-20: 补 Args/Returns（单位、默认值、表来源、别名说明）。
 

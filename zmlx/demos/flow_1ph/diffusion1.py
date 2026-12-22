@@ -1,5 +1,6 @@
-# ** desc = '单相渗流+盐度分子扩散：中心高盐区在浓度梯度下 Fick 扩散，渗流与扩散交替迭代求解'
+# ** desc = '【旧写法】单相渗流+盐度分子扩散：中心高盐区在浓度梯度下 Fick 扩散，渗流与扩散交替迭代求解'
 # ** highlight = '#4575b4'
+# ** legacy = "手搭 Seepage + diffusion.iterate；推荐 tfc.create + diffusion.add_setting + tfc.solve（参考 aqueous/test_2.py）"
 #
 # 【物理问题描述】
 # 本模型在单相流体渗流的基础上，添加了盐度（溶质）组分的扩散过程。在二维正方形

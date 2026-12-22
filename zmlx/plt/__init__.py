@@ -1,5 +1,8 @@
 """
-处理对matplotlib的操作。
+提供基于 Matplotlib 的绘图工具。
+
+本包将逐步转为按需维护，优先处理绘图错误和兼容性问题。
+项目将把更多精力投入储层物理模型、多场耦合算法和数值验证。
 
 主要包括以下函数：
 
@@ -15,15 +18,11 @@
     add_fn2: 添加函数2
     add_surf: 添加表面
     add_legend: 添加图例
-    ......
-    后续会添加其它add_xxx形式的函数.
 
 绘制单个图。直接在zmlx.ui的界面上，在一个标签页面绘制单个图. 函数名称为 show_xxx的形式，比如：
     show_dfn2: 显示离散裂缝网络
     show_fn2: 显示裂缝网络
     show_field2: 显示场
-    ……
-    后续，会添加其他show_xxx形式的函数.
 
 其它辅助函数，比如：
     calc_best_layout/calculate_subplot_layout: 计算最佳子图布局
@@ -45,6 +44,7 @@
 
 Modified by Claude, 2026-08-12
 Modified by DeepSeek, 2026-10-21: 修正各垫片的告警文案，修复若干垫片本身的 bug（期限未动）
+Modified by Codex, 2026-12-20: 说明按需维护的范围和项目后续投入方向。
 """
 
 

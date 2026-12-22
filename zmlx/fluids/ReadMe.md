@@ -1,5 +1,7 @@
 # zmlx.fluids — 流体属性定义
 
+默认甲烷密度在约 39.068 MPa 后随压力升高而降低。使用高压工况前，请核对[物性对照与适用范围](../verifications/properties/ReadMe.md)。运行 `python -m zmlx.verifications --case methane water_hydrate closed_gas` 可复核默认物性及封闭单元状态更新。
+
 ## 概述
 
 `zmlx.fluids` 提供各种流体（水、甲烷、二氧化碳、水合物等）的定义和创建函数。每个流体以 `FluDef` 对象封装，包含密度（`den`）、粘度（`vis`）和比热（`specific_heat`）等属性，支持以压力 × 温度的二维插值表形式存储。

@@ -3,7 +3,8 @@
 ``data.txt``：NIST Chemistry WebBook（<https://webbook.nist.gov/chemistry/fluid/>），
 谢卓然 2024-01-25 导出。覆盖 **T 260~330 K、P 1~100 MPa**，共 7242 行，五列依次为
 T[K]、P[Pa]、ρ[kg/m³]、μ[Pa·s]、相态标志（0/1/2）。相态标志不被读取（见
-:mod:`zmlx.fluids.nist`）；其中 71 对 ``(T, P)`` 在同一坐标上同时有气相与液相两支。
+:mod:`zmlx.fluids.nist`）；其中 71 个 ``(T, P)`` 坐标各出现三次，密度、黏度完全相同，
+合并重复坐标后共有 7100 个物性点。
 
 :func:`create` 默认只取数据域**内侧**的一段（T 261~329 K、P 2~99 MPa），也就是把
 文件边缘各让开 1 K / 1 MPa；采样域由 :func:`zmlx.fluids.alg.from_data` 按
@@ -19,6 +20,7 @@ T[K]、P[Pa]、ρ[kg/m³]、μ[Pa·s]、相态标志（0/1/2）。相态标志�
 Modified by DeepSeek, 2026-11-20: 新增模块 docstring（原先没有）—— 补数据来源、
 覆盖范围、五列格式与相态列被忽略、重复 (T,P) 点、默认窗口的“内缩”取法、采样分辨率，
 以及内核无对应实现的说明。
+Modified by Codex, 2026-12-21: 核实原始表重复行的数量和物性一致性。
 """
 
 import os
@@ -53,11 +55,11 @@ def create(t_min=261, t_max=329, p_min=2.0e6, p_max=99.0e6, name=None):
 
     Notes:
         建表走 :func:`zmlx.fluids.alg.from_file`：只读前四列（相态列忽略），
-        近饱和线处的重复 ``(T, P)`` 点会一起进入散点插值器，最终取哪一支不由本
-        模块决定。域外查询被夹到边界值。
+        同一坐标的重复行具有相同物性。域外查询被夹到边界值。
 
     Modified by DeepSeek, 2026-11-20: 新增函数 docstring（原先没有），补 Args/
         Returns（默认值“内缩”的来源、无断言、单位）、表分辨率与域外行为。
+    Modified by Codex, 2026-12-21: 根据原始表纠正重复行说明，建表逻辑不变。
     """
     return from_file(
         fname=join_paths(os.path.dirname(__file__), 'data.txt'),

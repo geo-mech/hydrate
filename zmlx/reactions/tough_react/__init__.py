@@ -9,8 +9,9 @@
   ``Kf_Kr_interpolation.py`` —— 检索反应、拟合速率常数并绘图；
 * ``thermo_loader.py`` —— 读取 ``thermo_data.tdat`` 里的热力学数据。
 
-⚠️ 这些脚本大多在**导入时**就执行顶层代码（读当前工作目录下的 ``reaction data/``），
-只适合直接运行，不适合被 import。本包目前不在这里聚合导出任何符号。
+各模块把实际操作收在 ``main()`` 中（只有直接运行才读当前工作目录下的
+``reaction data/``），可安全 import；真正执行仍需要外部 ToughReact 数据库。
+本包目前不在这里聚合导出任何符号。
 
 **实现说明**：这些脚本里只有 ``react0611.py`` 的 ``build_reaction`` 和 ``co2_react.py``
 的 ``add_caco3_reaction`` 会真正建反应，最终落到内核的 ``reaction_ty``
@@ -22,4 +23,7 @@ Modified by DeepSeek, 2026-11-20: 补包说明（脚本性质、与 alg 的关�
 
 Modified by DeepSeek, 2026-11-20: 补「实现说明」—— 只有两个脚本会产出 reaction_ty，
     数据库/拟合本身在内核里没有实现。
+
+Modified by DeepSeek, 2026-12-22: 补齐各脚本 main() 守卫后更新包说明；
+    import 不再执行数据读取/绘图，直接运行行为不变。
 """

@@ -5,8 +5,8 @@ log₁₀K），但把温度**加密**到 100 个点（273.15~573.15 K）：先�
 :func:`arrhenius_fit` 得到 ``A`` / ``Ea``，再在密集温度上算 ``k_f``，并用平均
 ``K_eq`` 近似 ``k_r``，最后画「密集插值」曲线并打印表格。
 
-⚠️ 顶层代码在**导入时**就会执行（要读当前工作目录下的 ``reaction data/aqueous.txt``），
-只适合直接运行，不适合被 import。
+脚本入口是 ``main()``（仅直接运行时执行）；import 本模块不会读文件。脚本真正运行时
+仍需当前工作目录下的 ``reaction data/aqueous.txt``。
 
 **实现说明**：与 :mod:`zmlx.reactions.tough_react.Kf_Kr` 一样，本脚本只做拟合与绘图，
 **不建反应**，所以不进内核；温度加密到 100 点只是画图/查表用，内核侧只对 Python 最后
@@ -19,6 +19,9 @@ Modified by DeepSeek, 2026-11-20: 补脚本说明（与 Kf_Kr.py 的差别、加
     compute_reverse_k / plot_dense_results 的 Args、Returns 与单位。
 
 Modified by DeepSeek, 2026-11-20: 补「实现说明」—— 纯拟合脚本，加密温度不进内核。
+
+Modified by DeepSeek, 2026-12-22: 顶层读文件/绘图代码收进 main() 并加 __main__ 守卫，
+    修复 import 即因 cwd 无数据库而失败的问题；直接运行行为不变。
 """
 import warnings
 from typing import Dict, List
@@ -210,21 +213,27 @@ def plot_dense_results(T_dense, kf_dense, kr_dense, A, Ea, title):
 
 
 # ---------- 主程序 ----------
-file_path = "reaction data/aqueous.txt"
-reactions = extract_reaction_blocks(file_path)
-matched_list = match_all_reactions(user_reactant_pool, reactions)
+def main():
+    """直接运行脚本：读取 cwd 下的 ToughReact 数据库，拟合密集曲线并绘图."""
+    file_path = "reaction data/aqueous.txt"
+    reactions = extract_reaction_blocks(file_path)
+    matched_list = match_all_reactions(user_reactant_pool, reactions)
 
-if matched_list:
-    for match in matched_list:
-        A, Ea, k_vals_raw = arrhenius_fit(T_kelvin_raw, match['log10_k'])
-        k_rev_raw = compute_reverse_k(k_vals_raw, match['log10_k'])
+    if matched_list:
+        for match in matched_list:
+            A, Ea, k_vals_raw = arrhenius_fit(T_kelvin_raw, match['log10_k'])
+            k_rev_raw = compute_reverse_k(k_vals_raw, match['log10_k'])
 
-        # 使用拟合的 A 与 Ea 计算密集温度点上的 kf 和 kr
-        kf_dense = A * np.exp(-Ea / (8.314 * T_kelvin_dense))
-        logK_clip = np.clip(np.array(match['log10_k']), -100, 100)
-        Keq_dense = np.mean(np.power(10.0, logK_clip))
-        kr_dense = kf_dense / Keq_dense
+            # 使用拟合的 A 与 Ea 计算密集温度点上的 kf 和 kr
+            kf_dense = A * np.exp(-Ea / (8.314 * T_kelvin_dense))
+            logK_clip = np.clip(np.array(match['log10_k']), -100, 100)
+            Keq_dense = np.mean(np.power(10.0, logK_clip))
+            kr_dense = kf_dense / Keq_dense
 
-        plot_dense_results(T_kelvin_dense, kf_dense, kr_dense, A, Ea, match['title'])
-else:
-    print("未找到与所提供反应物匹配的反应。请检查拼写和格式。")
+            plot_dense_results(T_kelvin_dense, kf_dense, kr_dense, A, Ea, match['title'])
+    else:
+        print("未找到与所提供反应物匹配的反应。请检查拼写和格式。")
+
+
+if __name__ == '__main__':
+    main()

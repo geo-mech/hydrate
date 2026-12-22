@@ -215,7 +215,7 @@ Python 线程并行 —— 但同一模型 / 同一句柄**不要**多线程并�
       的 ``requires-python``）；64 位系统。macOS 未测试。
 依赖: 部分功能依赖 numpy / scipy / matplotlib 等（``exts`` 本身只硬依赖
       ``zmlx.system``）。
-网站: https://gitee.com/geomech/hydrate —— 遇到问题优先在此页面"新建 Issue"
+网站: https://gitee.com/geomech/zmlx —— 遇到问题优先在此页面"新建 Issue"
       反馈。
 作者: 张召彬 <zhangzhaobin@mail.iggcas.ac.cn>，中国科学院地质与地球物理研究所。
 
@@ -768,7 +768,10 @@ def get_average_perm(p0, p1, get_perm, sample_dist=None, depth=0):
             return max(k, 0.0)
     k1 = get_average_perm(p0, pos, get_perm, sample_dist, depth + 1)
     k2 = get_average_perm(p1, pos, get_perm, sample_dist, depth + 1)
-    return k1 * k2 * 2.0 / (k1 + k2)
+    total = k1 + k2
+    if total <= 0.0:
+        return 0.0
+    return k1 * k2 * 2.0 / total
 
 
 # ⚠️ 原先这里有一段 `__feedback()`：导入 exts 时自动收集并提交历史日志。

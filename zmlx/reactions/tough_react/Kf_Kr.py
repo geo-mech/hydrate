@@ -4,8 +4,8 @@
 相关反应，把 8 个温度节点（0~300 °C）的 log₁₀K 拟合成 Arrhenius 形式，算出逆向
 速率常数 ``k_r = k_f / K``，然后绘图并打印表格。
 
-⚠️ 顶层代码在**导入时**就会执行（要读当前工作目录下的 ``reaction data/aqueous.txt``），
-只适合直接运行，不适合被 import。
+脚本入口是 ``main()``（仅直接运行时执行）；import 本模块不会读文件。脚本真正运行时
+仍需当前工作目录下的 ``reaction data/aqueous.txt``。
 
 **实现说明**：本脚本只做**数据解析 + 拟合 + 画图**，没有调用 ``zmlx.reactions.alg``，
 因此不会进入内核；算出的 ``k`` / ``k_r`` 要自己写成 ``t2q`` / ``t2qr`` 才会被
@@ -20,6 +20,9 @@ Modified by DeepSeek, 2026-11-20: 补脚本说明（数据来源、导入即执�
 
 Modified by DeepSeek, 2026-11-20: 补「实现说明」—— 纯拟合脚本，结果需自己写成
     t2q/t2qr 才进内核。
+
+Modified by DeepSeek, 2026-12-22: 顶层读文件/绘图代码收进 main() 并加 __main__ 守卫，
+    修复 import 即因 cwd 无数据库而失败的问题；直接运行行为不变。
 """
 import warnings
 from typing import Dict, List
@@ -225,14 +228,20 @@ def compute_reverse_k(k_forward, delta_logK):
 
 
 # ---------- 主程序 ----------
-file_path = "reaction data/aqueous.txt"
-reactions = extract_reaction_blocks(file_path)
-matched_list = match_all_reactions(user_reactant_pool, reactions)
+def main():
+    """直接运行脚本：读取 cwd 下的 ToughReact 数据库、拟合并绘图."""
+    file_path = "reaction data/aqueous.txt"
+    reactions = extract_reaction_blocks(file_path)
+    matched_list = match_all_reactions(user_reactant_pool, reactions)
 
-if matched_list:
-    for match in matched_list:
-        A, Ea, k_vals = arrhenius_fit(T_kelvin, match['log10_k'])
-        k_reverse = compute_reverse_k(k_vals, match['log10_k'])  # 逆反应 k = kf / K
-        plot_results(T_kelvin, k_vals, k_reverse, A, Ea, match['title'])
-else:
-    print("未找到与所提供反应物匹配的反应。请检查拼写和格式。")
+    if matched_list:
+        for match in matched_list:
+            A, Ea, k_vals = arrhenius_fit(T_kelvin, match['log10_k'])
+            k_reverse = compute_reverse_k(k_vals, match['log10_k'])  # 逆反应 k = kf / K
+            plot_results(T_kelvin, k_vals, k_reverse, A, Ea, match['title'])
+    else:
+        print("未找到与所提供反应物匹配的反应。请检查拼写和格式。")
+
+
+if __name__ == '__main__':
+    main()

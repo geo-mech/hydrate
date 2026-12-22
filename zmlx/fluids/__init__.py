@@ -29,7 +29,8 @@ Modified by DeepSeek, 2026-10-16: 包名由 ``zmlx.fluid`` 改为 ``zmlx.fluids`
 - ``co2_hydrate.create``：CO₂ 水合物（固相），默认密度 1112 kg/m³。
 - ``co2.create``（子包 ``co2/``）：CO₂ 的**气相侧**数据表，读取同目录
   ``den.txt``/``vis.txt``（1~30 MPa、250~300 K）；液态/密相 CO₂ 别用它，
-  用 ``cp.co2_density`` 或 ``nist.co2``（对比见该子包 docstring）。
+  用 ``cp.co2_density`` 或 ``co2_lyx``（全相态；对比见 ``co2`` 子包 docstring）。
+  ``nist.co2`` 是 1 MPa 网格的 NIST 表，单相区可用，近饱和区只是两相线性过渡。
 - ``c11h24.create``（子包 ``c11h24/``）：十一烷（液态），读取同目录数据表。
 - ``ch4_lyx.create``（子包 ``ch4_lyx/``）：甲烷（LYX 数据表，250~600 K）。
 - ``oil.create``：重油，粘度随温度急剧下降（低温时几乎不流动）。

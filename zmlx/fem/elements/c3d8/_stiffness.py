@@ -1,3 +1,8 @@
+"""c3d8 单元的刚度矩阵。
+
+Modified by Codex, 2026-12-21: 修正非对称雅可比矩阵下的形函数梯度变换。
+"""
+
 try:
     import numpy as np
 except ImportError:
@@ -80,6 +85,8 @@ def calc_stiffness(nodes, E, mu):
 
     Returns:
         np.ndarray: 24x24的单元刚度矩阵
+
+    Modified by Codex, 2026-12-21: 按自然坐标分行定义的雅可比矩阵，用逆转置将形函数行梯度变换到物理坐标。
     """
     coords = np.array(nodes, dtype=float)
     D = _D_matrix(E, mu)
@@ -102,7 +109,7 @@ def calc_stiffness(nodes, E, mu):
                 dN = _shape_derivs(xi, eta, zeta)
                 J = dN.T @ coords
                 detJ = np.linalg.det(J)
-                dNdx = dN @ np.linalg.inv(J)
+                dNdx = dN @ np.linalg.inv(J).T
                 B = _B_matrix(dNdx)
 
                 K += w * abs(detJ) * (B.T @ D @ B)

@@ -21,6 +21,9 @@ Face 的 ``cond`` 是 0（= 封闭）。这三种情况下模型都「建得出�
    ``cond``，见 :mod:`zmlx.tfc._cond`）；
 7. 建模时有没有被 ``set_model`` 忽略掉的参数（名字拼错）；
 8. 有 Cell 却没有流体定义。
+9. 配了 gr 时，采样到的 Face 的 ``igr`` 是否越界（越界的 Face 会被 ``update_cond``
+   静默跳过，cond 不按 gr 折减）；
+10. 最近一次 ``iterate`` / ``solve`` 有没有收到未知选项（默认不报错、不会生效）。
 
 ⚠️ **它是建议性的，不是判定器**：``perm=0`` 的封闭区域、故意留空的 Cell 都会让某项
 报警，看到提示请结合模型本意判断。检查的是「症状」，不是「物理正确」。
@@ -34,6 +37,10 @@ Modified by DeepSeek, 2026-11-27: 从「最基本的三项、尚未完成」扩�
 新增 fluid_vol 哨兵值、全零 cond、dt、gr 三件套、被忽略的建模参数、流体定义六类检查；
 采样以避免大模型上 O(n) 的开销；补模块文档与每条提示的修法。导出为
 ``zmlx.tfc.check_seepage``（顶层 ``zmlx.check_seepage`` 同样可用）。
+
+Modified by DeepSeek, 2026-12-15: 新增两项检查 —— Face 的 ``igr`` 编号越界（会被
+``update_cond`` 静默跳过）、最近一次 ``iterate`` / ``solve`` 的未知选项（在
+``model.temps['ignored_iterate_opts']`` / ``['ignored_solve_opts']`` 里记录）。
 """
 
 from typing import List
@@ -108,6 +115,10 @@ def check_seepage(model: Seepage) -> List[str]:
     Modified by DeepSeek, 2026-11-27: 新增 6 类检查（fluid_vol 哨兵值 / 全零 cond /
     dt / gr 三件套 / 被忽略的建模参数 / 流体定义），补 Args / Returns / Raises / Note
     与示例；原实现只查 Cell 数、Face 数与宏观模型重力。
+
+    Modified by DeepSeek, 2026-12-15: 新增 ``igr`` 越界与 ``iterate`` / ``solve``
+    未知选项两项检查；前者对应 ``update_cond`` 静默跳过 Face 的问题，后者对应
+    默认路径静默忽略拼错选项的问题。
     """
     if not isinstance(model, Seepage):
         raise TypeError(f'check_seepage expects Seepage, but got {type(model).__name__}')
@@ -226,5 +237,46 @@ def check_seepage(model: Seepage) -> List[str]:
             )
     except Exception:  # noqa: BLE001
         pass
+
+    # 9. 配了 gr 时，Face 的 igr 编号是否越界（越界会被 update_cond 静默跳过）
+    if n_face > 0 and getattr(model, 'gr_number', 0) > 0:
+        try:
+            fa_igr = model.get_face_key('igr')
+        except Exception:  # noqa: BLE001
+            fa_igr = None
+        if fa_igr is not None:
+            sampled = _sample_indices(n_face)
+            bad_igr = []
+            for index in sampled:
+                try:
+                    value = model.get_face(index).get_attr(fa_igr)
+                except Exception:  # noqa: BLE001
+                    continue
+                if value is not None and not (0 <= value < model.gr_number):
+                    bad_igr.append((index, value))
+            if len(bad_igr) > 0:
+                problems.append(
+                    f'模型有 {model.gr_number} 条 gr 曲线，但 {len(bad_igr)}/{len(sampled)} '
+                    f'个被采样的 Face 的 igr 编号越界（例如第 {bad_igr[0][0]} 个的 '
+                    f'igr={bad_igr[0][1]!r}）：update_cond 会静默跳过这些 Face，它们的 '
+                    f'cond 不会按 gr 折减。请检查 tfc.set_face(igr=...) 是否用了 '
+                    f'model.add_gr(...) / tfc.create(gr=...) 返回的编号。'
+                )
+
+    # 10. 最近一次 iterate / solve 的未知选项（默认静默忽略、不会生效）
+    for temp_key, label in (
+            ('ignored_iterate_opts', 'tfc.iterate'),
+            ('ignored_solve_opts', 'tfc.solve'),
+    ):
+        try:
+            ignored_opts = model.temps.get(temp_key)
+            if ignored_opts:
+                problems.append(
+                    f'最近一次 {label} 收到未知选项：{list(ignored_opts)} —— 它们没有生效，'
+                    f'通常是名字写错了。请核对 {label} 的 docstring 选项表；新脚本可传 '
+                    f'strict=True，让这类拼写错误直接抛 TypeError。'
+                )
+        except Exception:  # noqa: BLE001
+            pass
 
     return problems

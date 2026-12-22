@@ -1,3 +1,8 @@
+"""planar_strain_quad8 单元的应变。
+
+Modified by Codex, 2026-12-21: 修正非对称雅可比矩阵下的形函数梯度变换。
+"""
+
 try:
     import numpy as np
 except ImportError:
@@ -17,6 +22,8 @@ def calc_strain(nodes, displacement, xi=0.0, eta=0.0):
 
     Returns:
         np.ndarray: 应变向量 [ε_xx, ε_yy, γ_xy] (3,)
+
+    Modified by Codex, 2026-12-21: 按自然坐标分行定义的雅可比矩阵，用逆转置将形函数行梯度变换到物理坐标。
     """
     assert np is not None, "numpy没有安装"
     xy = np.array(nodes, dtype=float)
@@ -25,7 +32,7 @@ def calc_strain(nodes, displacement, xi=0.0, eta=0.0):
     dN = _shape_derivs(xi, eta)
     J = dN.T @ xy
     invJ = np.linalg.inv(J)
-    dNdx = dN @ invJ
+    dNdx = dN @ invJ.T
 
     B = np.zeros((3, 16))
     for i in range(8):

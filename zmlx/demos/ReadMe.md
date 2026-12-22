@@ -467,11 +467,52 @@ model.not_has_tag("disable_ther")   # 检查是否禁用热计算
 
 ---
 
+## 写法标注（legacy / style / api，2026-12-12 起）
+
+示例库里保留着一些**早期写法**。它们仍然可以运行，但同一件事已经有更推荐的写法。
+处理原则见 [`CONTRIBUTING.md`](../../CONTRIBUTING.md) §2 ——「**不删文件**。废弃代码停用即可」，
+所以这些案例**不删除**，只在文件头加一条标注；新写代码请按标注里的替代方案来。
+
+### 三个标注键
+
+写在文件顶部、与 `desc` 同级的 `# **` 注释里：
+
+| 键 | 含义 | 例子 |
+|---|---|---|
+| `legacy = "..."` | 本案例有更推荐的写法；值是「替代方案 + 参考文件」 | `legacy = "手搭 Seepage + model.iterate；推荐 tfc.create + tfc.solve（参考 flow_2ph/gravity.py）"` |
+| `style = "..."` | 写法可统一到官方入口，**等价替换、不影响结果** | `style = "可统一写法：用 tfc.set_solve 替代 set_text(key='solve')"` |
+| `api = 'raw'` | **特意**使用底层 API（主题就是机制），不是缺陷 | 见 `flow_1ph/darcy_1d.py` |
+
+这三个键目前只是元数据：`list_demo_files()` 仍只读 `desc`，不认识的键不会报错。
+为了让用户在示例列表里也能看见，部分案例的 `desc` 还带了前缀
+（`【旧写法】/【旧版本】/【测试】/【未完成】/【参考】/【底层写法】`，共 31 个）。
+
+### 怎么用
+
+- 打开一个带 `legacy` / `style` 的 demo 时，**先看标注里给的参考文件**，不要照抄它的建法；
+- `api = 'raw'` 的 4 个教学案例（`darcy_1d` / `two_cells` / `pressure_blocks` / `thermal.py`）
+  和 `flow_dy` 的 3 个动力学案例是**故意**用底层的，学机制可以看，写模型仍应走 `tfc.create`；
+- 新增 demo **不要**带这些标注 —— 它们只用于历史案例。
+
+---
+
 ## Demo 索引
 
 每个 demo 的说明就是它第一行的 `# ** desc`（见文末规则）。完整且始终最新的清单请打开 GUI 的
 Demo 标签页（`gui.show_demo()`），或运行 `python -m zmlx test` —— 本文件不再手工维护一份
 必然过期的 demo 表。
+
+按关键词检索（不打开界面）::
+
+    python -m zmlx find_demo 水合物 降压          # 多个词全部命中
+    python -m zmlx find_demo darcy --json --limit 5
+    python -m zmlx find_demo 'flow_1ph/.*darcy' --regex
+
+Python 侧等价入口是 :func:`zmlx.demos.find_demos`：返回 dict 列表，含 `path` / `relpath` /
+`category` / `desc` / `doc`（模块 docstring 首段）/ `main_signature` / `create_signature`
+以及 `api` / `legacy` / `style` 标注。搜索范围包括这些字段，所以可以按物理问题、
+子目录、函数参数名（例如 `perm`）或「raw」这类写法标注来筛；结果是动态扫描源码得到的，
+新增 demo 不用再生成索引文件。原接口 `list_demo_files()` 的返回结构不变。
 
 ---
 
@@ -482,3 +523,5 @@ Demo 标签页（`gui.show_demo()`），或运行 `python -m zmlx test` —— �
    `is_headless()` 自动识别，**不必**传 `disable_gui`）
 3. 保持代码简单清晰，添加必要的注释
 4. 参考现有 demo 的代码风格（agent 指引见同级 `AGENTS.md`；编码风格见 `../../AGENTS.md` 的 Coding style 章节）
+5. 新 demo **不要**带 `legacy` / `style` / `api` 标注，也不要删历史案例 —— 标注只用于
+   「写法标注」一节列出的历史案例；要改就按标注里的方案**新增**一个（`CONTRIBUTING.md` §2）

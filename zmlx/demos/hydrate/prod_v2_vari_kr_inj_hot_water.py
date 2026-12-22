@@ -1,5 +1,6 @@
-# ** desc = '竖直方向二维的水合物开发过程（变化相对渗透率，尚未实现）（注入热水之后再降压）'
+# ** desc = '【未完成】竖直方向二维的水合物开发过程（变化相对渗透率，尚未实现）（注入热水之后再降压）'
 # ** highlight = '#00bfff'
+# ** legacy = "desc 原写「尚未实现」；完成前请用 prod_v2_vari_kr.py"
 
 from zmlx import (
     Seepage,

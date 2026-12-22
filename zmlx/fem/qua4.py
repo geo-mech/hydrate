@@ -84,7 +84,13 @@ def create_face_yy(mesh):
 
 def create_face_xy(mesh):
     """
-    用以计算各个face在xy方向上应变的线性表达式.
+    计算各个四边形face的工程剪应变 ``gamma_xy`` 的线性表达式.
+
+    ``gamma_xy = dv/dx + du/dy``：先用左右两侧节点构造 ``dv/dx``，
+    再分别用上下两侧节点构造 ``du/dy``，两部分的系数合并到同一个表达式。
+
+    Modified by DeepSeek, 2026-12-22: 两个剪应变分量累加到同一个 LinearExpr；
+        原实现重新创建 lex，丢掉了先算出的 dv/dx。
     """
     assert isinstance(mesh, Mesh3)
     result = []
@@ -105,7 +111,7 @@ def create_face_xy(mesh):
         dist = point_distance(
             get_center(mesh.get_node(vl[0]).pos, mesh.get_node(vl[1]).pos),
             get_center(mesh.get_node(vr[0]).pos, mesh.get_node(vr[1]).pos))
-        # 建立一个表达式
+        # 建立表达式，先累加 dv/dx.
         lex = LinearExpr()
         for node_id in vr:
             y = mesh.get_node(node_id).pos[1]
@@ -131,8 +137,7 @@ def create_face_xy(mesh):
         dist = point_distance(
             get_center(mesh.get_node(vl[0]).pos, mesh.get_node(vl[1]).pos),
             get_center(mesh.get_node(vr[0]).pos, mesh.get_node(vr[1]).pos))
-        # 建立一个表达式
-        lex = LinearExpr()
+        # 继续累加第二个分量 du/dy；lex 中已包含前面构造的 dv/dx.
         for node_id in vr:
             x = mesh.get_node(node_id).pos[0]
             lex.add(node_id * 2, 0.5 / dist)

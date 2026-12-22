@@ -63,7 +63,8 @@ def create(left, right, temp, heat, rate=None, fa_t=None, fa_c=None, l2r=True,
             所有压力下的临界温度。
         t2q (tuple, optional): ``(t, q)`` 自定义速率曲线，x 为 **dT（K）**、
             y 为速率（**1/s**）；给定时 ``rate`` 不起作用，且要求
-            ``len(t) == len(q) >= 3``。
+            ``len(t) == len(q) >= 3``。``dT == 0`` 的速率项会归零，其余点的
+            符号按允许方向过滤。
         inhibitors (list, optional): 抑制剂定义列表，格式见
             :func:`zmlx.reactions.inh.create_inh`。
 
@@ -101,6 +102,9 @@ def create(left, right, temp, heat, rate=None, fa_t=None, fa_c=None, l2r=True,
 
     Modified by DeepSeek, 2026-11-20: 补与内核的逐项对应 —— weight 归一化、常数 p2t、
         t2q 覆盖 rate、t0 只作参考温度、无效 fa_t/fa_c 的兜底。
+
+    Modified by DeepSeek, 2026-12-22: 补 ``dT == 0`` 的速率归零；此前只处理正负
+        两侧，自定义曲线在平衡点的非零值可绕过 ``l2r`` / ``r2l`` 方向开关。
     """
     data = {}
 
@@ -157,6 +161,9 @@ def create(left, right, temp, heat, rate=None, fa_t=None, fa_c=None, l2r=True,
     if t2q is not None:
         # assert rate is None
         t, q = t2q
+        # 复制一份再改：不能就地修改调用方传入的 q（否则同一 t2q 复用时会丢方向）
+        t = list(t)
+        q = list(q)
         assert len(t) == len(q)
         assert len(t) >= 3
     else:
@@ -173,12 +180,15 @@ def create(left, right, temp, heat, rate=None, fa_t=None, fa_c=None, l2r=True,
                 q[i] = 0
             else:
                 q[i] = min(0, q[i])
-        if t[i] > 0:
+        elif t[i] > 0:
             # 温度高，左侧物质转化为右侧，q >= 0
             if not l2r:
                 q[i] = 0
             else:
                 q[i] = max(0, q[i])
+        else:
+            # 平衡点不驱动任一方向；即使只允许单向，也不能保留跨方向的非零速率。
+            q[i] = 0
 
     data['t2q'] = (t, q)
 

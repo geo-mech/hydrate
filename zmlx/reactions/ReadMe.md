@@ -99,7 +99,7 @@ add_reaction(model, ch4_hydrate.create(gas='ch4', wat='h2o', hyd='ch4_hydrate'))
 
 | 模块 | 内容 |
 |------|------|
-| `ch4_hydrate.py` | 平衡曲线取自 TOUGH+ Hydrate 手册（45 点，148.7 K → 320.2 K）；`nh=6.0`、`mg≈0.129`、离解热 ≈ 437 kJ/kg；附 `get_p(t)` / `get_t(p)` / `create_p2t()` |
+| `ch4_hydrate.py` | 平衡曲线取自 TOUGH+ Hydrate 手册（45 点，148.7 K → 320.2 K）；`nh=6.0`、`mg≈0.129`、离解热 ≈ 437 kJ/kg；`get_p(t)` / `get_t(p)` / `create_p2t()` / `create_t2p()` 保留原表的分段线性关系，见[相平衡与反应方向验证](../verifications/hydrate/equilibrium/ReadMe.md) |
 | `co2_hydrate.py` | 曲线来自 Anderson (2003) 与 Zhou et al. (2008)；`nh=5.75`、`mg≈0.298`、离解热 ≈ 406.5 kJ/kg |
 | `h2o_ice.py` | 水 ↔ 冰：`temp=273.15 K`、`heat=336000 J/kg` |
 | `CaOH2_deshydra.py` | Ca(OH)₂ ↔ CaO + H₂O（热化学储能），ΔH = 104.4 kJ/mol |

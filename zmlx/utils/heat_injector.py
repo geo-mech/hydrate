@@ -1,7 +1,10 @@
 """热量注入器，支持恒定功率与恒定温度两种注入模式.
 
 Modified by Claude, 2026-08-12
+Modified by Codex, 2026-12-21: 两种注热模式共用热容检查，拒绝无效热容。
 """
+
+import math
 
 from zmlx.algs import get_velocity_after_slowdown_by_viscosity
 
@@ -20,11 +23,13 @@ class HeatInjector:
 
         Args:
             cell: 目标 Cell 对象（支持 ``get_attr`` / ``set_attr``）。
-            ca_mc: 比热属性 ID（``mc`` = 质量 × 比热）。
+            ca_mc: 热容属性 ID（``mc`` = 质量 × 比热，单位 J/K）。
             ca_t: 温度属性 ID。
             power: 恒定注入功率 [W]（None 表示不使用恒定功率模式）。
             temp: 恒定目标温度 [K]（仅恒定温度模式使用）。
             cond: 传热系数（仅恒定温度模式使用）。
+
+        Modified by Codex, 2026-12-21: 明确 ca_mc 指向总热容及其单位。
         """
         self.cell = cell
         self.ca_mc = ca_mc
@@ -43,27 +48,27 @@ class HeatInjector:
             1. 若 ``power`` 大于 0，执行恒定功率注入。
             2. 否则若 ``temp`` 和 ``cond`` 均有效且 ``cond > 0``，
                执行恒定温度注入（向目标温度靠拢）。
+
+        Raises:
+            ValueError: 已启用注热，但单元热容缺失、非有限或不大于零。
+
+        Modified by Codex, 2026-12-21: 在写入温度前校验热容，保留功率优先和空操作语义。
         """
         if dt <= 0:
             return
 
-        if self.power is not None:
-            if self.power > 0:
-                # 恒定功率注入：直接将能量转化为温度增量
-                t0 = self.cell.get_attr(self.ca_t)
-                t1 = t0 + self.power * dt / self.cell.get_attr(self.ca_mc)
-                self.cell.set_attr(self.ca_t, t1)
-                return
+        use_power = self.power is not None and self.power > 0
+        if not use_power and not (self.temp is not None and self.cond is not None and self.cond > 0):
+            return
 
-        if self.temp is not None and self.cond is not None:
-            if self.cond > 0:
-                # 恒定温度注入：按传热系数向目标温度靠拢
-                t0 = self.cell.get_attr(self.ca_t)
-                mc = self.cell.get_attr(self.ca_mc)
-                v0 = t0 - self.temp  # 温度差，相当于速度
-                a0 = v0 * self.cond / mc  # 按照当前的温度差，单位时间内温度的改变
-                v1 = get_velocity_after_slowdown_by_viscosity(
-                    v0, a0, dt)  # 之后的温度差
-                t1 = self.temp + v1
-                self.cell.set_attr(self.ca_t, t1)
-                return
+        mc = self.cell.get_attr(self.ca_mc)
+        if mc is None or not math.isfinite(mc) or mc <= 0:
+            raise ValueError(f'HeatInjector 需要有限正热容 (J/K)，ca_mc={self.ca_mc!r}，mc={mc!r}')
+        t0 = self.cell.get_attr(self.ca_t)
+        if use_power:
+            t1 = t0 + self.power * dt / mc
+        else:
+            v0 = t0 - self.temp
+            a0 = v0 * self.cond / mc
+            t1 = self.temp + get_velocity_after_slowdown_by_viscosity(v0, a0, dt)
+        self.cell.set_attr(self.ca_t, t1)

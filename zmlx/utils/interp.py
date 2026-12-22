@@ -21,6 +21,31 @@ except ImportError:
 from zmlx.algs.base import join_cols
 
 
+def _interp_fallback(interpolators, coords, value=None):
+    """逐点按优先级回退地求值（共用实现）。
+
+    逐个插值器计算整批坐标，但只把其中**非 NaN** 的点填入结果，剩余点继续交给
+    下一个插值器；最后剩下的点用常值（若给出）或 NaN 填充。
+
+    Created by core-audit, 2026-12-22
+    """
+    xyz = np.broadcast_arrays(*[np.asarray(a, dtype=float) for a in coords])
+    result = np.full(xyz[0].shape, np.nan, dtype=float)
+    pending = np.ones(xyz[0].shape, dtype=bool)
+    for f in interpolators:
+        if f is None or not np.any(pending):
+            continue
+        v = np.asarray(f(*xyz), dtype=float)
+        if v.shape != result.shape:
+            v = np.broadcast_to(v, result.shape)
+        ok = pending & ~np.isnan(v)
+        result = np.where(ok, v, result)
+        pending = pending & ~ok
+    if value is not None:
+        result = np.where(pending, value, result)
+    return result
+
+
 class Interp2:
     """二维插值。
 
@@ -29,7 +54,7 @@ class Interp2:
     否则返回 NaN。
     """
 
-    def __init__(self, x, y, v, rescale=True):
+    def __init__(self, x, y, v, rescale=True, smooth=True):
         """根据散点数据构造二维插值。
 
         ``len(v) == 1`` 时直接作为常量，不创建插值器。
@@ -39,6 +64,10 @@ class Interp2:
             y: y 坐标数组。
             v: 数值数组。
             rescale: 是否按各维度范围缩放（维度范围差异大时建议 True）。
+            smooth: 是否优先使用 CloughTocher2DInterpolator。默认 True 保持
+                原有行为；存在物性跃变（如相变线）的散点数据可传 False，
+                只用线性 / 最近点插值，避免三次插值在间断附近过冲（例如
+                出现负密度）。
         """
         assert len(v) >= 1
         if len(v) == 1:
@@ -53,13 +82,15 @@ class Interp2:
         points = join_cols(x, y)
         values = v
 
-        # 这是一个比线性插值更加平滑的方法
-        try:
-            self.f0 = CloughTocher2DInterpolator(
-                points, values, rescale=rescale,
-                fill_value=np.nan)
-        except Exception:
-            self.f0 = None
+        # 这是一个比线性插值更加平滑的方法（smooth=False 时跳过，供不连续数据使用）
+        self.f0 = None
+        if smooth:
+            try:
+                self.f0 = CloughTocher2DInterpolator(
+                    points, values, rescale=rescale,
+                    fill_value=np.nan)
+            except Exception:
+                self.f0 = None
 
         # 首选的线性插值
         try:
@@ -82,8 +113,9 @@ class Interp2:
     def __call__(self, x, y):
         """返回给定点处的插值结果。
 
-        依序尝试 f0 → f1 → f2，成功则立即返回；
-        均失败时若有常量值则返回常量数组，否则返回 NaN 数组。
+        逐点依序尝试 f0 → f1 → f2：某个点在某个方法上得到非 NaN 就采用该值，
+        其余点继续尝试后面的方法；均失败时若有常量值则返回常量数组，否则
+        返回 NaN 数组。因此批查询与逐点标量查询的结果一致。
 
         Args:
             x: x 坐标（标量或数组）。
@@ -92,30 +124,11 @@ class Interp2:
         Returns:
             ndarray: 插值结果。
         """
-        if self.f0 is not None:  # 首先，尝试CloughTocher插值
-            v = self.f0(x, y)
-            if not np.any(np.isnan(v)):  # 当插值失败，会返回np.nan
-                return v
-
-        if self.f1 is not None:  # 尝试线性插值
-            v = self.f1(x, y)
-            if not np.any(np.isnan(v)):  # 当插值失败，会返回np.nan
-                return v
-
-        if self.f2 is not None:
-            v = self.f2(x, y)
-            if not np.any(np.isnan(v)):  # 当插值失败，会返回np.nan
-                return v
-            else:
-                assert False, 'The function f2 (NearestNDInterpolator) should never get nan'
-
-        # 最后，返回默认值.
-        assert self.f2 is None
-
-        if self.value is not None:
-            return self.value * np.ones_like(x)
-        else:
-            return np.nan * np.ones_like(x)  # 2025-8-4修改，尚未测试
+        # Modified by core-audit, 2026-12-22: 原实现只要批输入中有一个 NaN 就丢弃
+        # 整个插值器的结果并整体降级（比如同一批中域内点也变成最近点值），
+        # 与逐点查询不一致；改为逐点回退，且常值也按广播后的形状返回。
+        return _interp_fallback((self.f0, self.f1, self.f2), (x, y),
+                                value=self.value)
 
 
 class Interp3:
@@ -184,8 +197,9 @@ class Interp3:
     def __call__(self, x, y, z):
         """返回给定点处的插值结果。
 
-        依序尝试 f1 → f2，成功则立即返回；
-        均失败时若有常量值则返回常量数组，否则返回 NaN 数组。
+        逐点依序尝试 f1 → f2：某个点在某个方法上得到非 NaN 就采用该值，
+        其余点继续尝试后面的方法；均失败时若有常量值则返回常量数组，否则
+        返回 NaN 数组。因此批查询与逐点标量查询的结果一致。
 
         Args:
             x: x 坐标（标量或数组）。
@@ -195,24 +209,9 @@ class Interp3:
         Returns:
             ndarray: 插值结果。
         """
-        if self.f1 is not None:  # 首先，尝试线性插值
-            v = self.f1(x, y, z)
-            if not np.any(np.isnan(v)):  # 当插值失败，会返回np.nan
-                return v
-
-        if self.f2 is not None:  # 尝试最接近的点
-            v = self.f2(x, y, z)
-            if not np.any(np.isnan(v)):  # 当插值失败，会返回np.nan
-                return v
-            else:
-                assert False, 'The function f2 (NearestNDInterpolator) should never get nan'
-
-        # 最后，返回默认值.
-        assert self.f2 is None
-        if self.value is not None:
-            return self.value * np.ones_like(x)
-        else:
-            return np.nan * np.ones_like(x)  # 2025-8-4修改，尚未测试
+        # Modified by core-audit, 2026-12-22: 与 Interp2 相同，改为逐点回退。
+        return _interp_fallback((self.f1, self.f2), (x, y, z),
+                                value=self.value)
 
 
 def load_field3(filename):

@@ -34,6 +34,7 @@ import importlib.util
 import os
 import re
 import sys
+from html import unescape
 
 if __name__ == '__main__':  # 直接运行本文件时, 把仓库根目录加入搜索路径
     sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(
@@ -58,7 +59,7 @@ class MarkdownView(TextBrowser):
 
     Example:
         >>> view = MarkdownView()
-        >>> view.set_markdown('# 标题\\n\\n[主页](https://gitee.com/geomech/hydrate)')
+        >>> view.set_markdown('# 标题\\n\\n[主页](https://gitee.com/geomech/zmlx)')
         >>> view.set_link_callback(lambda url: (print(url), True)[1])
     """
 
@@ -119,22 +120,50 @@ class MarkdownView(TextBrowser):
         两条路径都通用。``anchor`` 复用 :meth:`_slugify`，与
         :meth:`_scroll_to_anchor` 的匹配规则同源，保证按它一定跳得过去。
 
+        同名标题的锚点会按出现顺序追加 ``-1`` / ``-2`` … 后缀，保证目录项能区分
+        指向的是哪一个；首项保持原来的 slug（例如 ``same``、``same-1``）。
+
         Returns:
             list[tuple[int, str, str]]: 每项为 (标题层级, 标题文本, 锚点名)。
 
         Modified by DeepSeek, 2026-12-08: 从 ReadMe 正文类上移到本控件，实现未改。
+        Modified by DeepSeek, 2026-12-22: 为重复标题生成唯一锚点，避免目录点击
+            和滚动高亮都落到第一个同名标题。
         """
-        result = []
+        return [
+            (level, text, anchor)
+            for _block, level, text, anchor in self._heading_entries()
+        ]
+
+    def _heading_entries(self):
+        """按文档顺序迭代 ``(block, level, text, anchor)``（内部使用）.
+
+        ``anchor`` 与 :meth:`_ensure_heading_ids` 给 HTML 标题分配的 ``id``
+        使用同一套「同名追加数字后缀」规则；空标题沿用原有行为：不进目录、不编号。
+        """
+        used = set()
         block = self.document().begin()
         while block.isValid():
             level = block.blockFormat().headingLevel()
             if level > 0:
                 text = block.text().strip()
-                anchor = self._slugify(text)
+                anchor = self._unique_anchor(self._slugify(text), used)
                 if len(anchor) > 0:
-                    result.append((level, text, anchor))
+                    yield block, level, text, anchor
             block = block.next()
-        return result
+
+    @staticmethod
+    def _unique_anchor(base, used):
+        """由 slug 与已占用集合生成唯一锚点（空 slug 返回空串）."""
+        if len(base) == 0:
+            return ''
+        anchor = base
+        suffix = 1
+        while anchor in used:
+            anchor = f'{base}-{suffix}'
+            suffix += 1
+        used.add(anchor)
+        return anchor
 
     # ------------------------------------------------------------------
     # 渲染方式设置, 以及可选的第三方库
@@ -324,19 +353,22 @@ class MarkdownView(TextBrowser):
 
         Qt 的富文本引擎会把标题的 ``id`` 注册成锚点（``scrollToAnchor`` 可用, 已实测）,
         因此只要保证每个标题都带 id 就够了; 若标题已由 attr_list 显式指定 ``id``, 则沿用.
+        自动生成的 id 对同名标题追加 ``-1`` / ``-2`` 后缀，与
+        :meth:`get_headings` 的锚点一致（否则 ``scrollToAnchor`` 会落到第一个同名标题）.
 
         刻意不用 ``<a name="...">``: Qt 会把该锚点的字符格式顺延到标题的**第一个字符**
         上, 于是标题首字符变成 href 为空的"链接"（点它会触发一次 anchorClicked）.
         """
         heading = re.compile(r'<(h[1-6])([^>]*)>(.*?)</\1>', re.DOTALL)
         explicit_id = re.compile(r'id="([^"]+)"')
+        used = set()
 
         def repl(match):
             tag, attrs, inner = match.group(1), match.group(2), match.group(3)
-            if explicit_id.search(attrs) is not None:
-                return match.group(0)
-            name = self._slugify(inner)
+            name = self._unique_anchor(self._slugify(unescape(inner)), used)
             if len(name) == 0:
+                return match.group(0)
+            if explicit_id.search(attrs) is not None:
                 return match.group(0)
             return f'<{tag}{attrs} id="{name}">{inner}</{tag}>'
 
@@ -457,14 +489,11 @@ class MarkdownView(TextBrowser):
         self.scrollToAnchor(fragment)
         if bar.value() != before:
             return
-        block = self.document().begin()
-        while block.isValid():
-            if block.blockFormat().headingLevel() > 0:
-                if self._slugify(block.text()) == fragment:
-                    self.setTextCursor(QtGui.QTextCursor(block))
-                    self.ensureCursorVisible()
-                    return
-            block = block.next()
+        for block, _level, _text, anchor in self._heading_entries():
+            if anchor == fragment:
+                self.setTextCursor(QtGui.QTextCursor(block))
+                self.ensureCursorVisible()
+                return
 
 
 def test_1():
@@ -504,7 +533,7 @@ view.set_link_callback(on_link)  # 方法二: 设置点击链接的回调
 
 ## 4. 各种链接
 
-- 外部链接: [IGG-Hydrate 主页](https://gitee.com/geomech/hydrate)
+- 外部链接: [IGG-Hydrate 主页](https://gitee.com/geomech/zmlx)
 - 自定义协议: [zmlx://demo/hello](zmlx://demo/hello)
 - 文档内锚点: [跳到第 5 节](#5-关于自定义协议)
 

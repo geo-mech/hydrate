@@ -21,8 +21,10 @@ Modified by DeepSeek, 2026-11-20: 新增模块 docstring（原先没有）。
 
 Modified by DeepSeek, 2026-11-20: 补实现说明（``fludef_ty`` 的 den/vis 插值表、
 specific_heat 常数、components 与 archive 存档）。
+Modified by Codex, 2026-12-21: 区分相同记录与物性冲突，支持按原表步长对齐采样。
 """
 
+import math
 import os
 
 from zmlx.exts import FluDef, Interp2, np
@@ -123,7 +125,7 @@ def _get_max(data, get, max_):
 def _get_itp(data, get_x, get_y, get_v, dx=None, dy=None,
              x_min=None, x_max=None,
              y_min=None, y_max=None,
-             v_min=None, v_max=None):
+             v_min=None, v_max=None, smooth=True):
     """
     创建插值，用于创建流体. 其中v_min和v_max指定了数据的有效范围，超过这个范围的数据将会被忽略.
     """
@@ -179,7 +181,7 @@ def _get_itp(data, get_x, get_y, get_v, dx=None, dy=None,
     if len(vx) == 0:
         return None
 
-    f = Interpolator(vx, vy, vv, rescale=True)
+    f = Interpolator(vx, vy, vv, rescale=True, smooth=smooth)
 
     def get(a, b):
         assert x_min <= a <= x_max
@@ -199,7 +201,7 @@ def _get_itp(data, get_x, get_y, get_v, dx=None, dy=None,
 
 def from_data(data, get_t, get_p, get_den, get_vis,
               t_min=None, t_max=None, p_min=None, p_max=None,
-              name=None, specific_heat=None):
+              name=None, specific_heat=None, smooth=True, *, align_grid=False):
     """
     创建流体的定义.
         注意，对于流体数据，小于1.0e-20的密度或者粘性系数，将会被忽略掉
@@ -215,6 +217,11 @@ def from_data(data, get_t, get_p, get_den, get_vis,
         p_min / p_max: 压力采样范围 [Pa]，规则同上。
         name: 写入 ``FluDef.name`` 的名字；None 则保持空串（``''``）。
         specific_heat: 比热 [J/(kg·K)]；None 则取 2000。
+        smooth: 是否使用 CloughTocher 光滑散点插值，默认 True（保持原有行为）。
+            传 False 时只用线性/最近点插值，适用于跨相变线等存在物性跃变的
+            数据，避免光滑插值在间断附近过冲。
+        align_grid: 范围可整分时，按 1 MPa、1 K 从下限开始采样，避免二次
+            插值改变原表节点值。默认 False，保留原有采样方式。
 
     Returns:
         FluDef: 密度/粘度是 P×T 插值表（表格分辨率 p 向 1 MPa、T 向 1 K）、
@@ -226,16 +233,22 @@ def from_data(data, get_t, get_p, get_den, get_vis,
         清空（之后查表会报错）。
 
     Modified by DeepSeek, 2026-11-20: 补 Args/Returns 与有效数值范围。
+    Modified by WorkBuddy, 2026-12-21: 新增 ``smooth`` 参数（默认 True，不改变原有结果）。
+    Modified by Codex, 2026-12-21: 增加可选的网格对齐，密度和黏度共用采样步长。
     """
+    # Interp2.create 取 int(跨度 / 期望步长) + 1 段。整分时将期望步长
+    # 增大一个浮点间隔，避免多分一段导致内部节点全部偏移。
+    dx = math.nextafter(1e6, math.inf) if align_grid else 1e6
+    dy = math.nextafter(1.0, math.inf) if align_grid else 1.0
     den = _get_itp(data, get_x=get_p, get_y=get_t, get_v=get_den,
-                   dx=1e6, dy=1, x_min=p_min, x_max=p_max,
+                   dx=dx, dy=dy, x_min=p_min, x_max=p_max,
                    y_min=t_min, y_max=t_max,
-                   v_min=1.0e-20, v_max=1.0e50)
+                   v_min=1.0e-20, v_max=1.0e50, smooth=smooth)
 
     vis = _get_itp(data, get_x=get_p, get_y=get_t, get_v=get_vis,
-                   dx=1e6, dy=1, x_min=p_min, x_max=p_max,
+                   dx=dx, dy=dy, x_min=p_min, x_max=p_max,
                    y_min=t_min, y_max=t_max,
-                   v_min=1.0e-20, v_max=1.0e50)
+                   v_min=1.0e-20, v_max=1.0e50, smooth=smooth)
 
     if specific_heat is None:
         specific_heat = 2000.0
@@ -296,7 +309,7 @@ class _Getter:
 
 
 def from_file(fname, t_min=None, t_max=None, p_min=None, p_max=None, name=None,
-              specific_heat=None):
+              specific_heat=None, smooth=True, dedupe=False, *, align_grid=False):
     """
     从txt文件中读取数据，并且创建流体的定义. 其中文件的格式为：
         第一列： 温度 [K]
@@ -311,6 +324,11 @@ def from_file(fname, t_min=None, t_max=None, p_min=None, p_max=None, name=None,
             :func:`from_data` 相同；None 则取数据中的最值。
         name: 写入 ``FluDef.name`` 的名字；None 则空串。
         specific_heat: 比热 [J/(kg·K)]；None 则取 2000。
+        smooth: 是否使用 CloughTocher 光滑散点插值，默认 True（保持原有行为）。
+        dedupe: 默认 False。开启时，同一 ``(T, P)`` 的密度和黏度均相同则
+            保留一行，任一物性有冲突（如气液两支）则舍弃整个坐标。
+            第五列及以后的标记不参与判断。
+        align_grid: 采样范围可整分时按 1 MPa、1 K 对齐，见 :func:`from_data`。
 
     Returns:
         FluDef: 由文件数据建立的流体定义，见 :func:`from_data`。
@@ -319,14 +337,29 @@ def from_file(fname, t_min=None, t_max=None, p_min=None, p_max=None, name=None,
         AssertionError: 未安装 numpy（本函数依赖 ``np.loadtxt``）。
 
     Modified by DeepSeek, 2026-11-20: 补 Args/Returns 与列格式细节。
+    Modified by WorkBuddy, 2026-12-21: 新增 ``smooth`` / ``dedupe``（默认值保持原有结果）。
+    Modified by Codex, 2026-12-21: 合并物性相同的记录后再排除冲突坐标，转发网格对齐选项。
+    Modified by core-audit, 2026-12-22: 单行文件（``np.loadtxt`` 返回一维）先
+        补成一行再调用 ``from_data``，不再因按标量取列而 TypeError。
     """
     assert np is not None, "from_file: numpy is not installed"
-    data = np.loadtxt(fname=fname).tolist()
+    raw = np.loadtxt(fname=fname)
+    if raw.ndim == 1 and raw.size > 0:
+        raw = raw.reshape(1, -1)
+    if dedupe:
+        if raw.ndim != 2 or raw.shape[1] < 4:
+            raise ValueError('dedupe requires four columns (T, P, density, viscosity)')
+        _, first = np.unique(raw[:, :4], axis=0, return_index=True)
+        raw = raw[np.sort(first)]
+        _, inverse, counts = np.unique(
+            raw[:, :2], axis=0, return_inverse=True, return_counts=True)
+        raw = raw[counts[inverse.reshape(-1)] == 1]
+    data = raw.tolist()
     return from_data(
         data=data, get_t=_Getter(0), get_p=_Getter(1),
         get_den=_Getter(2),
         get_vis=_Getter(3),
         t_min=t_min, t_max=t_max,
         p_min=p_min, p_max=p_max,
-        name=name, specific_heat=specific_heat
+        name=name, specific_heat=specific_heat, smooth=smooth, align_grid=align_grid
     )

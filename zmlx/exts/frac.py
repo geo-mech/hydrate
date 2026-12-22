@@ -73,7 +73,8 @@
     —— 独立内核库必须和本包放在一起。⚠️ 加载失败**不会**让 import 失败
     （``load_cdll`` 只发一条 warning，``DllCore`` 会收到 ``dll_obj=None``），
     但此后每个 ``core.xxx(...)`` 都是 ``None``，一调用就
-    ``TypeError: 'NoneType' object is not callable``。
+    ``TypeError: 'NoneType' object is not callable``。此时本模块在 import 时
+    另发一条明确的 ``RuntimeWarning``，指出缺失的 ``frac.dll`` 以及应放置的位置。
 
 弃用
     :meth:`InfManager2.update_boundary` 已弃用（调用即发 ``DeprecationWarning``），
@@ -122,6 +123,14 @@ from zmlx.system import warn
 
 core = DllCore(dll_obj=load_cdll(name='frac.dll',
                                  first=os.path.dirname(__file__)))
+if not core.has_dll():
+    warn(
+        'zmlx.exts.frac: 独立内核库 frac.dll 未加载，裂缝类与算法无法使用。'
+        '请使用包含 zmlx/exts/frac.dll 的完整发行包，或把该 DLL 放到 '
+        'zmlx/exts/ 后重试。',
+        RuntimeWarning,
+        stacklevel=2,
+    )
 
 
 class Fracture2:

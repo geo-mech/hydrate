@@ -7,8 +7,8 @@ Arrhenius 形式并画图 + 打印表格。
 与 ``Multiple_react.py``（子集匹配、可命中多条）的区别：这里要求**完全相等**，
 且只取第一条。
 
-⚠️ 顶层代码在**导入时**就会执行（要读当前工作目录下的 ``reaction data/aqueous.txt``），
-只适合直接运行。
+脚本入口是 ``main()``（仅直接运行时执行）；import 本模块不会读文件。脚本真正运行时
+仍需当前工作目录下的 ``reaction data/aqueous.txt``。
 
 **实现说明**：只做解析/拟合/画图，**不调用 ``zmlx.reactions.alg``**，因此不进内核；
 内核不认识 ``aqueous.txt``、``log₁₀K`` 与 Arrhenius 拟合。
@@ -20,6 +20,9 @@ Modified by DeepSeek, 2026-11-20: 补脚本说明（完全匹配、与 Multiple_
     arrhenius_fit / plot_results 的 Args、Returns 与单位。
 
 Modified by DeepSeek, 2026-11-20: 补「实现说明」—— 纯拟合脚本，不进内核。
+
+Modified by DeepSeek, 2026-12-22: 顶层读文件/绘图代码收进 main() 并加 __main__ 守卫，
+    修复 import 即因 cwd 无数据库而失败的问题；直接运行行为不变。
 """
 import warnings
 from typing import List
@@ -196,12 +199,18 @@ def plot_results(T, k, A, Ea, title):
 
 
 # ---------- 主程序 ----------
-file_path = "reaction data/aqueous.txt"
-reactions = extract_reaction_blocks(file_path)
-matched = match_reaction(user_reactants, reactions)
+def main():
+    """直接运行脚本：读取 cwd 下的 ToughReact 数据库，匹配第一条反应并绘图."""
+    file_path = "reaction data/aqueous.txt"
+    reactions = extract_reaction_blocks(file_path)
+    matched = match_reaction(user_reactants, reactions)
 
-if matched:
-    A, Ea, k_vals = arrhenius_fit(T_kelvin, matched['log10_k'])
-    plot_results(T_kelvin, k_vals, A, Ea, matched['title'])
-else:
-    print("未找到匹配的反应。请确认输入的反应物拼写和格式是否正确。")
+    if matched:
+        A, Ea, k_vals = arrhenius_fit(T_kelvin, matched['log10_k'])
+        plot_results(T_kelvin, k_vals, A, Ea, matched['title'])
+    else:
+        print("未找到匹配的反应。请确认输入的反应物拼写和格式是否正确。")
+
+
+if __name__ == '__main__':
+    main()

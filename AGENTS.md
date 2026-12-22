@@ -82,7 +82,7 @@ committed as usual but are **outside** version-number / CHANGELOG tracking.
 
 ## Public API and release compatibility
 
-This package is published as **IGG-Hydrate** (<https://gitee.com/geomech/hydrate>), so treat
+This package is published as **IGG-Hydrate** (<https://gitee.com/geomech/zmlx>), so treat
 everything here as **publicly shipped code**:
 
 - **API stability**: `zmlx/__init__.py` defines the public API. 两条线都要守 —— **接口**只可新增、
@@ -110,6 +110,12 @@ Also: `zmlx/demos/` (runnable examples — learn the API here), `zmlx/fem/`, `zm
 
 ## GUI mode
 
+**界面与绘图的维护方向**（2026-12-20）：`zmlx.ui`、`zmlx.plt`、`zmlx.fig`、`zmlx.pg`
+逐步转为按需维护。优先修复影响使用、结果显示或兼容性的问题，减少主动扩展和重构。
+课题专用界面和图表优先放在外部插件或脚本中。项目开发重心逐步转向储层物理模型、多场耦合算法和数值验证。
+
+内置的 `zmlx.scen.ai_assistant` 插件自 2026-12-20 起停止维护，保留现有入口。建模、脚本编写与结果分析建议使用通用 AI 工具。
+
 ### Entry point pattern
 
 `gui.execute(main, close_after_done=False)` **only** inside `if __name__ == '__main__'` —
@@ -126,6 +132,12 @@ so use `gui.break_point()` / `gui.progress(...)` inside long loops (both no-op h
 | `gui.question(text)` | Yes/no dialog |
 | `gui.show_attrs(**attrs)` | Dynamic variable display |
 | `gui.in_dark_mode()` | Check dark mode (GUI only) |
+
+Only the most common ones are listed here. For the curated external-facing list (~40 commands,
+with plugin wiring and headless behavior) see [`zmlx/ui/gui_api.md`](zmlx/ui/gui_api.md);
+the full reference is the docstrings in `main.py` / `utils/gui_api.py` / `gui_buffer.py` —
+the in-app `gui.show_api_doc()` page just renders them, so agents never need to open the GUI.
+To enumerate everything headless: `python -m zmlx gui_api [--json] [--grep PATTERN]`.
 
 ### Calling registered commands: only `gui.xxx(...)`
 

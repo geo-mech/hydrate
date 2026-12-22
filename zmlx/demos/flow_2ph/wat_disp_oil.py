@@ -17,6 +17,11 @@
 #   4. 关闭密度更新、粘度更新、热传导和热交换以简化计算
 #   5. 该文件同时被 oil_disp_wat.py 复用（通过修改参数实现油驱水）
 
+"""水驱油与油驱水共用的两相驱替模型。
+
+Modified by Codex, 2026-12-21: 注入器按指定相复制井位物性。
+"""
+
 from zmlx import FluDef, Seepage, SeepageMesh, create_cube, fig, gui, linspace, tfc
 
 
@@ -48,6 +53,8 @@ def create(jx: int, jy: int, s=None, fid_inj=None,
 
     Returns:
         model: 渗流模型对象，包含网格、流体定义、注入井等
+
+    Modified by Codex, 2026-12-21: 按 fid_inj 取井位相的密度与黏度，避免注油时误用水相物性。
     """
     # 生成二维平面网格，厚度1m
     mesh: SeepageMesh = create_cube(
@@ -95,7 +102,7 @@ def create(jx: int, jy: int, s=None, fid_inj=None,
         raise ValueError('找不到左下角的注入单元，请检查网格参数')
     model.add_injector(
         fluid_id=fid_inj,
-        flu=cell.get_fluid(1),
+        flu='insitu',
         pos=cell.pos,
         radi=0.1,
         opers=[(0, q_inj)]  # 恒定注入流量

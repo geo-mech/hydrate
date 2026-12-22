@@ -130,6 +130,9 @@ def compute_disp(
             x的左右侧，均仅仅限制x位移；y的左右侧，都限制y位移；z的底部，限制z的位移.
         否则：
             四周固定；z的底部，限制z的位移.
+
+    Modified by DeepSeek, 2026-12-22: 密度变化引起的重力体力乘以 body.volume，
+        由 N/m^3 还原为施加到该体的总力 N。
     """
 
     def set_bound(_dyn):
@@ -278,7 +281,9 @@ def compute_disp(
                 assert isinstance(body, Mesh3.Body)
                 dd = body.get_attr(ba_dd)
                 if dd is not None:
-                    add_body_force(dyn, mesh, body.index, [0, 0, gravity * dd])
+                    add_body_force(
+                        dyn, mesh, body.index,
+                        [0, 0, gravity * dd * body.volume])
             show('dd added')
 
         # 计算

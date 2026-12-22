@@ -36,7 +36,7 @@ Modified by DeepSeek, 2026-11-26: 包文档由开发者备忘改为面向用户�
 """
 
 # 版本号：必须与 pyproject.toml 中的 version 保持一致（提交时同步更新，见 AGENTS.md）
-__version__ = "1.9.77"
+__version__ = "1.10.0"
 
 
 def version_at_least(version):
@@ -356,8 +356,38 @@ create_hydconfig = RuntimeFunc(
     deprecated_name="zmlx.create_hydconfig",
     deprecated_date="2025-5-7",
 )
-find = RuntimeFunc(pack_name="zmlx.ui.Config", func_name="find")
-find_all = RuntimeFunc(pack_name="zmlx.ui.Config", func_name="find_all")
+
+
+def find(name, *more):
+    """按 ``app_data`` 的搜索路径查找文件（兼容旧 ``zmlx.find`` 入口）.
+
+    Args:
+        name: 文件名或第一段路径。
+        *more: 可选的其余路径片段，例如 ``find('zmlx', 'data', 'README.md')``。
+
+    Returns:
+        找到的第一个路径；找不到返回 ``None``。
+
+    Modified by DeepSeek, 2026-12-22: 旧实现指向已删除的 ``zmlx.ui.Config.find``，
+        调用只会告警并返回 ``None``；改为直接委托 :meth:`app_data.find`。
+    """
+    return app_data.find(name, *more)
+
+
+def find_all(name, *more):
+    """按 ``app_data`` 的搜索路径查找所有同名文件（兼容旧 ``zmlx.find_all`` 入口）.
+
+    Args:
+        name: 文件名或第一段路径。
+        *more: 可选的其余路径片段。
+
+    Returns:
+        list[str]: 找到的路径列表（按搜索顺序、已去重）。
+
+    Modified by DeepSeek, 2026-12-22: 旧实现指向已删除的 ``zmlx.ui.Config.find_all``，
+        调用只会告警并返回 ``None``；改为直接委托 :meth:`app_data.find_all`。
+    """
+    return app_data.find_all(name, *more)
 
 
 def _env(*args):
@@ -398,9 +428,12 @@ def _ui(*args):
 def _ver(*args):
     """
     显示zmlx的版本信息
+
+    Modified by DeepSeek, 2026-12-22: 输出补包版本（原来只显示内核的 about 横幅）。
     """
     from zmlx.exts import about
 
+    print(f'zmlx {__version__}')
     print(about())
 
 
@@ -554,7 +587,7 @@ class _CommandRegistry:
             return
 
         # 执行命令
-        entry["func"](args)
+        return entry["func"](args)
 
 
 # 创建全局命令注册器
@@ -564,6 +597,12 @@ _cmds = _CommandRegistry()
 def _test(args):
     """
     以无头模式运行所有 demo 测试。
+
+    Returns:
+        int: 子进程的退出码（0 表示全部通过）；原样交给 ``main()`` / ``sys.exit``。
+
+    Modified by DeepSeek, 2026-12-22: 把子进程 returncode 作为本命令的返回值 ——
+        原实现丢弃返回值，``python -m zmlx test`` 在 demo 失败时仍以 0 退出。
     """
     import os
     import subprocess
@@ -572,7 +611,81 @@ def _test(args):
     script = os.path.join(os.path.dirname(__file__), "demos", "test_all_demos.py")
     if not isinstance(args, list):
         args = []
-    subprocess.run([sys.executable, script, "--no-gui"] + args)
+    result = subprocess.run(
+        [sys.executable, script, "--no-gui"] + args)
+    return result.returncode
+
+
+def _gui_api(args):
+    """
+    列出 gui 命令表（静态扫描源码，不需要打开界面，也不需要 Qt）。
+
+    参数与 ``python -m zmlx gui_api`` 相同：``--json`` 输出结构化结果，``--grep 关键字``
+    按名字 / 签名 / 摘要过滤。完整说明以 docstring 为准；界面里的「GUI 接口」页只是它的
+    图形化渲染。
+    """
+    from zmlx.ui.api_index import main as api_main
+
+    return api_main(list(args or []))
+
+
+def _find_demo(args):
+    """
+    按关键词检索 demo（只读源码元数据，不需要打开界面，也不需要 Qt）。
+
+    参数：
+        keyword: 一个或多个关键词；多个词要求全部命中（不区分大小写）
+        --json: 输出结构化 JSON（字段见 zmlx.demos.find_demos）
+    --regex: 把 keyword 当作正则表达式（一个整体）
+    --limit N: 最多输出 N 条
+
+    Modified by DeepSeek, 2026-12-22: 非法 ``--regex`` 转为友好错误并返回 2，
+        不再让 ``re.PatternError`` 冒成 traceback（进程退出码 1）。
+    """
+    import argparse
+    import json
+    import re
+    import sys
+
+    from zmlx.demos import find_demos
+
+    parser = argparse.ArgumentParser(
+        prog='python -m zmlx find_demo',
+        description='按关键词检索 demo（搜索路径 / desc / 文档 / 签名 / 写法标注）')
+    parser.add_argument('keyword', nargs='*', help='关键词（多个词全部命中）；为空则列出全部')
+    parser.add_argument('--json', action='store_true', help='输出 JSON')
+    parser.add_argument('--regex', action='store_true', help='把关键词当作正则表达式')
+    parser.add_argument('--limit', type=int, default=0, help='最多输出 N 条（0 = 不限）')
+    ns = parser.parse_args(list(args or []))
+    keyword = ' '.join(ns.keyword) if ns.keyword else None
+    try:
+        results = find_demos(keyword, regex=ns.regex)
+    except re.error as err:
+        print(f'错误：--regex 不是合法的正则表达式：{err}', file=sys.stderr)
+        return 2
+    if ns.limit and ns.limit > 0:
+        results = results[:ns.limit]
+    if ns.json:
+        print(json.dumps(results, ensure_ascii=False, indent=2))
+    else:
+        for item in results:
+            print(f"{item['relpath']} | {item['desc']}")
+    if len(results) == 0:
+        print(f'没有找到匹配的 demo：{keyword!r}', file=sys.stderr)
+        return 1
+    return 0
+
+
+def _api(args):
+    """
+    列出或检索公开 API（运行时反射，默认看 zmlx 顶层，可用 --module tfc 看子包）。
+
+    参数与 ``python -m zmlx api`` 相同：``--json`` 结构化输出、``--grep 正则`` 过滤、
+    ``--module 模块名`` 指定子包、``NAME`` 查看单个点分路径的完整 docstring。
+    """
+    from zmlx.api_index import main as api_main
+
+    return api_main(list(args or []))
 
 
 # 注册命令（兼容旧的 _cmds 字典接口）
@@ -581,19 +694,25 @@ _cmds["ui"] = _ui
 _cmds["demo"] = _demo
 _cmds["ver"] = _ver
 _cmds["test"] = _test
+_cmds["gui_api"] = _gui_api
+_cmds["find_demo"] = _find_demo
+_cmds["api"] = _api
 
 
 def main(argv):
     """
     命令行入口。支持的命令:
-        env  - 安装依赖
-        ui   - 打开GUI界面
-        demo - 打开Demo浏览器
-        test - 无头模式运行所有demo测试
-        ver  - 显示版本信息
-        help - 显示帮助
+        env     - 安装依赖
+        ui      - 打开GUI界面
+        demo    - 打开Demo浏览器
+        test    - 无头模式运行所有demo测试
+        gui_api - 列出 gui 命令表（静态扫描，无需界面）
+        find_demo - 按关键词检索 demo（无需界面）
+        api     - 列出 / 检索公开 API 或查看某个函数的 docstring
+        ver     - 显示版本信息
+        help    - 显示帮助
     """
-    _cmds.execute(argv)
+    return _cmds.execute(argv)
 
 
 ########################################

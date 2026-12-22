@@ -1,0 +1,226 @@
+{
+  "schema": 1,
+  "name": "darcy",
+  "title": "达西流与流向反转",
+  "environment": {
+    "zmlx": "1.9.99",
+    "kernel_build": 261211,
+    "kernel_sha256": "aad2e6c3fe778bd095c905529a1088d8351f9186c2c46d68e62692acb7d5e993",
+    "platform": "Windows",
+    "machine": "AMD64",
+    "python": "3.13.2",
+    "numpy": "2.4.0rc1",
+    "scipy": "1.16.2",
+    "parallel_enabled": false
+  },
+  "inputs": {
+    "length_m": 20.0,
+    "area_m2": 1.0,
+    "dt_s": 100000000.0,
+    "nodes": 21,
+    "runs_name_leftPa_rightPa_perm_m2": [
+      [
+        "正向",
+        2000000.0,
+        1000000.0,
+        1e-15
+      ],
+      [
+        "反向",
+        1000000.0,
+        2000000.0,
+        1e-15
+      ],
+      [
+        "等压",
+        1000000.0,
+        1000000.0,
+        1e-15
+      ],
+      [
+        "双倍渗透率",
+        2000000.0,
+        1000000.0,
+        2e-15
+      ]
+    ],
+    "rho_kg_m3": 1000.0,
+    "mu_Pa_s": 0.001,
+    "p_ref_Pa": 1000000.0,
+    "storage_per_Pa": 1e-07,
+    "dz_m": 1.0,
+    "gravity_z_m_s2": 0.0,
+    "face_cond_m3": 2e-15,
+    "inner_volume_m3": 1.0,
+    "end_volume_m3": 1000000.0
+  },
+  "checks": [
+    {
+      "label": "正向 · 左端流出",
+      "value": 4.999485911607742,
+      "expected": 5.0,
+      "unit": "m³",
+      "tolerance": 0.0025,
+      "error": 0.000514088392257861,
+      "passed": true
+    },
+    {
+      "label": "正向 · 右端流入",
+      "value": 4.999485911488533,
+      "expected": 5.0,
+      "unit": "m³",
+      "tolerance": 0.0025,
+      "error": 0.0005140885114673921,
+      "passed": true
+    },
+    {
+      "label": "正向 · 最大压力漂移",
+      "value": 49.99485911580268,
+      "expected": 0.0,
+      "unit": "Pa",
+      "tolerance": 240.0,
+      "error": 49.99485911580268,
+      "passed": true
+    },
+    {
+      "label": "正向 · 质量残差",
+      "value": -1.1895338047906989e-07,
+      "expected": 0.0,
+      "unit": "kg",
+      "tolerance": 1e-05,
+      "error": 1.1895338047906989e-07,
+      "passed": true
+    },
+    {
+      "label": "反向 · 左端流出",
+      "value": -4.999485911488533,
+      "expected": -5.0,
+      "unit": "m³",
+      "tolerance": 0.0025,
+      "error": 0.0005140885114673921,
+      "passed": true
+    },
+    {
+      "label": "反向 · 右端流入",
+      "value": -4.999485911607742,
+      "expected": -5.0,
+      "unit": "m³",
+      "tolerance": 0.0025,
+      "error": 0.000514088392257861,
+      "passed": true
+    },
+    {
+      "label": "反向 · 最大压力漂移",
+      "value": 49.99485911580268,
+      "expected": 0.0,
+      "unit": "Pa",
+      "tolerance": 240.0,
+      "error": 49.99485911580268,
+      "passed": true
+    },
+    {
+      "label": "反向 · 质量残差",
+      "value": -1.1895406260009622e-07,
+      "expected": 0.0,
+      "unit": "kg",
+      "tolerance": 1e-05,
+      "error": 1.1895406260009622e-07,
+      "passed": true
+    },
+    {
+      "label": "等压 · 左端流出",
+      "value": -0.0,
+      "expected": 0.0,
+      "unit": "m³",
+      "tolerance": 1e-09,
+      "error": 0.0,
+      "passed": true
+    },
+    {
+      "label": "等压 · 右端流入",
+      "value": 0.0,
+      "expected": 0.0,
+      "unit": "m³",
+      "tolerance": 1e-09,
+      "error": 0.0,
+      "passed": true
+    },
+    {
+      "label": "等压 · 最大压力漂移",
+      "value": 2.8440263122320175e-07,
+      "expected": 0.0,
+      "unit": "Pa",
+      "tolerance": 1e-05,
+      "error": 2.8440263122320175e-07,
+      "passed": true
+    },
+    {
+      "label": "等压 · 质量残差",
+      "value": -5.6843418860808015e-11,
+      "expected": 0.0,
+      "unit": "kg",
+      "tolerance": 1e-05,
+      "error": 5.6843418860808015e-11,
+      "passed": true
+    },
+    {
+      "label": "双倍渗透率 · 左端流出",
+      "value": 9.997972020626069,
+      "expected": 10.0,
+      "unit": "m³",
+      "tolerance": 0.005,
+      "error": 0.002027979373931288,
+      "passed": true
+    },
+    {
+      "label": "双倍渗透率 · 右端流入",
+      "value": 9.99797202050686,
+      "expected": 10.0,
+      "unit": "m³",
+      "tolerance": 0.005,
+      "error": 0.002027979493140819,
+      "passed": true
+    },
+    {
+      "label": "双倍渗透率 · 最大压力漂移",
+      "value": 99.97972020623274,
+      "expected": 0.0,
+      "unit": "Pa",
+      "tolerance": 240.0,
+      "error": 99.97972020623274,
+      "passed": true
+    },
+    {
+      "label": "双倍渗透率 · 质量残差",
+      "value": -1.192095169244567e-07,
+      "expected": 0.0,
+      "unit": "kg",
+      "tolerance": 1e-05,
+      "error": 1.192095169244567e-07,
+      "passed": true
+    }
+  ],
+  "passed": true,
+  "samples": {
+    "正向": {
+      "expected_m3": 5.0,
+      "left_m3": 4.999485911607742,
+      "right_m3": 4.999485911488533
+    },
+    "反向": {
+      "expected_m3": -5.0,
+      "left_m3": -4.999485911488533,
+      "right_m3": -4.999485911607742
+    },
+    "等压": {
+      "expected_m3": 0.0,
+      "left_m3": -0.0,
+      "right_m3": 0.0
+    },
+    "双倍渗透率": {
+      "expected_m3": 10.0,
+      "left_m3": 9.997972020626069,
+      "right_m3": 9.99797202050686
+    }
+  }
+}

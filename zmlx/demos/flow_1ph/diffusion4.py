@@ -1,5 +1,6 @@
-# ** desc = '压力对流与盐度扩散同时作用：中心高盐区在分子扩散与对角压差(0.3MPa)驱动的对流传输共同影响下演化'
+# ** desc = '【旧写法】压力对流与盐度扩散同时作用：中心高盐区在分子扩散与对角压差(0.3MPa)驱动的对流传输共同影响下演化'
 # ** highlight = '#4575b4'
+# ** legacy = "手搭 Seepage + tfc.iterate_flow；推荐 tfc.create + diffusion.add_setting + tfc.solve（参考 aqueous/test_2.py）"
 """单相渗流 + 盐度分子扩散：对流与扩散同时作用。
 
 模型

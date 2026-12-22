@@ -1,0 +1,228 @@
+{
+  "schema": 1,
+  "name": "co2_mass",
+  "title": "二氧化碳水合物封闭单元相变",
+  "environment": {
+    "zmlx": "1.9.108",
+    "kernel_build": 261211,
+    "kernel_sha256": "aad2e6c3fe778bd095c905529a1088d8351f9186c2c46d68e62692acb7d5e993",
+    "platform": "Windows",
+    "machine": "AMD64",
+    "python": "3.13.2",
+    "numpy": "2.4.0rc1",
+    "scipy": "1.16.2",
+    "parallel_enabled": false
+  },
+  "inputs": {
+    "initial_saturations": [
+      [
+        0.001,
+        0.5,
+        0.499
+      ],
+      [
+        0.25,
+        0.001,
+        0.749
+      ],
+      [
+        0.25,
+        0.749,
+        0.001
+      ]
+    ],
+    "limiting_names": [
+      "gas",
+      "water",
+      "hydrate"
+    ],
+    "baths_K": [
+      279.8633398785948,
+      279.8633398785948,
+      283.8633398785948
+    ],
+    "dt_s": 1e-05,
+    "steps": 128,
+    "pressure_Pa": 4567860.0,
+    "equilibrium_K": 281.8633398785948,
+    "hydration_number": 5.75,
+    "molar_heat_J_mol": 60000.0,
+    "phases": [
+      "gas",
+      "water",
+      "hydrate"
+    ],
+    "density_kg_m3": [
+      50.0,
+      1000.0,
+      900.0
+    ],
+    "specific_heat_J_kg_K": [
+      2200.0,
+      4200.0,
+      2100.0
+    ],
+    "pore_volume_m3": 0.25,
+    "pore_modulus_Pa": 100000000.0,
+    "reference_K": 273.15
+  },
+  "checks": [
+    {
+      "label": "二氧化碳 · 终态质量变化最大偏差",
+      "value": 2.6645352591003757e-15,
+      "expected": 0.0,
+      "unit": "kg",
+      "tolerance": 1e-08,
+      "error": 2.6645352591003757e-15,
+      "passed": true
+    },
+    {
+      "label": "水 · 终态质量变化最大偏差",
+      "value": 2.842170943040401e-14,
+      "expected": 0.0,
+      "unit": "kg",
+      "tolerance": 1e-08,
+      "error": 2.842170943040401e-14,
+      "passed": true
+    },
+    {
+      "label": "水合物 · 终态质量变化最大偏差",
+      "value": 1.4210854715202004e-13,
+      "expected": 0.0,
+      "unit": "kg",
+      "tolerance": 1e-08,
+      "error": 1.4210854715202004e-13,
+      "passed": true
+    },
+    {
+      "label": "限量物质最大剩余量",
+      "value": 1.665486614731972e-33,
+      "expected": 0.0,
+      "unit": "kg",
+      "tolerance": 1e-09,
+      "error": 1.665486614731972e-33,
+      "passed": true
+    },
+    {
+      "label": "组分库存最大残差",
+      "value": 1.092459456231154e-13,
+      "expected": 0.0,
+      "unit": "kg",
+      "tolerance": 1e-08,
+      "error": 1.092459456231154e-13,
+      "passed": true
+    },
+    {
+      "label": "单步最大温度偏移",
+      "value": 0.003947970424349023,
+      "expected": 0.0,
+      "unit": "K",
+      "tolerance": 0.01,
+      "error": 0.003947970424349023,
+      "passed": true
+    },
+    {
+      "label": "恒温浴累计供热最大偏差",
+      "value": 5.115743988426402e-06,
+      "expected": 0.0,
+      "unit": "J",
+      "tolerance": 0.001,
+      "error": 5.115743988426402e-06,
+      "passed": true
+    }
+  ],
+  "passed": true,
+  "samples": {
+    "runs": [
+      {
+        "limiting": 0,
+        "initial_kg": [
+          0.0125,
+          125.0,
+          112.275
+        ],
+        "final_kg": [
+          2.093064477861794e-34,
+          124.9705787747103,
+          112.31692122528972
+        ],
+        "actual_kg": [
+          -0.0125,
+          -0.029421225289695485,
+          0.04192122528971254
+        ],
+        "expected_kg": [
+          -0.0125,
+          -0.029421225289709696,
+          0.04192122528971254
+        ],
+        "expected_heat_J": -17464.753972138093,
+        "bath_heat_J": -17464.75396702235,
+        "max_drift_K": 0.002592847656728736,
+        "max_inventory_error_kg": 2.5987892393608547e-14
+      },
+      {
+        "limiting": 1,
+        "initial_kg": [
+          3.125,
+          0.25,
+          168.525
+        ],
+        "final_kg": [
+          3.018784165369439,
+          1.665486614731972e-33,
+          168.88121583463072
+        ],
+        "actual_kg": [
+          -0.10621583463056083,
+          -0.25,
+          0.35621583463071715
+        ],
+        "expected_kg": [
+          -0.10621583463056128,
+          -0.25,
+          0.35621583463057505
+        ],
+        "expected_heat_J": -148402.6735814449,
+        "bath_heat_J": -148402.6735810582,
+        "max_drift_K": 0.003947970424349023,
+        "max_inventory_error_kg": 1.092459456231154e-13
+      },
+      {
+        "limiting": 2,
+        "initial_kg": [
+          3.125,
+          187.25,
+          0.225
+        ],
+        "final_kg": [
+          3.192090119159529,
+          187.40790988084044,
+          4.698652766722651e-35
+        ],
+        "actual_kg": [
+          0.06709011915952878,
+          0.15790988084043533,
+          -0.225
+        ],
+        "expected_kg": [
+          0.06709011915953145,
+          0.15790988084046376,
+          -0.225
+        ],
+        "expected_heat_J": 95090.27305333538,
+        "bath_heat_J": 95090.27305645912,
+        "max_drift_K": 0.00202587726244019,
+        "max_inventory_error_kg": 1.0196010702401281e-13
+      }
+    ],
+    "mg": 0.2981783073756955,
+    "latent_J_kg": 406514.39315023244,
+    "columns": [
+      "initial_kg",
+      "final_kg",
+      "actual_kg",
+      "expected_kg"
+    ]
+  }
+}

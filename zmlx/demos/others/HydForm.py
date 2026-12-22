@@ -1,3 +1,5 @@
+# ⚠️ 写法标注（2026-12-12）：本文件有更推荐的写法，详见下一行；保留文件供对照。
+# ** legacy = "使用已弃用的 create_hydconfig（2025-05-07 已过弃用期）；参考 hydrate/form.py"
 from zmlx import (
     SaveManager,
     create_cube,

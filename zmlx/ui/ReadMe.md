@@ -4,10 +4,12 @@
 
 `zmlx.ui` 提供基于 PyQt6（自动降级至 PyQt5）的完整图形用户界面系统，包括多标签页编辑器、代码编辑器、文件浏览器、控制台（后台线程执行脚本）、matplotlib 绘图、图像查看、环境变量管理等功能。（PDF 查看由插件 `plugins/pdf_view.py` 提供，默认启用，依赖可选库 `PyQt6-WebEngine`。）
 
-**设计目标**：
-- 提供最基础的 UI 功能
-- 后续将逐步精简，减少依赖以提高稳定性
-- 最终目标是不依赖于 `zmlx` 中任何其他包（甚至不依赖 `zml`），可作为独立包使用
+## 维护方向
+
+界面将逐步转为**按需维护**。现有公开接口继续遵循项目的兼容性约定，优先处理影响建模、运行和查看结果的故障。
+通用界面扩展和整体重构将不再作为日常开发重点。课题专用界面建议通过[外部插件](plugins/AGENTS.md)实现。
+
+项目将把更多精力投入储层物理模型、多场耦合算法和数值验证。
 
 ---
 
@@ -51,8 +53,29 @@ python demo.py --headless     # 等效
 在 `gui.execute()` 启动的程序中可以直接使用 `gui.break_point()`、`gui.progress()`、
 `gui.information()`、`gui.question()`、`gui.show_attrs()` 等函数；**在非 GUI 模式下这些调用
 自动变为空操作**，不需要 `if gui.exists()` 判断。长循环、大量迭代的求解过程中应多放置
-`gui.break_point()`，否则界面会卡死直到计算结束。完整函数表见
-[`projects/zml/AGENTS.md`](../../AGENTS.md) 的「`gui.*` functions」。
+`gui.break_point()`，否则界面会卡死直到计算结束。
+
+**全部命令有哪些、各自做什么**：打开「帮助 → 开发 → GUI 接口」，或调 `gui.show_api_doc()`
+（由默认启用的插件「GUI 接口文档」提供）。那一页**不维护任何清单** —— 每次打开都实时读
+`gui.list_all()` / `gui.get_func()` / `inspect`，按用途分组，带签名、参数、返回值、说明与
+用例，所以不会过时。脚本里也可以自己列：
+
+```python
+from zmlx.ui import gui
+
+print(gui.list_all())                      # 全部命令名（不带 gui. 前缀）
+print(gui.get_func('show_api_doc'))        # 按名字取命令；不存在返回 None
+```
+
+⚠️ **不要手写命令清单**（本文档与各 AGENTS.md 都不列全量）：命令表是运行时拼出来的 ——
+`MainWindow` 的公开方法自动注册 + `gui.add_func` + 插件 / 脚本随时可加，手写的清单必然与
+`list_all()` 脱节。「有哪些命令」一律走上面两条。
+
+⚠️ **无头模式没有命令表**：`--no-gui` 下 `gui.exists()` 是 `False`、`gui.list_all()` 返回
+`None` —— 清单只能在有界面时看（「GUI 接口」页）。
+
+**无头 / 脚本里不想开界面**：`python -m zmlx gui_api [--json] [--grep 关键字]` 直接静态扫描
+源码列出全部命令（不需要 Qt），来源与 docstring 同一份。
 
 ### 右侧栏的宽度与可见性会被记住（2026-10-26）
 
@@ -155,7 +178,9 @@ python demo.py --headless     # 等效
 
 ## 公共 API
 
-仅以下函数/对象为外部可用的公共接口（来自 `gui_buffer.py`）：
+仅以下函数/对象为外部可用的公共接口（来自 `gui_buffer.py`）。其中 `gui.*` 命令的
+**精选清单**（约 40 条，含无头行为与插件装配）见 [gui_api.md](gui_api.md)；
+全量以 docstring 为准，下面是函数级接口：
 
 | 接口 | 类型 | 描述 |
 |------|------|------|
@@ -344,6 +369,7 @@ zmlx.ui/
 | `pyqt.py` | Qt 绑定选择层 |
 | `settings.py` | 配置管理（图标、声音、窗口位置） |
 | `alg.py` | 辅助函数（动作、历史、文件注册） |
+| `api_index.py` | **无界面命令枚举**（`python -m zmlx gui_api`）：AST 静态扫描源码，不 import Qt，输出 `gui` 命令的名字 / 签名 / 摘要 / 来源；详细说明见 [gui_api.md](gui_api.md) §9 |
 | `utils/` | **界面工具包** —— 服务于 `zmlx.ui` 的工具集合（定位如此，**不要求依赖 Qt**）。`__init__` 转发 `GuiApi` / `BreakPoint` / `TaskProc` / `SharedValue` / `SharedList` / `SharedDict` / `FileHandler` / `CodeFile`，所以老路径 `from zmlx.ui.utils import GuiApi` 照旧可用且**无弃用警告**。⚠️ 下面两个**刻意不转发**，走子模块路径：`utils.background_task`（需要 Qt，转发会让 `import zmlx.ui.utils` 在无头模式下失败）与 `utils.lic_utils`（唯一无 Qt 的模块，转发会连带拉起 `zmlx.exts.web_license`） |
 | `utils/gui_api.py` | `GuiApi`：把非 GUI 线程的调用（含返回值与异常）派发到主线程。**每次调用就地新建一个通道、用完即弃** ⇒ 无并发上限、无需占用检查、嵌套安全（2026-10-30 起；旧实现是 20 个通道的池，满则丢弃） |
 | `utils/break_point.py` | `BreakPoint`：暂停 / 继续；按调用者身份区分 —— 内核线程真的等，GUI 线程径直返回（界面永不冻死） |
@@ -478,4 +504,3 @@ action、不占名字、不判重，只在菜单末尾插一条线；`on_toolbar
 - 公共 API（`information`、`plot`、`gui_exec` 等）通过 `zmlx.exts.LazyImport` 在顶层命名空间中可用
 - `zmlx.plt`：通过 `plot_on_figure` / `plot_on_axes` 在 GUI 中显示图形
 - `zmlx.utils`：`GuiIterator`、`FrameRateCtrl` 与 GUI 系统协同
-- 设计上追求独立：未来将减少对 `zmlx` 其他模块的依赖

@@ -504,24 +504,50 @@ def create_shortcut(target: str, path: str,
         raise RuntimeError(f"创建快捷方式失败: {str(e)}") from e
 
 
-def create_ui_lnk_on_desktop(name='IGG-Hydrate.lnk'):
-    """
-    在桌面创建一个指向zml_ui.pyw的快捷方式
+def create_ui_lnk_on_desktop(name='IGG-Hydrate.lnk', icon=None):
+    """在桌面创建一个启动本程序界面的快捷方式。
+
     Args:
-        name: 快捷方式的名字
+        name: 快捷方式的名字（可以不带 ``.lnk``，缺省时由
+            :func:`create_shortcut` 补上）。
+        icon: 自定义图标的文件路径（``.ico`` / ``.exe`` / ``.dll`` 均可，
+            Windows 支持从后两者里取图标）。为 ``None`` 时沿用目标解释器
+            （``pythonw.exe``）的图标，与旧行为一致；给相对路径时按当前工作
+            目录解析。
 
     Returns:
         None
+
+    Raises:
+        FileNotFoundError: 显式给了 ``icon`` 但该文件不存在。这里**不让它
+            静默退回默认图标** —— 路径写错时用户会以为「图标没生效」，
+            却看不出原因。
+
+    Modified by DeepSeek, 2026-12-12: 新增 ``icon`` 参数，透传给
+        :func:`create_shortcut` 的 ``icon_path``，以支持自定义图标；并在此处
+        校验图标存在性（``icon=None`` 时行为与改动前完全一致）。
+    Modified by DeepSeek, 2026-12-22: 快捷方式改用 ``pythonw.exe -m zmlx ui`` 启动，
+        不再指向只在源码树存在的 ``zml_ui.pyw``（pip 安装后该文件不存在，旧快捷方式
+        会报找不到文件）。工作目录设为 ``zmlx`` 包的上一级，兼容源码树运行。
     """
+    from pathlib import Path
+
     from zmlx import get_path, in_windows
     from zmlx.algs.os import get_desktop_path
     if not in_windows():
         print('The function create_ui_lnk_on_desktop works only for Windows')
         return
+    if icon is not None:
+        icon_path = Path(icon)
+        if not icon_path.exists():
+            raise FileNotFoundError(f'图标文件不存在: {icon}')
+        icon = str(icon_path.resolve())
     filename = get_desktop_path(name)
     if isinstance(filename, str):
         create_shortcut(get_pythonw_path(), filename,
-                        arguments=get_path('..', 'zml_ui.pyw')
+                        arguments='-m zmlx ui',
+                        working_dir=get_path('..'),
+                        icon_path=icon,
                         )
 
 

@@ -212,7 +212,7 @@ def open_url(url: str, caption=None, on_top=None, zoom_factor=None,
 
 def open_gitee_geomech_hydrate():
     open_url(
-        url='https://gitee.com/geomech/hydrate',
+        url='https://gitee.com/geomech/zmlx',
         on_top=True,
         caption='IGG-Hydrate',
         icon='home'
@@ -232,7 +232,7 @@ def open_iggcas():
 def open_new_issue():
     """打开 Gitee 新建 Issue 页面。"""
     open_url(
-        url='https://gitee.com/geomech/hydrate/issues/new',
+        url='https://gitee.com/geomech/zmlx/issues/new',
         on_top=True,
         caption='新建Issue',
         icon='issues'

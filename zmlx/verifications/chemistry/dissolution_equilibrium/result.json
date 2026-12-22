@@ -1,0 +1,1064 @@
+{
+  "schema": 1,
+  "name": "dissolution_equilibrium",
+  "title": "封闭单元的溶解度平衡与析出",
+  "environment": {
+    "zmlx": "1.9.106",
+    "kernel_build": 261211,
+    "kernel_sha256": "aad2e6c3fe778bd095c905529a1088d8351f9186c2c46d68e62692acb7d5e993",
+    "platform": "Windows",
+    "machine": "AMD64",
+    "python": "3.13.2",
+    "numpy": "2.4.0rc1",
+    "scipy": "1.16.2",
+    "parallel_enabled": false
+  },
+  "inputs": {
+    "solubility": 0.1,
+    "rate_per_s": 1.0,
+    "dt_s": 0.5,
+    "steps": 400,
+    "cases": [
+      {
+        "name": "unsaturated",
+        "free_kg": 12.0,
+        "water_kg": 90.0,
+        "dissolved_kg": 0.0
+      },
+      {
+        "name": "supersaturated",
+        "free_kg": 0.0,
+        "water_kg": 80.0,
+        "dissolved_kg": 20.0
+      },
+      {
+        "name": "limited",
+        "free_kg": 5.0,
+        "water_kg": 90.0,
+        "dissolved_kg": 0.0
+      }
+    ]
+  },
+  "checks": [
+    {
+      "label": "未饱和 · 终态溶解量",
+      "value": 9.999999993353304,
+      "expected": 10.0,
+      "unit": "kg",
+      "tolerance": 1e-06,
+      "error": 6.646695638323763e-09,
+      "passed": true
+    },
+    {
+      "label": "未饱和 · 终态自由溶质",
+      "value": 2.000000006646741,
+      "expected": 2.0,
+      "unit": "kg",
+      "tolerance": 1e-06,
+      "error": 6.646740935423168e-09,
+      "passed": true
+    },
+    {
+      "label": "过饱和 · 终态溶解量",
+      "value": 8.888888888888896,
+      "expected": 8.88888888888889,
+      "unit": "kg",
+      "tolerance": 1e-06,
+      "error": 7.105427357601002e-15,
+      "passed": true
+    },
+    {
+      "label": "过饱和 · 终态析出量",
+      "value": 11.1111111111111,
+      "expected": 11.11111111111111,
+      "unit": "kg",
+      "tolerance": 1e-06,
+      "error": 1.0658141036401503e-14,
+      "passed": true
+    },
+    {
+      "label": "溶质不足 · 终态溶解量",
+      "value": 4.999999999999997,
+      "expected": 5.0,
+      "unit": "kg",
+      "tolerance": 1e-06,
+      "error": 2.6645352591003757e-15,
+      "passed": true
+    },
+    {
+      "label": "溶质不足 · 终态自由溶质",
+      "value": 1.5046327690525272e-35,
+      "expected": 0.0,
+      "unit": "kg",
+      "tolerance": 1e-06,
+      "error": 1.5046327690525272e-35,
+      "passed": true
+    },
+    {
+      "label": "三组总质量最大残差",
+      "value": 4.263256414560601e-14,
+      "expected": 0.0,
+      "unit": "kg",
+      "tolerance": 1e-08,
+      "error": 4.263256414560601e-14,
+      "passed": true
+    },
+    {
+      "label": "饱和溶液终态浓度偏差",
+      "value": 5.982025985673545e-11,
+      "expected": 0.0,
+      "unit": "",
+      "tolerance": 1e-07,
+      "error": 5.982025985673545e-11,
+      "passed": true
+    },
+    {
+      "label": "溶质不足终态浓度偏差",
+      "value": 2.7755575615628914e-17,
+      "expected": 0.0,
+      "unit": "",
+      "tolerance": 1e-07,
+      "error": 2.7755575615628914e-17,
+      "passed": true
+    }
+  ],
+  "passed": true,
+  "samples": {
+    "runs": [
+      {
+        "name": "unsaturated",
+        "initial": {
+          "free_kg": 12.0,
+          "water_kg": 90.0,
+          "dissolved_kg": 0.0
+        },
+        "history": [
+          {
+            "time_s": 0.0,
+            "free_kg": 12.0,
+            "water_kg": 90.0,
+            "dissolved_kg": 1e-100,
+            "concentration": 1.1111111111111112e-102
+          },
+          {
+            "time_s": 0.5,
+            "free_kg": 11.43728146902622,
+            "water_kg": 90.0,
+            "dissolved_kg": 0.5627185309737808,
+            "concentration": 0.006213578171036493
+          },
+          {
+            "time_s": 5.0,
+            "free_kg": 7.672856056445652,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.32714394355435,
+            "concentration": 0.045873793720964624
+          },
+          {
+            "time_s": 10.0,
+            "free_kg": 5.277457400058365,
+            "water_kg": 90.0,
+            "dissolved_kg": 6.722542599941639,
+            "concentration": 0.06950336932050105
+          },
+          {
+            "time_s": 15.0,
+            "free_kg": 3.9120919394384406,
+            "water_kg": 90.0,
+            "dissolved_kg": 8.087908060561565,
+            "concentration": 0.08245570958214257
+          },
+          {
+            "time_s": 20.0,
+            "free_kg": 3.121622804232177,
+            "water_kg": 90.0,
+            "dissolved_kg": 8.878377195767833,
+            "concentration": 0.08979088702264668
+          },
+          {
+            "time_s": 25.0,
+            "free_kg": 2.6599925415946504,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.340007458405358,
+            "concentration": 0.09402060355507938
+          },
+          {
+            "time_s": 30.0,
+            "free_kg": 2.3890601094483954,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.610939890551613,
+            "concentration": 0.09648478270671593
+          },
+          {
+            "time_s": 35.0,
+            "free_kg": 2.2295903133699153,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.770409686630094,
+            "concentration": 0.09792893220863856
+          },
+          {
+            "time_s": 40.0,
+            "free_kg": 2.1355688961942394,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.864431103805773,
+            "concentration": 0.0987782235854528
+          },
+          {
+            "time_s": 45.0,
+            "free_kg": 2.080080231443647,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.919919768556365,
+            "concentration": 0.09927870029853696
+          },
+          {
+            "time_s": 50.0,
+            "free_kg": 2.0473134044817067,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.952686595518308,
+            "concentration": 0.09957397779405529
+          },
+          {
+            "time_s": 55.0,
+            "free_kg": 2.0279575001804577,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.972042499819562,
+            "concentration": 0.09974831213274012
+          },
+          {
+            "time_s": 60.0,
+            "free_kg": 2.016521333798777,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.983478666201247,
+            "concentration": 0.09985128342584959
+          },
+          {
+            "time_s": 65.0,
+            "free_kg": 2.009763626386479,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.990236373613548,
+            "concentration": 0.09991211878212815
+          },
+          {
+            "time_s": 70.0,
+            "free_kg": 2.0057701697396704,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.99422983026036,
+            "concentration": 0.09994806547563304
+          },
+          {
+            "time_s": 75.0,
+            "free_kg": 2.003410144294195,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.99658985570584,
+            "concentration": 0.0999693076546993
+          },
+          {
+            "time_s": 80.0,
+            "free_kg": 2.0020153983564204,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.997984601643614,
+            "concentration": 0.09998186104922041
+          },
+          {
+            "time_s": 85.0,
+            "free_kg": 2.0011911086946865,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.998808891305348,
+            "concentration": 0.09998927989406002
+          },
+          {
+            "time_s": 90.0,
+            "free_kg": 2.0007039523754964,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.99929604762454,
+            "concentration": 0.09999366438402114
+          },
+          {
+            "time_s": 95.0,
+            "free_kg": 2.000416040858365,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.99958395914167,
+            "concentration": 0.09999625561669687
+          },
+          {
+            "time_s": 100.0,
+            "free_kg": 2.0002458833796677,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.999754116620366,
+            "concentration": 0.099997787044142
+          },
+          {
+            "time_s": 105.0,
+            "free_kg": 2.0001453190836984,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.999854680916338,
+            "concentration": 0.09999869212634645
+          },
+          {
+            "time_s": 110.0,
+            "free_kg": 2.0000858847977363,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.9999141152023,
+            "concentration": 0.09999922703615684
+          },
+          {
+            "time_s": 115.0,
+            "free_kg": 2.0000507586477703,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.999949241352265,
+            "concentration": 0.0999995431719385
+          },
+          {
+            "time_s": 120.0,
+            "free_kg": 2.0000299987977295,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.999970001202307,
+            "concentration": 0.09999973001073977
+          },
+          {
+            "time_s": 125.0,
+            "free_kg": 2.000017729549103,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.999982270450934,
+            "concentration": 0.09999984043403012
+          },
+          {
+            "time_s": 130.0,
+            "free_kg": 2.0000104783174746,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.999989521682561,
+            "concentration": 0.09999990569513317
+          },
+          {
+            "time_s": 135.0,
+            "free_kg": 2.000006192776799,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.999993807223241,
+            "concentration": 0.09999994426500572
+          },
+          {
+            "time_s": 140.0,
+            "free_kg": 2.000003659985039,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.999996340015004,
+            "concentration": 0.09999996706013384
+          },
+          {
+            "time_s": 145.0,
+            "free_kg": 2.0000021630830735,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.999997836916968,
+            "concentration": 0.09999998053225229
+          },
+          {
+            "time_s": 150.0,
+            "free_kg": 2.0000012784009726,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.999998721599072,
+            "concentration": 0.0999999884943915
+          },
+          {
+            "time_s": 155.0,
+            "free_kg": 2.00000075554614,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.999999244453901,
+            "concentration": 0.09999999320008505
+          },
+          {
+            "time_s": 160.0,
+            "free_kg": 2.0000004465343757,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.999999553465667,
+            "concentration": 0.09999999598119098
+          },
+          {
+            "time_s": 165.0,
+            "free_kg": 2.0000002639057284,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.999999736094317,
+            "concentration": 0.09999999762484885
+          },
+          {
+            "time_s": 170.0,
+            "free_kg": 2.000000155970606,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.999999844029439,
+            "concentration": 0.09999999859626495
+          },
+          {
+            "time_s": 175.0,
+            "free_kg": 2.0000000921800054,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.999999907820037,
+            "concentration": 0.09999999917038033
+          },
+          {
+            "time_s": 180.0,
+            "free_kg": 2.000000054479204,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.999999945520837,
+            "concentration": 0.09999999950968753
+          },
+          {
+            "time_s": 185.0,
+            "free_kg": 2.0000000321977005,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.999999967802342,
+            "concentration": 0.09999999971022108
+          },
+          {
+            "time_s": 190.0,
+            "free_kg": 2.000000019029136,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.999999980970909,
+            "concentration": 0.09999999982873818
+          },
+          {
+            "time_s": 195.0,
+            "free_kg": 2.0000000112464043,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.999999988753641,
+            "concentration": 0.09999999989878278
+          },
+          {
+            "time_s": 200.0,
+            "free_kg": 2.000000006646741,
+            "water_kg": 90.0,
+            "dissolved_kg": 9.999999993353304,
+            "concentration": 0.09999999994017975
+          }
+        ],
+        "final": {
+          "time_s": 200.0,
+          "free_kg": 2.000000006646741,
+          "water_kg": 90.0,
+          "dissolved_kg": 9.999999993353304,
+          "concentration": 0.09999999994017975
+        }
+      },
+      {
+        "name": "supersaturated",
+        "initial": {
+          "free_kg": 0.0,
+          "water_kg": 80.0,
+          "dissolved_kg": 20.0
+        },
+        "history": [
+          {
+            "time_s": 0.0,
+            "free_kg": 1e-100,
+            "water_kg": 80.0,
+            "dissolved_kg": 20.0,
+            "concentration": 0.2
+          },
+          {
+            "time_s": 0.5,
+            "free_kg": 0.9252858150414389,
+            "water_kg": 80.0,
+            "dissolved_kg": 19.074714184958562,
+            "concentration": 0.19252858150414395
+          },
+          {
+            "time_s": 5.0,
+            "free_kg": 6.5800937391495165,
+            "water_kg": 80.0,
+            "dissolved_kg": 13.41990626085048,
+            "concentration": 0.1436514635690056
+          },
+          {
+            "time_s": 10.0,
+            "free_kg": 9.33456934784567,
+            "water_kg": 80.0,
+            "dissolved_kg": 10.665430652154322,
+            "concentration": 0.1176350299716014
+          },
+          {
+            "time_s": 15.0,
+            "free_kg": 10.42631270483884,
+            "water_kg": 80.0,
+            "dissolved_kg": 9.573687295161156,
+            "concentration": 0.10688057602914304
+          },
+          {
+            "time_s": 20.0,
+            "free_kg": 10.848943517195774,
+            "water_kg": 80.0,
+            "dissolved_kg": 9.15105648280422,
+            "concentration": 0.10264664092420833
+          },
+          {
+            "time_s": 25.0,
+            "free_kg": 11.011010003417622,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.98898999658237,
+            "concentration": 0.10101238363226274
+          },
+          {
+            "time_s": 30.0,
+            "free_kg": 11.072929487613013,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.927070512386981,
+            "concentration": 0.10038642295254174
+          },
+          {
+            "time_s": 35.0,
+            "free_kg": 11.096553169037971,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.903446830962022,
+            "concentration": 0.10014737502687304
+          },
+          {
+            "time_s": 40.0,
+            "free_kg": 11.10556126758909,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.894438732410903,
+            "concentration": 0.10005618865748
+          },
+          {
+            "time_s": 45.0,
+            "free_kg": 11.10899549551226,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.891004504487736,
+            "concentration": 0.10002142009812552
+          },
+          {
+            "time_s": 50.0,
+            "free_kg": 11.11030465013987,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.889695349860123,
+            "concentration": 0.10000816534325216
+          },
+          {
+            "time_s": 55.0,
+            "free_kg": 11.110803695191086,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.889196304808907,
+            "concentration": 0.10000311257542556
+          },
+          {
+            "time_s": 60.0,
+            "free_kg": 11.110993927201266,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.88900607279873,
+            "concentration": 0.10000118648552297
+          },
+          {
+            "time_s": 65.0,
+            "free_kg": 11.111066441816778,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.888933558183217,
+            "concentration": 0.1000004522763778
+          },
+          {
+            "time_s": 70.0,
+            "free_kg": 11.111094083645952,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.888905916354043,
+            "concentration": 0.10000017240305165
+          },
+          {
+            "time_s": 75.0,
+            "free_kg": 11.111104620421626,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.888895379578367,
+            "concentration": 0.10000006571822616
+          },
+          {
+            "time_s": 80.0,
+            "free_kg": 11.111108636929147,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.888891363070849,
+            "concentration": 0.10000002505109164
+          },
+          {
+            "time_s": 85.0,
+            "free_kg": 11.11111016797922,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.888889832020773,
+            "concentration": 0.10000000954921023
+          },
+          {
+            "time_s": 90.0,
+            "free_kg": 11.11111075159925,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.888889248400742,
+            "concentration": 0.1000000036400575
+          },
+          {
+            "time_s": 95.0,
+            "free_kg": 11.111110974069009,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.888889025930986,
+            "concentration": 0.10000000138755125
+          },
+          {
+            "time_s": 100.0,
+            "free_kg": 11.111111058872114,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.88888894112788,
+            "concentration": 0.10000000052891979
+          },
+          {
+            "time_s": 105.0,
+            "free_kg": 11.111111091198154,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.888888908801839,
+            "concentration": 0.10000000020161862
+          },
+          {
+            "time_s": 110.0,
+            "free_kg": 11.111111103520502,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.888888896479491,
+            "concentration": 0.10000000007685486
+          },
+          {
+            "time_s": 115.0,
+            "free_kg": 11.111111108217647,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.888888891782345,
+            "concentration": 0.10000000002929625
+          },
+          {
+            "time_s": 120.0,
+            "free_kg": 11.111111110008151,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.888888889991842,
+            "concentration": 0.10000000001116739
+          },
+          {
+            "time_s": 125.0,
+            "free_kg": 11.111111110690672,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.888888889309325,
+            "concentration": 0.1000000000042569
+          },
+          {
+            "time_s": 130.0,
+            "free_kg": 11.111111110950839,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.888888889049156,
+            "concentration": 0.10000000000162271
+          },
+          {
+            "time_s": 135.0,
+            "free_kg": 11.111111111050011,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.888888888949982,
+            "concentration": 0.10000000000061857
+          },
+          {
+            "time_s": 140.0,
+            "free_kg": 11.111111111087817,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.888888888912179,
+            "concentration": 0.10000000000023582
+          },
+          {
+            "time_s": 145.0,
+            "free_kg": 11.111111111102229,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.888888888897764,
+            "concentration": 0.10000000000008985
+          },
+          {
+            "time_s": 150.0,
+            "free_kg": 11.111111111107723,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.888888888892271,
+            "concentration": 0.10000000000003426
+          },
+          {
+            "time_s": 155.0,
+            "free_kg": 11.11111111110982,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.888888888890177,
+            "concentration": 0.10000000000001304
+          },
+          {
+            "time_s": 160.0,
+            "free_kg": 11.111111111110617,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.88888888888938,
+            "concentration": 0.10000000000000496
+          },
+          {
+            "time_s": 165.0,
+            "free_kg": 11.11111111111092,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.888888888889072,
+            "concentration": 0.10000000000000187
+          },
+          {
+            "time_s": 170.0,
+            "free_kg": 11.111111111111036,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.88888888888896,
+            "concentration": 0.10000000000000073
+          },
+          {
+            "time_s": 175.0,
+            "free_kg": 11.111111111111079,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.888888888888914,
+            "concentration": 0.10000000000000026
+          },
+          {
+            "time_s": 180.0,
+            "free_kg": 11.1111111111111,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.888888888888896,
+            "concentration": 0.10000000000000007
+          },
+          {
+            "time_s": 185.0,
+            "free_kg": 11.1111111111111,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.888888888888896,
+            "concentration": 0.10000000000000007
+          },
+          {
+            "time_s": 190.0,
+            "free_kg": 11.1111111111111,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.888888888888896,
+            "concentration": 0.10000000000000007
+          },
+          {
+            "time_s": 195.0,
+            "free_kg": 11.1111111111111,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.888888888888896,
+            "concentration": 0.10000000000000007
+          },
+          {
+            "time_s": 200.0,
+            "free_kg": 11.1111111111111,
+            "water_kg": 80.0,
+            "dissolved_kg": 8.888888888888896,
+            "concentration": 0.10000000000000007
+          }
+        ],
+        "final": {
+          "time_s": 200.0,
+          "free_kg": 11.1111111111111,
+          "water_kg": 80.0,
+          "dissolved_kg": 8.888888888888896,
+          "concentration": 0.10000000000000007
+        }
+      },
+      {
+        "name": "limited",
+        "initial": {
+          "free_kg": 5.0,
+          "water_kg": 90.0,
+          "dissolved_kg": 0.0
+        },
+        "history": [
+          {
+            "time_s": 0.0,
+            "free_kg": 5.0,
+            "water_kg": 90.0,
+            "dissolved_kg": 1e-100,
+            "concentration": 1.1111111111111112e-102
+          },
+          {
+            "time_s": 0.5,
+            "free_kg": 4.75673903411947,
+            "water_kg": 90.0,
+            "dissolved_kg": 0.2432609658805296,
+            "concentration": 0.0026956136477880883
+          },
+          {
+            "time_s": 5.0,
+            "free_kg": 2.837775115371774,
+            "water_kg": 90.0,
+            "dissolved_kg": 2.162224884628226,
+            "concentration": 0.023461075156713845
+          },
+          {
+            "time_s": 10.0,
+            "free_kg": 1.1729728518070908,
+            "water_kg": 90.0,
+            "dissolved_kg": 3.827027148192909,
+            "concentration": 0.04078811046787617
+          },
+          {
+            "time_s": 15.0,
+            "free_kg": 1e-100,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 20.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 25.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 30.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 35.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 40.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 45.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 50.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 55.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 60.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 65.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 70.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 75.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 80.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 85.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 90.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 95.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 100.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 105.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 110.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 115.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 120.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 125.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 130.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 135.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 140.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 145.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 150.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 155.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 160.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 165.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 170.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 175.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 180.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 185.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 190.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 195.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          },
+          {
+            "time_s": 200.0,
+            "free_kg": 1.5046327690525272e-35,
+            "water_kg": 90.0,
+            "dissolved_kg": 4.999999999999997,
+            "concentration": 0.05263157894736839
+          }
+        ],
+        "final": {
+          "time_s": 200.0,
+          "free_kg": 1.5046327690525272e-35,
+          "water_kg": 90.0,
+          "dissolved_kg": 4.999999999999997,
+          "concentration": 0.05263157894736839
+        }
+      }
+    ],
+    "solubility": 0.1
+  }
+}

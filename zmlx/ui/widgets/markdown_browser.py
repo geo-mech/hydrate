@@ -151,12 +151,9 @@ class MarkdownBrowser(QtWidgets.QWidget):
 
     def _find_heading_block(self, anchor):
         """按锚点找到对应的标题块（找不到返回 ``None``）."""
-        block = self.content.document().begin()
-        while block.isValid():
-            if block.blockFormat().headingLevel() > 0:
-                if self.content._slugify(block.text().strip()) == anchor:
-                    return block
-            block = block.next()
+        for block, _level, _text, heading_anchor in self.content._heading_entries():
+            if heading_anchor == anchor:
+                return block
         return None
 
     def _sync_toc(self):
@@ -182,8 +179,11 @@ class MarkdownBrowser(QtWidgets.QWidget):
         block = cursor.block()
         while block.isValid():
             if block.blockFormat().headingLevel() > 0:
-                anchor = self.content._slugify(block.text().strip())
-                return anchor if len(anchor) > 0 else None
+                position = block.position()
+                for heading, _level, _text, anchor in self.content._heading_entries():
+                    if heading.position() == position:
+                        return anchor
+                return None
             block = block.previous()
         return None
 

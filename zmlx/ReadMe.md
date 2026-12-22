@@ -34,6 +34,7 @@ Layer 0  求解内核             ../../zml/          header-only
 | `zmlx/fig/` | Figure 构建抽象 | `axes2`, `auto_layout`, `contourf`, `tricontourf` |
 | `zmlx/ui/` | PyQt6 GUI | `gui.execute()`, `MainWindow`, `MatplotWidget` |
 | `zmlx/scen/` | 应用场景 | `hydrate.create/solve`, `icp.create` |
+| [`zmlx/verifications/`](verifications/ReadMe.md) | 数值验证 | 达西流、两相驱替、分异与平衡、层状串联、水合物与冰-水相变、溶质扩散与对流-弥散、溶解与反应热、物性对照、孔隙储量与导流更新、DynSys 动力学、有限元刚度、拉压与纯弯响应 |
 | `zmlx/utils/` | 高层工具 | `Field`, `GuiIterator`, `SaveManager` |
 | `zmlx/algs/` | 通用算法 | `linspace`, `join_paths`, `create_async` |
 | `zmlx/geometries/` | 几何计算 | `get_distance`, `get_angle`, `dfn2` |
@@ -108,6 +109,8 @@ model.load('path.seepage')
 
 ## 测试
 
+运行 `python -m zmlx.verifications` 可独立复算流动、传热、组分扩散与对流-弥散、层状串联、水合物与冰-水相变、反应动力学与溶解、物性、孔隙储量、动力系统与有限元的 49 个算例。各项的物理假设、参考解和允许偏差见[数值验证](verifications/ReadMe.md)。
+
 ```bash
 # 批量测试所有 demo（多线程并行）
 python zmlx/demos/test_all_demos.py
@@ -135,6 +138,8 @@ python zmlx/demos/flow_1ph/darcy_1d.py --no-gui
 
 ## 更多
 
+- 命令行工具（都无需打开界面）→ `python -m zmlx --help`：`api`（公开 API 索引与完整
+  docstring）、`find_demo`（按关键词检索示例）、`gui_api`（列出 `gui.*` 命令）
 - 让 AI 代理建模 → `zmlx/AGENTS.md`（最短模板、自检清单、单位表、常见错误）
 - 建模指南 → `zmlx/demos/ReadMe.md`
 - 版本日志 → `zmlx/data/CHANGELOG.md`

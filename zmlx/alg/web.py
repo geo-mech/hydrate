@@ -19,4 +19,4 @@ warn("zmlx.alg.web is deprecated "
               DeprecationWarning, stacklevel=2)
 
 if __name__ == '__main__':
-    open_new_tab('https://gitee.com/geomech/hydrate')
+    open_new_tab('https://gitee.com/geomech/zmlx')

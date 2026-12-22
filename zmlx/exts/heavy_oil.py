@@ -67,10 +67,11 @@
   ``>= 10 且 <= 100``；
 - 属性槽序号 ``>= 1000`` 的**写入被静默忽略**（不报错）。
 
-⚠️ **没有内核库时不会报错**：``load_cdll('heavy_oil.dll')`` 失败只发一条警告并
-返回 ``None``，于是 ``import`` 照样成功、所有导出变成 ``_NullFunction``（调用只
-发警告并返回 ``None``）。所以「跑通了但什么都没发生」通常意味着没加载到
-独立内核库。
+⚠️ **没有内核库时**：``load_cdll('heavy_oil.dll')`` 失败只发警告并返回
+``None``，``import`` 照样成功；但 ``DllCore.use`` 在没有 DLL 时不会登记函数，
+``core.<name>`` 是 ``None``，调用会报
+``TypeError: 'NoneType' object is not callable``。本模块在 import 时另发一条明确的
+``RuntimeWarning``，指出缺失的 ``heavy_oil.dll`` 以及应放置的位置。
 
 ⚠️ 本模块有**三处** ``DeprecationWarning``（:func:`modify_perm`、
 :attr:`Disc3.cell_ids`、:attr:`Disc3.face_ids`），它们**每次调用都会发**（不是
@@ -117,6 +118,14 @@ from zmlx.system import warn
 
 core = DllCore(dll_obj=load_cdll(name='heavy_oil.dll',
                                  first=os.path.dirname(__file__)))
+if not core.has_dll():
+    warn(
+        'zmlx.exts.heavy_oil: 独立内核库 heavy_oil.dll 未加载，稠油模块无法使用。'
+        '请使用包含 zmlx/exts/heavy_oil.dll 的完整发行包，或把该 DLL 放到 '
+        'zmlx/exts/ 后重试。',
+        RuntimeWarning,
+        stacklevel=2,
+    )
 
 core.use(None, 'vdisc3_modify_perm', c_void_p, c_void_p, c_size_t, c_size_t,
          c_size_t, c_size_t)

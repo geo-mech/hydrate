@@ -7,7 +7,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "IggHydrate"
-version = "1.9.77"
+version = "1.10.0"
 description = "IggHydrate - Comprehensive hydrate simulation tool (import as 'zmlx', conflicts with other zmlx packages - uninstall them first)"
 authors = [
     { name = "Zhaobin Zhang", email = "zhangzhaobin@mail.iggcas.ac.cn" }
@@ -35,6 +35,7 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
     "Topic :: Scientific/Engineering",
     "Topic :: Scientific/Engineering :: Visualization",
 ]
@@ -67,7 +68,7 @@ where = ["."]
 include = ["*"]
 # ⚠️ _private 下是**内部说明**（授权体系的原理、协议细节），
 #    刻意**不随发行包发布**，见 zmlx/_private/AUTHORIZATION_NOTES.md 的文件头。
-exclude = ["tests*", "*tests*", "_private*", "*_private*"]
+exclude = ["tests*", "*tests*", "_private*", "*_private*", "tools", "tools.*"]
 
 [tool.setuptools]
 include-package-data = true
@@ -76,9 +77,17 @@ include-package-data = true
 py-modules = ["zml"]
 
 [tool.setuptools.package-data]
-# Include all files in zmlx directory
-# ⚠️ 排除 _private：那里放的是不对外公开的内部说明（同上）。
-"zmlx" = ["**/*", "!_private/**", "!_private"]
+"zmlx" = ["**/*"]
+
+[tool.setuptools.exclude-package-data]
+# 包发现的 exclude 不会过滤 zmlx 递归匹配到的数据文件。
+"zmlx" = [
+    "_private/*", "_private/**/*",
+    "__pycache__/*", "__pycache__/**/*",
+    "*/__pycache__/*", "*/__pycache__/**/*",
+    "**/__pycache__/*", "**/__pycache__/**/*",
+    "*.pyc", "*.pyo",
+]
 
 # ===== Ruff =====
 # PyCharm 的 Ruff 检查读的就是这一节，所以这里写什么，IDE 里就只报什么。

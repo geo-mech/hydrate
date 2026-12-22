@@ -62,6 +62,9 @@ def adjust(model: Seepage):
 
     Returns:
         None
+
+    Modified by core-audit, 2026-12-22: 循环结束后把 ``vis_backups`` 写回
+        ``model.temps``；原先局部列表未保存，``restore`` 永远找不到备份。
     """
     assert isinstance(model, Seepage), f'adjust expect Seepage, but got {type(model).__name__}'
     if model.temps.get('vis_backups') is not None:
@@ -100,6 +103,8 @@ def adjust(model: Seepage):
         vis = as_numpy(model).fluids(*flu).vis
         vis_backups.append(vis)
         as_numpy(model).fluids(*flu).vis = vis * times  # 修改粘性系数
+
+    model.temps['vis_backups'] = vis_backups
 
 
 def restore(model: Seepage):

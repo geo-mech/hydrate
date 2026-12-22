@@ -13,12 +13,12 @@ GUI 的 `DemoView`（`zmlx/scen/demo_center/demo_view.py`，2026-11-10 由
 `zmlx/ui/plugins/demo_menu.py` 并入）靠 `zmlx.demos.list_demo_files()`
 （`demo/__init__.py`）列出 demo：
 
-1. 用 `zmlx.algs.list_files` 扫本目录下所有 `.py`（含 `__Trash`/`debugging`，共 173 个）；
+1. 用 `zmlx.algs.list_files` 扫本目录下所有 `.py`（含 `__Trash`/`debugging`，共 193 个）；
 2. **跳过**路径含 `__Trash` 或 `debugging` 的文件；
 3. 取出所有 `# **` 注释行，**拼接成一段代码后整体 `exec()` 一次**
    （`code_config` 的 `line_by_line` 默认为 `False`，`list_demo_files` 也没传它）；
 4. 看得到的命名空间里 `desc` 是否是非空字符串；
-5. 返回 `[(绝对路径, 描述), ...]` —— 当前 114 条。
+5. 返回 `[(绝对路径, 描述), ...]` —— 当前 127 条。
 
 **每个可运行的 demo 都必须有 `# ** desc = '...'`。** 没有 `desc` 的文件在 GUI 里**不可见**
 —— 辅助模块（`__init__.py`、`path.py`、`opath.py`）和 `test_all_demos.py` 正是靠这一点不被当成
@@ -69,12 +69,13 @@ python zmlx/demos/test_import_all_demos.py --module flow_2ph/oil_disp_wat.py  # 
 | `heavy_oil/` | 原位转化（ICP） | `icp.create` |
 | `mech/` | 固体力学（FEM） | FEM 模块 |
 | `spring/` | 弹簧-质量动力学 | FEM 动力学 |
-| `flow_dy/` | 流体惯性 / 压力波 | `tfc.create(dt_max=...)` |
+| `flow_dy/` | 流体惯性 / 压力波 | `Seepage`（手写）+ `model.iterate(fa_s/fa_q/fa_k)`（`api='raw'`） |
 | `flow_thermal/` | 流动 + 传热耦合 | `tfc.create(heat_cond=...)` |
 | `aqueous/` | 水溶液对流扩散 | `tfc.create`、多组分 |
 | `plt/` | matplotlib 绘图 demo | `fig`、`plot` |
 | `others/` | 杂项（DFN、IP、sand 等） | 各式 |
 | `tests/` | 底层 DLL / 函数测试 | 直接调 `zml` |
+| `operators/` | 数值算子的验证脚本（不进入 demo 列表） | `zmlx.operators.*` |
 | `gui_input/` | GUI 交互控件示例（pyqtgraph ParameterTree） | `pyqtgraph` |
 | `debugging/` | 调试中的草稿（**不计入 demo 列表**） | — |
 
@@ -111,6 +112,28 @@ model.iterate(dt=...)
 不会做传热、换热、反应，也不推进 `time` / `step`。另外 `tfc.create()` 的 `p` 必给，
 否则 Cell 不建孔隙也不填流体。完整规则见 [`zmlx/tfc/ReadMe.md`](../tfc/ReadMe.md)
 的「最短正确路径」。
+
+### 历史案例的写法标注（不删文件，2026-12-12 起）
+
+⚠️ **不删既有案例**：`CONTRIBUTING.md` §2 的约定是「**不删文件**，废弃代码停用即可」，
+所以历史案例（旧写法、旧版本、测试、未完成）**一律保留**，只在文件头加标注：
+
+```python
+# ** legacy = "手搭 Seepage + model.iterate；推荐 tfc.create + tfc.solve（参考 flow_2ph/gravity.py）"
+# ** style = "可统一写法：用 tfc.set_solve 替代 set_text(key='solve')"
+# ** api = 'raw'     # 特意用底层 API（主题就是机制）
+```
+
+- `legacy`：有更推荐的写法（值里给替代方案 + 参考文件）；
+- `style`：写法可统一到官方入口，**等价替换、不影响结果**；
+- `api = 'raw'`：**故意**用底层 API 的教学案例（`darcy_1d` / `two_cells` /
+  `pressure_blocks` / `thermal.py`，以及 `flow_dy` 的 3 个动力学案例）；
+- 部分案例的 `desc` 还带 `【旧写法】/【旧版本】/【测试】/【未完成】/【参考】/【底层写法】`
+  前缀，让示例列表里直接可见。
+
+⚠️ **新 demo 不要带这些标注**；也**不要**为了"统一写法"删 demo、删 `desc` 或删 spec ——
+要改就按标注里的替代方案**新增**一个，旧案例留着做对照。完整说明见
+[`ReadMe.md`](ReadMe.md) 的「写法标注」一节。
 
 ### 空间函数模式
 

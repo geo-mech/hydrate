@@ -1,5 +1,6 @@
 # ** desc = '各向异性导热系数热传导：Tensor3定义xx=3、yy=0.1、zz=1 W/m·K，中心500K热源井模拟10年温度扩散，展示各向异性传播差异'
 # ** highlight = '#fc4e2a'
+# ** style = "可统一写法：用 tfc.get_t 替代 get_ca(model.get_cell_key('temperature'))"
 #
 # 二维各向异性导热系数下的热传导模拟。
 #

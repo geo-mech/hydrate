@@ -1,0 +1,153 @@
+{
+  "schema": 1,
+  "name": "injection",
+  "title": "注油与注水的物性和收支",
+  "environment": {
+    "zmlx": "1.9.92",
+    "kernel_build": 261211,
+    "kernel_sha256": "aad2e6c3fe778bd095c905529a1088d8351f9186c2c46d68e62692acb7d5e993",
+    "platform": "Windows",
+    "machine": "AMD64",
+    "python": "3.13.13",
+    "numpy": "2.2.6",
+    "scipy": "1.17.1",
+    "parallel_enabled": false
+  },
+  "inputs": {
+    "grid": [
+      30,
+      30
+    ],
+    "dt_s": 100.0,
+    "rate_m3_s": 1e-05
+  },
+  "checks": [
+    {
+      "label": "油 · 密度",
+      "value": 50.0,
+      "expected": 50.0,
+      "unit": "kg/m³",
+      "tolerance": 1e-09,
+      "error": 0.0,
+      "passed": true
+    },
+    {
+      "label": "油 · 黏度",
+      "value": 0.01,
+      "expected": 0.01,
+      "unit": "Pa·s",
+      "tolerance": 1e-12,
+      "error": 0.0,
+      "passed": true
+    },
+    {
+      "label": "油 · 推进时间",
+      "value": 100.0,
+      "expected": 100.0,
+      "unit": "s",
+      "tolerance": 1e-10,
+      "error": 0.0,
+      "passed": true
+    },
+    {
+      "label": "油 · 注入质量",
+      "value": 0.05,
+      "expected": 0.05,
+      "unit": "kg",
+      "tolerance": 1e-09,
+      "error": 0.0,
+      "passed": true
+    },
+    {
+      "label": "油 · 注入体积",
+      "value": 0.001,
+      "expected": 0.001,
+      "unit": "m³",
+      "tolerance": 1e-12,
+      "error": 0.0,
+      "passed": true
+    },
+    {
+      "label": "油 · 未注入相的质量变化",
+      "value": 4.263256414560601e-13,
+      "expected": 0.0,
+      "unit": "kg",
+      "tolerance": 1e-05,
+      "error": 4.263256414560601e-13,
+      "passed": true
+    },
+    {
+      "label": "水 · 密度",
+      "value": 1000.0,
+      "expected": 1000.0,
+      "unit": "kg/m³",
+      "tolerance": 1e-09,
+      "error": 0.0,
+      "passed": true
+    },
+    {
+      "label": "水 · 黏度",
+      "value": 0.001,
+      "expected": 0.001,
+      "unit": "Pa·s",
+      "tolerance": 1e-12,
+      "error": 0.0,
+      "passed": true
+    },
+    {
+      "label": "水 · 推进时间",
+      "value": 100.0,
+      "expected": 100.0,
+      "unit": "s",
+      "tolerance": 1e-10,
+      "error": 0.0,
+      "passed": true
+    },
+    {
+      "label": "水 · 注入质量",
+      "value": 1.0,
+      "expected": 1.0,
+      "unit": "kg",
+      "tolerance": 1e-09,
+      "error": 0.0,
+      "passed": true
+    },
+    {
+      "label": "水 · 注入体积",
+      "value": 0.001,
+      "expected": 0.001,
+      "unit": "m³",
+      "tolerance": 1e-12,
+      "error": 0.0,
+      "passed": true
+    },
+    {
+      "label": "水 · 未注入相的质量变化",
+      "value": -1.2434497875801753e-14,
+      "expected": 0.0,
+      "unit": "kg",
+      "tolerance": 1e-05,
+      "error": 1.2434497875801753e-14,
+      "passed": true
+    }
+  ],
+  "passed": true,
+  "samples": {
+    "油": {
+      "mass_kg": 0.05,
+      "expected_kg": 0.05,
+      "volume_m3": 0.001,
+      "expected_m3": 0.001,
+      "density_kg_m3": 50.0,
+      "viscosity_Pa_s": 0.01
+    },
+    "水": {
+      "mass_kg": 1.0,
+      "expected_kg": 1.0,
+      "volume_m3": 0.001,
+      "expected_m3": 0.001,
+      "density_kg_m3": 1000.0,
+      "viscosity_Pa_s": 0.001
+    }
+  }
+}

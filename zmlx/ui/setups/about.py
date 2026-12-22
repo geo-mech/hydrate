@@ -420,7 +420,7 @@ class About(QtWidgets.QTableWidget):
             ["通讯作者", "张召彬"],
             ["联系邮箱", "zhangzhaobin@mail.iggcas.ac.cn"],
             ["作者单位", "中国科学院地质与地球物理研究所"],
-            ["软件网址", "https://gitee.com/geomech/hydrate"],
+            ["软件网址", "https://gitee.com/geomech/zmlx"],
             # —— 其余的运行环境 ——
             ["Python解释器", sys.executable],
             ["Python版本", sys.version],
@@ -807,6 +807,7 @@ def show_roadmap():
 _DOC_CAPTIONS = {
     'README.md': 'ReadMe',
     'CHANGELOG.md': '修改记录',
+    'CHANGELOG-1.9.x.md': '修改记录 1.9.x',
     'CHANGELOG-1.8.x.md': '修改记录 1.8.x',
     'CHANGELOG-1.7.x.md': '修改记录 1.7.x',
     'ROADMAP.md': '未来工作',
@@ -819,7 +820,7 @@ def _doc_name_of_link(url, folder):
     只认三类目标（且 ``zmlx/data/<name>`` 必须真的存在）：
 
     1. 发布仓的在线地址，如
-       ``https://gitee.com/geomech/hydrate/blob/master/zmlx/data/CHANGELOG-1.8.x.md``；
+       ``https://gitee.com/geomech/zmlx/blob/master/zmlx/data/CHANGELOG-1.8.x.md``；
     2. ``file://`` 地址（Qt 解析相对链接后可能给出这种形式）；
     3. 相对链接（如 ``CHANGELOG-1.8.x.md``），只允许解析到**当前文档同一目录**。
 
@@ -843,7 +844,9 @@ def _doc_name_of_link(url, folder):
     if parsed.scheme in ('http', 'https'):
         if parsed.netloc.lower() != 'gitee.com':
             return None
-        if not path.startswith('/geomech/hydrate/'):
+        # 2026-12-22：发布仓已由 geomech/hydrate 更名为 geomech/zmlx；
+        # 旧文档/旧链接里的 hydrate 路径继续识别，避免已有页面打不开本地存档。
+        if not (path.startswith('/geomech/zmlx/') or path.startswith('/geomech/hydrate/')):
             return None
         if '/zmlx/data/' not in path:
             return None

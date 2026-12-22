@@ -19,10 +19,14 @@ def load_xyz(ipath=None, ix=None, iy=None, iz=None):
         的数字矩阵；否则 numpy 会直接抛异常。
 
     Modified by DeepSeek, 2026-11-20: 新增文档（原无 docstring）。
+    Modified by core-audit, 2026-12-22: 单行文件先按一行二维数组处理，
+        避免 ``data[:, ix]`` 对一维 loadtxt 结果抛 IndexError。
     """
     if ipath is not None:
         import numpy as np
         data = np.loadtxt(ipath, float)
+        if data.ndim == 1 and data.size > 0:
+            data = data.reshape(1, -1)
         if ix is not None:
             x = data[:, ix]
         else:

@@ -11,9 +11,21 @@ from zmlx.exts import np
 
 
 def liq_vis_c11h24(P, T):  # Mehrotra and Svrcek, 1986
+    """Mehrotra–Svrcek 关联式计算压缩液态十一烷粘度.
+
+    Args:
+        P: 压力 [Pa]。
+        T: 温度 [K]。
+
+    Returns:
+        float: 动力黏度 [Pa·s]。
+
+    Modified by DeepSeek, 2026-12-22: 恢复 ``b3=0.00511938`` 的浮点系数；
+        原 ``int(...)`` 截断为 0 使压缩粘度式完全丢失压力项。
+    """
     b1 = 22.8515
     b2 = -3.5784
-    b3 = int(0.00511938)
+    b3 = 0.00511938
     A = (b1 + (b2 * np.log(T))) + (b3 * (P * 0.000001))
     vis_oil = 0.001 * (np.exp(np.exp(A)))
     return vis_oil

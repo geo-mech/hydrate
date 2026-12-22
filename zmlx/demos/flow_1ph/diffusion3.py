@@ -1,5 +1,6 @@
-# ** desc = '两种溶质(A/B)扩散+重力联合作用：扩散系数1e-9与2e-9的溶质分置对角位置，同时考虑重力引起的垂向密度分层'
+# ** desc = '【旧写法】两种溶质(A/B)扩散+重力联合作用：扩散系数1e-9与2e-9的溶质分置对角位置，同时考虑重力引起的垂向密度分层'
 # ** highlight = '#4575b4'
+# ** legacy = "手搭 Seepage + diffusion.iterate；推荐 tfc.create + diffusion.add_setting + tfc.solve（参考 aqueous/test_2.py）"
 """两种溶质（A / B）扩散 + 重力联合作用。
 
 模型

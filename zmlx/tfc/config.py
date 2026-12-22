@@ -519,7 +519,8 @@ class TherFlowConfig(Object):
 
     def set_cell(self, cell, pos=None, vol=None, porosity=0.1,
                  pore_modulus=1000e6, denc=1.0e6, dist=0.1,
-                 temperature=280.0, p=1.0, s=None, pore_modulus_range=None):
+                 temperature=280.0, p=1.0, s=None, pore_modulus_range=None,
+                 heat_cond=1.0):
         """
         设置Cell的初始状态.
 
@@ -535,6 +536,8 @@ class TherFlowConfig(Object):
             p: 压力 [Pa]。
             s: 各相饱和度。
             pore_modulus_range: 孔隙刚度允许范围 [Pa]。
+            heat_cond: 热传导系数 [W/(m·K)]，写 Cell 的流体-固体换热系数
+                ``g_heat = vol * heat_cond / dist**2``（默认 1.0 保持旧结果）。
 
         Returns:
             None
@@ -543,6 +546,8 @@ class TherFlowConfig(Object):
             内部转发 :func:`zmlx.tfc.set_cell_ini`（写 temperature / mc / pore）。
 
         Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
+        Modified by core-audit, 2026-12-22: 收到 heat_cond 并按与
+            :func:`zmlx.tfc.set_cell` 相同的公式计入 Cell 的 g_heat。
         """
         if pos is not None:
             cell.pos = pos
@@ -568,7 +573,8 @@ class TherFlowConfig(Object):
         )
 
         cell.set_attr(self.cell_keys['fv0'], cell.fluid_vol)
-        cell.set_attr(self.cell_keys['g_heat'], vol / (dist ** 2))
+        cell.set_attr(self.cell_keys['g_heat'],
+                      vol * heat_cond / (dist ** 2))
 
     def set_face(self, face, area=None, length=None, perm=None, heat_cond=None,
                  igr=None):
@@ -596,6 +602,8 @@ class TherFlowConfig(Object):
         以及 AttrKeys 固定编号的前提。
 
         Modified by DeepSeek, 2026-11-20: 补 Args / Returns 等说明。
+        Modified by core-audit, 2026-12-22: 把分布求值后的 heat_cond 也传给
+            :meth:`set_cell`，补上 Cell 侧 g_heat 漏掉的 heat_cond 因子。
         """
         if area is not None:
             face.set_attr(self.face_keys['area'], area)
@@ -676,7 +684,7 @@ class TherFlowConfig(Object):
                           pore_modulus=pore_modulus(*pos), denc=denc(*pos),
                           temperature=temperature(*pos), p=p(*pos), s=s(*pos),
                           pore_modulus_range=pore_modulus_range,
-                          dist=dist(*pos))
+                          dist=dist(*pos), heat_cond=heat_cond(*pos))
 
         for face in model.faces:
             assert isinstance(face, Seepage.Face)

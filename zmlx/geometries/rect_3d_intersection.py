@@ -88,6 +88,10 @@ def get_points_distribution(local_z):
 
     :param local_z:局部坐标系下的矩形四个顶点z坐标
     :return: 返回点的分布情况及对应的索引（字典）
+
+    Modified by DeepSeek, 2026-12-22: 22 分布改为按四边形顶点循环次序返回
+        真正穿越平面的两条边 ``[i, j, k, l]``（边 i-j 与 k-l），而不是把
+        正、负顶点简单拼在一起导致下游错配为对角线。
     """
     # 获得四个z坐标的，检查四个数的符号
     assert len(local_z) == 4
@@ -101,9 +105,12 @@ def get_points_distribution(local_z):
 
     elif product > 0 and len(unique_signs) == 2:
         # 两侧两点
-        positive_indices = np.where(np.array(local_z) > 0)[0]
-        negative_indices = np.where(np.array(local_z) < 0)[0]
-        return {'22': np.hstack((positive_indices, negative_indices))}
+        crossing = []
+        for i in range(4):
+            j = (i + 1) % 4
+            if signs[i] != signs[j]:
+                crossing.extend((i, j))
+        return {'22': np.asarray(crossing, dtype=int)}
 
     elif product < 0 and len(unique_signs) == 2:
         # 一侧一点，一侧三点
@@ -114,6 +121,55 @@ def get_points_distribution(local_z):
         # 点在面上
         zero_indices = np.where(np.array(local_z) == 0)[0]
         return {'inside': zero_indices}
+
+
+def _clip_polygon_to_box_2d(points, x_min, y_min, x_max, y_max, tol=1.0e-12):
+    """用 Sutherland-Hodgman 算法把凸多边形裁到轴对齐矩形内。
+
+    Args:
+        points: 二维多边形顶点，按边界顺序排列。
+        x_min, y_min, x_max, y_max: 裁剪窗口边界。
+        tol: 判断顶点在边界内以及合并重复顶点的绝对容差。
+
+    Returns:
+        list[np.ndarray]: 裁剪后的二维顶点；无重叠时为空列表。
+
+    Created by DeepSeek, 2026-12-22.
+    """
+    poly = [np.asarray(point, dtype=float)[:2].copy() for point in points]
+    for axis, bound, keep_lower in (
+            (0, x_min, True), (0, x_max, False),
+            (1, y_min, True), (1, y_max, False)):
+        if not poly:
+            return []
+        result = []
+        prev = poly[-1]
+        prev_inside = (prev[axis] >= bound - tol if keep_lower
+                       else prev[axis] <= bound + tol)
+        for cur in poly:
+            cur_inside = (cur[axis] >= bound - tol if keep_lower
+                          else cur[axis] <= bound + tol)
+            if cur_inside != prev_inside:
+                den = cur[axis] - prev[axis]
+                if den != 0.0:
+                    t = (bound - prev[axis]) / den
+                    point = prev + t * (cur - prev)
+                    point[axis] = bound
+                    result.append(point)
+            if cur_inside:
+                result.append(cur)
+            prev = cur
+            prev_inside = cur_inside
+        poly = result
+
+    # 去掉边在裁剪窗口上时可能产生的连续重复顶点及首尾重复。
+    clean = []
+    for point in poly:
+        if not clean or np.linalg.norm(point - clean[-1]) > tol:
+            clean.append(point)
+    if len(clean) > 1 and np.linalg.norm(clean[0] - clean[-1]) <= tol:
+        clean.pop()
+    return clean
 
 
 def calculate_intersection_point(line_begin, line_end):
@@ -242,10 +298,15 @@ def calculate_3d_rectangle_intersect(center1, r1_mid1, r1_mid2, center2,
     :param center1: 矩形1中心点
     :param r1_mid1: 矩形1邻边中点1
     :param r1_mid2: 矩形1邻边中点2
-    :param center1: 矩形2中心点
-    :param r1_mid1: 矩形2邻边中点1
-    :param r1_mid2: 矩形2邻边中点2
-    :return: 相交情况，有交线返回交线，无交线返回None，相同平面相互包含返回一个标签？
+    :param center2: 矩形2中心点
+    :param r2_mid1: 矩形2邻边中点1
+    :param r2_mid2: 矩形2邻边中点2
+    :return: 相交时返回全局坐标下的点列表（线段为两个端点、相切为一点；
+        共面重叠时为交集多边形的顶点）；不相交返回 None。
+
+    Modified by DeepSeek, 2026-12-22: 修正 22 分布的穿越边配对；共面情形
+        改为在矩形2局部平面内裁剪线段或多边形后统一转回全局坐标，修复索引
+        异常、缺参异常和返回字符串的类型错误。
     """
     # 获取矩形的四个顶点坐标
     rect1_vertices = calculate_rectangle_vertices(center1, r1_mid1, r1_mid2)
@@ -301,12 +362,15 @@ def calculate_3d_rectangle_intersect(center1, r1_mid1, r1_mid2, center2,
 
         # 局部坐标系下矩形2的xy轴取值范围
         rect2_local_xy_range = -norm_x, -norm_y, norm_x, norm_y
+        tol = 1.0e-12 * max(norm_x, norm_y, 1.0)
 
         # 判断点分布情况：13分布/22分布 -利用局部坐标系下的local_z的符号判断
-        local_z = [vertex[2] for vertex in local_coord]
+        # 共面输入经旋转后可能带 1e-16 量级的数值噪声，按容差吸附到平面。
+        local_z = [0.0 if abs(vertex[2]) <= tol else vertex[2]
+                   for vertex in local_coord]
 
         # 获取分布情况
-        # no: None; 22: positive_indices, negative_indices
+        # no: None; 22: [i, j, k, l]，(i,j)、(k,l) 为两条穿越边
         # 13: negative_indices; inside: zero_indices
         distribution = get_points_distribution(local_z)
         label = list(distribution.keys())[0]
@@ -323,32 +387,45 @@ def calculate_3d_rectangle_intersect(center1, r1_mid1, r1_mid2, center2,
             # 矩形1顶点在矩形2的平面上
             if len(value) == 1:
                 # 一个点在相同平面
-                inside = point_in_rectangle(local_coord[value],
+                index = int(value[0])
+                inside = point_in_rectangle(local_coord[index][:2],
                                             rect2_local_xy_range)
                 if inside:
                     # 该点在矩形内部
-                    return local_coord[value]
+                    point = (np.dot(local_coord[index], rotation_matrix) +
+                             np.array(center2, dtype=float))
+                    return [point]
                 else:
                     # 该点在矩形外部
                     return None
             elif len(value) == 2:
                 # 两个点在相同平面
-                point1 = local_coord[value[0]]
-                point2 = local_coord[value[1]]
-                return line_rect_intersection(point1, point2,
-                                              rect2_local_xy_range)
+                intersec1 = np.asarray(
+                    local_coord[int(value[0])][:2], dtype=float)
+                intersec2 = np.asarray(
+                    local_coord[int(value[1])][:2], dtype=float)
+                # 交给下方通用的线段-矩形裁剪和全局坐标转换。
             else:
-                # todo 两个矩形在相同平面，包含，相离，相交等尚未实现
                 assert len(value) == 4
-
-                return '相同平面'
+                polygon = _clip_polygon_to_box_2d(
+                    [vertex[:2] for vertex in local_coord],
+                    *rect2_local_xy_range, tol=tol)
+                if not polygon:
+                    return None
+                z = np.zeros(1)
+                return [
+                    np.dot(np.hstack((point, z)), rotation_matrix) +
+                    np.array(center2, dtype=float)
+                    for point in polygon
+                ]
 
         elif label == '22':
             # 22分布
-            intersec1 = calculate_intersection_point(local_coord[value[0]],
-                                                     local_coord[value[2]])
-            intersec2 = calculate_intersection_point(local_coord[value[1]],
-                                                     local_coord[value[3]])
+            assert len(value) == 4
+            intersec1 = calculate_intersection_point(
+                local_coord[int(value[0])], local_coord[int(value[1])])
+            intersec2 = calculate_intersection_point(
+                local_coord[int(value[2])], local_coord[int(value[3])])
 
         elif label == '13':
             # 13分布

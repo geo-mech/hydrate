@@ -1,5 +1,6 @@
 # ** desc = '四点冷源导热：thermal3扩展为四个低温点(300K)钉扎温度，对比单冷源与多冷源温度场演化差异，模拟20年'
 # ** highlight = '#fc4e2a'
+# ** style = "可统一写法：用 tfc.get_t 替代 get_ca(model.get_cell_key('temperature'))"
 #
 # 本案例演示多个点状冷源的热传导问题（thermal3.py 的扩展）。
 # 物理问题：在 -50m 到 50m 的方形区域内，初始时刻全部为 400K，

@@ -2930,8 +2930,9 @@ def summary(model: Seepage) -> Dict[str, object]:
 
     Returns:
         dict: 固定含 ``time`` / ``step`` / ``dt`` / ``cell_number`` / ``face_number``；
-        有 Cell 时还有 ``p_min`` / ``p_mean`` / ``p_max`` / ``t_min`` / ``t_mean`` /
-        ``t_max``；以及 ``fluid_names`` / ``fluid_volume``（按 FluDef 顺序，总体积 [m³]）。
+        有 Cell 时还有 ``p_min`` / ``p_mean`` / ``p_max``；有 Cell 且已注册
+        ``temperature`` 属性时还有 ``t_min`` / ``t_mean`` / ``t_max``；以及
+        ``fluid_names`` / ``fluid_volume``（按 FluDef 顺序，总体积 [m³]）。
 
     Raises:
         TypeError: ``model`` 不是 ``Seepage``。
@@ -2949,6 +2950,10 @@ def summary(model: Seepage) -> Dict[str, object]:
         print(tfc.summary(model))       # 确认 time / step / 压力确实在变
 
     Created by DeepSeek, 2026-11-27
+
+    Modified by core-audit, 2026-12-22: 只有 Cell 的 ``temperature`` 键已注册时才
+        读取温度统计；低层 Seepage（只设位置/体积，或空模型）不再因给 cells.get()
+        传 None 而抛出 ctypes.ArgumentError。
     """
     if not isinstance(model, Seepage):
         raise TypeError(f'summary expects Seepage, but got {type(model).__name__}')
@@ -2967,11 +2972,12 @@ def summary(model: Seepage) -> Dict[str, object]:
         result['p_mean'] = float(np.mean(p))
         result['p_max'] = float(np.max(p))
 
-    t = get_cell_temp(model)
-    if t.size > 0:
-        result['t_min'] = float(np.min(t))
-        result['t_mean'] = float(np.mean(t))
-        result['t_max'] = float(np.max(t))
+    if model.get_cell_key('temperature') is not None:
+        t = get_cell_temp(model)
+        if t.size > 0:
+            result['t_min'] = float(np.min(t))
+            result['t_mean'] = float(np.mean(t))
+            result['t_max'] = float(np.max(t))
 
     names = []
     volumes = []

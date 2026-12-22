@@ -2,7 +2,7 @@
 
 本文件保存 **v1.8.1 – v1.8.44** 的逐版修改记录（原 CHANGELOG 的标题只到
 `v1.8.38`，`v1.8.39` – `v1.8.44` 的改动当时并入该条目），作为
-[`CHANGELOG.md`](https://gitee.com/geomech/hydrate/blob/master/zmlx/data/CHANGELOG.md)
+[`CHANGELOG.md`](https://gitee.com/geomech/zmlx/blob/master/zmlx/data/CHANGELOG.md)
 的补充存档：这些条目在 1.9 周期的 CHANGELOG 整理中被汇总 / 移出（`v1.8.38` 在旧
 v1.9.0 发布时并入该版，其余在 v1.9.21 的文档精简中移出），后来只存在于 git 历史，
 现从旧根 `projects/zml/CHANGELOG.md` 原样恢复。
@@ -11,10 +11,10 @@ v1.9.0 发布时并入该版，其余在 v1.9.21 的文档精简中移出），�
   `## v1.8.0` 之前，**逐字保留**。
 - 原 1.8.x 段本身有合并 / 跳号：`v1.8.2` – `v1.8.4`、`v1.8.36`、`v1.8.39` –
   `v1.8.44` 没有独立标题（改动写在相邻条目 / `v1.8.38` 里）；本档不补写、不重排。
-- `v1.8.0` 及更早的发布版本仍在主 [`CHANGELOG.md`](https://gitee.com/geomech/hydrate/blob/master/zmlx/data/CHANGELOG.md) 中。
+- `v1.8.0` 及更早的发布版本仍在主 [`CHANGELOG.md`](https://gitee.com/geomech/zmlx/blob/master/zmlx/data/CHANGELOG.md) 中。
 - 上一代 1.7 系列的逐版记录见
-  [`CHANGELOG-1.7.x.md`](https://gitee.com/geomech/hydrate/blob/master/zmlx/data/CHANGELOG-1.7.x.md)。
-- 1.9 系列的逐版记录在主 [`CHANGELOG.md`](https://gitee.com/geomech/hydrate/blob/master/zmlx/data/CHANGELOG.md) 中。
+  [`CHANGELOG-1.7.x.md`](https://gitee.com/geomech/zmlx/blob/master/zmlx/data/CHANGELOG-1.7.x.md)。
+- 1.9 系列的逐版记录在主 [`CHANGELOG.md`](https://gitee.com/geomech/zmlx/blob/master/zmlx/data/CHANGELOG.md) 中。
 
 ## v1.8.38 (2026-10-02)
 

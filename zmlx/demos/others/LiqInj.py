@@ -1,3 +1,5 @@
+# ⚠️ 写法标注（2026-12-12）：本文件有更推荐的写法，详见下一行；保留文件供对照。
+# ** legacy = "使用已弃用的 TherFlowConfig（2027-05-25 移除）；参考 others/liq_inj.py"
 from zmlx import TherFlowConfig, create_cube, get_gui_iter, gui, np, time2str, tricontourf
 
 

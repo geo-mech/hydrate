@@ -3,7 +3,7 @@
 
 Modified by Claude, 2026-08-12
 """
-
+import os.path
 import sys
 from os.path import abspath, dirname
 
@@ -12,5 +12,9 @@ sys.path.append(dirname(dirname(dirname(this_dir))))
 
 if __name__ == '__main__':
     from zmlx.algs.sys import create_ui_lnk_on_desktop
+    from zmlx import get_path
 
-    create_ui_lnk_on_desktop()
+    icon = get_path("..", "tools", "app.ico")
+    if not os.path.isfile(icon):
+        icon = None
+    create_ui_lnk_on_desktop(icon=icon)

@@ -34,6 +34,8 @@ Modified by DeepSeek, 2026-11-20: 补模块说明（单位约定与 create 的�
 Modified by DeepSeek, 2026-11-20: 补「实现说明」—— 脱水/水合只是一条可逆
     ``reaction_ty``（p2t=vp/vt、dheat<0），CaO/Ca(OH)₂ 的平衡曲线与焓变内核无实现；
     并补模块级参数单位约定。
+
+Modified by WorkBuddy, 2026-12-21: 相平衡插值对象保留原表节点，去掉等距重采样。
 """
 
 import zmlx.reactions.endothermic as endothermic
@@ -58,12 +60,12 @@ def create_t2p():
     曲线由 ``vp = 2.30e8 * exp(-11607/t) * 1000`` 在 ``vt = 723~822`` K 上算出。
 
     Returns:
-        Interp1: x 为温度（**K**）、y 为平衡压力（**Pa**），已用
-            ``to_evenly_spaced(300)`` 加密到 300 个点。
+        Interp1: x 为温度（**K**）、y 为平衡压力（**Pa**），保留原表节点。
 
     Modified by DeepSeek, 2026-11-20: 补 Returns 与坐标轴单位（此前无 docstring）。
+    Modified by WorkBuddy, 2026-12-21: 去掉等距重采样，保持与原表分段线性一致。
     """
-    return Interp1(x=vt, y=vp).to_evenly_spaced(300)
+    return Interp1(x=vt, y=vp)
 
 
 def create_p2t():
@@ -71,12 +73,13 @@ def create_p2t():
     返回「平衡水蒸气压力 → 温度」的插值对象（即 ``Reaction.p2t`` 的方向）。
 
     Returns:
-        Interp1: x 为压力（**Pa**）、y 为温度（**K**）；可直接赋给
-            ``Seepage.Reaction.p2t``（该属性要求 x=压力、y=基准温度）。
+        Interp1: x 为压力（**Pa**）、y 为温度（**K**）；可用
+            ``reaction.p2t.clone(create_p2t())`` 复制到反应的压力曲线。
 
     Modified by DeepSeek, 2026-11-20: 补 Returns 与坐标轴单位（此前无 docstring）。
+    Modified by WorkBuddy, 2026-12-21: 去掉等距重采样，保留原表节点。
     """
-    return Interp1(x=vp, y=vt).to_evenly_spaced(300)
+    return Interp1(x=vp, y=vt)
 
 
 def get_mca_vs_mcaoh():
@@ -107,13 +110,16 @@ def get_dheat():
     （by https://doi.org/10.3390/en16073019）。
 
     Returns:
-        float: 热量，单位 **J/kg**，即
-            ``104.4e3 / 74.093e-3 * get_mca_vs_mcaoh()``（约 1.07e6），
+        float: 热量，单位 **J/kg**，即 ``104.4e3 / 74.093e-3``（约 1.409e6），
             也就是 :func:`create` 传给 ``endothermic.create`` 的 ``heat``。
 
     Modified by DeepSeek, 2026-11-20: 补 Returns、单位与算式。
+
+    Modified by DeepSeek, 2026-12-22: **修正错误** —— 热值按 1 kg Ca(OH)₂ 归一，
+        直接由摩尔焓除以 Ca(OH)₂ 摩尔质量；删除多余的 CaO 质量分数因子，避免低估
+        24.3%。
     """
-    return (104.4e3 / 74.093E-3) * get_mca_vs_mcaoh()
+    return 104.4e3 / 74.093E-3
 
 
 def create(CaOH2, liq, CaO, fa_t=None, fa_c=None):
@@ -135,7 +141,7 @@ def create(CaOH2, liq, CaO, fa_t=None, fa_c=None):
     Notes:
         * 质量权重：1 kg Ca(OH)₂ → ``0.757`` kg CaO + ``0.243`` kg H₂O
           （见 :func:`get_mca_vs_mcaoh`）；
-        * 参考温度 773.15 K（500 °C），反应热见 :func:`get_dheat`（约 1.07e6 J/kg，
+        * 参考温度 773.15 K（500 °C），反应热见 :func:`get_dheat`（约 1.409e6 J/kg，
           由 ``endothermic.create`` 取负写入 ``Reaction.heat``）；
         * ``p2t`` 用本模块的 ``vp``（Pa）/ ``vt``（K）：常压下脱水温度 400~600 °C、
           放热温度 25~约 500 °C，具体取决于蒸汽分压；
@@ -148,6 +154,8 @@ def create(CaOH2, liq, CaO, fa_t=None, fa_c=None):
     Modified by DeepSeek, 2026-11-20: 补 Args/Returns/Notes（单位、质量权重与速率）。
 
     Modified by DeepSeek, 2026-11-20: 补内核侧字段（dheat 取负、p2t = vp/vt）。
+
+    Modified by DeepSeek, 2026-12-22: 同步 :func:`get_dheat` 修正后的热值说明。
     """
     return endothermic.create(
         left=[(CaOH2, 1.0), ],

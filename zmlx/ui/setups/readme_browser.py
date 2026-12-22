@@ -156,7 +156,7 @@ class _ReadMeContent(MarkdownView):
         else:
             self.setText("未找到ReadMe文件, 并已经尝试打开代码库的主页")
             open_url(
-                url='https://gitee.com/geomech/hydrate',
+                url='https://gitee.com/geomech/zmlx',
                 on_top=True,
                 caption='IGG-Hydrate',
                 icon='home'

@@ -15,9 +15,15 @@ Modified by DeepSeek, 2026-10-16: 包名由 ``zmlx.demo`` 改为 ``zmlx.demos``.
 
 Modified by DeepSeek, 2026-11-15: ``list_demo_files`` 支持手动添加的 demo（``app_data``
 环境变量 ``demo_extra_files``）；新增 ``add_demo_file`` / ``remove_demo_file``。
+
+Modified by DeepSeek, 2026-12-15: 新增 ``find_demos`` —— 按关键词检索 demo（搜
+``desc`` / 相对路径 / 模块文档 / 入口函数签名 / 写法标注），并返回结构化 dict 供
+AI 代理与 ``python -m zmlx find_demo`` 使用；``list_demo_files`` 的返回不变。
 """
 
+import ast
 import os
+import re
 
 from zmlx.algs import code_config, list_files
 from zmlx.exts import SelfPath, app_data
@@ -80,6 +86,154 @@ def list_demo_files():
         paths.add(os.path.normcase(file))
         desc = code_config(path=file, encoding='utf-8').get('desc', '')
         results.append([file, desc if isinstance(desc, str) else ''])
+    return results
+
+
+def _read_demo_details(path):
+    """从 demo 源文件取模块文档首段与入口签名；解析失败时返回空字符串。
+
+    只做 ``ast.parse``，不 import / exec 这个 demo（demo 可能有副作用）。
+
+    Created by DeepSeek, 2026-12-15
+    """
+    doc = ''
+    main_signature = ''
+    create_signature = ''
+    try:
+        with open(path, 'r', encoding='utf-8-sig') as handle:
+            tree = ast.parse(handle.read())
+    except Exception:  # noqa: BLE001 - 读不了/解析不了不影响检索
+        return doc, main_signature, create_signature
+    try:
+        text = ast.get_docstring(tree) or ''
+        paragraph = text.strip().split('\n\n', 1)[0]
+        doc = ' '.join(part.strip() for part in paragraph.splitlines() if part.strip())
+    except Exception:  # noqa: BLE001
+        doc = ''
+    for node in tree.body:
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        if node.name not in ('main', 'create'):
+            continue
+        try:
+            signature = f'{node.name}({ast.unparse(node.args)})'
+        except Exception:  # noqa: BLE001
+            continue
+        if node.name == 'main':
+            main_signature = signature
+        else:
+            create_signature = signature
+    return doc, main_signature, create_signature
+
+
+def _demo_info(path, desc):
+    """把一个 demo 的路径与描述整理成可检索、可 JSON 序列化的 dict。
+
+    Created by DeepSeek, 2026-12-15
+    """
+    root = get_path()
+    try:
+        relative = os.path.relpath(path, root)
+    except Exception:  # noqa: BLE001
+        relative = path
+    relative = relative.replace(os.sep, '/')
+    if relative.startswith('../') or relative == '..':
+        category = os.path.basename(os.path.dirname(path))
+    else:
+        category = relative.split('/', 1)[0] if '/' in relative else ''
+    doc, main_signature, create_signature = _read_demo_details(path)
+    info = {
+        'path': path,
+        'relpath': relative,
+        'category': category,
+        'desc': desc,
+        'doc': doc,
+        'main_signature': main_signature,
+        'create_signature': create_signature,
+    }
+    try:
+        cfg = code_config(path=path, encoding='utf-8')
+    except Exception:  # noqa: BLE001
+        cfg = {}
+    for key in ('api', 'legacy', 'style'):
+        value = cfg.get(key)
+        if isinstance(value, str) and len(value) > 0:
+            info[key] = value
+    return info
+
+
+def find_demos(keyword=None, *, regex=False, case_sensitive=False):
+    """按关键词检索 demo，返回结构化结果（不打开界面、不 import demo 源码）。
+
+    每条结果是一个 dict：``path``（绝对路径）、``relpath``（相对 demo 根目录，正斜杠）、
+    ``category``（子目录）、``desc``（``# ** desc`` 原文）、``doc``（模块 docstring
+    首段）、``main_signature`` / ``create_signature``（顶层同名函数的签名，有则给），
+    以及可选的 ``api`` / ``legacy`` / ``style`` 标注。
+
+    Args:
+        keyword: 检索词。默认按空白拆成多个词，**全部**都命中才算匹配（不区分大小写）；
+            搜索范围是 ``relpath`` / ``desc`` / ``doc`` / 两个签名 / 写法标注。
+            None 或空字符串表示不过滤（返回全部）。
+        regex: 为 True 时把 ``keyword`` 当作正则表达式，任一字段命中即可（忽略大小写，
+            除非 ``case_sensitive=True``）。
+        case_sensitive: 为 True 时区分大小写。
+
+    Returns:
+        list[dict]: 按 ``relpath`` 排序的匹配结果；没有匹配时返回空列表。
+
+    示例::
+
+        from zmlx.demos import find_demos
+
+        for item in find_demos('水合物 降压'):
+            print(item['relpath'], '|', item['desc'])
+
+        for item in find_demos(r'flow_1ph/.+darcy', regex=True):
+            print(item['path'])
+
+    Note:
+        命令行的等价入口: ``python -m zmlx find_demo 关键词 [--json] [--regex]``。
+        这里是**动态扫描**，不维护静态索引文件 —— 新增 demo 后无需额外生成步骤。
+
+    Created by DeepSeek, 2026-12-15
+    Modified by DeepSeek, 2026-12-22: ``case_sensitive=True`` 时关键词不再
+        ``casefold``（否则大写的 ``NIST`` 会变成 ``nist``，在保留大小写的
+        haystack 中永远匹配不到）。
+    """
+    if keyword is not None and not isinstance(keyword, str):
+        raise TypeError(f'keyword must be str or None, got {type(keyword).__name__}')
+
+    pattern = None
+    terms = []
+    if isinstance(keyword, str) and len(keyword.strip()) > 0:
+        if regex:
+            flags = 0 if case_sensitive else re.IGNORECASE
+            pattern = re.compile(keyword, flags)
+        else:
+            if case_sensitive:
+                terms = [term for term in keyword.split() if term]
+            else:
+                terms = [term.casefold() for term in keyword.split() if term]
+
+    results = []
+    for path, desc in list_demo_files():
+        info = _demo_info(path, desc)
+        fields = [
+            info['relpath'], info['desc'], info['doc'],
+            info['main_signature'], info['create_signature'],
+            info.get('api', ''), info.get('legacy', ''), info.get('style', ''),
+        ]
+        haystack = '\n'.join(str(field) for field in fields if field)
+        if pattern is not None:
+            matched = pattern.search(haystack) is not None
+        elif len(terms) > 0:
+            folded = haystack if case_sensitive else haystack.casefold()
+            matched = all(term in folded for term in terms)
+        else:
+            matched = True
+        if matched:
+            results.append(info)
+    results.sort(key=lambda item: item['relpath'])
     return results
 
 

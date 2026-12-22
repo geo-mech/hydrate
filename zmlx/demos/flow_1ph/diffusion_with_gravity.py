@@ -1,5 +1,6 @@
-# ** desc = '单相流+重力：高密度盐水在重力作用下下沉，同时盐度向四周扩散（无外部压差）'
+# ** desc = '【旧写法】单相流+重力：高密度盐水在重力作用下下沉，同时盐度向四周扩散（无外部压差）'
 # ** highlight = '#4575b4'
+# ** legacy = "手搭 Seepage + diffusion.iterate；推荐 tfc.create + diffusion.add_setting + tfc.solve（参考 aqueous/test_2.py）"
 #
 # 【物理问题描述】
 # 本模型与diffusion4（压力差+扩散）相比，不再设置外部压力差，而是增加了重力效应。

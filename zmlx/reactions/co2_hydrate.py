@@ -4,7 +4,8 @@
 与 :mod:`zmlx.reactions.ch4_hydrate` 结构相同，但用的是 CO₂ 水合物的相平衡数据
 （``vt`` 单位 K、``vp`` 单位 Pa，区间约 265~284.4 K / 0.95~34.8 MPa）：
 
-* 相平衡查询：:func:`get_p` / :func:`get_t`，以及 :func:`create_t2p` / :func:`create_p2t`；
+* 相平衡查询：:func:`get_p` / :func:`get_t`，以及 :func:`create_t2p` / :func:`create_p2t`
+  保留原始节点的分段线性插值对象；
 * 物性折算：:func:`get_mg_vs_mh`（1 kg 水合物产气量）、:func:`get_mol_mass`、
   :func:`get_dheat`（分解热）；
 * 反应工厂 :func:`create`：返回「CO₂ 水合物 ⇌ CO₂ + 水」的**平衡态**反应 dict，
@@ -38,6 +39,8 @@ Modified by DeepSeek, 2026-11-20: 补模块说明（数据单位与 create 的�
 Modified by DeepSeek, 2026-11-20: 补「实现说明」—— 相平衡曲线与分解热折算只是 Python
     侧数据，内核里仅成为 ``reaction_ty`` 的 p2t/components/dheat/t0；并补模块级参数
     单位约定。
+
+Modified by WorkBuddy, 2026-12-21: 相平衡插值对象保留原表节点，防止等距重采样改变反应方向。
 """
 
 
@@ -100,12 +103,12 @@ def create_t2p():
     返回「温度 → 压力」的插值对象（用于查某温度下的相平衡压力）。
 
     Returns:
-        Interp1: x 为温度（**K**）、y 为压力（**Pa**）；已用
-            ``to_evenly_spaced(300)`` 加密到 300 个均匀点。
+        Interp1: x 为温度（**K**）、y 为压力（**Pa**），保留相平衡表的原始节点。
 
     Modified by DeepSeek, 2026-11-20: 补 Returns 与坐标轴单位（此前无 docstring）。
+    Modified by WorkBuddy, 2026-12-21: 去掉等温间隔重采样，保持与 get_p 的分段线性插值一致。
     """
-    return Interp1(x=vt, y=vp).to_evenly_spaced(300)
+    return Interp1(x=vt, y=vp)
 
 
 def create_p2t():
@@ -113,12 +116,13 @@ def create_p2t():
     返回「压力 → 温度」的插值对象（即 ``Reaction.p2t`` 需要的方向）。
 
     Returns:
-        Interp1: x 为压力（**Pa**）、y 为温度（**K**）；可直接赋给
-            ``Seepage.Reaction.p2t``（该属性要求 x=压力、y=基准温度）。
+        Interp1: x 为压力（**Pa**）、y 为温度（**K**）；可用
+            ``reaction.p2t.clone(create_p2t())`` 复制到反应的压力曲线。
 
     Modified by DeepSeek, 2026-11-20: 补 Returns 与坐标轴单位（此前无 docstring）。
+    Modified by WorkBuddy, 2026-12-21: 去掉等压间隔重采样，避免低压区温度偏差导致反应反向。
     """
-    return Interp1(x=vp, y=vt).to_evenly_spaced(300)
+    return Interp1(x=vp, y=vt)
 
 
 def get_mg_vs_mh(nh=5.75):

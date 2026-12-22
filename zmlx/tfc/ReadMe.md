@@ -37,12 +37,15 @@ tfc.solve(model, folder='output', time_forward=365 * 24 * 3600)
    而 `set_model` 的默认值是 None，此时
    `set_cell_ini` 会跳过 `set_pore` 与 `fill`：Cell 没有孔隙压力、也没有流体
    （`fluid_vol` / `pre` 停在哨兵值 1e-100）。
-3. **参数名写错不会抛异常。** `create(**kwargs)` 里不认识的键会被 `set_model`
+3. **参数名写错默认不会抛异常。** `create(**kwargs)` 里不认识的键会被 `set_model`
    丢掉，现在会发一条 `UserWarning`（含「`permeabilty → 应写 perm`」这类提示）、
    记进 `model.temps['ignored_kwargs']`，并由 `tfc.check_seepage()` 再报一次；
-   `solve(**opt_sol)` / `iterate(**opts)` 里不认识的键仍然**完全静默**。
-   想让未知建模参数**直接失败**（AI 生成的脚本建议这样）：`tfc.create(..., strict=True)`，
-   此时抛 `TypeError`（消息里同样有拼写建议）。
+   `solve(**opt_sol)` / `iterate(**opts)` 里不认识的键默认仍**完全静默**（不报错、
+   不生效），但键名会记进 `model.temps['ignored_solve_opts']` /
+   `model.temps['ignored_iterate_opts']`，`tfc.check_seepage()` 同样会提示。
+   想让写错的参数/选项**直接失败**（AI 生成的脚本建议这样）：`create`、`iterate`、
+   `solve`、`set_solve` 都支持 `strict=True`，此时抛 `TypeError`（消息里同样有拼写
+   建议）；不传 `strict` 时行为与旧版本一致。
 
 ---
 
@@ -52,11 +55,11 @@ tfc.solve(model, folder='output', time_forward=365 * 24 * 3600)
 |---|---|---|
 | `tfc.create(mesh, **kwargs)` | 建模型 | 开关在签名里；`porosity/perm/p/s/temperature/denc/dist/pore_modulus/heat_cond/...` 经 `**kwargs` → `set_model`，见其 docstring「建模参数」；`strict=True` 时未知参数直接抛 `TypeError` |
 | `tfc.set_model(...)` / `set_face(...)` / `set_cell(...)` / `add_mesh(...)` | 底层建模 | 写哪些 Face/Cell/流体属性，见 `_main` 模块文档的属性表 |
-| `tfc.iterate(model, **opts)` | 推进一步 | 18 段流水线；可选 `condition / time_max / dt / slots / cond_updaters / diffusions`；返回实际迭代的模型数 |
+| `tfc.iterate(model, **opts)` | 推进一步 | 18 段流水线；可选 `condition / time_max / dt / slots / cond_updaters / diffusions / react_bufs`；`strict=True` 时未知选项抛 `TypeError`；返回实际迭代的模型数 |
 | `tfc.iterate_until(model, target_time=...)` | 推到目标时间 | 返回 **`(n_loop, n_iter)` 二元组** |
-| `tfc.solve(model, folder=..., **opt_sol)` | 主循环 + 定时写盘 | `time_max / time_forward / step_max / step_forward / monitor / show_cells / save_dt_min / save_dt_max`；写盘布局见 docstring；**无头模式必须给终止条件**（见下） |
-| `tfc.set_solve(model, **opt)` | 把求解配置存进模型 | `solve` 先读它，本次调用的关键字再覆盖它 |
-| `tfc.check_seepage(model)` | 建模后自检 | 返回问题清单（空 list = 通过）；查 `p`/流体、`perm`/`cond`、拼错的参数、gr 三件套等 |
+| `tfc.solve(model, folder=..., **opt_sol)` | 主循环 + 定时写盘 | `time_max / time_forward / step_max / step_forward / monitor / show_cells / save_dt_min / save_dt_max`；`strict=True` 时未知的 `opt_sol` / `opt_iter` 键抛 `TypeError`；写盘布局见 docstring；**无头模式必须给终止条件**（见下） |
+| `tfc.set_solve(model, **opt)` | 把求解配置存进模型 | `solve` 先读它，本次调用的关键字再覆盖它；`strict=True` 时未知键抛 `TypeError` |
+| `tfc.check_seepage(model)` | 建模后自检 | 返回问题清单（空 list = 通过）；查 `p`/流体、`perm`/`cond`、拼错的建模参数/求解选项、gr 三件套与 `igr` 越界等 |
 | `tfc.summary(model)` | 结果快照 | 返回 dict：`time`/`step`/`dt`、`p`/`t` 的 min/mean/max、各相体积；只统计、不做物理判断 |
 
 选项细节一律看 docstring（`solve` / `iterate` / `create` 都带完整选项表）。

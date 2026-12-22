@@ -48,6 +48,11 @@ Ref. Data 46(1) 013107。建表脚本 ``create_data.py``（下载 131 条等温�
 ``fludef_ty``）的 ``den`` / ``vis`` 插值表和 ``specific_heat`` 常数消费这张表。
 
 Created by Claude, 2026-11-27（数据表于 2026-11-20 生成）
+
+Modified by DeepSeek, 2026-12-15: ``den.txt`` / ``vis.txt`` 的 Boost 归档版本头
+由 20 改为 19 —— 当前内核（v1.9.77 起的构建）只接受版本 19，否则
+``Interp2(path=...)`` 抛 ``unsupported version``；数据内容与数值不变
+（已核对 docstring 列出的 NIST 节点值）。
 """
 
 import os

@@ -10,6 +10,10 @@
 Modified by Claude, 2026-08-12
 
 Modified by DeepSeek, 2026-11-20: 补模块文档 —— 作用、在 iterate 里的位置/调用时机、关键约定。
+
+Modified by DeepSeek, 2026-12-15: ``add_setting`` 的输入校验从 assert 改为
+TypeError / ValueError（含实际长度与要求）；index 越界时发 UserWarning 并忽略该条，
+不再静默丢弃。
 """
 
 
@@ -93,8 +97,14 @@ def add_setting(model: Seepage,
     Modified by DeepSeek, 2026-11-27: 缺键时从「静默 return」改为发 UserWarning
     （含 index/t/p 的当前值、必需键与恒压写法示例）；行为仍是「不添加」，
     因此不改变任何已正确调用者的结果。
+
+    Modified by DeepSeek, 2026-12-15: index 非整数 → TypeError；t / p 不等长或
+    长度 < 2 → ValueError（原先靠 assert，python -O 会跳过）；index 越界（含负值
+    调整后仍越界）发 UserWarning 并忽略该条；缺失项的警告在 index 为 None 时显示
+    原始 pos 值。
     """
-    assert isinstance(model, Seepage), f'add_setting expect Seepage, but got {type(model).__name__}'
+    if not isinstance(model, Seepage):
+        raise TypeError(f'prods.add_setting: model 必须是 Seepage，实际是 {type(model).__name__}')
     if index is None and pos is not None:
         # 当index没有给定的时候，使用pos来找到最为接近的index
         cell = model.get_nearest_cell(pos=pos)
@@ -107,32 +117,45 @@ def add_setting(model: Seepage,
         #    这是最难查的一类错误，所以改成一条明确的警告，并把正确写法直接给出来。
         warn(
             f'tfc 的 prods 设置不完整，这一条被忽略：'
-            f'index（或 pos）={index!r}, t={t!r}, p={p!r}。'
+            f'index（或 pos）={index if index is not None else pos!r}, t={t!r}, p={p!r}。'
             f'index（或 pos）、t、p **三个都要给**；恒压生产请写成 '
             f'prods=[{{"index": i, "t": [0, 1e20], "p": [3e6, 3e6]}}] '
             f'（t 是时间序列 [s]，p 是对应的井底压力 [Pa]，长度必须相同）。',
             stacklevel=2)
         return
 
-    assert isinstance(index, int), 'The index should be integer type'
+    if isinstance(index, bool) or not isinstance(index, int):
+        raise TypeError(
+            f'tfc 的 prods 设置里 index 必须是整数（Cell 序号），'
+            f'实际是 {type(index).__name__}: {index!r}')
 
+    original_index = index
     if index < 0:
         index += model.cell_number
 
-    if index < model.cell_number:  # 添加一个用于生产的确定压力的设置.
-        assert len(t) == len(p) and len(t) >= 2
-        data = get_settings(model)
-        assert isinstance(data, list)
-        # 检查idx是否已经被设置了
-        exists = False
-        for item in data:
-            assert isinstance(item, dict)
-            if index == item.get('index'):
-                exists = True
-                break
-        if not exists:  # 只有当不存在的时候，才去设置
-            data.append({'index': index, 'time': t, 'pressure': p})
-            set_settings(model, data=data)
+    if not (0 <= index < model.cell_number):
+        warn(
+            f'tfc 的 prods 设置 index={original_index!r} 超出模型 Cell 范围 '
+            f'[0, {model.cell_number})，这一条被忽略；请检查 index（或 pos）是否正确。',
+            stacklevel=2)
+        return
+
+    if len(t) != len(p) or len(t) < 2:
+        raise ValueError(
+            f'tfc 的 prods 设置里 t 与 p 必须是等长序列且长度 >= 2；'
+            f'当前 len(t)={len(t)}, len(p)={len(p)}。'
+            f't 是时间序列 [s]，p 是对应的井底压力 [Pa]。')
+
+    data = get_settings(model)
+    # 检查idx是否已经被设置了
+    exists = False
+    for item in data:
+        if index == item.get('index'):
+            exists = True
+            break
+    if not exists:  # 只有当不存在的时候，才去设置
+        data.append({'index': index, 'time': t, 'pressure': p})
+        set_settings(model, data=data)
 
 
 @clock

@@ -17,11 +17,11 @@
     一个速度 ``vel``、一个质量 ``mass``，以及一条「受力 = 位置的线性函数」的表达式
     （``p2f``，:class:`~zmlx.exts._lexpr.LinearExpr`）::
 
-        f_i = c_i + Σ_j K_ij · x_j                  （p2f 的常数项 + 系数）
+        f_i = c_i + Σ_j A_ij · x_j                  （弹性系统 A = -K，K 为物理刚度）
 
     配合 ``x = 0.5·dt²/m · f + (x0 + v0·dt)`` 消去 f，得到关于新位置 x 的线性方程组::
 
-        (1/k - K_ii)·x_i - Σ_{j≠i} K_ij·x_j = (x0_i + v0_i·dt)/k + c_i,  k = 0.5·dt²/m
+        (1/k - A_ii)·x_i - Σ_{j≠i} A_ij·x_j = (x0_i + v0_i·dt)/k + c_i,  k = 0.5·dt²/m
 
     **积分格式（隐式位置 + 半隐式速度）**: 位置是**隐式**的 —— 力与 dt 之后的位置
     联立求解（每个时间步**一次**线性求解），因此线性刚度不会带来稳定性步长限制；
@@ -80,6 +80,7 @@ Modified by DeepSeek, 2026-11-25: 面向 pip 用户重写 —— 删掉开头的
 （源码不随包发布，对用户是噪音），换成自包含的行为描述与「读文档即可」的说明；积分格式
 一段去掉内核文件名，补「一阶数值阻尼」的代价；两处 Python 侧缺陷（``read_*`` 的转发、
 ``Damper.nodes`` 的校验）已在本日修正。
+Modified by Codex, 2026-12-21: 区分受力系数 A 和物理刚度 K，统一静力平衡符号并说明大质量约束的步长依赖。
 """
 import ctypes
 from ctypes import c_char_p, c_double, c_int, c_size_t, c_void_p
@@ -111,7 +112,7 @@ class DynSys(HasHandle):
     把固体（或质点-弹簧网络）离散成 N 个自由度：每个自由度存位置 ``pos``、速度
     ``vel``、质量 ``mass``，以及一条「受力 = 位置的线性函数」的表达式 ``p2f``::
 
-        f_i = c_i + Σ_j K_ij · x_j                                        (1)
+        f_i = c_i + Σ_j A_ij · x_j,  A = -K                               (1)
 
     一次 :meth:`iterate` 推进 ``dt``：先由力给出 dt 之后的位置（牛顿第二定律的一次
     离散），再代入 (1) 消掉 f，得到关于**新位置 x** 的线性方程组::
@@ -123,10 +124,8 @@ class DynSys(HasHandle):
 
         v_i += f_i(x_new)·dt / max(m_i, 1e-20)                            (4)
 
-    (3) 的左端矩阵是**对称**的（M 对角、K 对称），所以可以用共轭梯度类求解器。前提
-    是 p2f 的系数也对称，并且弹性项的系数写成**负**（力是 ``-K·x``，这样 (3) 才变成
-    ``2M/dt² + K``、正定）。内核**不检查**对称性 —— 用非对称的力还配 CG，结果没有
-    意义。
+    A 是写入 p2f 的系数矩阵，K 是物理刚度矩阵。质量为正且 K 对称半正定时，
+    (3) 的左端矩阵对称正定，可使用共轭梯度法。内核不检查对称性。
 
     四条关键性质（动手之前务必知道）:
         1. **位置隐式、速度半隐式**：线性刚度不限制 dt（无条件稳定），代价是格式
@@ -136,10 +135,10 @@ class DynSys(HasHandle):
            :meth:`SpringSys.export_p2f` 负责）；几何变形大了，切线会过期，需要重新
            组装，否则算的不是当前构型。
         3. **dt 同时是「物理时间」和「松弛参数」**。dt 小 → 惯性主导（波传播）；
-           dt 很大 → ``2M/dt²`` 消失，(3) 退化成静力平衡 ``K·x = -c``（网格松弛
-           就是这么用的）。所以「走多久」和「松到什么程度」是同一个旋钮。
-           ⚠️ 稳定 ≠ 准确：dt 越大数值阻尼越强，波形会被抹平；算波时一般要
-           ``dt ≲ 最小周期 / 20``。
+           约束充分、自由刚度可逆时，增大 dt 可使自由度趋近静力平衡 ``K·x = c``。
+           大质量支座的等效约束刚度为 ``2m/dt²``，dt 增大也会削弱这种约束。
+           动力问题应按目标时长做步长加密对照。无阻尼单振子从最大位移静止释放时，
+           即使每周期取 40 步，一个周期后的位移也会比初值小约 22%（见 ``dyn_oscillator``）。
         4. **mass 是「约束强度」**。mass 极大 → 该自由度的 ``k → 0``，近似保持
            ``x0 + v0·dt``，这是最省事的「软固定」。要精确固定，就在组装 p2f 时把该
            自由度从耦合里摘掉、只留单位对角项（p2f 归调用方，内核不做消元）。
@@ -182,8 +181,8 @@ class DynSys(HasHandle):
         - :meth:`get_pos` / :meth:`set_pos`：位置 x。
         - :meth:`get_vel` / :meth:`set_vel`：速度 v。
         - :meth:`get_mass` / :meth:`set_mass`：质量 m。
-        - :meth:`get_p2f`：力表达式 ``f_i = c_i + Σ_j K_ij·x_j``，即刚度矩阵的第 i 行
-          （符号见上）；改它就是改线性问题。
+        - :meth:`get_p2f`：力表达式 ``f_i = c_i + Σ_j A_ij·x_j``，弹性项写入物理刚度矩阵
+          第 i 行的相反数。
         - :meth:`get_lexpr_value`：在**当前** ``pos`` 下求任意线性表达式的值。
 
     Note:
@@ -206,6 +205,7 @@ class DynSys(HasHandle):
     Modified by DeepSeek, 2026-11-25: 面向 pip 用户重写 —— 原「实现说明 + 文件路径」整段
     换成自包含的方程组与「四条关键性质」（隐式位置/半隐式速度、p2f 是切线、dt 是动力↔静力
     旋钮、mass 是约束强度），并补对称性与 CG 前提、最短用法、用前自查，以及「它不做什么」。
+    Modified by Codex, 2026-12-21: 明确受力系数与物理刚度互为相反数，修正静力极限与约束说明，补充振幅衰减实测值。
     """
     core.use(c_void_p, 'new_dynsys')
     core.use(None, 'del_dynsys', c_void_p)
@@ -410,14 +410,14 @@ class DynSys(HasHandle):
 
             (2M/dt² + K)·x = 2M/dt²·(x0 + v0·dt) + c
 
-        ``M`` 是 ``mass`` 构成的对角阵；``K`` / ``c`` 来自各自由度的 p2f
-        （``f_i = c_i + Σ_j K_ij·x_j``，弹性项的系数要写成负的物理刚度，见类文档）。
+        ``M`` 是 ``mass`` 构成的对角阵；``K`` 为物理刚度，``c`` 为外力常数项。
+        p2f 表示 ``f = c - K·x``，因此写入的系数矩阵是 ``-K``。
         矩阵以稀疏三元组交给 ``solver``，初值取当前 ``pos``；解出来后覆盖 ``pos``，
         再用**新位置**算出的力做一次 ``v += f·dt/m``。
 
         Args:
-            dt (float): 时间步长（s），必须 > 0。**dt 越大越接近静力平衡**：dt → ∞ 时
-                惯性项 ``2M/dt²`` 消失，方程退化成 ``K·x = -c``。
+            dt (float): 时间步长（s），必须 > 0。约束充分时，忽略自由度的
+                惯性项可得 ``K·x = c``。用大质量近似固定时须同时检查支座位移。
             solver: 线性求解器，``None`` 时用 :meth:`get_sol` 缓存的默认实例。要求有
                 ``fn`` / ``ctx`` 属性（见 ``zmlx/exts/_sol.py`` 的 ``FuncSol``）；一次
                 求解一个 ``size`` 阶稀疏系统。
@@ -467,6 +467,7 @@ class DynSys(HasHandle):
         Modified by DeepSeek, 2026-11-25: 面向用户重写 —— 改用消元后的 (2M/dt²+K)x=b 形式；
         把返回值改成实测结论「恒为 -1，别用它判断成败」；补「求解失败不抛异常、但速度会更新」
         的后果；去掉内核文件/函数名；新增一个可直接跑的 Example。
+        Modified by Codex, 2026-12-21: 修正文档中刚度和静力载荷符号，注明支座约束对步长的依赖。
         """
         if solver is None:
             solver = self.get_sol()
@@ -821,11 +822,11 @@ class DynSys(HasHandle):
 
     def get_p2f(self, index) -> Optional[LinearExpr]:
         """
-        取第 ``index`` 个自由度的「受力 = 位置的线性函数」表达式（刚度矩阵的一行）。
+        取第 ``index`` 个自由度的「受力 = 位置的线性函数」表达式（含外力和负刚度系数）。
 
         表达式是::
 
-            f_i = c + Σ_k K_ik · x_k
+            f_i = c_i + Σ_k A_ik · x_k,  A = -K
 
         :attr:`LinearExpr.c` 是常数项（外力 / 预应力 / 初应力），``self[k]`` 是
         ``(变量序号, 系数)``。**改它就是改线性问题**，下一次 :meth:`iterate` 生效：
@@ -866,6 +867,7 @@ class DynSys(HasHandle):
 
         Modified by DeepSeek, 2026-11-25: 面向用户重写 —— 补「弹性项取负」的符号约定、
         「外力写 c」的约定、可选的 merge、视图失效的准确原因，以及一个组装示例。
+        Modified by Codex, 2026-12-21: 用 A 表示实际写入的受力系数，K 表示物理刚度。
         """
         index = get_index(index, self.size)
         if index is not None:
@@ -883,7 +885,7 @@ class DynSys(HasHandle):
         """
         把全部自由度 p2f 的常数项 ``c`` 拷进缓冲区（**模型 → 指针**）。
 
-        ``pointer[k] = p2f[k].c``。``c`` 就是力表达式 ``f_i = c + Σ K_ij·x_j`` 里的
+        ``pointer[k] = p2f[k].c``。``c`` 就是力表达式 ``f_i = c_i + Σ A_ij·x_j`` 里的
         常数部分（外力 / 预应力），单位 N。
 
         Args:
@@ -892,6 +894,7 @@ class DynSys(HasHandle):
         Modified by DeepSeek, 2026-11-20: 补数据方向、``c`` 的含义与单位。
 
         Modified by DeepSeek, 2026-11-25: 明确方向与 ``c`` 的物理含义。
+        Modified by Codex, 2026-12-21: 在常数项说明中统一使用受力系数 A。
         """
         core.dynsys_write_p2f_c(self.handle, f64_ptr(pointer))
 

@@ -6,6 +6,10 @@
 各个Cell内流体的“总的体积”均不会发生任何改变。
 
 Modified by Claude, 2026-08-12
+
+Modified by DeepSeek, 2026-12-15: ``add_setting`` 缺 ``fid0`` / ``fid1`` 或既无
+``data`` 又无 ``gravity`` 时发 UserWarning（仍不添加）；给了 ``data`` 却没给
+``get_idx`` 或曲线编号越界时改为 ValueError（原为 assert / 调用时 attribute 错误）。
 """
 
 
@@ -118,13 +122,33 @@ def add_setting(model: Seepage, fid0=None, fid1=None,
     Modified by DeepSeek, 2026-11-20: 补完整 Args —— 原 docstring 是散段落，
     没有写清 ``get_idx`` 在给了 ``data`` 时是必填、``data`` / ``gravity`` 二选一，
     也没有返回说明。
+
+    Modified by DeepSeek, 2026-12-15: 缺 ``fid0`` / ``fid1``、缺 ``data`` 与
+    ``gravity`` 时发 UserWarning 说明该条被忽略；``data`` 非空但 ``get_idx`` 为
+    None 时抛 ValueError；``get_idx`` 返回的曲线编号越界时抛 ValueError（含 Cell 号
+    与有效范围）。
     """
     if fid0 is None or fid1 is None:  # 必须指定一对流体
+        from zmlx.system import warn
+        warn(
+            f'tfc 的 caps 设置不完整，这一条被忽略：fid0={fid0!r}, fid1={fid1!r}。'
+            f'fid0 与 fid1 都要给（流体 ID 或名字），它们构成毛管压力的一对流体。',
+            stacklevel=2)
         return
 
     if data is None and gravity is None:
         # 必须有毛管压力或者重力，否则，这个函数是不起作用的.
+        from zmlx.system import warn
+        warn(
+            f'tfc 的 caps 设置既没有 data 也没有 gravity，这一条被忽略：'
+            f'fid0={fid0!r}, fid1={fid1!r}。请给毛管压力曲线 data 或 gravity。',
+            stacklevel=2)
         return
+
+    if data is not None and get_idx is None:
+        raise ValueError(
+            'tfc 的 caps 设置给了 data（毛管压力曲线）就必须给 get_idx：'
+            'get_idx(x, y, z) -> 曲线编号（从 0 开始）。')
 
     # 获取现在已经有的设置.
     settings = get_settings(model)
@@ -150,7 +174,10 @@ def add_setting(model: Seepage, fid0=None, fid1=None,
         # 设置cell的pc的id
         for cell_id in range(model.cell_number):
             idx = round(get_idx(*model.get_cell(cell_id).pos))
-            assert 0 <= idx < len(data)
+            if not (0 <= idx < len(data)):
+                raise ValueError(
+                    f'tfc 的 caps 设置：第 {cell_id} 个 Cell 的 get_idx 返回 '
+                    f'{idx!r}，超出 data 的曲线编号范围 [0, {len(data)})。')
             ipc = ipcs[idx]
             model.get_cell(cell_id).set_attr(ca_ipc, ipc)  # 设置pc的id
     else:  # 此时，不再考虑毛细管压力.
