@@ -1,3 +1,5 @@
+![IGG-Hydrate：储层多场耦合计算模块](docs/images/igg-hydrate-cover.jpg)
+
 ### 简介
 
 [**IGG-Hydrate**](https://gitee.com/geomech/zmlx): 储层多场耦合计算模块。
@@ -5,6 +7,13 @@
 1、天然气水合物[成藏](https://doi.org/10.3390/w16192822)/[开发](https://doi.org/10.1016/j.apenergy.2024.122963)/[碳封存](https://doi.org/10.1016/j.fuel.2025.137599);
 2、页岩油[原位转化](https://doi.org/10.1016/j.petsci.2024.05.025)；
 3、储层内的其他流动/传热/化学/变形(THMC)耦合问题.
+
+### 发展目标
+
+> **面向复杂储层多相、多组分、相变及反应过程，发展一个可编程、可组合、可验证的多物理场数值模拟平台，重点服务于天然气水合物、地质碳封存和非常规能源研究。**
+
+我们希望研究者能用 Python 组合流动、传热和反应过程，检验新的物理假设，也能看清计算结果在什么条件下可信。
+参见[研究方向与开发路线图](https://gitee.com/geomech/zmlx/blob/master/zmlx/data/ROADMAP.md)和[数值验证报告](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/REPORT.md)。
 
 ### 作者
 
@@ -39,6 +48,10 @@
 3. 热传导/对流。自动计算岩土骨架的传热，以及依托多相多组分体系，自动计算所有加入流动体系的相态和组分的对流换热效应；
 4. 采用动力学体系，计算储层力学问题，兼容应力/应变/振动等静力学和动力学过程（目前，此部分功能还在优化中）;
 5. 基于指针(依托比如numpy等)，处理各个功能模块之间的数据交换，从而实现以上过程的高效耦合。
+   外部求解器给出每个 Face 的总体积流量（m³/s）后，可用 `model.transport(dt=dt, q=q)` 直接输运流体，示例见 `zmlx/demos/operators/external_flow.py`。
+   二维 Stokes 算子 `zmlx.operators.stokes2d.Stokes2DOperator` 支持逐单元指定动力黏度。运行 `python -m zmlx.demos.operators.stokes2d --no-gui` 可复算两相方腔中黏度、流场与输运的耦合过程。
+   三维 Stokes 算子 `zmlx.operators.stokes3d.Stokes3DOperator` 从 `Mesh3` 读取体网格，按 `Seepage` 的面顺序输出流量。运行 `python -m zmlx.demos.operators.stokes3d --no-gui` 可复算三维顶盖驱动方腔。上面的规则二维模型仅用厚度换算面流量，三维模型还计算前后壁面的阻力。
+   二维 `Mesh3` 算子 `zmlx.operators.stokes2d_mesh.Stokes2DMeshOperator` 按 XY 投影，用面表示单元、边表示通流截面，支持逐单元指定厚度。运行 `python -m zmlx.demos.operators.stokes2d_mesh --no-gui` 可复算变厚度两相输运，并对比等厚二维与单层三维 `depth=np.inf` 的流场。
 
 其次，[IGG-Hydrate](https://gitee.com/geomech/zmlx)也是一个面向不同应用场景的计算软件：
 在水合物、页岩油、碳封存等领域，多个不同的场景，都有案例可以直接运行，学习成本不高。

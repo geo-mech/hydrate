@@ -28,6 +28,10 @@
 Created by DeepSeek, 2026-10-06
 Modified by DeepSeek, 2026-12-08: 把 ``get_headings()`` 从 ReadMe 正文类上移到本控件，
     供 ``gui.open_md(toc=True)`` 的通用左侧目录使用（行为与原方法一致）。
+Modified by Doubao, 2026-12-25: 新增正文图片宽度自适应；渲染完成、控件显示和窗口缩放时，
+    将大图限制在可用正文宽度和 920 像素最大展示宽度内，不放大小图标或作者指定的小尺寸图片；
+    相对图片路径按 Markdown base URL、控件搜索路径和文档资源依次解析；缩放前先完成文档
+    首次布局，避免图片之后的文本块被 Qt 错误布局成零高度。
 """
 
 import importlib.util
@@ -65,6 +69,9 @@ class MarkdownView(TextBrowser):
 
     SETTING_KEY = 'md_by_html'
 
+    #: 大屏下正文图片的最大显示宽度；窄窗口仍会按视口继续缩小。
+    MAX_IMAGE_WIDTH = 920
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self._markdown = ''
@@ -78,6 +85,12 @@ class MarkdownView(TextBrowser):
         self.setOpenExternalLinks(False)
         self.anchorClicked.connect(self._on_anchor_clicked)
         self._add_html_action()
+
+        # 图片首次渲染时记录作者/原始尺寸；缩放窗口时以该尺寸为基准恢复或缩小。
+        self._image_base_sizes = {}
+        self._image_fit_timer = QtCore.QTimer(self)
+        self._image_fit_timer.setSingleShot(True)
+        self._image_fit_timer.timeout.connect(self._fit_images)
 
     # ------------------------------------------------------------------
     # 公开接口（两个）
@@ -278,12 +291,17 @@ class MarkdownView(TextBrowser):
 
         默认走 Qt 自带的解析器; 只有设置打开且第三方库可用时, 才改成
         「库 -> HTML -> setHtml」（这样自定义样式表才生效）.
+
+        Modified by Doubao, 2026-12-25: 每次重新渲染清空图片原始尺寸缓存，并在布局
+        完成后按当前正文宽度适配图片。
         """
+        self._image_base_sizes = {}
         if self._use_html():
             body = self._to_html_body(self._markdown)
             if body is not None:
                 self.document().setDefaultStyleSheet(self._style_sheet())
                 self.setHtml(body)
+                self._schedule_image_fit()
                 return
         # 默认 / 回退: Qt 自带的 Markdown 解析器（Qt >= 5.14 提供 setMarkdown）
         set_markdown = getattr(self, 'setMarkdown', None)
@@ -292,6 +310,7 @@ class MarkdownView(TextBrowser):
             set_markdown(self._close_void_tags(self._markdown))
         else:
             self.setPlainText(self._markdown)
+        self._schedule_image_fit()
 
     def _apply_base_url(self):
         """按 ``base_url`` 设置文档基准位置与图片搜索路径."""
@@ -310,6 +329,185 @@ class MarkdownView(TextBrowser):
         else:
             self.setSearchPaths([])
             self.document().setBaseUrl(QtCore.QUrl(base_url))
+
+    def resizeEvent(self, event):
+        """窗口或分栏尺寸变化后重新适配图片。
+
+        Created by Doubao, 2026-12-25.
+        """
+        super().resizeEvent(event)
+        self._schedule_image_fit()
+
+    def showEvent(self, event):
+        """首次显示时视口宽度才有效，补做一次图片适配。
+
+        Created by Doubao, 2026-12-25.
+        """
+        super().showEvent(event)
+        self._schedule_image_fit()
+
+    def _schedule_image_fit(self):
+        """延迟到 Qt 完成本轮布局后计算图片尺寸。
+
+        Created by Doubao, 2026-12-25.
+        """
+        timer = getattr(self, '_image_fit_timer', None)
+        if timer is not None:
+            timer.start(0)
+
+    def _fit_images(self):
+        """把超过正文可用宽度的图片等比缩小。
+
+        只缩小、不放大：小图标和 Markdown/HTML 明确指定的小尺寸图片保持原大小；
+        大屏图片最多显示 :attr:`MAX_IMAGE_WIDTH` 像素，窄窗口再按视口继续缩小。
+        基准尺寸在每次渲染后首次遍历时记录，之后拖动分栏时可在原始尺寸与缩小尺寸间恢复。
+
+        Created by Doubao, 2026-12-25.
+        Modified by Doubao, 2026-12-25: 修改图片格式前强制完成 QTextDocument
+            首次布局，避免 Qt 将后续文本块布局为零高度而造成 ReadMe 截断。
+        """
+        available = int(self.viewport().width() - 2 * self.document().documentMargin() - 2)
+        if available <= 0:
+            return
+
+        document = self.document()
+        # QTextDocument 的布局是惰性的。若在首次布局完成前修改图片字符格式，
+        # Qt 可能把图片之后的一批文本块高度留在 0，表现为正文突然“截断”。
+        # 先取一次文档尺寸强制完成当前布局，再做图片尺寸的增量修改。
+        _ = document.size()
+
+        images = []
+        block = document.begin()
+        while block.isValid():
+            iterator = block.begin()
+            while not iterator.atEnd():
+                fragment = iterator.fragment()
+                if fragment.isValid():
+                    char_format = fragment.charFormat()
+                    if char_format.isImageFormat():
+                        images.append((
+                            fragment.position(),
+                            fragment.length(),
+                            char_format.toImageFormat(),
+                        ))
+                iterator += 1
+            block = block.next()
+
+        for position, length, image_format in images:
+            base_size = self._image_base_sizes.get(position)
+            if base_size is None:
+                base_w = float(image_format.width())
+                base_h = float(image_format.height())
+                natural_w, natural_h = self._natural_image_size(image_format.name())
+
+                if base_w <= 0 and natural_w > 0:
+                    base_w = natural_w
+                if base_h <= 0 and natural_h > 0:
+                    base_h = natural_h
+                if base_w > 0 and base_h <= 0 and natural_w > 0:
+                    base_h = base_w * natural_h / natural_w
+                if base_h > 0 and base_w <= 0 and natural_h > 0:
+                    base_w = base_h * natural_w / natural_h
+
+                if base_w <= 0 or base_h <= 0:
+                    continue
+                base_size = (base_w, base_h)
+                self._image_base_sizes[position] = base_size
+
+            base_w, base_h = base_size
+            target_w, target_h = base_w, base_h
+            width_limit = available
+            if self.MAX_IMAGE_WIDTH > 0:
+                width_limit = min(width_limit, self.MAX_IMAGE_WIDTH)
+            if base_w > width_limit:
+                scale = width_limit / base_w
+                target_w = base_w * scale
+                target_h = base_h * scale
+
+            if (abs(image_format.width() - target_w) < 0.5 and
+                    abs(image_format.height() - target_h) < 0.5):
+                continue
+
+            image_format.setWidth(target_w)
+            image_format.setHeight(target_h)
+            cursor = QtGui.QTextCursor(document)
+            cursor.setPosition(position)
+            cursor.setPosition(
+                position + length,
+                QtGui.QTextCursor.MoveMode.KeepAnchor,
+            )
+            cursor.setCharFormat(image_format)
+
+    def _natural_image_size(self, name):
+        """按文档基准路径读取图片原始像素尺寸。
+
+        ``QImage(name)`` 不会自动使用 ``QTextBrowser`` 的搜索路径，因此 Markdown
+        中的相对路径在进程工作目录变化时会读取失败。这里依次尝试文档 base URL、
+        传入的本地基准目录、Qt 搜索路径和当前工作目录，最后再查询文本文档已加载
+        的图片资源。
+
+        Args:
+            name: Qt 文本文档中的图片资源名。
+
+        Returns:
+            ``(宽度, 高度)``；图片不存在或格式不受支持时两项均为 0。
+
+        Created by Doubao, 2026-12-25.
+        Modified by Doubao, 2026-12-25: 支持按 base URL、本地基准目录和
+            QTextDocument 资源解析相对图片路径，避免相对路径读取失败后跳过缩放。
+        """
+        if not name:
+            return 0.0, 0.0
+
+        url = QtCore.QUrl(name)
+        candidates = []
+
+        def add_local_url(candidate_url):
+            if candidate_url.isValid() and candidate_url.isLocalFile():
+                local_path = candidate_url.toLocalFile()
+                if local_path:
+                    candidates.append(local_path)
+
+        add_local_url(url)
+
+        document_base = self.document().baseUrl()
+        if document_base.isValid() and not document_base.isRelative():
+            add_local_url(document_base.resolved(url))
+
+        if url.scheme() in ('', 'file') and os.path.isabs(name):
+            candidates.append(name)
+
+        if isinstance(self._base_url, str) and self._base_url:
+            base_dir = self._base_url
+            if os.path.isfile(base_dir):
+                base_dir = os.path.dirname(base_dir)
+            if url.scheme() in ('', 'file') and os.path.isdir(base_dir):
+                candidates.append(os.path.join(base_dir, url.path() or name))
+
+        for search_path in self.searchPaths():
+            if url.scheme() in ('', 'file') and search_path:
+                candidates.append(os.path.join(search_path, url.path() or name))
+
+        if url.scheme() in ('', 'file'):
+            candidates.append(os.path.abspath(url.path() or name))
+        else:
+            candidates.append(name)
+
+        seen = set()
+        for path in candidates:
+            if not path or path in seen:
+                continue
+            seen.add(path)
+            image = QtGui.QImage(path)
+            if not image.isNull():
+                return float(image.width()), float(image.height())
+
+        resource = self.document().resource(
+            QtGui.QTextDocument.ResourceType.ImageResource, url)
+        if isinstance(resource, QtGui.QImage) and not resource.isNull():
+            return float(resource.width()), float(resource.height())
+
+        return 0.0, 0.0
 
     def _style_sheet(self):
         """按当前调色板生成样式, 让深色/浅色主题下都能正常阅读（仅 HTML 路径生效）."""

@@ -1,9 +1,18 @@
 # zmlx.operators 下一步工作清单
 
-更新：2026-12-22。目录约定见 [AGENTS.md](AGENTS.md)，已有算子见 [ReadMe.md](ReadMe.md)。
+更新：2026-12-26。目录约定见 [AGENTS.md](AGENTS.md)，已有算子见 [ReadMe.md](ReadMe.md)。
 本清单只排下一步工作；算子的具体契约仍写在其 Python 文件 docstring 中。
 
 ## 已完成（基线）
+
+- [x] `Stokes2DMeshOperator` 支持逐单元厚度。已验证变厚度制造解、两相收支、
+  三角形与四边形混合网格，以及单层三维 `depth=np.inf` 和二维之间的逐面流量。
+
+- [x] `Stokes3DOperator` 首版与 Mesh3 体网格映射。已验证四面体和六面体制造解加密、
+  五面体与混合网格、移动壁面、内外面方向和两相反馈。示例见 `zmlx/demos/operators/stokes3d.py`。
+
+- [x] `Stokes2DOperator` 首版与外部流量输运耦合。已验证变黏度制造解、静水压、
+  面方向、封闭方腔的两相守恒及等黏度对照。示例见 `zmlx/demos/operators/stokes2d.py`。
 
 - [x] `FlowOperator` 首版：对 `Seepage` 单步推进压力场与相质量输运；`FlowResult`
   返回是否接受、实际步长、CFL、缩步次数和建议步长。

@@ -86,10 +86,12 @@ Modified by DeepSeek, 2026-11-20: 补模块级文档 —— 绑定的内核类�
 SI 单位 / 0 基序号与负索引 / handle 所有权与视图失效 / 自定义属性与 1e200 哨兵 /
 tag / 数组缓冲区 / 线程池与 GIL / 错误传递，以及 save·load 的扩展名分派与版本兼容。
 Modified by DeepSeek, 2026-11-26: 文档措辞中性化 —— 不点名底层实现的技术形式，统一说「内核」；只改 docstring，未改动任何代码。
+Modified by Codex, 2026-12-25: 新增按外部 Face 总体积流量输运流体的接口。
 """
 import ctypes
 import math
 from ctypes import POINTER, c_bool, c_char_p, c_double, c_int64, c_size_t, c_void_p
+from numbers import Real
 from typing import Any, Iterable, List, Optional, Tuple, Union
 
 from zmlx.exts._dll import core, make_c_char_p
@@ -4638,7 +4640,8 @@ class FlowSol(HasHandle):
 
     负责组装并求解流动方程、保存线性求解器与上一次的迭代报告。
     通常不直接实例化：:meth:`Seepage.get_flow_sol` 会在模型里惰性创建并缓存一个，
-    :meth:`Seepage.iterate` 就是转调 :meth:`iterate`。网格 / 连接关系改变后
+    :meth:`Seepage.iterate` 就是转调 :meth:`iterate`。有外部流量时用
+    :meth:`transport` 跳过压力求解。网格 / 连接关系改变后
     应调用 :meth:`reset`。
 
     Attributes:
@@ -4657,7 +4660,7 @@ class FlowSol(HasHandle):
     必须 :meth:`reset`。
 
     它不是线程安全的：同一个 ``FlowSol``（也就是同一个 ``Seepage``）不能并发
-    iterate；要并行请给**不同模型**各配一个实例。
+    调用 iterate 或 transport；要并行请给**不同模型**各配一个实例。
 
     Modified by DeepSeek, 2026-11-20: 补内核类型、内部中间数组、reset 的必要性与
     并发限制。
@@ -4883,6 +4886,85 @@ class FlowSol(HasHandle):
                 solver.fn, solver.ctx, 0
             )
             return report.to_dict()
+
+    # 旧内核缺少新导出时，避免在导入旧脚本时产生警告。
+    if core.has_dll() and hasattr(core.dll, 'seepage_fs_transport'):
+        core.use(None, 'seepage_fs_transport', c_void_p, c_void_p, c_void_p,
+                 c_double, POINTER(c_double), c_size_t, c_size_t, c_bool)
+
+    def transport(self, model: 'Seepage', dt: float, *, q,
+                  fa_q: Optional[int] = None, exchange_by_dr: bool = False,
+                  report: Optional[Map] = None) -> dict:
+        """按外部给定的各 Face 总体积流量同步输运一步，跳过压力求解。
+
+        Args:
+            model: 渗流模型，各 Cell 的流体相数量和顺序须一致。
+            dt: 固定时间步长 [s]，须为有限正数。仅报告 CFL，不自动缩步。
+            q: 长度为 ``model.face_number`` 的一维序列、NumPy 数组或 Vector。
+                按 Face 索引给出步内平均总体积流量 [m³/s]。正值从
+                ``face.get_cell(0)`` 流向 ``face.get_cell(1)``，负值反向。
+            fa_q: 可选的 Face 属性 ID，成功后将 q 写入该属性。
+            exchange_by_dr: 额外执行原有的相间驱动力交换。开启后即使 q 为零，
+                重力也可能引起各相反向流动。
+            report: 接收报告的 Map，默认使用本求解器的缓存。
+
+        Returns:
+            含 dt、cfl、dv_rela、transport0、transport1、exchage_by_dr 和
+            max_dv_error（各面实际与目标净输运体积的最大绝对误差 [m³]）的字典。
+
+        Raises:
+            TypeError: 参数类型不符。
+            ValueError: 步长、流量数组或属性 ID 无效。
+            RuntimeError: 内核不支持、体积收支不可行或实际输运不足。输运误差
+                超过 ``1e-20 + 1e-10 * abs(q[i] * dt)`` m³ 时回滚并报错。
+
+        Notes:
+            总流量由调用者决定，包括关闭的 Face。多相分配仍使用原有相渗、
+            黏度和饱和度算法。每相实际通过的有符号体积由 ``face.get_dv(fid)``
+            读取。不写 Cell 的迭代压力属性，按体积计算的 ``cell.pre`` 可能变化。
+            不执行 TFC 的固体相移除、源汇、热反应或时间记账。
+
+        Created by Codex, 2026-12-25
+        """
+        if core.seepage_fs_transport is None or core.is_null_func('seepage_fs_transport'):
+            raise RuntimeError('当前内核不支持 FlowSol.transport，请更新 zml.dll 或 zml.so')
+        if not isinstance(model, Seepage):
+            raise TypeError('model 必须是 Seepage')
+        if isinstance(dt, bool) or not isinstance(dt, Real):
+            raise TypeError('dt 必须是实数')
+        dt = float(dt)
+        if not math.isfinite(dt) or dt <= 0:
+            raise ValueError('dt 必须是有限正数')
+        if fa_q is not None and (type(fa_q) is not int or not 0 <= fa_q < 1000):
+            raise ValueError('fa_q 必须是 0 到 999 之间的整数或 None')
+        if not isinstance(exchange_by_dr, bool):
+            raise TypeError('exchange_by_dr 必须是 bool')
+        if report is not None and not isinstance(report, Map):
+            raise TypeError('report 必须是 Map 或 None')
+
+        if not isinstance(q, Vector):
+            if np is not None:
+                q = np.asarray(q)
+                if q.ndim != 1 or q.dtype.kind not in 'iuf':
+                    raise ValueError('q 必须是一维实数数组')
+                q = np.require(q, dtype=np.float64, requirements=['C', 'A'])
+                valid = np.isfinite(q).all()
+            else:
+                q = tuple(float(value) for value in q)
+                valid = all(math.isfinite(value) for value in q)
+            if not valid:
+                raise ValueError('q 必须全部为有限值')
+        if len(q) != model.face_number:
+            raise ValueError(f'q 的长度应为 {model.face_number}，实际为 {len(q)}')
+
+        web_license.check_once(feature='flow')
+        if report is None:
+            report = self.get_report()
+        core.seepage_fs_transport(
+            self.handle, model.handle, report.handle, dt, const_f64_ptr(q), len(q),
+            1000 if fa_q is None else fa_q, exchange_by_dr,
+        )
+        return report.to_dict()
 
     core.use(c_double, 'seepage_fs_get_dv', c_void_p)
 
@@ -8229,6 +8311,18 @@ class Seepage(HasHandle, HasCells):
         res = self.get_temporary('flow_sol', FlowSol)
         assert isinstance(res, FlowSol)
         return res
+
+    def transport(self, dt: float, *, q, fa_q: Optional[int] = None,
+                  exchange_by_dr: bool = False, report: Optional[Map] = None) -> dict:
+        """按 Face 总体积流量 q [m³/s] 输运 dt [s]，参数与报告见 :meth:`FlowSol.transport`。
+
+        不求解压力，不推进 TFC 时间。正流量从 Face 的第 0 个 Cell 流向第 1 个。
+
+        Created by Codex, 2026-12-25
+        """
+        return self.get_flow_sol().transport(
+            self, dt, q=q, fa_q=fa_q, exchange_by_dr=exchange_by_dr, report=report,
+        )
 
     def iterate(self, dt, *,
                 fa_s: Optional[int] = None, fa_q: Optional[int] = None,

@@ -79,8 +79,7 @@ Mesh3 / SeepageMesh **会数据竞争**；并发请每个线程用自己的对�
 --------
 内核里还有 ``create_rect``和
 ``create_trimesh2_in_rect``（返回
-``trimesh2_ty``），本模块**没有**对应绑定；``Mesh3`` 的 5 面体导出
-``mesh3_add_body5`` 也没有在这里绑定（见 :meth:`Mesh3.add_body`）。
+``trimesh2_ty``），本模块**没有**对应绑定。五面体使用 :meth:`Mesh3.add_body5`。
 
 Modified by Claude, 2026-08-12
 
@@ -94,6 +93,7 @@ Modified by DeepSeek, 2026-11-20: 补模块级文档 —— 内核头文件对�
 """
 
 from ctypes import CFUNCTYPE, c_bool, c_char_p, c_double, c_size_t, c_void_p
+from math import isfinite
 from typing import Iterable, List, Optional, Tuple, Union
 
 from zmlx.exts._ary import Array3
@@ -1807,6 +1807,25 @@ class Mesh3(HasHandle):
         else:
             return None
 
+    core.use(c_size_t, 'mesh3_add_body5', c_void_p, c_size_t, c_size_t, c_size_t, c_size_t, c_size_t)
+
+    def add_body5(self, faces) -> Optional['Mesh3.Body']:
+        """用五个面创建三棱柱、四棱锥等五面体。
+
+        Args:
+            faces: 五个 Mesh3.Face 或面编号，须围成封闭体。
+
+        Returns:
+            新体或内核复用的已有体，面编号越界时返回 None。
+            原有 add_body 的四面和六面调用约定保持不变。
+
+        Created by Codex, 2026-12-26
+        """
+        ids = [face.index if isinstance(face, Mesh3.Face) else face for face in faces]
+        if len(ids) != 5:
+            raise ValueError('五面体需要恰好五个面')
+        return self.get_body(core.mesh3_add_body5(self.handle, *ids))
+
     core.use(c_size_t, 'mesh3_add_body4', c_void_p, c_size_t, c_size_t, c_size_t, c_size_t)
     core.use(c_size_t, 'mesh3_add_body6', c_void_p, c_size_t, c_size_t,
              c_size_t, c_size_t, c_size_t, c_size_t)
@@ -1820,8 +1839,8 @@ class Mesh3(HasHandle):
                 **长度只能是 4 或 6**。
 
         Returns:
-            Body | None: 体对象；长度既不是 4 也不是 6 时返回 None（5 个面虽然
-                内核有 ``mesh3_add_body5`` 导出，但本层没有调用它）。
+            Body | None: 体对象；长度既不是 4 也不是 6 时返回 None。
+                五面体请调用 :meth:`add_body5`。
 
         Raises:
             RuntimeError: 面索引有重复（内核 ``ZML_VERIFY(!has_duplicated)`），
@@ -1837,6 +1856,7 @@ class Mesh3(HasHandle):
         Modified by DeepSeek, 2026-11-20: 补只支持 4/6 个面（5 个返回 None、
             内核有 add_body5 但未绑定）、重复面报错、复用已有体、面顺序与
             node/link 并集的来源。
+        Modified by Codex, 2026-12-26: 补充五面体专用入口，保留原返回规则。
         """
         face_ids = [face.index if isinstance(face, Mesh3.Face) else face
                     for face in faces]
@@ -2243,22 +2263,26 @@ class Mesh3(HasHandle):
             x2 (float): 区域 x 上界 [m]。
             y2 (float): 区域 y 上界 [m]。
             z2 (float): 区域 z 上界 [m]。
-            edge_length (float): 目标四面体边长 [m]（只作参考）。
+            edge_length (float): 目标轴向步长 [m]，斜边可长于该值。
 
         Returns:
             Mesh3: 新网格。每个体是 4 个三角面围成的四面体（4 节点、6 条线），
                 体内外都有面（边界面没有配对的体）。
 
         Notes:
-            内核 ``create_tetra``：按
-            ``dz = edge·√6/3``、``dy = edge·√3/2``、``dx = edge`` 铺点（同样的
-            半格错位规则），连点后找三角形建面，再对每个节点枚举"3 个面 → 4 个
-            节点"的组合补面并 :meth:`add_body`。反向范围会被交换；区域过小时
-            可能生成空网格或只有节点/线。
+            内核沿各轴按长度与目标步长之比向上取整，至少分一段。反向
+            范围自动交换。每个长方体沿同一体对角线剖成六个四面体，相邻
+            分块共用三角面，整体填满给定区域。旧内核的等边点阵会留下空隙，
+            使用此功能须同步更新内核，重建依赖旧网格编号的数据。
 
         Modified by DeepSeek, 2026-11-20: 补单位、体是 4 个三角面、区内外的面都
             保留、实际步长与反向范围。
+        Modified by Codex, 2026-12-26: 校验步长和范围，说明共形剖分及编号变化。
         """
+        if not isfinite(edge_length) or edge_length <= 0:
+            raise ValueError('edge_length 须为有限正数')
+        if not all(isfinite(b - a) and a != b for a, b in ((x1, x2), (y1, y2), (z1, z2))):
+            raise ValueError('长方体各边长度须有限且非零')
         data = Mesh3()
         core.mesh3_create_tetra(data.handle, x1, y1, z1, x2, y2, z2,
                                 edge_length)

@@ -1,5 +1,41 @@
 # CHANGELOG
 
+## v1.10.7 (2026-12-26)
+
+- 新增 `Stokes2DMeshOperator`，用 Mesh3 的面和边构造 XY 平面流动网格，支持逐单元厚度、黏度和配套渗流网格生成。原规则网格 `Stokes2DOperator` 保持不变。
+- `Stokes3DOperator` 的单层直棱柱可指定有效壁间距 `depth`，用 `np.inf` 忽略端盖阻力，返回流量仍按实际网格截面积计算。变厚度两相输运和二维、三维对照见 `zmlx/demos/operators/stokes2d_mesh.py`。
+
+## v1.10.6 (2026-12-26)
+
+- 新增 `zmlx.operators.stokes3d.Stokes3DOperator`，按 Mesh3 体网格和逐单元黏度求解三维封闭域流动。支持切向移动壁面、体积力及向 Seepage 内部面的带符号流量映射，二维算子保留。
+- 增加 `Mesh3.add_body5` 以构造三棱柱和四棱锥，保留原 `add_body` 的约定。两相示例见 `zmlx/demos/operators/stokes3d.py`。
+
+## v1.10.5 (2026-12-26)
+
+- [行为变更] 修复 `Mesh3.create_tetra` 未填满长方体、四面体之间缺少共享面的问题。更新内核后按目标轴向步长分块，每块剖成六个四面体。重新生成的网格节点和体编号会变化，依赖编号的脚本请重建映射。可用 `SeepageMesh.from_mesh3` 核对体积和内部面数量。
+
+## v1.10.4 (2026-12-25)
+
+- 新增 `zmlx.operators.stokes2d`。数组接口 `solve_stokes_2d` 和 `Stokes2DOperator` 支持规则矩形腔体、逐单元动力黏度、移动顶盖及体积力，算子输出可直接用于输运的 Face 流量。
+- 新增两相方腔示例 `demos/operators/stokes2d.py`，逐步更新混合黏度、求解流场并输运两相。用变黏度制造解、静水压、等黏度对照和质量收支验证。
+
+## v1.10.3 (2026-12-25)
+
+- 新增 `FlowSol.transport` 和 `Seepage.transport`，按外部给定的 Face 总体积流量输运流体，固定步长，跳过压力求解。支持流量写回和可选重力分异，输运不足时回滚。
+- 需要含 `seepage_fs_transport` 导出的内核。原有 `iterate` 接口和默认行为保留。示例见 `demos/operators/external_flow.py`。
+
+## v1.10.2 (2026-12-25)
+
+- 在项目首页、随包 README 和使用指南中明确 IGG-Hydrate 的发展目标，补充研究路线图与数值验证报告入口。
+- 路线图新增水合物瞬态计算、耦合机制与跨平台验证的研究方向，说明如何用数值对照、实验和现场数据检验模型。
+
+## v1.10.1 (2026-12-25)
+
+- ReadMe 顶部新增 IGG-Hydrate 封面，并将图片同步到随包数据目录。
+- `MarkdownView` 支持正文大图按视口宽度自适应：大屏最大显示宽度为 920 像素，窄窗口等比缩小，小图标和显式小尺寸图片不放大。
+- 修复相对图片路径在非仓库工作目录下无法按 Markdown `base_url` 解析的问题。
+- 修复首次布局完成前缩放图片导致后续文本块高度为 0、ReadMe 后半部分显示截断的问题。
+
 ## v1.10.0 (2026-12-22)
 
 1.9 系列（v1.9.1 – v1.9.115）的发布汇总：本周期的主线是**示例中心与 demo 参数化**、
