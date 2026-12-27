@@ -13,7 +13,9 @@
 > **面向复杂储层多相、多组分、相变及反应过程，发展一个可编程、可组合、可验证的多物理场数值模拟平台，重点服务于天然气水合物、地质碳封存和非常规能源研究。**
 
 我们希望研究者能用 Python 组合流动、传热和反应过程，检验新的物理假设，也能看清计算结果在什么条件下可信。
-参见[研究方向与开发路线图](https://gitee.com/geomech/zmlx/blob/master/zmlx/data/ROADMAP.md)和[数值验证报告](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/REPORT.md)。
+参见[研究方向与开发路线图](https://gitee.com/geomech/zmlx/blob/master/zmlx/data/ROADMAP.md)。
+
+**数值验证**　[验证图册](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/ReadMe.md) · [方法与总报告](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/REPORT.md) · [水合物相变与降压开采](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/report/hydrate.md) · [TOUGH+HYDRATE 对照](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/tough_hydrate/README.md)
 
 ### 作者
 
@@ -48,10 +50,10 @@
 3. 热传导/对流。自动计算岩土骨架的传热，以及依托多相多组分体系，自动计算所有加入流动体系的相态和组分的对流换热效应；
 4. 采用动力学体系，计算储层力学问题，兼容应力/应变/振动等静力学和动力学过程（目前，此部分功能还在优化中）;
 5. 基于指针(依托比如numpy等)，处理各个功能模块之间的数据交换，从而实现以上过程的高效耦合。
-   外部求解器给出每个 Face 的总体积流量（m³/s）后，可用 `model.transport(dt=dt, q=q)` 直接输运流体，示例见 `zmlx/demos/operators/external_flow.py`。
-   二维 Stokes 算子 `zmlx.operators.stokes2d.Stokes2DOperator` 支持逐单元指定动力黏度。运行 `python -m zmlx.demos.operators.stokes2d --no-gui` 可复算两相方腔中黏度、流场与输运的耦合过程。
-   三维 Stokes 算子 `zmlx.operators.stokes3d.Stokes3DOperator` 从 `Mesh3` 读取体网格，按 `Seepage` 的面顺序输出流量。运行 `python -m zmlx.demos.operators.stokes3d --no-gui` 可复算三维顶盖驱动方腔。上面的规则二维模型仅用厚度换算面流量，三维模型还计算前后壁面的阻力。
-   二维 `Mesh3` 算子 `zmlx.operators.stokes2d_mesh.Stokes2DMeshOperator` 按 XY 投影，用面表示单元、边表示通流截面，支持逐单元指定厚度。运行 `python -m zmlx.demos.operators.stokes2d_mesh --no-gui` 可复算变厚度两相输运，并对比等厚二维与单层三维 `depth=np.inf` 的流场。
+   外部求解器给出每个 Face 的总体积流量（m³/s）后，可用 `model.transport(dt=dt, q=q)` 直接输运流体
+   （示例见 `zmlx/demos/operators/external_flow.py`）；二维/三维 Stokes 流算子（含 `Mesh3` 投影、
+   逐单元黏度/厚度与求解器选项）见 [算子文档](https://gitee.com/geomech/zmlx/blob/master/zmlx/operators/ReadMe.md)，
+   解析验证与性能实测见 [Stokes 解析解验证及性能测试](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/flow/stokes/ReadMe.md)。
 
 其次，[IGG-Hydrate](https://gitee.com/geomech/zmlx)也是一个面向不同应用场景的计算软件：
 在水合物、页岩油、碳封存等领域，多个不同的场景，都有案例可以直接运行，学习成本不高。
@@ -149,9 +151,22 @@ python zmlx/demos/flow_2ph/wat_disp_oil.py --no-gui     # 命令行模式
 
 ### 数值验证
 
-运行 `python -m zmlx.verifications` 可复算流动、传热、组分扩散与对流-弥散、层状介质串联、水合物与冰-水相变、反应动力学与溶解、物性、孔隙储量、动力系统与有限元的 49 个基础算例，检查可压缩气体稳态质量流量、按实际注入量计算的示踪剂前缘、重力分异、毛管平衡、界面调和平均、导热收敛性、纯弯梁应力梯度，以及相变、溶解、一维降压开采、组分与能量守恒。
-[数值验证总览](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/ReadMe.md) 提供各算例的物理条件、理论解、对比图与参考数据。
-物性算例单独报告经验模型与参考数据的偏差。通过数值检查不代表模型在全部温压范围内都适用。
+[验证图册](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/ReadMe.md) 收录 **52 个基础算例**，随包参考运行的 **506 项检查均在容差内**。点击分组查看全部图表，或从代表算例查看模型、曲线和数据。用 `python -m zmlx.verifications` 可复算基础算例。[总报告](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/REPORT.md) 说明参考解、容差与适用范围。
+
+| 分组报告 | 算例 / 检查 | 代表算例 | 参考运行结果 |
+|---|---:|---|---|
+| [水合物](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/report/hydrate.md) | 9 / 98 | [降压开采](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/hydrate/drawdown/ReadMe.md) | 2400 s 累计产气 0.916963 kg |
+| [单相流](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/report/flow.md) | 8 / 85 | [Stokes 流](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/flow/stokes/ReadMe.md) | 速度收敛阶 1.94–1.99 |
+| [传热](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/report/thermal.md) | 5 / 32 | [二维导热](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/thermal/conduction_2d/ReadMe.md) | 最细网格误差 0.0117 K |
+| [两相流](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/report/multiphase.md) | 8 / 89 | [水驱油](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/multiphase/buckley_leverett/ReadMe.md) | 突破时刻 0.81379 PVI，理论值 0.82843 |
+| [组分输运](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/report/transport.md) | 2 / 16 | [对流与弥散](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/transport/advection_dispersion/ReadMe.md) | 剖面最大偏差 5.3×10⁻⁴ |
+| [反应与相变](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/report/chemistry.md) | 4 / 48 | [冰水相变](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/chemistry/ice_water_phase/ReadMe.md) | 融化与冻结均达到 273.15 K |
+| [物性](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/report/properties.md) | 3 / 24 | [甲烷密度](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/properties/methane/ReadMe.md) | 默认经验式在约 39 MPa 后出现密度下降 |
+| [孔隙储量](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/report/storage.md) | 4 / 30 | [双室采气](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/storage/gas_depletion/ReadMe.md) | 末段累计采气量误差 ≤ 8.38×10⁻⁶ kg |
+| [动力系统](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/report/dynsys.md) | 4 / 29 | [单自由度振动](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/dynsys/dyn_oscillator/ReadMe.md) | 步长加密后每周期能量损失从 38.85% 降至 3.04% |
+| [有限元](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/report/fem.md) | 5 / 55 | [纯弯梁](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/fem/fem_bending/ReadMe.md) | 线性单元位移收敛阶 1.92，应力收敛阶 1.06 |
+
+**独立对照**　[TOUGH+HYDRATE 的 15 个算例](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/tough_hydrate/README.md) 单独比较时序、终态剖面与井口收支。2Qp 的甲烷分解释放量偏高 17.09%，井口甲烷却偏低 34.23%。可查阅[步长试验](https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/tough_hydrate/TIME_STEP_STUDY.md)了解哪些偏差仍待解释。
 
 ### 兼容性承诺
 

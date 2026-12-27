@@ -10,6 +10,8 @@ Modified by Codex, 2026-12-21: 登记 DynSys 的四个基础算例。
 Modified by Codex, 2026-12-21: 登记有限元单元与组装算例。
 Modified by WorkBuddy, 2026-12-21: 登记第三批与第二梯队验证算例。
 Modified by DeepSeek, 2026-12-22: 登记变密度甲烷水合物封闭单元算例。
+Modified by Codex, 2026-12-26: 登记 Stokes 解析解与网格加密验证。
+Modified by WorkBuddy, 2026-12-26: 登记两相变黏度 Stokes 方腔耦合算例。
 """
 
 from importlib import import_module
@@ -18,6 +20,8 @@ from zmlx.verifications._checks import Case
 
 CASES = {
     "darcy": ("flow.darcy_1d", "达西流与流向反转"),
+    "stokes": ("flow.stokes", "Stokes 流的 Donea–Huerta 基准与三维制造解"),
+    "stokes_transport": ("flow.stokes_transport", "Stokes 方腔流驱动示踪剂输运与守恒"),
     "hydrostatic": ("flow.hydrostatic", "静水柱与撤去重力对照"),
     "mass_balance": ("flow.mass_balance", "封闭双单元压力弛豫"),
     "compressible_darcy": ("flow.compressible_darcy", "可压缩气体一维稳态渗流"),
@@ -35,6 +39,7 @@ CASES = {
     "buckley_leverett": ("multiphase.buckley_leverett", "一维 Buckley–Leverett 水驱油"),
     "segregation": ("multiphase.segregation", "密度差驱动的重力分异"),
     "capillary": ("multiphase.capillary", "异质单元的毛管压力平衡"),
+    "stokes_2ph": ("multiphase.stokes_2ph", "两相变黏度 Stokes 方腔的显式耦合"),
     "solute_diffusion": ("transport.solute_diffusion", "一维溶质分子扩散"),
     "advection_dispersion": ("transport.advection_dispersion", "一维对流-弥散 Ogata-Banks 解"),
     "hydrate_equilibrium": ("hydrate.equilibrium", "甲烷水合物相平衡与反应方向"),

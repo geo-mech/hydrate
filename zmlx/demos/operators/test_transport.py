@@ -62,6 +62,36 @@ class TestTransport(unittest.TestCase):
         self.assertEqual([f.get_dv(0) for f in model.faces], [0, 0])
         self.assertEqual(Seepage().transport(1, q=[])['cfl'], 0)
 
+    def test_split_and_revisit(self):
+        """两相线性相渗，区分整面一次完成、分批按原序和分批重排。
+
+        Created by Codex, 2026-12-26
+        """
+        model = Seepage()
+        for fid in range(2):
+            model.set_kr(fid, [0., 1.], [0., 1.])
+        for i, s in enumerate((.6, .2, .5, .5)):
+            cell = model.add_cell()
+            cell.pos = (i, 0, 0)
+            cell.set_pore(p=1.e5, v=1., dp=1.e6, dv=.001)
+            cell.fluid_number = 2
+            for fluid, volume in zip(cell.fluids, (1 - s, s)):
+                fluid.den, fluid.vis = 1000., 1.
+                fluid.mass = volume * fluid.den
+        for a, b in [(2, 3), (0, 1), (1, 2)]:
+            model.add_face(a, b).cond = 1.
+
+        q = [.05, .27, .27]
+        report = model.transport(1., q=q)
+        self.assertEqual(report['transport0'], 2)
+        self.assertEqual(report['transport1'], 0)
+        # 首轮 Face 0 完成，另外两面各走 0.135。Face 2 补入空位，第二轮
+        # 在 Face 1 前完成，故两次从 Cell 1 转出时组成相同。
+        fraction = (.2 + .135 * .6) / (1. + .135)
+        np.testing.assert_allclose([f.get_dv(1) for f in model.faces],
+                                   [.05 * .5, .27 * .6, .27 * fraction], rtol=0, atol=1.e-14)
+        np.testing.assert_allclose(tfc.as_numpy(model).faces.get_dv(), q, rtol=0, atol=1.e-14)
+
     def test_exchange(self):
         """总量为零时，仅显式开启分异才允许发生反向交换。
 

@@ -1,5 +1,7 @@
 # DynSys 自由运动与分段恒力
 
+[验证图册](../../ReadMe.md) · [动力系统分组报告](../../report/dynsys.md) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
+
 ## 加载过程
 
 两个独立自由度，时间步 0.025 s，持续 3 s。

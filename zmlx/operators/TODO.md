@@ -19,6 +19,17 @@
 - [x] 初版对照：`zmlx/demos/operators/flow.py`。两相水/油柱与 `tfc.iterate_flow`
   单步逐位一致；重力、惯性分支抽查通过；CFL 缩步与质量守恒通过。
 
+- [x] `HydrateKineticOperator` 首版（2026-12-26）：局部水合物动力学相变反应子步，
+  按 TOUGH+HYDRATE v1.5 `Kinetic_Dissociation_Rate` 公式逐格隐式二分求出分解/生成量；
+  自包含验证见 `zmlx/demos/operators/hydrate_kinetic.py` / `test_hydrate_kinetic.py`；
+  TOUGH+HYDRATE 随包 5 个动力学算例对照见 `zmlx/verifications/tough_hydrate/`（1Tk −5.77%，
+  对加密参考 −1.00%；1Pk −2.36%，对加密参考 −0.18%；1TbSk −1.00%；1TbSk2 −0.89%；VBk −0.75%）。
+- [x] 2026-12-27 验证水合物反应子步的双向速率、质量与显热收支、拒步不写回、
+  重试、零速率、掩码及惰性组分隔离。井例增加独立的采出组分与流量检查。
+- [ ] 水合物动力学算子后续：补无游离气分支（T+H `Phases2_AqH_Kin`，需溶解态 CH4 分压）；
+  按需要接入 `phase_factor`（两相分支面积系数 0.6）；评估局部反应步与流动/传热的耦合阶数
+  （`flow_relief` 的线性化泄压目前在低渗柱会与后续流动步耦合振荡）；再考虑统一到组合调度。
+
 ## 1. 先把渗流算子验证做扎实
 
 - [ ] 补独立参考算例，不只与同内核的 `tfc.iterate_flow` 对比：优先接

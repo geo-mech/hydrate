@@ -7,7 +7,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "IggHydrate"
-version = "1.10.7"
+version = "1.10.15"
 description = "IggHydrate - Comprehensive hydrate simulation tool (import as 'zmlx', conflicts with other zmlx packages - uninstall them first)"
 authors = [
     { name = "Zhaobin Zhang", email = "zhangzhaobin@mail.iggcas.ac.cn" }
@@ -68,7 +68,8 @@ where = ["."]
 include = ["*"]
 # ⚠️ _private 下是**内部说明**（授权体系的原理、协议细节），
 #    刻意**不随发行包发布**，见 zmlx/_private/AUTHORIZATION_NOTES.md 的文件头。
-exclude = ["tests*", "*tests*", "_private*", "*_private*", "tools", "tools.*"]
+exclude = ["tests*", "*tests*", "_private*", "*_private*", "tools", "tools.*",
+           "zmlx.verifications.tough_hydrate.results*"]
 
 [tool.setuptools]
 include-package-data = true
@@ -82,12 +83,15 @@ py-modules = ["zml"]
 [tool.setuptools.exclude-package-data]
 # 包发现的 exclude 不会过滤 zmlx 递归匹配到的数据文件。
 "zmlx" = [
+    "verifications/tough_hydrate/results/*",
+    "verifications/tough_hydrate/results/**/*",
     "_private/*", "_private/**/*",
     "__pycache__/*", "__pycache__/**/*",
     "*/__pycache__/*", "*/__pycache__/**/*",
     "**/__pycache__/*", "**/__pycache__/**/*",
     "*.pyc", "*.pyo",
 ]
+"zmlx.verifications.tough_hydrate" = ["results/*", "results/**/*"]
 
 # ===== Ruff =====
 # PyCharm 的 Ruff 检查读的就是这一节，所以这里写什么，IDE 里就只报什么。

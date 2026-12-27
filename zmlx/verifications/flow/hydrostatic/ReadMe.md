@@ -1,5 +1,7 @@
 # 静水柱与撤去重力对照
 
+[验证图册](../../ReadMe.md) · [单相流分组报告](../../report/flow.md) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
+
 [全部算例](../../ReadMe.md) · [计算脚本](main.py) · [参考数据](result.json)
 
 ## 模型和判据

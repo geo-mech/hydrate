@@ -8,6 +8,14 @@
 
 本组共 **3 个算例、24 项检查**；以下每节底部的表格均取自随包 `result.json`，检查条件为 `|实测−参考|≤容差`。
 
+| 算例说明 | 检查数 | 最大偏差占容差 | 结果 |
+|---|---:|---:|---|
+| [甲烷物性与高压适用范围](../properties/methane/ReadMe.md) | 7 | <0.05% | [看图](../properties/methane/result.png) · [数据](../properties/methane/result.json) |
+| [液态水与甲烷水合物物性](../properties/water_hydrate/ReadMe.md) | 10 | <0.05% | [看图](../properties/water_hydrate/result.png) · [数据](../properties/water_hydrate/result.json) |
+| [封闭单元的甲烷压力与密度自洽性](../properties/closed_gas/ReadMe.md) | 7 | 43.7% | [看图](../properties/closed_gas/result.png) · [数据](../properties/closed_gas/result.json) |
+
+每例取各项绝对偏差与各自容差之比的最大值。100% 表示刚好达到上限。下方按表中顺序给出模型、曲线和逐项数值。
+
 ## methane — 甲烷物性与高压适用范围
 
 [算例说明](../properties/methane/ReadMe.md) · [计算脚本](../properties/methane/main.py) · [参考数据](../properties/methane/result.json)
@@ -94,3 +102,5 @@
 **结论与边界**：末段最大压力偏差 52.5 Pa、密度相对偏差 1.23×10⁻⁵、黏度相对偏差约 10⁻⁸、质量残差 1.78×10⁻¹⁴ kg、体积残差 5.56×10⁻¹⁷ m³，压力容差 120 Pa。误差来自密度更新的 0.3 松弛和二分停止尺度；验证自洽性，不改写或证明经验物性表的实验精度。
 
 ---
+
+[返回验证图册](../ReadMe.md) · [验证方法与总报告](../REPORT.md)

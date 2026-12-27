@@ -2,6 +2,7 @@
 
 Created by Codex, 2026-12-21
 Modified by Codex, 2026-12-21: 示踪剂横坐标按全柱长度归一化，参考前缘使用实测 PVI。
+Modified by WorkBuddy, 2026-12-26: 增加两相变黏度 Stokes 方腔的饱和度图与剖面对比。
 """
 
 import numpy as np
@@ -122,6 +123,27 @@ def _capillary(a, b, case):
     a.legend(title="Initial oil saturation on the left", loc="lower right")
 
 
+def _stokes_2ph(a, b, case):
+    """显示变黏度闭环的末态饱和度与一行剖面对比（初始、变黏度、等黏度）。
+
+    Created by WorkBuddy, 2026-12-26
+    """
+    d = case.samples
+    n = d['n']
+    image = a.imshow(np.array(d['saturation_final']), origin='lower', extent=(0, 1, 0, 1),
+                     cmap='magma', vmin=0, vmax=1)
+    a.grid(False)
+    a.set(title='Phase 1 volume fraction, final', xlabel='x / length', ylabel='y / length')
+    a.figure.colorbar(image, ax=a, shrink=.85)
+    x = (np.arange(n) + 0.5) / n
+    b.plot(x, d['saturation_initial_row'], '--', color=INK, lw=1.6, label='Initial')
+    b.plot(x, d['saturation_final_row'], '-', color=BLUE, lw=2, label='Final, μ updated')
+    b.plot(x, d['saturation_final_iso_row'], '-', color=AMBER, lw=2, label='Final, μ constant')
+    b.set(title=f'Profile at row {d["row"]}', xlabel='x / length', ylabel='Phase 1 volume fraction',
+          ylim=(-0.05, 1.05))
+    b.legend(loc='upper right')
+
+
 def _tracer_breakthrough(a, b, case):
     """显示 1 PVI 时的示踪剂剖面与前缘位置随注入孔隙体积的变化。
 
@@ -149,4 +171,5 @@ RENDERERS = {
     "buckley_leverett": _buckley_leverett,
     "segregation": _segregation,
     "capillary": _capillary,
+    "stokes_2ph": _stokes_2ph,
 }

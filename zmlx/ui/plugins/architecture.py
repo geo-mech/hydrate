@@ -4307,7 +4307,13 @@ class _ArchitectureView(QtWidgets.QWidget):
 
     @staticmethod
     def _open_url(url):
-        """普通网址：交给 ``open_url``（界面里开标签页，否则系统浏览器）."""
+        """普通网址：本地文件 / 发布仓在线 md 优先本地打开，其余交给 ``open_url``."""
+        try:
+            from zmlx.ui.setups.open_md import open_local_link
+            if open_local_link(url):
+                return True
+        except Exception as err:
+            print('Warning: 打开本地文档 <%s> 失败: %s' % (url, err))
         try:
             from zmlx.ui.alg import open_url
             open_url(url=url)

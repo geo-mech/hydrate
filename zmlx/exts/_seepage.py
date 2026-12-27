@@ -4923,8 +4923,17 @@ class FlowSol(HasHandle):
             黏度和饱和度算法。每相实际通过的有符号体积由 ``face.get_dv(fid)``
             读取。不写 Cell 的迭代压力属性，按体积计算的 ``cell.pre`` 可能变化。
             不执行 TFC 的固体相移除、源汇、热反应或时间记账。
+            首轮按 Face 编号逐面输运，转移后立即更新两侧 Cell。相内组分按上游
+            当前组成转移。多相主输运用上游当前各相体积除以该 Cell 步末目标
+            总体积计算相渗，再按各相导流能力的比例分配，通常不同于体积分数。
+            若试算后任一相的导流能力下降超过 20%，且本次试算量大于该面目标
+            体积绝对值的 1%，则折半试算。剩余量留到后续轮次，未完成的任务
+            可能重排。主输运最多 100 轮，仍不足时按初始相导流能力补运。
+            分批不改变 dt 或目标总量。严格复现时应保持 Face 编号与建网顺序。
 
         Created by Codex, 2026-12-25
+        Modified by WorkBuddy, 2026-12-26: 补充按 Face 编号顺序逐面扫描的语义与顺序依赖。
+        Modified by Codex, 2026-12-26: 区分相内组成与分相权重，说明折半及剩余任务重排。
         """
         if core.seepage_fs_transport is None or core.is_null_func('seepage_fs_transport'):
             raise RuntimeError('当前内核不支持 FlowSol.transport，请更新 zml.dll 或 zml.so')
@@ -8317,8 +8326,11 @@ class Seepage(HasHandle, HasCells):
         """按 Face 总体积流量 q [m³/s] 输运 dt [s]，参数与报告见 :meth:`FlowSol.transport`。
 
         不求解压力，不推进 TFC 时间。正流量从 Face 的第 0 个 Cell 流向第 1 个。
+        首轮按 Face 编号逐面输运，分批补运时顺序可能改变，详见 ``FlowSol.transport``。
 
         Created by Codex, 2026-12-25
+        Modified by WorkBuddy, 2026-12-26: 补充顺序扫描与 Face 顺序依赖的说明。
+        Modified by Codex, 2026-12-26: 说明编号次序只适用于首轮。
         """
         return self.get_flow_sol().transport(
             self, dt, q=q, fa_q=fa_q, exchange_by_dr=exchange_by_dr, report=report,

@@ -8,6 +8,13 @@
 
 本组共 **2 个算例、16 项检查**；以下每节底部的表格均取自随包 `result.json`，检查条件为 `|实测−参考|≤容差`。
 
+| 算例说明 | 检查数 | 最大偏差占容差 | 结果 |
+|---|---:|---:|---|
+| [一维溶质分子扩散](../transport/solute_diffusion/ReadMe.md) | 7 | 27.1% | [看图](../transport/solute_diffusion/result.png) · [数据](../transport/solute_diffusion/result.json) |
+| [一维对流-弥散 Ogata-Banks 解](../transport/advection_dispersion/ReadMe.md) | 9 | 26.3% | [看图](../transport/advection_dispersion/result.png) · [数据](../transport/advection_dispersion/result.json) |
+
+每例取各项绝对偏差与各自容差之比的最大值。100% 表示刚好达到上限。下方按表中顺序给出模型、曲线和逐项数值。
+
 ## solute_diffusion — 一维溶质分子扩散
 
 [算例说明](../transport/solute_diffusion/ReadMe.md) · [计算脚本](../transport/solute_diffusion/main.py) · [参考数据](../transport/solute_diffusion/result.json)
@@ -65,3 +72,5 @@
 **结论与边界**：两时刻剖面最大偏差 5.04×10⁻⁴/5.26×10⁻⁴，前缘相对误差 5.82×10⁻⁴，载流体/示踪剂质量相对残差约 10⁻¹⁶。验证一维单相平流-弥散离散与通量换算，不代表宏观弥散系数预测。
 
 ---
+
+[返回验证图册](../ReadMe.md) · [验证方法与总报告](../REPORT.md)

@@ -1,5 +1,7 @@
 # 小变形线弹性有限元验证
 
+[验证图册](../ReadMe.md) · [有限元全部图表](../report/fem.md) · [纯弯梁大图](fem_bending/result.png)
+
 [DynSys](../dynsys/ReadMe.md) 负责给定线性受力表达式后的时间推进。本组先直接检查单元刚度矩阵与应力应变，再经 `zmlx.fem.create_dyn` 组装网格，施加外力求解位移和反力。
 
 | 算例 | 主要物理判据 |
@@ -37,3 +39,9 @@ python -m zmlx.verifications --case fem_rigid fem_affine fem_plane fem_solid fem
 ```
 
 [单元几何与采样点](_elements.py) · [网格、载荷和求解](_patch.py) · [验证总览](../ReadMe.md)
+
+## 纯弯梁对照图
+
+![纯弯梁](fem_bending/result.png)
+
+线性单元位移收敛阶 1.92，应力收敛阶 1.06。查看[算例条件与判据](fem_bending/ReadMe.md)或[本组完整报告](../report/fem.md)。

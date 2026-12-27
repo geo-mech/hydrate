@@ -4,7 +4,7 @@
 每个面共享一个三分量平均速度，每个体一个常压力。由有向面积向量重构
 单元梯度，对面值与仿射重构之差施加稳定项。每体对平移取加权最小二乘，
 面权重为面积除以体中心到该面的距离。散度直接使用面体积通量。
-用稀疏直接法解速度和压力，适合中小规模问题。坐标单位 m。
+默认用稀疏直接法解速度和压力，适合中小规模问题。坐标单位 m。
 
 网格须为单个连通的封闭流域，凸体以完整的平面凸多边形共面相邻，无悬挂面、
 重叠或裂缝。可用四面体、三棱柱、四棱锥、平面六面体及满足上述条件的混合网格。
@@ -26,16 +26,22 @@
 运行 python -m unittest zmlx.demos.operators.test_stokes3d 检验静水压、
 变黏度制造解加密收敛、网格与面方向映射及两相质量守恒（相对误差 < 1e-10）。
 
+可指定 solver='minres' 求解混合系统。规则网格常黏度优先用 'schur'，
+变黏度可用 'minres_dst' 加速，几何限制与 'schur' 相同。
+大规模规则网格可用 stokes_box 跳过 Mesh3 的几何预处理。实测见
+zmlx/verifications/flow/stokes/ReadMe.md，对照见 demos/operators/test_stokes_solvers.py。
+
 Created by Codex, 2026-12-26
 """
 
-from collections import Counter
 from dataclasses import dataclass
 from typing import Optional
 
 import numpy as np
 
 from zmlx.exts import Mesh3, Seepage
+from zmlx.exts._dll import core
+from zmlx.exts._mesh import _raw_mesh3
 from zmlx.operators._stokes import _Discretization, _cell_order, _connected, _face_order, _values
 
 __all__ = ['Stokes3DOperator', 'Stokes3DResult']
@@ -60,28 +66,47 @@ class Stokes3DResult:
     face_velocity: np.ndarray
 
 
-def _polygon(vertices, index):
-    """由环序顶点计算面积向量、面积形心并检查平面凸性。
+def _polygons(nodes, ring, kappa, used):
+    """批量计算各面的面积向量与形心，并检查退化与平面凸性。
 
-    Created by Codex, 2026-12-26
-    Modified by Codex, 2026-12-26: 按相邻边夹角判断退化，允许极长矩形。
+    Created by WorkBuddy, 2026-12-26
     """
-    origin = vertices[0]
-    x = vertices - origin
-    size = np.max(np.linalg.norm(x, axis=1))
-    cross = np.cross(x[1:-1], x[2:])
-    area = cross.sum(axis=0) * 0.5
-    norm = np.linalg.norm(area)
-    if norm == 0:
-        raise ValueError(f'Mesh3 面 {index} 退化')
-    normal = area / norm
-    edges = np.roll(x, -1, axis=0) - x
-    turns = np.cross(edges, np.roll(edges, -1, axis=0)) @ normal
-    lengths = np.linalg.norm(edges, axis=1)
-    if np.max(abs(x @ normal)) > 1.e-9 * size or np.any(turns <= 1.e-12 * lengths * np.roll(lengths, -1)):
-        raise ValueError(f'Mesh3 面 {index} 须为平面凸多边形')
-    center = origin + (cross @ normal) @ (x[1:-1] + x[2:]) / (6 * norm)
-    return center, area
+    m, K = ring.shape
+    v = nodes[np.where(ring >= 0, ring, 0)]
+    valid = ring >= 0
+    origin = v[:, 0, :]
+    x = np.where(valid[:, :, None], v - origin[:, None, :], 0.)
+    cross = np.cross(x[:, 1:K - 1, :], x[:, 2:K, :]) if K >= 3 else np.zeros((m, 0, 3))
+    area = cross.sum(axis=1) * 0.5
+    norm = np.linalg.norm(area, axis=1)
+    bad = used & (norm == 0)
+    if bad.any():
+        raise ValueError(f'Mesh3 面 {int(np.flatnonzero(bad)[0])} 退化')
+    normal = np.zeros_like(area)
+    ok = norm > 0
+    normal[ok] = area[ok] / norm[ok, None]
+    size = np.linalg.norm(x, axis=2).max(axis=1)
+    planar = np.einsum('mkj,mj->mk', x, normal)
+    cols = np.arange(K)[None, :]
+    nxt = (cols + 1) % np.maximum(kappa, 1)[:, None]
+    edges = np.empty_like(x)
+    for j in range(K):
+        edges[:, j] = x[:, (j + 1) % K] - x[:, j]
+    edges_next = np.take_along_axis(edges, nxt[:, :, None].repeat(3, axis=2), axis=1)
+    turns = np.einsum('mkj,mj->mk', np.cross(edges, edges_next), normal)
+    lengths = np.linalg.norm(edges, axis=2)
+    lengths_next = np.take_along_axis(lengths, nxt, axis=1)
+    viol_turn = (turns <= 1.e-12 * lengths * lengths_next) & (cols < kappa[:, None])
+    planar_viol = (np.abs(planar) > 1.e-9 * size[:, None]) & valid
+    bad = used & (planar_viol.any(axis=1) | viol_turn.any(axis=1))
+    if bad.any():
+        raise ValueError(f'Mesh3 面 {int(np.flatnonzero(bad)[0])} 须为平面凸多边形')
+    w = np.einsum('mkj,mj->mk', cross, normal)
+    pair = x[:, 1:K - 1, :] + x[:, 2:K, :]
+    center = origin + np.einsum('mk,mkj->mj', w, pair) / (6 * np.where(ok, norm, 1.))[:, None]
+    points = np.where(used[:, None], center, 0.)
+    areas = np.where(used[:, None], area, 0.)
+    return points, areas
 
 
 def _geometry(mesh):
@@ -89,53 +114,133 @@ def _geometry(mesh):
 
     Created by Codex, 2026-12-26
     Modified by Codex, 2026-12-26: 按各面的法向跨度检查凸性，复用共用连通性检查。
+    Modified by WorkBuddy, 2026-12-26: 拓扑改用内核裸函数一次性读出、面与体的几何
+        校验向量化；合法网格的返回值与原逐元素实现一致，10 万格三维初始化约快 10 倍。
     """
     if not isinstance(mesh, Mesh3):
         raise TypeError('mesh 须为 Mesh3')
-    n, m = mesh.body_number, mesh.face_number
-    if n < 2:
+    raw = _raw_mesh3()
+    handle = mesh.handle
+    n_body = int(raw['body_number'](handle))
+    if n_body < 2:
         raise ValueError('需要至少两个共面的 Body')
-    nodes = np.array([node.pos for node in mesh.nodes])
+    m = int(raw['face_number'](handle))
+    if m == 0:
+        raise ValueError('Body 0 未闭合')
+    n_node = int(raw['node_number'](handle))
+    nodes = np.empty((n_node, 3))
+    for i in range(n_node):
+        nodes[i, 0] = raw['node_pos'](handle, i, 0)
+        nodes[i, 1] = raw['node_pos'](handle, i, 1)
+        nodes[i, 2] = raw['node_pos'](handle, i, 2)
     if not np.isfinite(nodes).all():
         raise ValueError('网格坐标须有限')
-    centers = np.array([body.pos for body in mesh.bodies])
+
+    kappa = np.empty(m, dtype=int)
+    rings = []
     owners = np.full((m, 2), -1, dtype=int)
-    points, areas = np.zeros((m, 3)), np.zeros((m, 3))
-    rings = {}
-    for face in mesh.faces:
-        i = face.index
-        bodies = [b.index for b in face.bodies]
-        if not bodies:
-            continue
-        if len(bodies) > 2 or len(set(bodies)) != len(bodies):
-            raise ValueError(f'面 {i} 的 Body 邻接关系非法')
-        owners[i, :len(bodies)] = bodies
-        rings[i] = [node.index for node in face.nodes]
-        points[i], areas[i] = _polygon(nodes[rings[i]], i)
-        if (points[i] - centers[bodies[0]]) @ areas[i] < 0:
-            areas[i] *= -1
+    for i in range(m):
+        k = int(raw['face_node_number'](handle, i))
+        kappa[i] = k
+        rings.append([int(raw['face_node_id'](handle, i, j)) for j in range(k)])
+        nb = int(raw['face_body_number'](handle, i))
+        if nb:
+            bodies = [int(raw['face_body_id'](handle, i, j)) for j in range(nb)]
+            if nb > 2 or len(set(bodies)) != nb:
+                raise ValueError(f'面 {i} 的 Body 邻接关系非法')
+            owners[i, :nb] = bodies
 
-    cells = []
-    for body in mesh.bodies:
-        k = body.index
-        faces = [f.index for f in body.faces]
-        edges = Counter(tuple(sorted((a, b))) for i in faces
-                        for a, b in zip(rings[i], rings[i][1:] + rings[i][:1]))
-        if len(faces) < 4 or any(count != 2 for count in edges.values()):
+    body_faces = []
+    body_nodes = []
+    for b in range(n_body):
+        nf = int(raw['body_face_number'](handle, b))
+        body_faces.append([int(raw['body_face_id'](handle, b, j)) for j in range(nf)])
+        nn = int(raw['body_node_number'](handle, b))
+        body_nodes.append([int(raw['body_node_id'](handle, b, j)) for j in range(nn)])
+    core.check_error()
+
+    # 体中心 = 节点坐标按 Nodes 顺序的算术平均（与 Body.pos 的加法顺序相同）
+    centers = np.empty((n_body, 3))
+    for k, ns in enumerate(body_nodes):
+        if not ns:
             raise ValueError(f'Body {k} 未闭合')
-        outward = np.where((owners[faces, 0] == k)[:, None], areas[faces], -areas[faces])
-        x = nodes[[node.index for node in body.nodes]] - centers[k]
-        r = points[faces] - centers[k]
-        normal = outward / np.linalg.norm(outward, axis=1)[:, None]
-        d = (normal * r).sum(axis=1)
-        projected = x @ normal.T
-        span = np.ptp(projected, axis=0)
-        if np.any(d <= 1.e-10 * span) or np.any(projected - d > 1.e-9 * span):
-            raise ValueError(f'Body {k} 退化、非凸或邻体位于面的同侧')
-        cells.append(faces)
+        x = y = z = 0.
+        for j in ns:
+            x += nodes[j, 0]
+            y += nodes[j, 1]
+            z += nodes[j, 2]
+        centers[k] = (x / len(ns), y / len(ns), z / len(ns))
 
-    _connected(owners, n)
-    return centers, owners, points, areas, cells
+    K = int(kappa.max())
+    ring = np.full((m, K), -1, dtype=int)
+    for i, r in enumerate(rings):
+        ring[i, :len(r)] = r
+    used = owners[:, 0] >= 0
+    points, areas = _polygons(nodes, ring, kappa, used)
+    sign = np.einsum('ij,ij->i', points[used] - centers[owners[used, 0]], areas[used])
+    areas[np.flatnonzero(used)[sign < 0]] *= -1
+
+    n_f = max(len(fs) for fs in body_faces)
+    n_n = max(len(ns) for ns in body_nodes)
+    bf = np.full((n_body, n_f), -1, dtype=int)
+    bn = np.full((n_body, n_n), -1, dtype=int)
+    for k in range(n_body):
+        bf[k, :len(body_faces[k])] = body_faces[k]
+        bn[k, :len(body_nodes[k])] = body_nodes[k]
+    bf_ok = bf >= 0
+    bn_ok = bn >= 0
+
+    # 闭合：把每体的全部边编码后排序，要求恰好两两成对且不出现三连
+    big = np.iinfo(np.int64).max
+    cols = np.arange(K)[None, :]
+    valid_edge = cols < kappa[:, None]
+    ring_nxt = np.take_along_axis(ring, (cols + 1) % np.maximum(kappa, 1)[:, None], axis=1)
+    lo = np.minimum(ring, ring_nxt).astype(np.int64)
+    hi = np.maximum(ring, ring_nxt).astype(np.int64)
+    eid = np.where(valid_edge, lo * n_node + hi, big)
+    e_body = np.where(bf_ok[:, :, None], eid[np.where(bf_ok, bf, 0)], big)
+    E = np.sort(e_body.reshape(n_body, n_f * K), axis=1)
+    if E.shape[1] % 2:
+        E = np.concatenate([E, np.full((n_body, 1), big, dtype=np.int64)], axis=1)
+    half = E.shape[1] // 2
+    bad = bf_ok.sum(axis=1) < 4
+    if half:
+        first, second = E[:, 0::2], E[:, 1::2]
+        bad |= (first != second).any(axis=1)
+        if half > 1:
+            # 哨兵 big 会成串出现，不算「同一边出现三次」
+            repeated = (second[:, :half - 1] == first[:, 1:]) & (first[:, 1:] != big)
+            bad |= repeated.any(axis=1)
+    if bad.any():
+        raise ValueError(f'Body {int(np.flatnonzero(bad)[0])} 未闭合')
+
+    # 凸性：外向面积、法向与节点投影，逐体批量算
+    face_out = np.zeros((n_body, n_f, 3))
+    r = np.zeros((n_body, n_f, 3))
+    for k in range(n_body):
+        fs = bf[k, bf_ok[k]]
+        face_out[k, :len(fs)] = np.where((owners[fs, 0] == k)[:, None], areas[fs], -areas[fs])
+        r[k, :len(fs)] = points[fs] - centers[k]
+    nrm = np.linalg.norm(face_out, axis=2)
+    normal = np.zeros_like(face_out)
+    ok = bf_ok & (nrm > 0)
+    normal[ok] = face_out[ok] / nrm[ok, None]
+    d = np.einsum('kfj,kfj->kf', normal, r)
+    xrel = np.zeros((n_body, n_n, 3))
+    for k in range(n_body):
+        ns = bn[k, bn_ok[k]]
+        xrel[k, :len(ns)] = nodes[ns] - centers[k]
+        if 0 < len(ns) < n_n:
+            xrel[k, len(ns):] = xrel[k, 0]
+    projected = np.einsum('knj,kfj->knf', xrel, normal)
+    span = projected.max(axis=1) - projected.min(axis=1)
+    bad = bf_ok & ((d <= 1.e-10 * span) |
+                   ((projected - d[:, None, :]) > 1.e-9 * span[:, None, :]).any(axis=1))
+    if bad.any():
+        raise ValueError(f'Body {int(np.flatnonzero(bad)[0])} 退化、非凸或邻体位于面的同侧')
+
+    _connected(owners, n_body)
+    return centers, owners, points, areas, [list(fs) for fs in body_faces]
 
 
 def _layer_weights(centers, owners, points, areas, cells, axis, depth):
@@ -215,7 +320,8 @@ class Stokes3DOperator:
         self._system = _Discretization(centers, owners, points, areas, cells, weights=weights)
         self.volumes = self._system.volume[self.body_ids]
 
-    def __call__(self, viscosity, *, force=(0., 0., 0.), wall_velocity=(0., 0., 0.)) -> Stokes3DResult:
+    def __call__(self, viscosity, *, force=(0., 0., 0.), wall_velocity=(0., 0., 0.),
+                 solver='direct', rtol=1.e-10, maxiter=1000, info=None) -> Stokes3DResult:
         """根据当前动力黏度、体积力和壁速求稳态流场。
 
         Args:
@@ -223,12 +329,22 @@ class Stokes3DOperator:
             force: 体积力 [N/m³]，三分量常向量或每个 Cell 一个三分量向量。
             wall_velocity: 不透流壁上的切向速度 [m/s]，默认静止。按
                 boundary_ids 排列，每行一个三分量向量。
+            solver: 默认 direct 稀疏 LU。minres 用速度对角和压力质量预条件，允许变黏度。
+                minres_dst 用参考黏度的正弦变换速度预条件，支持变黏度，
+                网格及厚度限制同 schur。
+                schur（共轭梯度）与 uzawa（定步）只用于沿坐标轴完整均匀的常黏度
+                长方体网格，不能设置有效壁间距 depth。
+            rtol: 相对残差目标，MINRES 检查缩放后的联立系统，压力迭代检查 Schur 补。
+            maxiter: 最大迭代次数，未达到目标抛出 RuntimeError。直接法不使用迭代参数。
+            info: 可选字典，记录 solver、iterations、relative_residual 和 converged。
 
         Returns:
             Stokes3DResult，q 可直接传给同一拓扑的 model.transport。
 
         Created by Codex, 2026-12-26
         Modified by Codex, 2026-12-26: 单层模式检查面内载荷，无限厚度时端盖返回体中心速度。
+        Modified by Codex, 2026-12-26: 增加 solver、迭代容差、步数上限与诊断参数。
+        Modified by Codex, 2026-12-26: 注明 minres_dst 的物性与几何适用范围。
         """
         ids = self.body_ids
         mu = _values(viscosity, (len(ids),), 'viscosity')
@@ -243,7 +359,8 @@ class Stokes3DOperator:
         if np.any(abs(normal) > 1.e-10 * np.linalg.norm(wall, axis=1)):
             raise ValueError('不透流壁的速度须与壁面相切')
         wall = wall - normal[:, None] * self.boundary_normals
-        v, p, u, div = self._system.solve(mu[self._cell_ids], f[self._cell_ids], self.boundary_ids, wall)
+        v, p, u, div = self._system.solve(mu[self._cell_ids], f[self._cell_ids], self.boundary_ids, wall,
+                                         solver=solver, rtol=rtol, maxiter=maxiter, info=info)
         if self.depth == np.inf:
             u[self.boundary_ids[self._caps]] = v[self._cap_owners]
         q = np.einsum('ij,ij->i', u[self.face_ids], self._vectors)

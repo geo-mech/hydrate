@@ -1,5 +1,7 @@
 # 孔隙储量与导流反馈
 
+[验证图册](../ReadMe.md) · [孔隙储量全部图表](../report/storage.md) · [双室采气大图](gas_depletion/result.png)
+
 这里检验渗流求解器已有的局部孔隙关系。给定参考压力 $p_r$、对应孔隙体积 $V_r$ 和孔隙模量 $K$，单元满足
 
 $$V(p)=V_r[1+(p-p_r)/K]=V_0+C p,\qquad C=V_r/K.$$
@@ -20,3 +22,9 @@ python -m zmlx.verifications --case pore_cycle pore_diffusion gas_depletion cond
 ```
 
 [验证总览](../ReadMe.md)
+
+## 双室采气对照图
+
+![双室采气](gas_depletion/result.png)
+
+末段累计采气量误差 ≤ 8.38×10⁻⁶ kg。查看[算例条件与判据](gas_depletion/ReadMe.md)或[本组完整报告](../report/storage.md)。

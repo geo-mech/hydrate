@@ -1,5 +1,7 @@
 # DynSys 单自由度振动与数值耗散
 
+[验证图册](../../ReadMe.md) · [动力系统分组报告](../../report/dynsys.md) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
+
 ## 无物理阻尼的单振子
 
 质量 2 kg，弹簧刚度 8 N/m，从位移 1 m 静止释放。令 $\omega=\sqrt{k/m}=2$ rad/s，连续解为 $x(t)=\cos(\omega t)$、$v(t)=-\omega\sin(\omega t)$。一个周期为 π s，连续系统机械能恒为 4 J。

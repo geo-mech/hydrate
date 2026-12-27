@@ -4,9 +4,22 @@
 
 > **状态：持续更新中。** 数值验证仍在进行，后续会继续补充算例、判据和说明。
 
-两相流验证组覆盖注入相物性与收支、两相三组分输运、被动示踪剂突破、相对渗透率分流量、Buckley–Leverett 水驱油、密度差驱动的重力分异和异质单元毛管压力平衡。可见证据包括解析解、独立离散递推、逐项守恒和物理对称性。
+两相流验证组覆盖注入相物性与收支、两相三组分输运、被动示踪剂突破、相对渗透率分流量、Buckley–Leverett 水驱油、密度差驱动的重力分异、异质单元毛管压力平衡和两相变黏度 Stokes 方腔的显式耦合。可见证据包括解析解、独立离散递推、逐项守恒和物理对称性。
 
-本组共 **7 个算例、78 项检查**；以下每节底部的表格均取自随包 `result.json`，检查条件为 `|实测−参考|≤容差`。
+本组共 **8 个算例、89 项检查**；以下每节底部的表格均取自随包 `result.json`，检查条件为 `|实测−参考|≤容差`。
+
+| 算例说明 | 检查数 | 最大偏差占容差 | 结果 |
+|---|---:|---:|---|
+| [注油与注水的物性和收支](../multiphase/injection/ReadMe.md) | 12 | <0.05% | [看图](../multiphase/injection/result.png) · [数据](../multiphase/injection/result.json) |
+| [两相三组分输运与守恒](../multiphase/components/ReadMe.md) | 11 | 0.3% | [看图](../multiphase/components/result.png) · [数据](../multiphase/components/result.json) |
+| [一维被动示踪剂突破](../multiphase/tracer_breakthrough/ReadMe.md) | 8 | 52.3% | [看图](../multiphase/tracer_breakthrough/result.png) · [数据](../multiphase/tracer_breakthrough/result.json) |
+| [相对渗透率与分流量](../multiphase/fractional_flow/ReadMe.md) | 6 | 0.1% | [看图](../multiphase/fractional_flow/result.png) · [数据](../multiphase/fractional_flow/result.json) |
+| [一维 Buckley–Leverett 水驱油](../multiphase/buckley_leverett/ReadMe.md) | 27 | 78.7% | [看图](../multiphase/buckley_leverett/result.png) · [数据](../multiphase/buckley_leverett/result.json) |
+| [密度差驱动的重力分异](../multiphase/segregation/ReadMe.md) | 8 | 22.7% | [看图](../multiphase/segregation/result.png) · [数据](../multiphase/segregation/result.json) |
+| [异质单元的毛管压力平衡](../multiphase/capillary/ReadMe.md) | 6 | <0.05% | [看图](../multiphase/capillary/result.png) · [数据](../multiphase/capillary/result.json) |
+| [两相变黏度 Stokes 方腔的显式耦合](../multiphase/stokes_2ph/ReadMe.md) | 11 | 2.2% | [看图](../multiphase/stokes_2ph/result.png) · [数据](../multiphase/stokes_2ph/result.json) |
+
+每例取各项绝对偏差与各自容差之比的最大值。100% 表示刚好达到上限。下方按表中顺序给出模型、曲线和逐项数值。
 
 ## injection — 注油与注水的物性和收支
 
@@ -232,3 +245,35 @@
 **结论与边界**：终态饱和度偏差 2.93×10⁻¹¹、毛管压差 8.80×10⁻⁶ Pa、初态漂移 5.55×10⁻¹⁷、质量残差 8.53×10⁻¹⁴ kg。单步交换量受数值限制，只验证平衡和守恒，过渡时间不能用于标定扩散系数。
 
 ---
+
+## stokes_2ph — 两相变黏度 Stokes 方腔的显式耦合
+
+[算例说明](../multiphase/stokes_2ph/ReadMe.md) · [计算脚本](../multiphase/stokes_2ph/main.py) · [参考数据](../multiphase/stokes_2ph/result.json)
+
+**问题与模型**：0.02 m 见方、厚 0.005 m 的封闭方腔，顶壁沿 x 以 1 mm/s 运动；两相黏度 1 与 8 Pa·s、密度均 1000 kg/m³，相渗设置使分流比例等于体积分数（两相共用速度）；每步按当前饱和度更新黏度、解稳态 Stokes 得面流量、按 Courant 0.35 用 `transport` 推进 24 步。按低黏相计算的 Reynolds 数为 0.02。
+
+**参数与数值设置**：16×16 网格、μ0=1 Pa·s、μ1=8 Pa·s、顶壁 0.001 m/s、Courant 0.35、24 步；低 Courant 对照取 0.01，均匀两相对照取 s≡0.5；网格、相渗与初始团块直接调用二维方腔示例 `create_cavity`。
+
+**参考解与判据**：不设解析解。变黏度闭环核对质量与单元总体积守恒、最大散度、报告 CFL、面输运误差与饱和度有界；等黏度（μ0=μ1=1）和均匀两相（s≡0.5）时流场应不随饱和度变化；低 Courant（0.01）下核对按 Face 顺序独立实现的共同速度迎风递推；另以「变黏度闭环 流场相对初值变化」为经验判据（0.197±0.005，实测 0.19695，冻结黏度反馈时为 0 会失败）。
+
+**结果对比**（11 项检查，全部通过）：
+
+| 判据 | 实测 | 参考 ± 容差 | 单位 |
+|---|---:|---:|---|
+| 变黏度闭环 最大质量相对偏差 | 3.33067e-16 | 0 ± 1e-12 | — |
+| 变黏度闭环 最大单元总体积相对偏差 | 2.19824e-14 | 0 ± 1e-12 | — |
+| 变黏度闭环 最大单元散度 | 1.08524e-14 | 0 ± 1e-09 | 1/s |
+| 变黏度闭环 最大 CFL | 0.35 | 0.35 ± 1e-09 | — |
+| 变黏度闭环 最大面输运误差 | 4.1359e-25 | 0 ± 1e-20 | m³ |
+| 变黏度闭环 饱和度越界量 | 0 | 0 ± 1e-12 | — |
+| 变黏度闭环 流场相对初值变化 | 0.19695 | 0.197 ± 0.005 | — |
+| 等黏度闭环 流场最大相对变化 | 0 | 0 ± 1e-12 | — |
+| 均匀两相 最大饱和度偏差 | 0 | 0 ± 1e-12 | — |
+| 均匀两相 流场最大相对变化 | 0 | 0 ± 1e-12 | — |
+| 低 Courant 与顺序迎风最大偏差 | 4.23516e-16 | 0 ± 1e-12 | — |
+
+![两相变黏度 Stokes 方腔的显式耦合](../multiphase/stokes_2ph/result.png)
+
+**结论与边界**：变黏度闭环流场相对初值变化 19.7%（实测 0.19695，作为经验判据 0.197±0.005，冻结黏度反馈时失败）；质量与体积守恒到 10⁻¹⁴–10⁻¹⁶，最大散度 1.1×10⁻¹⁴ s⁻¹，饱和度有界；等黏度与均匀两相流场变化为 0；低 Courant 顺序迎风最大偏差 4.2×10⁻¹⁶。标准 Courant 0.35 下内核分相（单面流量折半重试）与顺序迎风差约 1.2×10⁻³，未设判据；只覆盖定常不可压显式顺序耦合、无重力/毛管/扩散、按最大流出率逐步调整步长与线性黏度混合。
+
+[返回验证图册](../ReadMe.md) · [验证方法与总报告](../REPORT.md)

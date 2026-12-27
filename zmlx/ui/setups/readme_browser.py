@@ -79,7 +79,9 @@ heading 块）, 而不是重新解析 markdown 源码 —— 这样目录与正�
 :func:`zmlx.ui.alg.open_url`, ReadMe 里那几个"能在本地做"的链接会被就地处理 ——
 微信/联系作者 → 显示本地二维码图片; 帮助 → 用户 → 登录 → 打开登录控件; ``zmlx/demo`` → 打开 GUI
 自带的 Demo 浏览器; ``zmlx/demos/ReadMe.md`` → 用 ``gui.open_md`` 打开本地文件;
-新建Issue → 打开 GUI 自带的反馈工具。
+新建Issue → 打开 GUI 自带的反馈工具。指向发布仓的在线 Markdown 地址（如
+``.../zmlx/verifications/REPORT.md``）若本地存在，会打开本地 md 标签页而不是网页
+（见 :func:`zmlx.ui.setups.open_md.open_local_link`）。
 
 另有一类**gui 链接** ``zmlx://gui/<gui 函数名>``: 点它等于点了对应的那个菜单项（见
 :meth:`_ReadMeContent._trigger_gui`）。正文里写「设置 → 系统」这类**说明文字**的地方
@@ -213,8 +215,10 @@ class _ReadMeContent(MarkdownView):
         - 菜单协议 ``zmlx://gui/<gui 函数名>``: 见 :meth:`_trigger_gui`, 直接调用那个
           gui 函数 —— 它正是对应菜单项的 ``slot``（例如 ``zmlx://gui/show_env_edit``
           = 「设置 → 系统」）;
-        - 相对路径（如 ``docs/xxx.md``）: 先按 md 文件所在目录解析成绝对路径, 存在就改用绝对路径
-          —— 否则 ``open_url`` 拿到的是一个相对的"网址", 浏览器打不开;
+        - 相对路径（如 ``docs/xxx.md``）与发布仓在线 Markdown 地址
+          （如 ``https://gitee.com/geomech/zmlx/blob/master/zmlx/verifications/REPORT.md``）:
+          由 :func:`zmlx.ui.setups.open_md.open_local_link` 解析成本地文件，md 在应用内开新标签
+          （相对图片按该 md 所在目录显示），图片 / 其它本地文件也本地打开；
         - 其余（``http(s)`` / ``mailto:`` / 自定义协议）: 交给 :func:`zmlx.ui.alg.open_url`
           —— 有 GUI 时开标签页, 否则交给系统浏览器。
 
@@ -263,6 +267,7 @@ class _ReadMeContent(MarkdownView):
                     break
         from zmlx.data import get_path as data_path
         from zmlx.ui.setups.about import _DOC_CAPTIONS, _doc_name_of_link
+        from zmlx.ui.setups.open_md import open_local_link
 
         name = _doc_name_of_link(url, os.path.dirname(data_path('CHANGELOG.md')))
         if name is not None:
@@ -272,15 +277,13 @@ class _ReadMeContent(MarkdownView):
                 auto_restore=False,
             )
             return True
+        # 指向发布仓的在线 md、相对路径 md、图片及其它本地文件：都在本地打开，
+        # 不再丢给网页/浏览器（链接指向的 md 里的相对图片按它自己的目录解析）。
+        if open_local_link(url, self._base_dir):
+            return True
         target = url
         if '://' not in url and not url.startswith('mailto:') and self._base_dir is not None:
             path = os.path.normpath(os.path.join(self._base_dir, url))
-            if os.path.isfile(path) and path.lower().endswith(('.md', '.markdown')):
-                try:
-                    gui.open_md(path, caption=os.path.basename(path), auto_restore=False)
-                    return True
-                except Exception as err:
-                    print(f'Warning: 本地 Markdown <{path}> 打开失败: {err}')
             if os.path.exists(path):
                 target = path
         open_url(url=target)

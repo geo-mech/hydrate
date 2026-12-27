@@ -1,5 +1,7 @@
 # 水合物相变与一维降压开采
 
+[验证图册](../ReadMe.md) · [水合物全部图表](../report/hydrate.md) · [降压开采大图](drawdown/result.png) · [TOUGH+HYDRATE 对照](../tough_hydrate/README.md)
+
 甲烷和二氧化碳水合物的七个封闭单元算例共用[三相单元](_cell.py)的物性、计量和状态检查，分别使用各自的反应工厂和相平衡曲线；变密度算例只保留甲烷密度更新。二氧化碳算例核对查表、内核反应速率、生成与分解方向，以及限量反应的质量和热量收支。
 
 | 算例 | 核对内容 |
@@ -51,3 +53,9 @@ python -m zmlx.verifications --case hydrate_drawdown hydrate_convergence
 ```
 
 [验证总览](../ReadMe.md)
+
+## 降压开采对照图
+
+![降压开采](drawdown/result.png)
+
+2400 s 累计产气 0.916963 kg。查看[算例条件与判据](drawdown/ReadMe.md)或[本组完整报告](../report/hydrate.md)。

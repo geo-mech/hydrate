@@ -12,6 +12,8 @@ from scipy.sparse.linalg import splu
 from scipy.spatial import cKDTree
 
 from zmlx.exts import Seepage
+from zmlx.operators._stokes_solvers import block_minres, direct_report, options
+from zmlx.operators.stokes_box import _box_inverse, _solve_mesh_box
 
 
 def _cell_order(centers, model, element_ids):
@@ -115,6 +117,7 @@ class _Discretization:
 
         Created by Codex, 2026-12-26
         """
+        self.geometry = (centers, owners, points, areas) if weights is None else None
         n, m = len(cells), len(points)
         dim = centers.shape[1]
         self.depth = np.ones(n) if depth is None else depth
@@ -172,11 +175,24 @@ class _Discretization:
         # 采用体积与内截面的比值作为压力缩放长度，避免长棱柱的厚度影响条件数。
         self.length = np.median(self.volume) / np.median(np.linalg.norm(self.vectors[inside], axis=1))
 
-    def solve(self, mu, force, boundary, wall):
-        """组装变黏度应力和不可压约束，以一个压力基准消除常数零空间。
+    def solve(self, mu, force, boundary, wall, *, solver, rtol, maxiter, info):
+        """求解变黏度应力和不可压约束，直接法固定一个压力基准。
 
         Created by Codex, 2026-12-26
+        Modified by Codex, 2026-12-26: 分派压力迭代，或对原混合系统使用块预条件 MINRES。
+        Modified by Codex, 2026-12-26: 为规则网格增加常系数速度块逆预条件，保留原变黏度矩阵。
         """
+        options(solver, rtol, maxiter, info, mesh=True)
+        inverse = None
+        if solver == 'minres_dst':
+            if self.varying or self.geometry is None:
+                raise ValueError('minres_dst 需要二维等厚或三维不设有效壁间距的规则网格')
+            inverse = _box_inverse(*self.geometry, np.median(mu) * np.median(self.volume))
+        if solver in ('schur', 'uzawa'):
+            if self.varying or self.geometry is None or np.ptp(mu):
+                raise ValueError('压力迭代需要常黏度、二维等厚、三维不设有效壁间距')
+            return _solve_mesh_box(*self.geometry, mu[0], force, boundary, wall,
+                                   solver=solver, rtol=rtol, maxiter=maxiter, info=info)
         # 对无散速度和零边界试函数，常黏度的对称梯度弱式等于全梯度弱式。
         # 常数部分用全梯度控制逐体刚性转动，剩余黏度保留完整对称应力。
         scale = np.median(mu) / self.length
@@ -204,14 +220,31 @@ class _Discretization:
         u[boundary] = wall
         free = self.free
         momentum = matrix[free]
-        div = -scale * self.flux[1:]
-        system = sparse.bmat([[momentum[:, free], div.T], [div, None]], format='csc')
-        rhs = np.r_[load.ravel()[free] - momentum @ u.ravel(), np.zeros(div.shape[0])]
-        solution = splu(system).solve(rhs)
+        stiffness = momentum[:, free]
+        rhs = load.ravel()[free] - momentum @ u.ravel()
+        if solver == 'direct':
+            div = -scale * self.flux[1:]
+            system = sparse.bmat([[stiffness, div.T], [div, None]], format='csc')
+            rhs = np.r_[rhs, np.zeros(div.shape[0])]
+            solution = splu(system).solve(rhs)
+            direct_report(system, solution, rhs, info)
+            p = np.r_[0., scale * solution[len(free):]]
+        else:
+            if inverse is None:
+                diagonal = stiffness.diagonal()
+
+                def inverse(x):
+                    """以速度块对角元做预条件。
+
+                    Created by Codex, 2026-12-26
+                    """
+                    return x / diagonal
+            solution = block_minres(stiffness, -scale * self.flux, rhs, inverse,
+                                    mu / (scale ** 2 * self.volume), rtol, maxiter, info)
+            p = scale * solution[len(free):]
         if not np.isfinite(solution).all():
             raise RuntimeError('Stokes 线性系统返回非有限解，请检查网格质量和物性')
         u.ravel()[free] = solution[:len(free)]
-        p = np.r_[0., scale * solution[len(free):]]
         p -= np.average(p, weights=self.volume)
         velocity = np.empty_like(force)
         for group in self.groups:

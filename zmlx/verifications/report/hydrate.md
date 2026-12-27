@@ -8,6 +8,22 @@
 
 本组共 **9 个算例、98 项检查**；以下每节底部的表格均取自随包 `result.json`，检查条件为 `|实测−参考|≤容差`。
 
+> **外部基准对照**：同一求解器复算 TOUGH+HYDRATE v1.5 随包 15 个算例（6 平衡 + 5 动力学 + 4 定流量井，独立入口，不计入本组 9 个判据算例）见 [tough_hydrate/README.md](../tough_hydrate/README.md)；时间步长/策略与发散机理见 [TIME_STEP_STUDY.md](../tough_hydrate/TIME_STEP_STUDY.md)；摘要入口见 [数值验证报告 §7](../REPORT.md)。
+
+| 算例说明 | 检查数 | 最大偏差占容差 | 结果 |
+|---|---:|---:|---|
+| [甲烷水合物相平衡与反应方向](../hydrate/equilibrium/ReadMe.md) | 9 | 1.1% | [看图](../hydrate/equilibrium/result.png) · [数据](../hydrate/equilibrium/result.json) |
+| [二氧化碳水合物相平衡与插值方向](../hydrate/co2_equilibrium/ReadMe.md) | 13 | <0.05% | [看图](../hydrate/co2_equilibrium/result.png) · [数据](../hydrate/co2_equilibrium/result.json) |
+| [二氧化碳水合物封闭单元相变](../hydrate/co2_mass/ReadMe.md) | 7 | 39.5% | [看图](../hydrate/co2_mass/result.png) · [数据](../hydrate/co2_mass/result.json) |
+| [恒温浴下的水合物分解与生成](../hydrate/mass/ReadMe.md) | 7 | 48.8% | [看图](../hydrate/mass/result.png) · [数据](../hydrate/mass/result.json) |
+| [绝热封闭单元分解与温降](../hydrate/adiabatic/ReadMe.md) | 5 | 0.3% | [看图](../hydrate/adiabatic/result.png) · [数据](../hydrate/adiabatic/result.json) |
+| [水合物分解与再生成循环](../hydrate/cycle/ReadMe.md) | 10 | 0.1% | [看图](../hydrate/cycle/result.png) · [数据](../hydrate/cycle/result.json) |
+| [变密度甲烷水合物封闭单元相变](../hydrate/variable_density/ReadMe.md) | 15 | 51.1% | [看图](../hydrate/variable_density/result.png) · [数据](../hydrate/variable_density/result.json) |
+| [一维降压开采与井端收支](../hydrate/drawdown/ReadMe.md) | 15 | 51.2% | [看图](../hydrate/drawdown/result.png) · [数据](../hydrate/drawdown/result.json) |
+| [降压开采的网格与时间步敏感性](../hydrate/convergence/ReadMe.md) | 17 | 73.4% | [看图](../hydrate/convergence/result.png) · [数据](../hydrate/convergence/result.json) |
+
+每例取各项绝对偏差与各自容差之比的最大值。100% 表示刚好达到上限。下方按表中顺序给出模型、曲线和逐项数值。
+
 ## hydrate_equilibrium — 甲烷水合物相平衡与反应方向
 
 [算例说明](../hydrate/equilibrium/ReadMe.md) · [计算脚本](../hydrate/equilibrium/main.py) · [参考数据](../hydrate/equilibrium/result.json)
@@ -294,3 +310,5 @@
 **结论与边界**：末两级相对差：网格气/水/净分解/前缘 1.101%/0.344%/0.302%/0.010%，时间 0.932%/0.230%/0.549%/0.416%。独立解对 80 格外推的相对偏差为采气 −0.0355%、采水 +0.0237%、净分解 −0.0022%。共用空间网格和物理假设，且网格/时间步试验只以末两级相对差和独立有限体积对照作验收，不能确定空间或时间误差阶，也不能替代实验验证。
 
 ---
+
+[返回验证图册](../ReadMe.md) · [验证方法与总报告](../REPORT.md)

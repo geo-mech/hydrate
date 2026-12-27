@@ -1,5 +1,51 @@
 # CHANGELOG
 
+## v1.10.15 (2026-12-27)
+
+新增可独立调用的甲烷水合物动力学反应算子，补充 TOUGH+HYDRATE 复算与井口收支检查，保持默认求解路径不变。
+
+- `HydrateKineticOperator` 支持按名称或显式索引选择反应组分。拒步不写回，跳过禁用的反应并保护掩码外单元、盐和冰。验证初始速率、双向质量与能量收支和拒步重试。
+- `zmlx/verifications/tough_hydrate` 独立复算 15 例，提供加密参考、VB 逐时刻对照、步长试验和数值回归。井格按热容混合，分开报告甲烷释放与井口产出。径向井的分解量仍偏高，验证结果目录不进入包数据。
+- 规则正交二维和三维 Mesh3 变黏度 Stokes 流新增可选的 `minres_dst` 预条件求解。补充外部流量输运的分相、折半和补运回归。
+- 主 ReadMe 直达验证图册、10 组报告和 TOUGH+HYDRATE 对照。界面优先打开本地文档，同名算例说明和结果图可分标签查阅。补充时序、井口收支、步长图和路线图。
+
+## v1.10.14 (2026-12-26)
+
+- 数值验证：`stokes_2ph` 新增「变黏度闭环 流场相对初值变化」经验判据（参考 0.197 ± 0.005，实测 0.19695；冻结黏度反馈时该值为 0 会失败），重导 `result.json`（检查 499 项）；`ReadMe`、`REPORT.md`、`report/multiphase.md`、`reference_audit.md` 同步计数与说明。
+- 开发仓：`tools/verification/test_recomputed.py` 新增 4 条 Stokes 故障注入测试（三维 Mesh3 误差偏离 1e-6 → 逐级一致判据失败；二维变黏度按常黏度解 → 变黏度 MAC 判据失败；`stokes_transport` 面流量反号 → 面流量重建与独立迎风判据失败；`stokes_2ph` 冻结黏度反馈 → 新判据失败）；`tools/verification/test_stokes_benchmark.py` 新增元数据规则校验；测试总数 33 → 38。
+- 数值验证：`stokes` 算例新增两组——三维 Mesh3 变黏度（μ=1+x，MINRES，4/8/16 三级，4 项检查：散度、最细网格速度/压力误差、末两级速度误差比）与 depth/无限厚度极限（n=12；等厚二维 Mesh3 与 MAC 流量相对差 7.89% 仅记录；单层三维在壁间距 0.005 m/1e10/inf 下的 u/p/q 差，其中 inf 与二维一致的 3 项作判据）；检查总数 506 项（单相流组 8 算例 85 项）；`ReadMe`、`REPORT.md`、`report/flow.md`、`verifications/ReadMe.md`、`reference_audit.md` 同步，收敛图加三维变黏度曲线。
+- 规模测试：`sweep.py` 每条记录附 `environment`（zmlx 与内核版本、内核 SHA-256、平台/CPU、Python/NumPy/SciPy 版本、线程限制、开始时间）与 `reference`（运行开始前同法测得的 `mac 100000 schur`、`box2 100000 schur` 参考点 `total_s`），供机器负载不同的时段折算；`stokes/ReadMe.md` 说明折算用法；现有 56 条 `benchmark.jsonl` 旧记录不含这两个字段。
+
+## v1.10.13 (2026-12-26)
+
+- 数值验证新增 `stokes_2ph` 算例：两相变黏度 Stokes 方腔的显式耦合（每步按饱和度更新黏度后重解、按面流量输运两相），核对守恒、不可压、CFL、饱和度有界、等黏度与均匀两相流场不变及低 Courant 顺序迎风极限（10 项检查）；验证算例总数 52、检查 498 项。
+- 文档：`KNOWN_ISSUES.md` 新增第 4 节记录 17 个旧内核快照算例（12-21/22 导出，构建 261211；当前 261226）——498 项复算全部通过，但 48 项存储数值与复算值超出 `test_recomputed` 逐项阈值（均在各自容差内）；`REPORT.md`、`tools/verification/README.md`、`reference_audit.md` 同步该说明。
+- 文档：`zmlx/verifications/flow/stokes/ReadMe.md` 补 2026-12-26 17:00 同机复核——参考点显示仍比表测时段慢 1.7–1.9 倍；该时段完整 Mesh3 三维 10 万格 Schur 端到端 12.03 s、二维 4.42 s（旧表 50.72/17.16 s），规模表与 `benchmark.jsonl` 仍保留 v1.10.9 数据未替换。
+- 数值验证：17 个原由旧内核（构建 261211）导出的算例（`buckley_leverett`、`co2_mass`、`conduction`、`darcy`、`hydrate_*` 六例、`hydrostatic`、`ice_water_phase`、`insulated`、`pore_cycle`、`reaction_heat`、`theis_radial`、`thermal_advection`）在当前环境（内核 261226、zmlx 1.10.13）下重新导出 `result.json` 与 `result.png`：判据参考/容差/inputs 不变，131 项数值在旧容差内更新；`test_recomputed_matches_package` 恢复通过；`KNOWN_ISSUES.md` 第 4 节、`REPORT.md`、`tools/verification/README.md`、`reference_audit.md`、`verifications/ReadMe.md` 同步为已处置记录。
+
+## v1.10.12 (2026-12-26)
+
+- 数值验证：`stokes` 算例新增三维 `Mesh3` 加密阶组（用 `Stokes3DOperator` 取 8/16/32 三级、5 项检查：散度、最细网格误差、速度阶及与紧凑数组三级误差的相对偏差），三维 Mesh3 误差与紧凑数组逐位一致；验证算例 51 个、检查 488 项。
+- 文档：数值验证报告 `REPORT.md` 与分组报告 `report/flow.md` 同步纳入 Stokes 流与方腔输运算例（51 个算例、488 项检查，单相流组 8 个算例、78 项检查，开发仓测试 33 项）。
+- 文档：`FlowSol.transport` / `Seepage.transport` 的 docstring 与 `operators/ReadMe.md` 写明输运按 Face 编号顺序逐面扫描、组分比例取当前值，结果依赖 Face 编号顺序。
+
+## v1.10.11 (2026-12-26)
+
+- 数值验证新增 `stokes_transport` 算例：Stokes 方腔流场经 `Seepage.transport` 推进示踪剂，核对面流量重建、截面通量平衡、单元体积与示踪剂守恒、报告 CFL 及与独立顺序迎风递推的浓度偏差（9 项检查）；验证算例总数 51、检查 483 项。
+- 修正 Stokes 规模表一格取整笔误（mac 1000 格 Schur 0.0023 → 0.0022，与 `benchmark.jsonl` 一致）；开发仓新增 `tools/verification/test_stokes_benchmark.py` 逐格核对规模表与原始记录。
+
+## v1.10.10 (2026-12-26)
+
+- 提速：`Stokes3DOperator` 与 `Stokes2DMeshOperator` 的 Mesh3 几何读取改为内核裸函数批量读出（新增私有辅助 `zmlx.exts._mesh._raw_mesh3`），多边形面积与形心、闭合和凸性校验向量化；结果与原实现一致，10 万格算子初始化约快 10 倍（本机同一时段三维 114.6 s → 11.2 s，二维 38.9 s → 3.4 s）。
+
+## v1.10.9 (2026-12-26)
+
+- 数值验证新增 Stokes 流的 Donea–Huerta 基准、变黏度与三维制造解，检查速度、压力、散度及网格收敛。附 1000 至 100 万单元的求解器对比、适用范围和复算脚本。
+
+## v1.10.8 (2026-12-26)
+
+- 二维交错网格、二维及三维 Mesh3 Stokes 算子新增 `solver`、`rtol`、`maxiter` 和 `info`，保留原直接法默认值。变黏度可选 MINRES，均匀常黏度网格可选 Schur 补共轭梯度或 Uzawa。新增 `solve_stokes_box` 紧凑数组入口和 `zmlx.demos.operators.stokes_solvers` 示例。
+
 ## v1.10.7 (2026-12-26)
 
 - 新增 `Stokes2DMeshOperator`，用 Mesh3 的面和边构造 XY 平面流动网格，支持逐单元厚度、黏度和配套渗流网格生成。原规则网格 `Stokes2DOperator` 保持不变。

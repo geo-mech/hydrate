@@ -8,6 +8,16 @@
 
 本组共 **5 个算例、55 项检查**；以下每节底部的表格均取自随包 `result.json`，检查条件为 `|实测−参考|≤容差`。
 
+| 算例说明 | 检查数 | 最大偏差占容差 | 结果 |
+|---|---:|---:|---|
+| [有限元刚度矩阵与刚体运动](../fem/fem_rigid/ReadMe.md) | 9 | <0.05% | [看图](../fem/fem_rigid/result.png) · [数据](../fem/fem_rigid/result.json) |
+| [有限元常应变、应力与应变能](../fem/fem_affine/ReadMe.md) | 12 | <0.05% | [看图](../fem/fem_affine/result.png) · [数据](../fem/fem_affine/result.json) |
+| [平面拉压与泊松效应](../fem/fem_plane/ReadMe.md) | 8 | 5.1% | [看图](../fem/fem_plane/result.png) · [数据](../fem/fem_plane/result.json) |
+| [三维单轴拉压与支座反力](../fem/fem_solid/ReadMe.md) | 8 | 5.4% | [看图](../fem/fem_solid/result.png) · [数据](../fem/fem_solid/result.json) |
+| [纯弯梁的线性应力场与网格收敛](../fem/fem_bending/ReadMe.md) | 18 | 47.3% | [看图](../fem/fem_bending/result.png) · [数据](../fem/fem_bending/result.json) |
+
+每例取各项绝对偏差与各自容差之比的最大值。100% 表示刚好达到上限。下方按表中顺序给出模型、曲线和逐项数值。
+
 ## fem_rigid — 有限元刚度矩阵与刚体运动
 
 [算例说明](../fem/fem_rigid/ReadMe.md) · [计算脚本](../fem/fem_rigid/main.py) · [参考数据](../fem/fem_rigid/result.json)
@@ -167,3 +177,5 @@
 **结论与边界**：二次单元最大相对误差 ≤1.2×10⁻¹²；线性单元细网格位移/应力/应变能误差约 1.38%/6.26%/1.31%（平面应力），观测阶 1.917/1.064（平面应变 1.913/1.063），端部合力/力矩残差 0。验证弯曲应力梯度和单元空间阶，不含剪切变形梁或三维实体弯曲。
 
 ---
+
+[返回验证图册](../ReadMe.md) · [验证方法与总报告](../REPORT.md)

@@ -3,9 +3,9 @@
   "name": "reaction_heat",
   "title": "绝热吸热反应的温降与能量守恒",
   "environment": {
-    "zmlx": "1.9.108",
-    "kernel_build": 261211,
-    "kernel_sha256": "aad2e6c3fe778bd095c905529a1088d8351f9186c2c46d68e62692acb7d5e993",
+    "zmlx": "1.10.13",
+    "kernel_build": 261226,
+    "kernel_sha256": "e101b4c75023f05eaaf62ed20070c3318e3971212851b13034e9257e96f58dc6",
     "platform": "Windows",
     "machine": "AMD64",
     "python": "3.13.2",
@@ -141,11 +141,11 @@
     },
     {
       "label": "反应物与产物总质量守恒",
-      "value": 2.842170943040401e-14,
+      "value": 0.0,
       "expected": 0.0,
       "unit": "kg",
       "tolerance": 1e-08,
-      "error": 2.842170943040401e-14,
+      "error": 0.0,
       "passed": true
     },
     {
@@ -159,11 +159,11 @@
     },
     {
       "label": "绝热能量最大残差",
-      "value": 5.681067705154419e-08,
+      "value": 5.820766091346741e-11,
       "expected": 0.0,
       "unit": "J",
       "tolerance": 0.001,
-      "error": 5.681067705154419e-08,
+      "error": 5.820766091346741e-11,
       "passed": true
     }
   ],
@@ -204,7 +204,7 @@
       },
       "10": {
         "left": 125.0,
-        "right": 125.00000000000003,
+        "right": 125.0,
         "expected_left": 125.0,
         "temperature_K": 398.75,
         "expected_K": 398.75,

@@ -98,7 +98,7 @@ from typing import Iterable, List, Optional, Tuple, Union
 
 from zmlx.exts._ary import Array3
 from zmlx.exts._coord import Coord3
-from zmlx.exts._dll import core, make_c_char_p
+from zmlx.exts._dll import core, get_func, make_c_char_p
 from zmlx.exts._hk import HasKeys
 from zmlx.exts._str import String
 from zmlx.exts._utils import (
@@ -4587,3 +4587,59 @@ class Groups(HasHandle):
         """
         handle = core.groups_get(self.handle, index)
         return UintVector(handle=handle)
+
+
+_RAW_MESH3: Optional[dict] = None
+
+
+def _raw_mesh3() -> dict:
+    """返回绕过 ``core.run`` 包装的 Mesh3 只读裸 ctypes 函数表（惰性构造、全局缓存）。
+
+    供同包需要逐个读取大量拓扑 / 坐标的高层代码使用（例如
+    :mod:`zmlx.operators.stokes3d` 的网格几何读取）：``DllCore.run`` 会在每次内核
+    调用前后做错误与警告检查，逐元素读取时这部分开销远大于调用本身。这些 getter
+    在合法索引下不触发内核错误；调用方批量读完后应调用一次 ``core.check_error()``。
+    不要用它对网格做修改，也不要跨线程共享返回值之外的网格对象。
+
+    Returns:
+        dict: 键为简写名，值为已设好 ``restype`` / ``argtypes`` 的裸 ctypes 函数：
+        ``node_number`` / ``node_pos`` / ``face_number`` / ``face_node_number`` /
+        ``face_node_id`` / ``face_body_number`` / ``face_body_id`` /
+        ``face_link_number`` / ``face_link_id`` / ``body_number`` /
+        ``body_face_number`` / ``body_face_id`` / ``body_node_number`` /
+        ``body_node_id`` / ``link_number`` / ``link_node_number`` /
+        ``link_node_id`` / ``link_face_number`` / ``link_face_id``。
+        参数表与 ``Mesh3`` 各方法里 ``core.use`` 的声明一致。
+
+    Raises:
+        RuntimeError: 内核库未加载。
+
+    Created by WorkBuddy, 2026-12-26
+    """
+    global _RAW_MESH3
+    if _RAW_MESH3 is None:
+        if not core.has_dll():
+            raise RuntimeError('内核库未加载，无法读取 Mesh3')
+        dll = core.dll
+        _RAW_MESH3 = {
+            'node_number': get_func(dll, c_size_t, 'mesh3_get_node_number', c_void_p),
+            'node_pos': get_func(dll, c_double, 'mesh3_get_node_pos', c_void_p, c_size_t, c_size_t),
+            'face_number': get_func(dll, c_size_t, 'mesh3_get_face_number', c_void_p),
+            'face_node_number': get_func(dll, c_size_t, 'mesh3_get_face_node_number', c_void_p, c_size_t),
+            'face_node_id': get_func(dll, c_size_t, 'mesh3_get_face_node_id', c_void_p, c_size_t, c_size_t),
+            'face_body_number': get_func(dll, c_size_t, 'mesh3_get_face_body_number', c_void_p, c_size_t),
+            'face_body_id': get_func(dll, c_size_t, 'mesh3_get_face_body_id', c_void_p, c_size_t, c_size_t),
+            'face_link_number': get_func(dll, c_size_t, 'mesh3_get_face_link_number', c_void_p, c_size_t),
+            'face_link_id': get_func(dll, c_size_t, 'mesh3_get_face_link_id', c_void_p, c_size_t, c_size_t),
+            'link_number': get_func(dll, c_size_t, 'mesh3_get_link_number', c_void_p),
+            'link_node_number': get_func(dll, c_size_t, 'mesh3_get_link_node_number', c_void_p, c_size_t),
+            'link_node_id': get_func(dll, c_size_t, 'mesh3_get_link_node_id', c_void_p, c_size_t, c_size_t),
+            'link_face_number': get_func(dll, c_size_t, 'mesh3_get_link_face_number', c_void_p, c_size_t),
+            'link_face_id': get_func(dll, c_size_t, 'mesh3_get_link_face_id', c_void_p, c_size_t, c_size_t),
+            'body_number': get_func(dll, c_size_t, 'mesh3_get_body_number', c_void_p),
+            'body_face_number': get_func(dll, c_size_t, 'mesh3_get_body_face_number', c_void_p, c_size_t),
+            'body_face_id': get_func(dll, c_size_t, 'mesh3_get_body_face_id', c_void_p, c_size_t, c_size_t),
+            'body_node_number': get_func(dll, c_size_t, 'mesh3_get_body_node_number', c_void_p, c_size_t),
+            'body_node_id': get_func(dll, c_size_t, 'mesh3_get_body_node_id', c_void_p, c_size_t, c_size_t),
+        }
+    return _RAW_MESH3

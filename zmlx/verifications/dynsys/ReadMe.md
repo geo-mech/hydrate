@@ -1,5 +1,7 @@
 # DynSys 动力系统验证
 
+[验证图册](../ReadMe.md) · [动力系统全部图表](../report/dynsys.md) · [单自由度振动大图](dyn_oscillator/result.png)
+
 这组算例直接构造 `zmlx.exts.DynSys`，只用质量、位置、速度和线性受力表达式。这样可以先检查有限元依赖的时间推进与动力平衡，再单独检查单元刚度、网格、载荷和约束的组装。
 
 | 问题 | 参考依据 |
@@ -32,3 +34,9 @@ python -m zmlx.verifications --case dyn_free dyn_oscillator dyn_chain dyn_suppor
 通过表示各项在所列输入和容差内成立。振动的离散残差很小，仍可能有明显振幅误差。这组算例没有检验 `SpringSys` 的几何非线性、阻尼器、有限元单元或流固耦合。
 
 [共用建模与读取代码](_common.py) · [验证总览](../ReadMe.md)
+
+## 单自由度振动对照图
+
+![单自由度振动](dyn_oscillator/result.png)
+
+步长加密后每周期能量损失从 38.85% 降至 3.04%。查看[算例条件与判据](dyn_oscillator/ReadMe.md)或[本组完整报告](../report/dynsys.md)。

@@ -1,5 +1,7 @@
 # 物性与封闭气体状态更新
 
+[验证图册](../ReadMe.md) · [物性全部图表](../report/properties.md) · [甲烷密度大图](methane/result.png)
+
 **通过判据说明代码实现符合指定公式、插值规则或数值容差。模型对照另报偏差。** 例如默认甲烷密度的插值与公式一致，但在约 39.068 MPa 后出现负的等温密度斜率。查表范围不能直接当作物理适用范围。
 
 | 算例 | 实现检查 | 模型对照 |
@@ -31,3 +33,9 @@ python -m zmlx.verifications --case methane water_hydrate closed_gas
 ```
 
 [验证总览](../ReadMe.md)
+
+## 甲烷密度对照图
+
+![甲烷密度](methane/result.png)
+
+默认经验式在约 39 MPa 后出现密度下降。查看[算例条件与判据](methane/ReadMe.md)或[本组完整报告](../report/properties.md)。

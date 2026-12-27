@@ -1,0 +1,52 @@
+[
+ {
+  "case": "Test_1T",
+  "config": "exact Pe + T+H kr + dt<=100s",
+  "z_value": 12.8373,
+  "th_value": 12.62798,
+  "rel_err": 1.66,
+  "rmse_T": 0.464,
+  "rmse_SH": 0.015,
+  "sec": 4.7
+ },
+ {
+  "case": "Test_1P",
+  "config": "T+H fluids + EPM2 gr + z_cap4 inv_p0=8e-5, dt=120s",
+  "z_value": 8.7083,
+  "th_value": 8.8002839,
+  "rel_err": -1.05,
+  "rmse_T": 0.035,
+  "rmse_SH": 0.0455,
+  "sec": 19.6
+ },
+ {
+  "case": "Test_1P_ice",
+  "config": "EPM2 gr + z_cap4 inv_p0=8e-5, dt=120s",
+  "z_value": 17.8094,
+  "th_value": 17.847281,
+  "rel_err": -0.21,
+  "rmse_T": 0.085,
+  "rmse_SH": 0.0,
+  "sec": 21.2
+ },
+ {
+  "case": "Test_3T",
+  "config": "CONNE 精确径向网格 + T+H Pe + EPM2 gr",
+  "z_value": 40747.1,
+  "th_value": 42100.909,
+  "rel_err": -3.22,
+  "rmse_T": 0.752,
+  "rmse_SH": 0.0031,
+  "sec": 10.1
+ },
+ {
+  "case": "Test_VB",
+  "config": "T+H fluids + EPM2 gr + 瞬态 P/T 边界（无毛管）",
+  "z_value": 5.3613,
+  "th_value": 5.8516516,
+  "rel_err": -8.38,
+  "rmse_T": 0.045,
+  "rmse_SH": 0.0803,
+  "sec": 12.8
+ }
+]

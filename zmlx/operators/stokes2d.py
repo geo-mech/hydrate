@@ -4,7 +4,9 @@
 底壁和侧壁无滑移，顶壁可以水平移动。忽略惯性、表面张力和相间滑移。
 采用 MAC 交错网格，压力及动力黏度在单元中心，法向速度在面中心。
 法向应变在中心计算，剪切应变在角点计算，角点黏度取相邻单元的调和平均。
-用 SciPy 稀疏直接法解速度和压力，适用于中小规模网格。
+默认用 SciPy 稀疏直接法解速度和压力，适用于中小规模网格。变黏度可选
+solver='minres'，常黏度大网格优先用 solver='schur'。选择示例见
+zmlx.demos.operators.stokes_solvers，规模实测见 zmlx/verifications/flow/stokes/ReadMe.md。
 
 ``solve_stokes_2d`` 只依赖数组。``Stokes2DOperator`` 读取单层 XY Seepage 网格
 的坐标和连接关系，按 Face 顺序给出有符号流量。算子不修改模型，求解失败时
@@ -29,6 +31,7 @@ from scipy import sparse
 from scipy.sparse.linalg import spsolve
 
 from zmlx.exts import Seepage
+from zmlx.operators._stokes_solvers import block_minres, direct_report, mac_inverse, mac_schur, options
 
 __all__ = ['Stokes2DOperator', 'Stokes2DResult', 'solve_stokes_2d']
 
@@ -78,7 +81,8 @@ def _operators(nx, ny, dx, dy):
     return strain, div
 
 
-def solve_stokes_2d(viscosity, *, dx, dy, lid_velocity=0., force_x=0., force_y=0.):
+def solve_stokes_2d(viscosity, *, dx, dy, lid_velocity=0., force_x=0., force_y=0.,
+                    solver='direct', rtol=1.e-10, maxiter=1000, info=None):
     """求解一个矩形腔体的稳态流场，返回交错速度 u、v 和零均值压力 p。
 
     Args:
@@ -88,12 +92,19 @@ def solve_stokes_2d(viscosity, *, dx, dy, lid_velocity=0., force_x=0., force_y=0
         lid_velocity: 顶盖向右速度 [m/s]，可为负。
         force_x: x 方向单位体积力 [N/m³]，标量或 (ny, nx) 中心值。
         force_y: y 方向单位体积力 [N/m³]，同上。
+        solver: direct 保留原稀疏直接法。minres 为正弦变换预条件迭代法，
+            支持变黏度。schur 和 uzawa 仅限常黏度，分别用 CG 和定步迭代解压力。
+        rtol: 迭代残差相对容差。minres 检查缩放后的全系统，压力法检查压力方程。
+        maxiter: 最大迭代次数，超限且未收敛抛出 RuntimeError。
+        info: 可选字典，写入 solver、iterations、relative_residual 和 converged。
 
     Returns:
         (u, v, p)，单位和形状见 Stokes2DResult。
 
     Created by Codex, 2026-12-25
+    Modified by Codex, 2026-12-26: 增加迭代法选择与残差检查，保留直接法默认路径。
     """
+    options(solver, rtol, maxiter, info)
     mu = np.asarray(viscosity, dtype=float)
     if mu.ndim != 2 or min(mu.shape) < 2 or not np.isfinite(mu).all() or np.any(mu <= 0):
         raise ValueError('viscosity 必须是至少 2×2 的有限正数矩阵')
@@ -105,33 +116,46 @@ def solve_stokes_2d(viscosity, *, dx, dy, lid_velocity=0., force_x=0., force_y=0
     if any(f.shape not in ((), mu.shape) or not np.isfinite(f).all() for f in loads):
         raise ValueError('体积力须为有限标量或与黏度同形状的数组')
     fx, fy = (np.broadcast_to(f, mu.shape) for f in loads)
-    strain, div = _operators(nx, ny, dx, dy)
 
     # 应力散度用离散应变的转置组装，保留变黏度下的交叉导数。
     inv = np.pad(1. / mu, 1, mode='edge')
     corner = 4. / (inv[:-1, :-1] + inv[1:, :-1] + inv[:-1, 1:] + inv[1:, 1:])
     corner[[0, -1], :] *= 0.5
     corner[:, [0, -1]] *= 0.5
-    weights = np.r_[2 * mu.ravel(), 2 * mu.ravel(), corner.ravel()]
-    stiffness = strain.T @ sparse.diags(weights) @ strain
     rhs = np.r_[(fx[:, 1:] + fx[:, :-1]).ravel(), (fy[1:] + fy[:-1]).ravel()] / 2
     nu = ny * (nx - 1)
     # 顶边角点的剪切应变含 2(U_lid - u_top)/dy，已在 corner 中计算半权重。
     rhs[nu - nx + 1:nu] += 4 * corner[-1, 1:-1] * lid_velocity / dy**2
 
-    # 封闭域的最后一行连续性方程线性相关，先固定最后一个压力，再平移到零均值。
-    scale = np.median(mu) / min(dx, dy)
-    constraint = -scale * div[:-1]
-    system = sparse.bmat([[stiffness, constraint.T], [constraint, None]], format='csc')
-    solution = spsolve(system, np.r_[rhs, np.zeros(mu.size - 1)])
-    if not np.isfinite(solution).all():
+    if solver in ('schur', 'uzawa'):
+        if np.ptp(mu) != 0:
+            raise ValueError('压力迭代只支持常黏度，请使用 minres 或 direct')
+        velocity, p = mac_schur(rhs, mu.shape, dx, dy, mu.flat[0], solver, rtol, maxiter, info)
+    else:
+        strain, div = _operators(nx, ny, dx, dy)
+        weights = np.r_[2 * mu.ravel(), 2 * mu.ravel(), corner.ravel()]
+        stiffness = strain.T @ sparse.diags(weights) @ strain
+        scale = np.median(mu) / min(dx, dy)
+        if solver == 'direct':
+            # 最后一行连续性方程线性相关。直接法固定最后一个压力。
+            constraint = -scale * div[:-1]
+            system = sparse.bmat([[stiffness, constraint.T], [constraint, None]], format='csc')
+            load = np.r_[rhs, np.zeros(mu.size - 1)]
+            solution = spsolve(system, load)
+            direct_report(system, solution, load, info)
+            p = np.r_[scale * solution[rhs.size:], 0.].reshape(ny, nx)
+        else:
+            inverse = mac_inverse(nx, ny, dx, dy, np.median(mu))
+            solution = block_minres(stiffness, -scale * div, rhs, inverse, mu.ravel() / scale ** 2,
+                                    rtol, maxiter, info)
+            p = (scale * solution[rhs.size:]).reshape(ny, nx)
+        velocity = solution[:rhs.size]
+    if not np.isfinite(velocity).all() or not np.isfinite(p).all():
         raise RuntimeError('Stokes 方程未得到有限解')
-    velocity = solution[:rhs.size]
     u = np.zeros((ny, nx + 1))
     v = np.zeros((ny + 1, nx))
     u[:, 1:-1] = velocity[:nu].reshape(ny, nx - 1)
     v[1:-1, :] = velocity[nu:].reshape(ny - 1, nx)
-    p = np.r_[scale * solution[rhs.size:], 0.].reshape(ny, nx)
     return u, v, p - p.mean()
 
 
@@ -179,13 +203,16 @@ class Stokes2DOperator:
         self._area_x = di * self.dy * self.depth
         self._area_y = dj * self.dx * self.depth
 
-    def __call__(self, viscosity, *, lid_velocity=0., force_x=0., force_y=0.) -> Stokes2DResult:
+    def __call__(self, viscosity, *, lid_velocity=0., force_x=0., force_y=0.,
+                 solver='direct', rtol=1.e-10, maxiter=1000, info=None) -> Stokes2DResult:
         """输入按 Cell 顺序的一维黏度 [Pa·s]，返回可用于 model.transport 的流场。
 
         体积力可以是标量或按 Cell 顺序的一维数组，单位见 solve_stokes_2d。
         顶盖速度单位为 m/s。压力仅随结果返回，不写入模型。
+        solver、rtol、maxiter 和 info 的含义与 solve_stokes_2d 相同。
 
         Created by Codex, 2026-12-25
+        Modified by Codex, 2026-12-26: 将求解策略、容差及诊断字典传给 solve_stokes_2d。
         """
         def grid(values):
             """按单元编号重排物理量。
@@ -201,7 +228,7 @@ class Stokes2DOperator:
 
         u, v, p = solve_stokes_2d(
             grid(viscosity), dx=self.dx, dy=self.dy, lid_velocity=lid_velocity,
-            force_x=grid(force_x), force_y=grid(force_y),
+            force_x=grid(force_x), force_y=grid(force_y), solver=solver, rtol=rtol, maxiter=maxiter, info=info,
         )
         q = u[self._j, self._i] * self._area_x + v[self._j, self._i] * self._area_y
         return Stokes2DResult(u, v, p, q)

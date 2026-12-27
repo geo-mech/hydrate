@@ -8,6 +8,15 @@ DynSys 验证组直接构造质量、位置、速度和线性受力表达式，�
 
 本组共 **4 个算例、29 项检查**；以下每节底部的表格均取自随包 `result.json`，检查条件为 `|实测−参考|≤容差`。
 
+| 算例说明 | 检查数 | 最大偏差占容差 | 结果 |
+|---|---:|---:|---|
+| [DynSys 自由运动与分段恒力](../dynsys/dyn_free/ReadMe.md) | 5 | <0.05% | [看图](../dynsys/dyn_free/result.png) · [数据](../dynsys/dyn_free/result.json) |
+| [DynSys 单自由度振动与数值耗散](../dynsys/dyn_oscillator/ReadMe.md) | 9 | 76.5% | [看图](../dynsys/dyn_oscillator/result.png) · [数据](../dynsys/dyn_oscillator/result.json) |
+| [DynSys 多自由度组装与动量守恒](../dynsys/dyn_chain/ReadMe.md) | 8 | <0.05% | [看图](../dynsys/dyn_chain/result.png) · [数据](../dynsys/dyn_chain/result.json) |
+| [DynSys 大质量约束与准静力平衡](../dynsys/dyn_support/ReadMe.md) | 7 | 50.0% | [看图](../dynsys/dyn_support/result.png) · [数据](../dynsys/dyn_support/result.json) |
+
+每例取各项绝对偏差与各自容差之比的最大值。100% 表示刚好达到上限。下方按表中顺序给出模型、曲线和逐项数值。
+
 ## dyn_free — DynSys 自由运动与分段恒力
 
 [算例说明](../dynsys/dyn_free/ReadMe.md) · [计算脚本](../dynsys/dyn_free/main.py) · [参考数据](../dynsys/dyn_free/result.json)
@@ -120,3 +129,5 @@ DynSys 验证组直接构造质量、位置、速度和线性受力表达式，�
 **结论与边界**：十组计算与有限步长消元解最大位移差 5.42×10⁻¹⁴ m；10²⁰ kg、1000 s 时端点位移 0.299999978 m、支座漂移 5×10⁻¹⁴ m；10⁸ kg 时有约 0.05 m 漂移。提示大质量固定是带步长/载荷条件的近似，不能直接套用到所有有限元问题。
 
 ---
+
+[返回验证图册](../ReadMe.md) · [验证方法与总报告](../REPORT.md)

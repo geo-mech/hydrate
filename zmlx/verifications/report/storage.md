@@ -8,6 +8,15 @@
 
 本组共 **4 个算例、30 项检查**；以下每节底部的表格均取自随包 `result.json`，检查条件为 `|实测−参考|≤容差`。
 
+| 算例说明 | 检查数 | 最大偏差占容差 | 结果 |
+|---|---:|---:|---|
+| [封闭孔隙的压缩与回弹](../storage/pore_cycle/ReadMe.md) | 7 | 0.3% | [看图](../storage/pore_cycle/result.png) · [数据](../storage/pore_cycle/result.json) |
+| [孔隙模量与压力扩散](../storage/pore_diffusion/ReadMe.md) | 9 | 71.4% | [看图](../storage/pore_diffusion/result.png) · [数据](../storage/pore_diffusion/result.json) |
+| [甲烷降压与有限容积采气](../storage/gas_depletion/ReadMe.md) | 8 | 44.3% | [看图](../storage/gas_depletion/result.png) · [数据](../storage/gas_depletion/result.json) |
+| [固相占位与导流能力](../storage/conductance/ReadMe.md) | 6 | 59.7% | [看图](../storage/conductance/result.png) · [数据](../storage/conductance/result.json) |
+
+每例取各项绝对偏差与各自容差之比的最大值。100% 表示刚好达到上限。下方按表中顺序给出模型、曲线和逐项数值。
+
 ## pore_cycle — 封闭孔隙的压缩与回弹
 
 [算例说明](../storage/pore_cycle/ReadMe.md) · [计算脚本](../storage/pore_cycle/main.py) · [参考数据](../storage/pore_cycle/result.json)
@@ -121,3 +130,5 @@
 **结论与边界**：固相 75% 时（s=0.375）目标导流比 0.0625，40 步后 0.06250060，省略曲线保持 1；逐步导流比误差 10⁻¹² 量级。验证指定曲线/更新顺序，不代表变形引起的渗透率演化。
 
 ---
+
+[返回验证图册](../ReadMe.md) · [验证方法与总报告](../REPORT.md)

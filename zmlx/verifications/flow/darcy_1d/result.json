@@ -3,9 +3,9 @@
   "name": "darcy",
   "title": "达西流与流向反转",
   "environment": {
-    "zmlx": "1.9.99",
-    "kernel_build": 261211,
-    "kernel_sha256": "aad2e6c3fe778bd095c905529a1088d8351f9186c2c46d68e62692acb7d5e993",
+    "zmlx": "1.10.13",
+    "kernel_build": 261226,
+    "kernel_sha256": "e101b4c75023f05eaaf62ed20070c3318e3971212851b13034e9257e96f58dc6",
     "platform": "Windows",
     "machine": "AMD64",
     "python": "3.13.2",
@@ -84,11 +84,11 @@
     },
     {
       "label": "正向 · 质量残差",
-      "value": -1.1895338047906989e-07,
+      "value": -1.1899385299329879e-07,
       "expected": 0.0,
       "unit": "kg",
       "tolerance": 1e-05,
-      "error": 1.1895338047906989e-07,
+      "error": 1.1899385299329879e-07,
       "passed": true
     },
     {
@@ -120,11 +120,11 @@
     },
     {
       "label": "反向 · 质量残差",
-      "value": -1.1895406260009622e-07,
+      "value": -1.190218199553783e-07,
       "expected": 0.0,
       "unit": "kg",
       "tolerance": 1e-05,
-      "error": 1.1895406260009622e-07,
+      "error": 1.190218199553783e-07,
       "passed": true
     },
     {
@@ -147,20 +147,20 @@
     },
     {
       "label": "等压 · 最大压力漂移",
-      "value": 2.8440263122320175e-07,
+      "value": 3.23285348713398e-07,
       "expected": 0.0,
       "unit": "Pa",
       "tolerance": 1e-05,
-      "error": 2.8440263122320175e-07,
+      "error": 3.23285348713398e-07,
       "passed": true
     },
     {
       "label": "等压 · 质量残差",
-      "value": -5.6843418860808015e-11,
+      "value": -5.206857167650014e-11,
       "expected": 0.0,
       "unit": "kg",
       "tolerance": 1e-05,
-      "error": 5.6843418860808015e-11,
+      "error": 5.206857167650014e-11,
       "passed": true
     },
     {
@@ -192,11 +192,11 @@
     },
     {
       "label": "双倍渗透率 · 质量残差",
-      "value": -1.192095169244567e-07,
+      "value": -1.1928705134778284e-07,
       "expected": 0.0,
       "unit": "kg",
       "tolerance": 1e-05,
-      "error": 1.192095169244567e-07,
+      "error": 1.1928705134778284e-07,
       "passed": true
     }
   ],

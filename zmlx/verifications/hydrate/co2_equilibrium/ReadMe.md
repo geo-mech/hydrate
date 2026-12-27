@@ -1,5 +1,7 @@
 # 二氧化碳水合物相平衡与插值方向
 
+[验证图册](../../ReadMe.md) · [水合物分组报告](../../report/hydrate.md) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
+
 检查 `zmlx.reactions.co2_hydrate` 的 22 点相平衡表、两个插值对象与默认反应工厂，确认插值保留原始节点、与 `get_t` / `get_p` 的分段线性结果一致，并且近平衡处反应方向不被查表偏差颠倒。
 
 ## 检查内容

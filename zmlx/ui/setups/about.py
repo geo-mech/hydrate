@@ -916,10 +916,13 @@ def _show_md(filename, caption, restore=None):
 
     def on_link(url):
         name = _doc_name_of_link(url, folder)
-        if name is None:
-            return False  # #锚点 / 外链：交给 MarkdownView 的默认动作
-        _show_md(name, _DOC_CAPTIONS.get(name, os.path.splitext(name)[0]))
-        return True
+        if name is not None:
+            _show_md(name, _DOC_CAPTIONS.get(name, os.path.splitext(name)[0]))
+            return True
+        from zmlx.ui.setups.open_md import open_local_link
+
+        # 发布仓里其它位置的 md / 相对 md / 本地文件：本地打开，不回退到网页。
+        return open_local_link(url, folder)
 
     gui.open_md(
         path,

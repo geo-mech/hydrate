@@ -39,7 +39,63 @@ Created by DeepSeek, 2026-12-22.
 `reaktoro`（`fluid.rkt` / `reactions.rkt` 等）以及 `pyXSteam`、`iapws` 的旧脚本在缺库
 时无法导入，这是可选依赖缺失，不属于本轮代码缺陷；核心 `import zmlx` 不依赖它们。
 
-## 4. 发布同步检查表（维护者）
+## 4. 17 个算例的旧内核快照（2026-12-26 已重新导出；保留历史差异记录）
+
+**状态（2026-12-26 17:10）**：已处置。17 个算例的 `result.json` 与 `result.png` 已在当前环境
+（zmlx 1.10.13、内核构建 261226、Python 3.13.2 / NumPy 2.4.0rc1）下重新导出，
+`test_recomputed_matches_package` 恢复全部通过（52 个算例、498 项，耗时约 47 s；v1.10.14 增加 Stokes 判据后现为 506 项）。
+以下为重新导出前的记录，保留供追溯。
+
+重新导出前（2026-12-26 17:00 工作树）：`python -m unittest tools.verification.test_recomputed.TestRecomputed.test_recomputed_matches_package`
+在 17 个算例上失败（其余 35 个算例的该子测试通过），但 52 个算例的 **498 项物理检查全部通过**（`passed=True`）。
+这不是新回归：这 17 个算例的 `result.json` 是 2026-12-21～22 在旧内核构建 **261211**
+（SHA-256 `aad2e6c3fe77…`）下导出的快照，当前内核构建为 **261226**（`e101b4c75023…`）；
+其中 `hydrate_adiabatic`、`hydrate_drawdown`、`hydrostatic`、`pore_cycle` 还在
+Python 3.13.13 / NumPy 2.2.6 下导出，其余 13 个在 Python 3.13.2 / NumPy 2.4.0rc1 下导出。
+在 v1.10.9 时已记录同一批差异（17 个算例，在 d9541043a 上同样复现）。
+
+失败的判定来自 `test_recomputed_matches_package` 对每项 `value` 的
+`isclose(rel_tol=1e-6, abs_tol=1e-9)` 比较：共 **48 项**存储数值与当前复算值超过该阈值。
+它们全部落在各自 `tolerance` 之内（验证仍通过），具体为：
+
+| 算例 | 差异项数 | 最大绝对差 | 最大相对差 |
+|---|---:|---:|---:|
+| `darcy` | 1 | 3.89×10⁻⁸ | 13.7% |
+| `hydrostatic` | 2 | 3.03×10⁻⁹ | 100% |
+| `theis_radial` | 1 | 1.24×10⁻⁷ | 3.0% |
+| `conduction` | 4 | 2.48×10⁻⁶ | 2.5×10⁻⁶ |
+| `insulated` | 3 | 3.62×10⁻⁶ | 180% |
+| `thermal_advection` | 1 | 4.61×10⁻⁸ | 300% |
+| `buckley_leverett` | 22 | 2.06×10⁻⁴ | 500% |
+| `co2_mass` | 1 | 2.58×10⁻⁸ | 0.50% |
+| `hydrate_mass` | 1 | 1.17×10⁻⁶ | 26.7% |
+| `hydrate_adiabatic` | 2 | 1.19×10⁻⁷ | 75.0% |
+| `hydrate_cycle` | 3 | 2.58×10⁻⁷ | 76.3% |
+| `hydrate_variable_density` | 1 | 3.74×10⁻⁷ | 33.6% |
+| `hydrate_drawdown` | 2 | 9.58×10⁻⁴ | 70.7% |
+| `hydrate_convergence` | 1 | 3.93×10⁻⁴ | 21.1% |
+| `reaction_heat` | 1 | 5.68×10⁻⁸ | 99.9% |
+| `ice_water_phase` | 1 | 9.69×10⁻⁸ | 22.0% |
+| `pore_cycle` | 1 | 6.99×10⁻⁹ | 37.5% |
+
+- 48 项中 **23 项**是残差/漂移/误差类小量（旧值与新值绝对值均 ≤1×10⁻⁴，绝对差 ≤3.6×10⁻⁶），
+  相对差看似很大只因量级接近零（例如压力漂移 2.8×10⁻⁷ → 3.2×10⁻⁷、能量残差 1.5×10⁻⁸ → 6.1×10⁻⁸）。
+- 其余 **25 项**为有量纲或归一化物理量：`buckley_leverett` 19 项（饱和度误差、前缘、突破时刻、
+  出口含水率，最大相对差 2.7×10⁻³、最大绝对差 2.1×10⁻⁴）、`conduction` 4 项（温差、均方根误差与
+  观测阶，相对差 ≤2.5×10⁻⁶）、`hydrate_drawdown` / `hydrate_convergence` 的
+  「含采出显热的最大能量残差」2 项（0.00135/0.00187 → 0.00231/0.00226，容差 0.05）。
+- 未逐项定位到具体代码变更：差异随内核构建（261211 → 261226）及部分算例的 Python/NumPy
+  环境不同而出现，量级都在原容差内，属不同版本/环境导出快照的差异，不是物理回归。
+
+**处置（2026-12-26 已实施）**：用 `python -m zmlx.verifications --case <17 个算例名> --output <临时目录>`
+重新导出（`--output` 在目录已存在时拒绝覆盖，故先导出到仓库外临时目录，核对后再拷回各算例目录）。
+重新导出前后逐项核对：判据标签、`expected`/`tolerance`/`unit`、`inputs`、`passed` 完全一致；
+131 项 `value` 发生变化且全部在旧容差内（不止超阈值的 48 项——其余 83 项变化落在
+`isclose(1e-6/1e-9)` 内所以之前未列入上表）；`environment` 更新为当前版本、内核构建与 SHA-256。
+重新导出后 52 个算例 498 项复算与随包快照逐项一致，`test_recomputed_matches_package` 通过。
+备选方案（当初考虑的）：在测试中把旧快照差异显式列为已知项——未采用。
+
+## 5. 发布同步检查表（维护者）
 
 以下为 **Gitee 发布快照** 与本地开发仓的同步差异，不能由本仓内的代码修改代替：
 

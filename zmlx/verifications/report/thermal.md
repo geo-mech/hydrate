@@ -8,6 +8,16 @@
 
 本组共 **5 个算例、32 项检查**；以下每节底部的表格均取自随包 `result.json`，检查条件为 `|实测−参考|≤容差`。
 
+| 算例说明 | 检查数 | 最大偏差占容差 | 结果 |
+|---|---:|---:|---|
+| [恒温加热与时间收敛](../thermal/conduction_1d/ReadMe.md) | 8 | 40.5% | [看图](../thermal/conduction_1d/result.png) · [数据](../thermal/conduction_1d/result.json) |
+| [绝热杆与空间收敛](../thermal/insulated/ReadMe.md) | 9 | 42.0% | [看图](../thermal/insulated/result.png) · [数据](../thermal/insulated/result.json) |
+| [封闭单元流固换热](../thermal/heat_exchange/ReadMe.md) | 4 | 73.8% | [看图](../thermal/heat_exchange/result.png) · [数据](../thermal/heat_exchange/result.json) |
+| [一维局部热平衡热前沿](../thermal/advection_1d/ReadMe.md) | 5 | 58.0% | [看图](../thermal/advection_1d/result.png) · [数据](../thermal/advection_1d/result.json) |
+| [二维瞬态导热模态收敛](../thermal/conduction_2d/ReadMe.md) | 6 | 31.1% | [看图](../thermal/conduction_2d/result.png) · [数据](../thermal/conduction_2d/result.json) |
+
+每例取各项绝对偏差与各自容差之比的最大值。100% 表示刚好达到上限。下方按表中顺序给出模型、曲线和逐项数值。
+
 ## conduction — 恒温加热与时间收敛
 
 [算例说明](../thermal/conduction_1d/ReadMe.md) · [计算脚本](../thermal/conduction_1d/main.py) · [参考数据](../thermal/conduction_1d/result.json)
@@ -144,3 +154,5 @@
 **结论与边界**：三网格最大误差 0.1803/0.04637/0.01167 K，观测阶 1.959/1.990；最细网格中心线最大误差 5.7×10⁻⁴ K。验证二维面导热组装和空间二阶离散，不覆盖各向异性或非结构网格。
 
 ---
+
+[返回验证图册](../ReadMe.md) · [验证方法与总报告](../REPORT.md)

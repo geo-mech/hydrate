@@ -8,6 +8,15 @@
 
 本组共 **4 个算例、48 项检查**；以下每节底部的表格均取自随包 `result.json`，检查条件为 `|实测−参考|≤容差`。
 
+| 算例说明 | 检查数 | 最大偏差占容差 | 结果 |
+|---|---:|---:|---|
+| [恒速不可逆反应动力学](../chemistry/reaction_kinetics/ReadMe.md) | 10 | 38.2% | [看图](../chemistry/reaction_kinetics/result.png) · [数据](../chemistry/reaction_kinetics/result.json) |
+| [绝热吸热反应的温降与能量守恒](../chemistry/reaction_heat/ReadMe.md) | 15 | <0.05% | [看图](../chemistry/reaction_heat/result.png) · [数据](../chemistry/reaction_heat/result.json) |
+| [封闭单元的溶解度平衡与析出](../chemistry/dissolution_equilibrium/ReadMe.md) | 9 | 0.7% | [看图](../chemistry/dissolution_equilibrium/result.png) · [数据](../chemistry/dissolution_equilibrium/result.json) |
+| [冰-水绝热融化与冻结的能量平衡](../chemistry/ice_water_phase/ReadMe.md) | 14 | <0.05% | [看图](../chemistry/ice_water_phase/result.png) · [数据](../chemistry/ice_water_phase/result.json) |
+
+每例取各项绝对偏差与各自容差之比的最大值。100% 表示刚好达到上限。下方按表中顺序给出模型、曲线和逐项数值。
+
 ## reaction_kinetics — 恒速不可逆反应动力学
 
 [算例说明](../chemistry/reaction_kinetics/ReadMe.md) · [计算脚本](../chemistry/reaction_kinetics/main.py) · [参考数据](../chemistry/reaction_kinetics/result.json)
@@ -139,3 +148,5 @@
 **结论与边界**：终态水温/冰温均达 273.15 K，质量偏差 ≤1×10⁻⁶ kg，总质量残差 1.1×10⁻¹³ kg、最大冰水温差 0、绝热能量残差 4.4×10⁻⁷ J，平衡初态漂移 0。只验证 0D 相变计量与热量，不含 Stefan 传导前缘。
 
 ---
+
+[返回验证图册](../ReadMe.md) · [验证方法与总报告](../REPORT.md)
