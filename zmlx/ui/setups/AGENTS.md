@@ -6,8 +6,8 @@
 控件的写法见 [`../widgets/AGENTS.md`](../widgets/AGENTS.md)；插件的规范见
 [`../plugins/AGENTS.md`](../plugins/AGENTS.md)；本文件**不重复**这两份。
 
-上承 `projects/zml/AGENTS.md` 与 [`../AGENTS.md`](../AGENTS.md)；冲突时以更具体者为准
-（本文件 > `../AGENTS.md` > `projects/zml/AGENTS.md` > 仓库根 `AGENTS.md`）。
+沿用[界面约定](../AGENTS.md)。调整装配顺序时核对已有命令的注册时机、名称和默认行为，
+确保外部插件仍能按原方式调用。
 
 ⚠️ **2026-10-31：本目录由 `zmlx/ui/extra_setups/` 改名为 `zmlx/ui/setups/`**（用户要求，**不留垫片**）。
 
@@ -224,7 +224,7 @@ execute()
 | `string_table.py` | 命令 `gui.show_string_table(data, caption=None, data_columns=3)`（**无菜单项**，**返回那个 widget**） | **必加载**：它是给**插件 / scen / 脚本**用的通用出口 ——`plugins/dev_tools.py`（4 处）与 `scen/ai_assistant/action.py` 都按**命令名**调它；做成插件的话，那些调用方在插件关掉时就会「找不到命令」 |
 | `plugin_list_edit.py` | 设置 → 插件（`gui.edit_setup_files`，action `setup_files`） | **必加载**：它是**插件机制的开关面板本身** —— 做成插件就成了「关掉『开关』」的循环，用户一取消勾选就再也找不回「启用 / 禁用插件」这个入口。⚠️ **2026-11-06 重做成四段式管理页**（顶部说明 + 全局动作 / 四列表格 / 右侧详情 / 底栏统计），控件本体由 `QTableWidget` 改成 `QWidget` 容器（表格在 `self.table`），**类名 / 命令名 / action name 未变**；描述 / 来源 / 临时加载按钮都在右侧详情里 |
 | `readme_browser.py` | 帮助 → ReadMe（`gui.show_readme`，`F1`，**工具栏按钮**）；`show_readme` 现在经 `gui.open_md(..., content_factory=_ReadMeContent)` 打开；`ReadMeBrowser` 已弃用（2027-12-08 删除），只留外部兼容 | **必加载**：它是**欢迎页** —— `main.py` 的 `__on_show` 启动时按 `show_readme` 设置自动打开；做成插件会与「启动时显示欢迎页」这个设置互相打架。且带菜单项 / 快捷键 / 工具栏按钮，不是「只被打开成页面」的控件 |
-| `license_register.py` | 帮助 → 登录（`gui.show_reg_tool`，action `reg`） | **必加载**：登录与授权检查是**软件本身**的一部分 —— 状态栏按钮（`widgets/license_button.py`）与 `exts/_lic.py` 的失败引导都按命令名调它；做成插件的话「关掉登录」既无意义又危险。⚠️ 名字是历史叫法：它开的是 `LicenseRegister`，不是 `RegTool` |
+| `license_register.py` | 帮助 → 登录（`gui.show_reg_tool`，action `reg`） | **必加载**：登录与授权检查是**软件本身**的一部分 —— 状态栏按钮（`widgets/license_button.py`）、`about.py` 与 `readme_browser.py` 都按命令名调它（`exts/_lic.py` 自 2027-01-01 起不再自动调它弹窗）；做成插件的话「关掉登录」既无意义又危险。⚠️ 名字是历史叫法：它开的是 `LicenseRegister`，不是 `RegTool` |
 | `feedback_tool.py` | 帮助 → 反馈（`gui.show_feedback(text=None)`，action `feedback`，`is_enabled=not gui.is_running()`） | **必加载**：它是**出问题时的唯一出口** —— ReadMe 的「新建Issue」链接指向它，别处也用它预填现场信息；做成插件正好在最需要它时把它关掉。且带菜单项，不是「只被打开成页面」的控件 |
 | `open_url.py` | 命令 `gui.open_url(url, caption=None, on_top=None, zoom_factor=None, icon=None)`（**无菜单项**） | **必加载**：它是 `zmlx.ui.alg.open_url`（全仓打开网址 / 本地 HTML 的**统一入口**）背后的**标签页实现** —— `alg.open_url` 在需要开标签页时正是调它；关掉它，「开网页」就只剩系统浏览器。⚠️ **与 `alg.open_url` 同名但两回事** |
 | `open_md.py` | 命令 `gui.open_md(path, caption=None, on_top=True, toc=False, ...)`（**无菜单项**）；把 `.md` / `.markdown` 注册给文件处理器 | **必加载**：通用 Markdown 打开入口 —— 修改记录 / 路线图 / Demo ReadMe / 架构页文档链接已统一到它；`toc=True` 的目录容器是 `widgets/MarkdownBrowser`，`ReadMeBrowser` 是它的 ReadMe 专用子类；「文件 → 打开」「拖放 `.md`」「脚本主动打开」需要稳定的公开命令名 |

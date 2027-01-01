@@ -17,7 +17,7 @@ Layer 4  耦合物理引擎       zmlx/tfc/           iterate → solve
 Layer 3  工具与 GUI         zmlx/utils/, ui/    Field, GuiIterator, PyQt6
 Layer 2  物理定义           zmlx/fluids/, reactions/, krs/
 Layer 1  Python→内核 绑定     zmlx/exts/          内核库
-Layer 0  求解内核             ../../zml/          header-only
+Layer 0  求解内核             ZML C++ 包的 include/zml/  header-only
 ```
 
 **依赖方向**：`system/` → `exts/` → 所有上层。**内核源码不可修改**（作者单独维护）。
@@ -137,6 +137,7 @@ python zmlx/demos/flow_1ph/darcy_1d.py --no-gui
 5. **注入/加热后**：调用 `tfc.set_dt(model, 1e-3)` 重置步长
 6. **饱和度之和** ≤ 1
 7. **循环导入**：高依赖模块在函数内部 import
+8. **相迎风**：默认按上一步分相流量选上游；给模型加 `implicit_upwind` tag 后按本步各相势差迭代选上游，并按各相自己的有符号体积输运（含重力，气水可相向流动），不再执行旧的跨相重力交换 `exchange_by_dr`；固定步长下某相流出量超过存量会报错
 
 ---
 

@@ -61,6 +61,11 @@ zmlx.exts — 求解内核的 Python 接口层（薄封装，不含数值算法�
 ``_leq``              ``make_solver`` / 默认求解器代码（纯 Python）
 ``_hk``               ``HasKeys``（动态属性**键**注册表）
 ``_fmap``             ``FileMap``
+``_flow_steps``       ``FlowCoefficient`` / ``PressureSolution``（作用于 ``Seepage`` 的
+                      无状态流动步骤：相数补齐、物性、压力求解、输运，以及
+                      implicit_upwind 路径的方向初始化 / 更新与分相规划）
+``_seepage_topology`` ``SeepageTopology``（渗流模型的连接拓扑 ``pnw::topology_ty``，由 ``zml.dll`` 导出：node / link 的
+                      查询、增删与存取；``Seepage.get_topology`` / ``set_topology`` 与模型互换）
 ``_frac``             ``Dfn2`` / ``Lattice3`` / ``FractureNetwork`` /
                       ``DDMSolution2`` / ``FracAlg`` / ``InfMatrix``
 ``_ip``               ``InvasionPercolation``
@@ -285,6 +290,8 @@ from zmlx.exts._seepage import (
     ThermalSol,
     calc_recommended_dt,
 )
+from zmlx.exts._flow_steps import FlowCoefficient, PressureSolution
+from zmlx.exts._seepage_topology import SeepageTopology
 from zmlx.exts._sol import (
     BiCGSTABSolver,
     ConjugateGradientSolver,

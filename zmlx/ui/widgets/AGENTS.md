@@ -1,7 +1,7 @@
 # AGENTS.md
 
-**`zmlx/ui/widgets/`** 的唯一规范来源（新建控件按此做）。上承 `projects/zml/AGENTS.md` 与仓库根
-`AGENTS.md`；冲突时以更具体者为准（本文件 > `projects/zml/AGENTS.md` > 根 `AGENTS.md`）。
+本文件规定 `zmlx/ui/widgets/` 的控件实现与自测，沿用[界面约定](../AGENTS.md)。
+修改通用控件时核对已有调用的参数、默认值、信号及返回数据。
 
 「控件」= 放在 `widgets/` 或 [`../tabs/`](../tabs/AGENTS.md)、被 `MainWindow` 或其它控件复用的
 **QWidget 子类**（少数是 `QGraphicsView` / `QTextBrowser` / `QAbstractTableModel` 的子类）。

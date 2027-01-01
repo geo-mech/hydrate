@@ -1,6 +1,22 @@
 # 甲烷降压与有限容积采气
 
-[验证图册](../../ReadMe.md) · [孔隙储量分组报告](../../report/storage.md) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
+[验证图册](../../ReadMe.md) · [孔隙储量分组报告](../../report/storage.md) · [模型示意](model.png) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
+
+<!-- model-sketch:start -->
+## 模型示意
+
+![甲烷降压与有限容积采气的模型概念示意图](model.png)
+
+**主要参数**
+
+| 参数 | 符号 | 取值 |
+|---|---|---|
+| 单元 | — | 两个 1 m³ 单元，初始孔隙体积各 0.25 m³ |
+| 初始压力 | p₁ / p₂ | 14 MPa / 4 MPa（低压室为收集器） |
+| 温度 / 渗透率 | T / k | 280 K / 10⁻¹⁴ m² |
+| 孔隙模量（三组） | K | 50 / 100 / 200 MPa |
+| 推进 | t | 1600 s；100 MPa 组另比 Δt = 1 s 与 0.5 s |
+<!-- model-sketch:end -->
 
 ## 双室等温降压
 

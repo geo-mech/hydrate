@@ -8,8 +8,8 @@
 的模块文档；插件各自干什么在 [`../ReadMe.md`](../ReadMe.md) 的 `plugins/` 一行。
 **三份文档各管一件事、不互相复制**（理由见 §5）。
 
-上承 `projects/zml/AGENTS.md` 与 [`../AGENTS.md`](../AGENTS.md)；冲突时以更具体者为准
-（本文件 > `../AGENTS.md` > `projects/zml/AGENTS.md` > 仓库根 `AGENTS.md`）。
+沿用[界面约定](../AGENTS.md)。修改加载机制时用旧插件验证发现、启用、禁用和命令调用，
+保留已有插件入口与默认加载行为。公共机制改动按[包级回归约定](../../../AGENTS.md)验收。
 
 ## 0. 目标与本质：插件体系到底在做什么
 

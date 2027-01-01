@@ -1238,7 +1238,7 @@ class SpringSys(HasHandle):
         不会明显降低计算的速度。
 
         内核里的
-        ``virtual_node_ty = std::array<dyn_sys::linear_expr_ty, dimension>``，即 3 条线性
+        ``virtual_node_ty = std::array<dyn::linear_expr_ty, dimension>``，即 3 条线性
         表达式（x/y/z）；表达式的自变量是实节点的 **DOF** 编号 ``node_id*3 + dim``，常数项
         是坐标。
 
@@ -2772,7 +2772,7 @@ class FemAlg:
             动力学系统对象
 
         Note:
-            对应内核 ``dyn_sys::create2``：
+            对应内核 ``dyn::create2``：
 
             - ``model.size = mesh.node_number * 2``，DOF 编号 ``node_id*2 + dim``；
             - 初始 ``pos`` 取网格节点坐标、``vel = 0``；
@@ -2820,7 +2820,7 @@ class FemAlg:
                 ``length`` 不是 ``face_n`` 的整数倍等）。
 
         Note:
-            对应内核 ``dyn_sys::add_strain2``：对每个 Face
+            对应内核 ``dyn::add_strain2``：对每个 Face
             取应变 ``strain``，令位移 ``vp = [x*strain, y*strain]``（用网格节点原始坐标），
             算出内力 ``vf = K·vp``，再把 ``vf`` **加到** ``p2f`` 的常数项 ``c`` 上。因此可以
             反复调用以叠加不同的应变工况，不改变刚度系数、只改右端项。

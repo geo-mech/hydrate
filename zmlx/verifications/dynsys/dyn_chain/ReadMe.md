@@ -1,6 +1,23 @@
 # DynSys 多自由度组装与动量守恒
 
-[验证图册](../../ReadMe.md) · [动力系统分组报告](../../report/dynsys.md) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
+[验证图册](../../ReadMe.md) · [动力系统分组报告](../../report/dynsys.md) · [模型示意](model.png) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
+
+<!-- model-sketch:start -->
+## 模型示意
+
+![DynSys 多自由度组装与动量守恒的模型概念示意图](model.png)
+
+**主要参数**
+
+| 参数 | 符号 | 取值 |
+|---|---|---|
+| 质量 | m₀, m₁, m₂ | 2 / 3 / 1 kg |
+| 弹簧 | k₀₁ / k₁₂ | 12 N/m / 7 与 13 并联（等效 20）N/m |
+| 初位置 | x₀ | (0.3, −0.1, 0.2) m |
+| 初速度 | v₀ | (0.15, 0.1, −0.25) m/s |
+| 外力 | — | 无 |
+| 步长 / 步数 | Δt / n | 0.02 s / 150 步 |
+<!-- model-sketch:end -->
 
 ## 三个自由度的组装
 

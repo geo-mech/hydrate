@@ -1,5 +1,133 @@
 # CHANGELOG
 
+## v1.11.7 (2027-01-01)
+
+文档：主 Readme 不再专门介绍 `ToughHydrateOperator`，说明只保留在算子自身及相关 Demo、测试与验证文档中。
+
+- 两份 README 删除 TOUGH+HYDRATE 商业软件声明块与许可证节的算子注记；`CONTRIBUTING.md` 删除对应句子。TOUGH+HYDRATE 的验证对照链接保留在主 Readme 的验证章节。
+- 仅文档改动，未改代码与行为；未运行 demos / verifications。
+
+## v1.11.6 (2027-01-01)
+
+[行为变更] 修复替换拓扑后模型内置求解器沿用旧连接、越界索引破坏拓扑，以及分步流动算子在禁用压力属性时误写几何数据、惯性参数缺省值和边界处理与内核不一致的问题。
+
+- 支持用空边表构建孤立节点。自行持有的独立求解器在换图后仍需调用 `reset()`。
+- 流动基准模块导入时不再改写环境变量，发行包排除算子目录下的本地动态库（DLL、SO、dylib）。
+
+## v1.11.5 (2027-01-01)
+
+许可证改为 MIT；登录改为完全可选：未登录时 `WebLicense.check_once()` 只向终端打印提示，不再自动弹出登录窗口。
+
+- 许可：`LICENSE` 改为 MIT（任何人可自由使用、修改、分发，含商用，须保留版权声明与许可声明），`pyproject.toml` 加 `License :: OSI Approved :: MIT License` 分类器；README、CONTRIBUTING、`zmlx/exts/ReadMe.md` 等措辞同步。随包的 C++ 内核库（`zmlx/exts/` 下的 DLL / `zml.so`）同样按 MIT 授权，源码暂不公开。
+- 登录：`zmlx/exts/_lic.py` 的 `WebLicense.check_once()` 删除未登录时自动调用 `gui.show_reg_tool()` 的 6 行；联网查询、每个 feature 每次运行只查一次的闸门、终端提示与不抛异常契约不变。新增回归测试 `zmlx/tests/test_login_no_popup.py`（2 项）。[行为变更] 未登录时不再自动弹出登录窗口；登录入口保留，完全由用户发起。
+- 仅删除界面副作用与文档/许可元数据改动，未触及数值路径；未运行全量 demos / verifications。
+
+## v1.11.4 (2026-12-31)
+
+公开类 `PnwTopology` 改名为 `SeepageTopology`，并改为绑定独立内核库 `seepage_topology.dll` / `seepage_topology.so`（不再由 `zml.dll` 导出）。v1.11.1–v1.11.3 尚未推送，`PnwTopology` 未到达外部用户，故不保留旧名、旧模块与兼容转发。
+
+- Python：`zmlx/exts/_pnw_topology.py` 改名 `_seepage_topology.py`，导出 `SeepageTopology`（`zmlx.exts` 与 `zmlx` 顶层同名导出）；`Seepage.get_topology()` 返回 `SeepageTopology`，`Seepage.set_topology(topo)` 接受 `SeepageTopology`，行为、规模约束与「重置 Cell / Face」语义不变。模块改用独立的 `DllCore` 加载 `seepage_topology.dll`（Linux 为 `.so`）：库缺失时 import 发 `RuntimeWarning`、调用抛 `RuntimeError` 并提示缺库或更新；独立库自行定义 `ZML_APP_STATES`，内核错误经该库错误队列传到 Python。
+- 内核库：拓扑的 22 个 C 导出（4 个既有 `new_pnw_topology` / `del_pnw_topology` / `pnw_topology_save` / `pnw_topology_load`，16 个 `pnw_topology_*` 查询与修改，以及 `seepage_get_topology` / `seepage_set_topology`）从 `zml.dll` 移到 `projects/zml/zmlx/exts/seepage_topology.cpp` 构建的独立库（C++ 包 0.2.3）；导出名与签名不变，`zml.dll` 导出 3888 → 3866。新增通用扩展库构建脚本 `build_ext.bat` / `build_ext.sh`。
+- 工具与测试：`zmlx/exts/__init__.py` 模块地图、`_seepage.py` 类型标注与文档同步改名；测试 `test_pnw_topology.py` 改名 `test_seepage_topology.py`，新增 1 项独立库检查（共 22 项）；`tools/smoke_exts.py` 增加 `seepage_topology` 检查；`tools/verification/check_release.py` 的必需 Windows 内核库改为 8 个（加入 `seepage_topology.dll`），相关说明同步。
+- 验证：`test_seepage_topology` 22 项、`test_flow_steps` / `test_flow_step_operators` 23 项通过；`smoke_exts.py` 通过（主库 + 五个扩展库）；C++ `exports.py check` 8 个库 8 匹配（`zml.dll` 3866、`seepage_topology.dll` 149）；`check.py includes` 29 entries / 223 paths / 0 errors、`check.py compile` 29/29。
+- 未运行：`zml.so` / `seepage_topology.so` 的 Linux 构建、全量 verifications 与 demos。
+
+## v1.11.3 (2026-12-31)
+
+- 文档：补充行为回归与测试记录约定——重大改变须先告知用户并取得确认，再运行 demos / verifications 并对比新旧结果，测试进程以最低优先级启动并按 CPU / 内存限制并发；新增 `test_logs/` 测试台账（README、INDEX、TEMPLATE），每次测试记录范围、结果、缺口与复跑方法。
+
+## v1.11.2 (2026-12-31)
+
+- 文档：`PnwTopology` 模块说明、`set_topology` 与 `Seepage.set_topology` 的 docstring 改为如实描述：通过校验后 `set_topology` **把每个 Cell / Face 重置为默认值**（流体、孔隙、导流、驱动势、自定义属性清空——内核 `data_ty::set_topology` 的既有行为，导出未改动）。它的用途是先装骨架、再填物性；要在已有模型上改连接而保留物性，先导出各 Cell / Face 的数据、调用后再按新编号写回。此前写的「不搬动物性数据」没有说明会清空，容易误读。**只改文档，未改动任何代码。**
+- 测试：`test_pnw_topology.py` 新增 `test_set_resets_cell_and_face_data`，把「清空物性」这一既有行为钉住（21 项）。
+- 验证：21 项通过；新旧 `zml.dll` 全量 verifications A/B 52/52，2881 个数值逐位相同。
+
+## v1.11.1 (2026-12-31)
+
+新增 `PnwTopology`：把孔隙网络的连接图（内核 `pnw::topology_ty`，Seepage 的 Cell / Face 共用这一结构）导出到 Python（C++ 0.2.1）。此前这个类在 DLL 里只能创建与存盘，Python 侧没有任何绑定。现有的 `Seepage` 接口与全部既有导出不变。
+
+- 新增 `zmlx.exts.PnwTopology`（绑定在 `zmlx/exts/_pnw_topology.py`，拥有内核句柄）：
+  - 构造：`PnwTopology()` 空图；`PnwTopology.from_links(first, second, *, node_number=None)` 由 link 两端一次建图（`node_number` 缺省为 `max + 1`，有孤立 node 时须显式给出）。
+  - 查询：`node_number`、`link_number`、`coord_number`（平均配位数）、`empty()`；`get_links()` → `(first, second)` 两个 uint64 数组；`get_link(i)` → `(n0, n1)`；`get_node_adj(i)` → `(node_ids, link_ids)`，与 `Seepage` 的 `cell.get_cell(j)` / `cell.get_face(j)` 一致；`get_node_link_number(i)`；`get_link_id(n0, n1)`（不存在返回 -1）。
+  - 修改：`add_node()`、`add_link(n0, n1)`（不建 node；已有则返回已有 link；相同或越界返回 -1）、`link(n0, n1)`（自动扩 node）、`remove_link(i)` / `remove_links_of_node(i)` / `remove_node(i)`（只删孤立 node）、`clear()`。`remove_*` 返回调用方应对逐 link / 逐 node 数据做的搬运：`[('copy_back', i), ('pop_back', 0)]`——删除时最后一个元素搬过来填坑，调用方须对自己的数据做同样的搬运。
+  - 存取：`save(path)` / `load(path)`（内核序列化格式）。
+- `Seepage` 新增 2 个方法：`get_topology()` → `PnwTopology`（**拷贝**，独立对象，修改不影响模型）；`set_topology(topo)` 用独立对象替换模型的连接关系，node 数 / link 数须等于 Cell 数 / Face 数且每条 link 连接两个不同的已有 node，否则抛 `RuntimeError` 且模型不变。**通过校验后每个 Cell / Face 被重置为默认值**：流体、孔隙、导流、驱动势、自定义属性全部清空——这是内核 `data_ty::set_topology` 的既有行为（`apply_geometry` 从几何建模型用的是同一个调用），本次导出**未改动**它。因此 `set_topology` 的用途是先装骨架、再填物性；要在已有模型上改连接而保留物性，调用方先导出各 Cell / Face 的数据、调用后再按新编号写回。
+- 老内核缺导出时抛 `RuntimeError`（提示更新 `zml.dll` / `zml.so`）；不新增登录检查。
+- 测试：新增 `zmlx/demos/operators/test_pnw_topology.py` 20 项——建图与输入校验、查询、增删与搬运操作、与 `Seepage` 的邻接一致、拷贝独立、往返逐位一致、替换连接关系、规模不符拒绝、存取。
+- 验证：全量 verifications 新旧 `zml.dll` A/B 52/52 通过，2881 个数值逐位相同；既有 28 项流动步骤测试通过；`smoke_exts.py` 通过。未运行：全量 demos、`zml.so` 重建。
+
+## v1.11.0 (2026-12-30)
+
+新增作用于 `Seepage` 的无状态流动步骤函数并导出到 Python，可以在 `zmlx.operators` 里以算子的形式组合或替换 `iterate` 的各个部分（自定义相渗或驱动势、由外部求解器给出分相体积、Stokes 流动与渗流耦合等）。这是把 `flow_sol_ty` 拆成分步函数（T-20261230-03，两批）；现有的 `Seepage.iterate`、`FlowSol`、`FlowOperator` 与 `seepage_fs_*` 导出全部保留，默认行为与数值不变。
+
+- `Seepage` 新增 8 个方法（绑定在 `zmlx/exts/_flow_steps.py`；`zmlx.exts` 新增导出 `FlowCoefficient`、`PressureSolution`）：
+  - `uniform_fluid_number()` → `int`：把各 Cell 的流体数组补齐到最大相数，返回相数。
+  - `update_flow_properties(*, upwind=None)` → `FlowCoefficient`：`fluid_n`、`cell_volume`、`face_conductance`、`phase_conductance`、`phase_conductance_unit_kr`、`face_drive`、`phase_drive`（相数组形状 `(face_number, fluid_n)`）。只读模型；不给 `upwind` 时按 Face 上一步分相体积的符号取上游（静止的 Face 取两端平均），因此须在 Face 的 `dv` 历史被清空之前调用；`upwind` 给出取值 -1 / 0 / 1 的数组时按给定方向。
+  - `solve_pressure(dt, *, conductance, drive=None, volume=None, area=None, rate=None, inertia=None, p0=None, cv=None, coef=None, solver=None)` → `PressureSolution`（`fp`、`dv`、`v_next`、`dv_rela`）。一次组装一次求解，不缩步、不改模型；`coef` 一次带入物性步骤的体积、导流与驱动；惯性项须同给 `area` / `rate` / `inertia`；`p0` / `cv` 同给时覆盖孔隙 p(V) 的线性化；`solver` 缺省为内置共轭梯度法（容差 1e-12）。`dv` 的正方向为 Face 的第一个 Cell 指向第二个 Cell。
+  - `transport_fluids(dt, face_dv, coef, *, cell_volume_target=None, exchange=True)` → `dict`（`transport0`、`transport1`、`exchage_by_dr`）：默认路径的输运内核，先清空 Face 的 `dv` 历史再填入本步的分相体积。
+  - `transport_phases(volumes, *, strict=True)` → `int`：按给定的分相体积（形状 `(face_number, fluid_n)`）输运，返回非零 (Face, 相) 的个数；`strict` 时超量或非有限输入抛 `RuntimeError` 且模型不变，否则沿用截断。
+  - `init_upwind(coef)` → `(face_number, fluid_n)` 的 int8：各 (Face, 相) 的初始方向（上一步分相体积的符号；静止面按两端相饱和度取，相同为 0）。
+  - `update_upwind(coef, sol, dt, *, has_inertia, upwind)` → `(next, changed)`：按解出的相势差 `drop + phase_drive` 判断新方向（阈值 ±1e-3）。
+  - `plan_phase_transport(coef, sol, dt, *, has_inertia)` → `(volumes, depletion, cfl)`：冻结收敛后的分相通量，并给出耗尽比与 CFL。
+- 组合顺序（与 `iterate` 的默认路径逐位一致）：`uniform_fluid_number()` → `update_flow_properties()` → `solve_pressure(dt, coef=coef, solver=…)` →（`dv_rela` 超过目标 CFL 时自行缩步重算）→ `cells_read(index=ca_p, pointer=fp)`、`faces_read(index=fa_q, pointer=dv / dt)` → `transport_fluids(dt, dv, coef, cell_volume_target=v_next)`。写回方向：`cells_read` / `faces_read` 把数组写进模型，`cells_write` / `faces_write` 是从模型导出到数组。implicit_upwind 路径：`init_upwind` → 迭代（`update_flow_properties(upwind)` → `solve_pressure` → `update_upwind`）→ `plan_phase_transport` 给出 `depletion` / `cfl` 决定缩步 → `transport_phases`（不做 `exchange_by_dr`，重力已含在分相体积里）。
+- 新增 `zmlx/operators/flow_steps.py`（算子）：
+  - **组合算子** `FlowStepOperator`（默认路径）与 `ImplicitUpwindFlowStepOperator`（implicit_upwind 路径）：只用上述 8 个导出在 Python 侧组合出一步渗流，负责 CFL 缩步、耗尽比缩步、写回与失败时的状态保留；迎风迭代的外层循环和异常都在 Python 侧，C++ 只提供每一步的无状态函数。参数（`fa_s` / `fa_q` / `fa_k` / `ca_p`、`cfl`、`solver`）与返回类型 `FlowResult` 和 `FlowOperator` 相同，可直接互换。
+  - **步骤算子** `UniformFluidNumber`、`FlowProperties`、`PressureSolver`、`FluidTransport`、`PhaseTransport`、`UpwindInit`、`UpwindUpdate`、`PhasePlanner`：每个只做一件事，可单独调用，也可以在中间改写系数（例如替换相渗透率）后再交给下一步。
+- 内核库（`zml.dll` / `zml.so`，由 `zmlx/exts/zml.cpp` 构建）新增 8 个导出：`seepage_uniform_fluid_number`、`seepage_update_flow_properties`、`seepage_solve_pressure`、`seepage_transport_fluids`、`seepage_transport_phases`、`seepage_init_upwind`、`seepage_update_upwind`、`seepage_plan_phase_transport`（C++ 包 0.2.0）。加载的内核不含这些导出时，上述方法抛 `RuntimeError`。不新增登录检查。需随重新构建的内核库生效。
+- 已知差异（设计使然）：`solve_pressure` 接收的是调用方传入的裸数组，不做 `FlowSol.iterate` 对惯性属性的边界夹取（`area` 夹到 [1e-10, 1e10]、`|rate| ≥ 1e10` 当 0、`k ≤ 0` 或 `> 1e30` 当 1e-30）。组合算子在属性值处于正常范围时与内核逐位一致；传入边界值时两条路径可能不同。
+- 性能：基准脚本 `zmlx/demos/operators/bench_flow_steps.py`，报告见开发仓 `archive/cpp/2026-12-30-flow-steps-benchmark.md`。与内核整包路径（`FlowOperator`）相比，Python 侧组合的开销是每步固定的 ctypes 往返成本：默认路径约 +0.36 ms，implicit_upwind 路径约 +0.60 ms，与模型规模无关。两相柱上每步墙钟时间的比值：n = 100 时 1.7× / 3.1×，n = 1 000 时 1.24× / 1.51×，n = 10 000 时 1.0× / 1.05×。单线程、WinPython 3.13.2。
+- 文档：`zmlx/operators/ReadMe.md` 的算子表加一行；`TODO.md` 的已完成清单加一条。
+- 验证：MSVC 19.29（v142）重建 `zml.dll`，WSL（g++ 13.3）重建 `zml.so`（第一批）；`exports.py check` 7 个库 7 匹配（`zml.dll` 3870 个导出），`smoke_exts.py` 通过。`demos/operators/test_flow_steps.py` 15 项、`test_flow_step_operators.py` 8 项通过：单相达西柱、两相柱（带与不带重力）、带惯性的链，以及 implicit_upwind 路径的静态 / 惯性、有 / 无 CFL、含压力写回，组合算子与孪生模型的 `iterate` 逐位一致（Face 分相体积、Cell 相体积、写回的压力与流量、`dt` / `cfl` / `dt_modify_times`）；`solve_pressure` 的通量守恒、`dv_rela`、`p0` / `cv` 覆盖与输入校验；`transport_phases` 的回放、拒绝超量与截断。`test_transport` 5 项与 `tests/test_implicit_upwind.py` 通过。新旧 `zml.dll` 全量 A/B（Python 代码固定，WinPython 3.13.2）：52 项 verifications 各 52/52 通过，506 项检查、2881 个数值逐位相同；135 个 demos 逐条退出状态相同（119 OK / 0 FAIL / 16 TIMEOUT，超时集合相同，均为 600 s 限时下计算量过大的水合物长时算例等）。
+- 未完成验证：`zml.so` 的第二批未重建（需在 WSL 中运行 `exts/build_in_wsl.bat`）；16 个超时的 demo 在限时内未跑完，其数值未被新旧对比覆盖。
+
+## v1.10.22 (2026-12-30)
+
+不再要求登录：未登录或离线时 zmlx 照常可用，计算速度与已登录相同；登录提示保留。
+
+- 内核库（`zml.dll` / `zml.so`，由 `zmlx/exts/zml.cpp` 构建）把未取得在线登录时的限速比例设为 1.0（`ZML_SPEED_RATIO`），原先的减速不再发生。该比例只用于登录检查处的等待时间，不参与任何计算，数值结果、接口与默认设置不变；界面状态栏与计算过程中的登录提示保留，登录仍为可选。需随重新构建的内核库生效。
+- 文档：ReadMe 的「登录与使用」改为登录可选（未登录、离线均可使用），「隐私声明」改为说明登录状态查询仍会联网、但不再是以使用为前提；`zmlx/exts/ReadMe.md` 的「登录与许可」同步。
+
+## v1.10.21 (2026-12-30)
+
+TOUGH+HYDRATE 是商业软件：`ToughHydrateOperator` 所需的 `th.dll` 不再随仓库或发行包分发，须联系作者并按作者指定方式用授权源码自行编译。
+
+- 文档与提示：`zmlx/operators/tough_hydrate.py`、`th_dll/`、`operators/ReadMe.md`、`verifications/tough_hydrate/README.md`、demo/回归测试及主 ReadMe 补充商业软件声明；明确本仓库与发布包不随包分发 T+H 源码发行版、不发布 `th.dll`，如需使用请联系作者并按作者指定的方式自行编译；DLL 缺失时给出获取授权源码、本地编译与不得再分发的指引。
+- 仓库与打包：开发仓与发布仓的 `.gitignore` 明确排除 `th.dll`（开发仓原有 `*.dll` 规则保留）；`pyproject.toml` 的 `exclude-package-data` 排除 `operators/**/*.dll`，即使本地存在 DLL 也不会进入 sdist 或 wheel；发布前自检 `check_release.py` 增加 wheel 含 `operators/*.dll` 的 FAIL 检查及对应单测。
+- 更正 v1.10.16 的旧表述：当时称“构建产物随 wheel 打包”，与商业软件的许可要求不符；自本版本起 `th.dll` 仅限本地编译使用，不进入 git、sdist 与 wheel。
+
+## v1.10.20 (2026-12-30)
+
+`implicit_upwind` 的 Python 文档同步到 C++ 0.1.35 的最终语义：开启后各相按本步收敛的有符号体积分别输运（重力含在各相流量里，净流量为零时气水仍可相向流动），不再执行旧的 `exchange_by_dr`；固定步长下某相流出量超过存量会报错。仅文档改动，不启用 tag 时计算路径不变。
+
+## v1.10.19 (2026-12-30)
+
+新增默认关闭的 `implicit_upwind` 相迎风开关，补充求解器文档与回归测试；不启用时保持旧路径不变。
+
+- 内核 `flow_sol_ty::iterate_auto` 在模型带 `implicit_upwind` tag 时，按本步各相势差迭代确定每条 Face 的分相上游（通常 1–2 轮、最多 32 轮，不收敛报错），并跳过旧的跨相重力交换 `exchange_by_dr`；不设 tag 时仍按上一步分相流量选上游，默认行为不变。C++ 包同步升到 `0.1.34`。
+- `Seepage` / `FlowSol` / `tfc` 文档补充该 tag 的开关、迭代方式及与旧路径的差异；新增 `zmlx/tests/test_implicit_upwind.py`，覆盖默认旧路径的两网格换向序列与启用后静止接触面保持零流量。
+
+## v1.10.18 (2026-12-29)
+
+Windows 和 Linux 动态库构建脚本适配独立 ZML C++ 包的头文件目录，WSL 编译入口可从当前项目路径调用。
+
+## v1.10.17 (2026-12-29)
+
+新增 `ToughHydrateOperator` 的实验室尺度 `lab_diss` 三例与竖直二维 `prod_v2` 演示（均可对照 zmlx 原版）及对应回归测试，并在算子说明中补充入口。
+
+## v1.10.16 (2026-12-27)
+
+新增 TOUGH+HYDRATE 全耦合算子 `ToughHydrateOperator` 与 `th.dll` 构建链，补充发布前自检与 52+15 例验证文档的模型示意图和参数表。
+
+- 新增 `zmlx/operators/tough_hydrate.py` 的 `ToughHydrateOperator`：把 TOUGH+HYDRATE v1.5 编译为共享库 `th.dll`，将 `Seepage` 映射成 T+H 输入卡片，在每个接受步内由 `th_step` 联立推进流动/传热/相变并写回压力、温度、饱和度与组分；支持平衡与动力学（`eos='kinetic'`）、盐（`inhibitor=`）、定流量井/加热（`wells=`）、非活动固定边界与瞬态边界（`inactive_cells=`/`transient_boundaries=`）、逐面 `face_d1=`、逐单元介质 `cell_media=` 及 Ballard 水合物密度（`hydrate_density='ballard'`）。
+- 新增 `zmlx/operators/th_dll/`：TOUGH+HYDRATE v1.5 → `th.dll` 的源码与构建脚本（`th_dll_api.f90`、`th_shim.c`、`ifport_shim.f90`、`apply_gfortran_patches.py`、`apply_dll_patches.py`、`build_dll.sh`，Fortran `STOP` 经 `longjmp` 拦截、不终止宿主进程）；`th.dll` 与 `zmlx/exts/*.dll` 一样被 `*.dll` 忽略、不进入 git，重建需自备 T+H v1.5 源码。（2026-12-30 更正：TOUGH+HYDRATE 为商业软件，`th.dll` 不随仓库/发布包或 wheel 分发，须联系作者并按作者指定方式用授权源码自行编译，见 v1.10.21。）
+- 新增 demo 与回归测试（`zmlx/demos/operators/`）：`tough_hydrate.py`（zmlx 1T/1P 柱模型 → `th.dll` 推进与写回一致性，`test_tough_hydrate.py` 9 项）、`tough_hydrate_cases.py` 与 `tough_hydrate_cases_data.json`（15 个 T+H 随包算例：平衡 6、动力学 6、含盐 3、井/加热 4；`test_tough_hydrate_cases.py` 5 项，约 9 s）；CH4 偏差 −0.02%~+0.34%、T RMSE ≤1.5e-3 K、写回 dp ≤4e-8 Pa。
+- 文档：`operators/ReadMe.md` 算子表与 `TODO.md` 补 `ToughHydrateOperator` 条目（含 6 项后续）；`verifications/tough_hydrate/README.md` 新增算子版 15 例复算结果表，`__init__.py` 指向 demo 入口。
+
+- 开发仓新增发布前自检 `tools/verification/check_release.py`：核对版本号两处一致、CHANGELOG 顶条、两份 ReadMe 同哈希、7 个内核 DLL 与 `python -m zmlx.verifications --list`；`--wheel` 在临时目录构建 wheel 并检查必需文件、排除项与 `build/` 残留；配套 9 项纯函数测试。
+- 数值验证文档：52 个算例各增模型概念示意图 `model.png` 与主要参数表（统一版式：几何、边界、初值、关键符号），写入各算例 `ReadMe.md` 的「模型示意」小节并嵌入 10 份分组报告；导航统一增加「模型示意」、删去重复导航行；`test_references` 增加 `model.png` 与参数表检查。生成脚本为开发仓 `tools/verification/model_sketches.py`。
+- 数值验证文档（TOUGH+HYDRATE 对照）：15 个算例（平衡 6、动力学 5、定流量井 4）各增模型概念示意图 `figures/model_<case>.png`（径向 / 2D / 一维柱 / 动力学算子版式），`tough_hydrate/README.md` 新增「模型示意与参数」小节（15 例参数总表 + 15 张图）；生成脚本为开发仓 `tools/verification/model_sketches_th.py`，`test_references` 增加相应检查。
+- 验证报告：开发仓 `tools/verification` 测试数 39 → 48（新增发布前自检）。
+
 ## v1.10.15 (2026-12-27)
 
 新增可独立调用的甲烷水合物动力学反应算子，补充 TOUGH+HYDRATE 复算与井口收支检查，保持默认求解路径不变。

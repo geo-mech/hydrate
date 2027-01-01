@@ -1,8 +1,22 @@
 # 封闭单元流固换热
 
-[验证图册](../../ReadMe.md) · [传热分组报告](../../report/thermal.md) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
+[验证图册](../../ReadMe.md) · [传热分组报告](../../report/thermal.md) · [模型示意](model.png) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
 
-[全部算例](../../ReadMe.md) · [计算脚本](main.py) · [参考数据](result.json)
+<!-- model-sketch:start -->
+## 模型示意
+
+![封闭单元流固换热的模型概念示意图](model.png)
+
+**主要参数**
+
+| 参数 | 符号 | 取值 |
+|---|---|---|
+| 流体热容 / 初温 | C_f / T_f | 8000 J/K / 340 K |
+| 固体热容 / 初温 | C_s / T_s | 4000 J/K / 280 K |
+| 换热系数 | g | 20 W/K（对照 g = 0） |
+| 步长 / 步数 | Δt / n | 20 s / 10 步 |
+| 平衡温度 | T_eq | 320 K |
+<!-- model-sketch:end -->
 
 ## 模型和判据
 

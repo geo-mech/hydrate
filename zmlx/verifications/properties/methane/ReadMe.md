@@ -1,6 +1,23 @@
 # 甲烷物性与高压适用范围
 
-[验证图册](../../ReadMe.md) · [物性分组报告](../../report/properties.md) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
+[验证图册](../../ReadMe.md) · [物性分组报告](../../report/properties.md) · [模型示意](model.png) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
+
+<!-- model-sketch:start -->
+## 模型示意
+
+![甲烷物性与高压适用范围的模型概念示意图](model.png)
+
+**主要参数**
+
+| 参数 | 符号 | 取值 |
+|---|---|---|
+| 默认表范围 | — | T 270–290 K，p 1–40 MPa |
+| 密度关系 | ρ(p,T) | 0.016042·p·(1+0.025q−0.000645q²)/(8.314T)，q = p/1 MPa |
+| 黏度关系 | μ(p,T) | 10.3×10⁻⁶·[1+0.053q·(280/T)³] Pa·s |
+| 常比热 | c_p | 2225.062 J/(kg·K) |
+| 参考对照 | — | NIST 680 点（274–290 K、1–40 MPa）+ 5 个 CoolProp 比热点 |
+| 扫描 | — | 280 K，0.1 MPa 步长整表扫描 |
+<!-- model-sketch:end -->
 
 **默认甲烷密度在高压端出现反向变化。** 280 K 下，压力由 39 MPa 升到 40 MPa，默认表给出的密度由 267.130 降到 266.825 kg/m³，同一温度下的 [NIST 参考表](https://webbook.nist.gov/chemistry/fluid/)由 263.10 升到 265.86 kg/m³。需要计算压缩性时，请特别核对这一压力区间。
 

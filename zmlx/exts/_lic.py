@@ -974,9 +974,10 @@ class WebLicense:
         只把服务端原话打印出来，绝不影响迭代。授权与否的判断留给业务层
         —— 与 :meth:`License.check_once` 的取舍一致。
 
-        ⚠️ **未授权时还会顺手弹注册窗口**：处于 GUI 模式（``gui.exists()``）时
-        调一次 ``gui.show_reg_tool()``。该调用整段 try 住、且是惰性导入，失败绝不
-        影响迭代（无 GUI 时它什么也不做）。
+        ⚠️ **未登录时只打印终端提示，不弹登录窗口**（2027-01-01 起）：登录完全是
+        用户自己的行为，只从菜单「帮助 → 登录」或状态栏的登录按钮发起。此前在
+        GUI 模式下自动调 ``gui.show_reg_tool()`` 弹出登录页的做法已删除，不要再加回来
+        （回归用例：``zmlx/tests/test_login_no_popup.py``）。
 
         Args:
             feature: 要查询的功能名。**每个功能名一套闸门**：
@@ -984,6 +985,10 @@ class WebLicense:
                 ``'thermal'``（传热，见 ``ThermalSol.iterate`` /
                 ``Thermal.iterate``）；界面自检用 ``'*'``（见
                 ``zmlx.ui.utils.lic_utils.CHECK_FEATURE``）。
+
+        Modified by DeepSeek Harness (GLM-5.4), 2027-01-01: 未登录时不再调用
+            ``gui.show_reg_tool()`` 自动弹出登录窗口（登录改由用户自行发起）；
+            联网查询、终端提示与「不抛异常、不返回值」的契约均未改动。
         """
         if feature in self.checked_features:
             return
@@ -1020,18 +1025,10 @@ Thanks for using.
             #    中文时（例如重定向到 cp437 的终端），降级成纯 ASCII 再打一次。
             #    本方法的契约是「不抛异常」。
             print(text.encode('ascii', 'replace').decode('ascii'))
-        # ⚠️ 在 GUI 模式里**替用户点一下「菜单 -> 帮助 -> 用户 -> 登录」**（窗口会自动弹到
-        #    最前面）—— 打印出来的入口提示，用户在界面上多半是看不到的。
-        #    与 ``gui.*`` 家族一致地做**惰性导入**（``zmlx.exts._utils`` 反过来
-        #    import 了 ``zmlx.system``，在模块顶层导入 zmlx.ui 不值得冒险），
-        #    并且整段 try 住：本方法在迭代路径上，绝不能因为界面 / 导入问题
-        #    把异常带进去。
-        try:
-            from zmlx.ui.gui_buffer import gui
-            if gui.exists():
-                gui.show_reg_tool()
-        except Exception:
-            pass
+        # ⚠️ **不弹登录窗口**（2027-01-01，作者要求）：登录完全是用户自己的行为，
+        #    只由菜单「帮助 → 登录」/ 状态栏按钮等**用户主动**的入口发起。此前这里在
+        #    GUI 模式下调 ``gui.show_reg_tool()`` 把登录页自动弹到最前面，已删除，
+        #    **不要再加回来**（回归用例：``zmlx/tests/test_login_no_popup.py``）。
 
     # ------------------------------------------------------------------
     # 反馈 / 代发邮件 / 统计 / 名单 / 反馈读取

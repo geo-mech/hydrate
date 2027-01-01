@@ -1,8 +1,23 @@
 # 绝热杆与空间收敛
 
-[验证图册](../../ReadMe.md) · [传热分组报告](../../report/thermal.md) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
+[验证图册](../../ReadMe.md) · [传热分组报告](../../report/thermal.md) · [模型示意](model.png) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
 
-[全部算例](../../ReadMe.md) · [计算脚本](main.py) · [参考数据](result.json)
+<!-- model-sketch:start -->
+## 模型示意
+
+![绝热杆与空间收敛的模型概念示意图](model.png)
+
+**主要参数**
+
+| 参数 | 符号 | 取值 |
+|---|---|---|
+| 长度 / 截面积 | L / A | 10 m / 1 m² |
+| 导热系数 / 热容 | k / C | 2 W/(m·K) / 2×10⁶ J/(m³·K) |
+| 初始温度 | T(x) | 300 + 40·cos(πx/L) K |
+| 边界 | — | 两端绝热 |
+| 网格（三组） | N | 8 / 16 / 32 个单元 |
+| 时间步 / 步数 | Δt / n | 10⁵ s / 100 步（固定） |
+<!-- model-sketch:end -->
 
 ## 模型和判据
 

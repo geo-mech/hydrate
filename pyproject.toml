@@ -7,14 +7,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "IggHydrate"
-version = "1.10.15"
+version = "1.11.7"
 description = "IggHydrate - Comprehensive hydrate simulation tool (import as 'zmlx', conflicts with other zmlx packages - uninstall them first)"
 authors = [
     { name = "Zhaobin Zhang", email = "zhangzhaobin@mail.iggcas.ac.cn" }
 ]
 readme = "README.md"
-# 许可：学术使用免费、商业使用需获作者书面许可（全文见 LICENSE）。
-# 这是自定义协议，不是 OSI 认可的开源协议，因此不写 "License :: OSI Approved" classifier。
+# 许可：MIT（全文见 LICENSE）——任何人可自由使用、修改、分发（含商用），
+# 须保留版权声明与许可声明。MIT 是 OSI 认可的开源协议，因此写入对应的 classifier。
 license = { file = "LICENSE" }
 # 最低 Python 3.9（2026-11-06 起由 3.8 上调）：
 #   - 3.8 已于 2024-10 EOL，不再有安全更新；
@@ -25,6 +25,7 @@ requires-python = ">=3.9"
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
     "Operating System :: Microsoft :: Windows",
     "Operating System :: POSIX :: Linux",
     "Environment :: X11 Applications :: Qt",
@@ -82,9 +83,15 @@ py-modules = ["zml"]
 
 [tool.setuptools.exclude-package-data]
 # 包发现的 exclude 不会过滤 zmlx 递归匹配到的数据文件。
+# TOUGH+HYDRATE 是商业软件：其编译产物 operators/th.dll 仅限本地使用，即使源树里
+# 存在该文件也不得进入发行包（详见 zmlx/operators/ReadMe.md）。
 "zmlx" = [
     "verifications/tough_hydrate/results/*",
     "verifications/tough_hydrate/results/**/*",
+    # Match the case-insensitive native-library checks in check_release.py.
+    "operators/*.[dD][lL][lL]", "operators/**/*.[dD][lL][lL]",
+    "operators/*.[sS][oO]", "operators/**/*.[sS][oO]",
+    "operators/*.[dD][yY][lL][iI][bB]", "operators/**/*.[dD][yY][lL][iI][bB]",
     "_private/*", "_private/**/*",
     "__pycache__/*", "__pycache__/**/*",
     "*/__pycache__/*", "*/__pycache__/**/*",

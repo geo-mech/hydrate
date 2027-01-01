@@ -127,7 +127,7 @@
 
 | 用途 | 绝对路径 | 备注 |
 |---|---|---|
-| 仓库根（含 C++ `zml/`、`PLAN.md`） | `C:\Users\zhaob\OneDrive\MyProjects\zml` | 工作流权威在根 `AGENTS.md`「工作流」节 |
+| 仓库根（含 C++ `cpp/`、`PLAN.md`） | `C:\Users\zhaob\OneDrive\MyProjects\zml` | 工作流权威在根 `AGENTS.md`「工作流」节 |
 | 工作区（`zmlx/`、`tools/`） | `C:\Users\zhaob\OneDrive\MyProjects\zml\projects\zml` | 命令都在这里跑；本目录相对路径 `zmlx\verifications\tough_hydrate` |
 | 本目录 | `C:\Users\zhaob\OneDrive\MyProjects\zml\projects\zml\zmlx\verifications\tough_hydrate` | 交接文档与代码（git 跟踪） |
 | 当日流水日志（本地，不在 git） | `C:\Users\zhaob\OneDrive\MyProjects\zml\projects\zml\.workbuddy\memory\2026-12-26.md` | 三轮复刻的详细实验过程（约 25 KB） |

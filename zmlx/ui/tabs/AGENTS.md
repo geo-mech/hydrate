@@ -8,8 +8,7 @@
 [`../widgets/AGENTS.md`](../widgets/AGENTS.md)（那是全仓控件的唯一规范来源）。
 本文件**只**回答两件事：**哪些控件归这里**、**本目录额外要守什么**。
 
-上承 `projects/zml/AGENTS.md` 与仓库根 `AGENTS.md`；冲突时以更具体者为准
-（本文件 > `../widgets/AGENTS.md` > `projects/zml/AGENTS.md` > 根 `AGENTS.md`）。
+沿用[界面约定](../AGENTS.md)。移动已有控件前检查旧导入、命令注册与插件调用，按包级弃用流程保留兼容入口。
 
 ## 1. 什么样的控件归这里：**顶层控件**
 

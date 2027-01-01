@@ -1,8 +1,23 @@
 # 封闭双单元压力弛豫
 
-[验证图册](../../ReadMe.md) · [单相流分组报告](../../report/flow.md) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
+[验证图册](../../ReadMe.md) · [单相流分组报告](../../report/flow.md) · [模型示意](model.png) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
 
-[全部算例](../../ReadMe.md) · [计算脚本](main.py) · [参考数据](result.json)
+<!-- model-sketch:start -->
+## 模型示意
+
+![封闭双单元压力弛豫的模型概念示意图](model.png)
+
+**主要参数**
+
+| 参数 | 符号 | 取值 |
+|---|---|---|
+| 单元 | — | 两个等储量封闭单元 |
+| 初始压力 | p₁ / p₂ | 2 MPa / 1 MPa（平均 1.5 MPa） |
+| 面导流系数 | — | 10⁻¹⁵ m³ |
+| 流体 | ρ / μ | 1000 kg/m³ / 0.001 Pa·s |
+| 压缩系数 | β | 10⁻⁷ Pa⁻¹（p₀ = 1 MPa） |
+| 步长 / 步数 | Δt / n | 1000 s / 100 步 |
+<!-- model-sketch:end -->
 
 ## 模型和判据
 

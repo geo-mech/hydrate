@@ -162,6 +162,7 @@ Modified by DeepSeek, 2026-11-19: 复核修正 —— cond / g0 的量纲改为 
 补 check_dt 不约束 _diff、Face 缺值时的 clamp，以及 TherFlowConfig 固定编号的
 “标准顺序下恰好读对”说明。
 Modified by DeepSeek, 2026-11-26: 全文措辞中性化 —— 不点名底层实现的技术形式；分层图、g0 一节与排错表的对应说法同步改写。只改说明文字，不改任何代码。
+Modified by DeepSeek Harness (GLM-5.4), 2027-01-01: 排错表「计算中 stderr：not logged in」一行改为如实描述——未登录时只打印终端提示、不再自动弹登录窗。只改说明文字，不改任何代码。
 """
 
 import os
@@ -2647,7 +2648,7 @@ if __name__ == '__main__':
 |---|---|---|
 | 状态栏「未登录」，悬停显示 `服务器原话：Please register with your email first.` | 本机从未用邮箱登录过 | 走 [「帮助 → 登录」](zmlx://gui/show_reg_tool)，填姓名 / 单位 / 邮箱 → 发验证码 → 填 6 位码 |
 | 状态栏「登录状态未知」 | **没查到，不代表没登录** —— 可能是离线、超时（最长 60 秒）或服务端回了别的文案 | 先看悬停里的"服务器原话"：连接问题查网络，过期问题重新登录 |
-| `计算中 stderr：The software is not logged in for feature <flow> on this computer.` | 授权校验没过。⚠️ 每个 feature 每次运行**只查一次**，断网那次不会重试 | 按提示登录（GUI 模式下程序会自动弹登录窗）；重启程序可让闸门复位 |
+| `计算中 stderr：The software is not logged in for feature <flow> on this computer.` | 本机未登录（登录是可选的，不影响计算）。⚠️ 每个 feature 每次运行**只查一次**，断网那次不会重试 | 不必处理；想登录就走[「帮助 → 登录」](zmlx://gui/show_reg_tool)（程序不会自动弹登录窗）；重启程序可让闸门复位 |
 | 登录页：`本机 zml.dll 未加载。` / `硬件码为空` | `machine_id()` 返回空 —— 根因几乎总是 **内核库没加载** | 先修内核库加载（见上一节） |
 | `发送得太频繁了：a code was sent recently, please wait 412s and try again` | 同一邮箱 10 分钟只能发一次 | **照着那句秒数等**，它是精确的剩余时间 |
 | 正文 `连不上服务器：SocketException...` | 网络 / 代理 / 防火墙 / DNS | 检查网络 |

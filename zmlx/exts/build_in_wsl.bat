@@ -14,7 +14,7 @@ if errorlevel 1 (
 REM Build: wsl -> build.sh in current dir
 REM The cd sets the working dir; wsl inherits it via --cd (WSL2 supports this)
 echo Building zml.so via WSL...
-wsl bash -c "cd /mnt/c/Users/zhaob/OneDrive/MyProjects/zml/projects/zml/zmlx/exts && bash build.sh"
+wsl --cd "%CD%" -e bash build.sh
 
 if errorlevel 1 (
     echo [ERROR] WSL build failed

@@ -21,6 +21,8 @@
 
 **问题与模型**：封闭一维柱中 0.06/0.01 质量分数阶梯的 Fick 扩散，比较误差函数剖面、初始密度、平均浓度和溶质守恒。
 
+![一维溶质分子扩散的模型概念示意图](../transport/solute_diffusion/model.png)
+
 **参数与数值设置**：L=0.4 m，160 个单元（dx=2.5 mm），孔隙度 0.2；初始左右质量分数 0.06/0.01；D=10⁻⁹ m²/s，扩散设置按质量分数约定取 d=ρφD；流体 `create_aqueous(co2=[0.1,1.0,1.0])`，ρ≈1000.24 kg/m³；步长 1000 s、300 步，在 1×10⁵ 和 3×10⁵ s 取样。
 
 **参考解与判据**：半无限 Fick 解 `c(x,t)=c_R+(c_L−c_R)/2·erfc((x−L/2)/(2√(Dt)))`；另按独立水物性表核对初始密度、初始平均质量分数，并核对界面中点和总溶质质量。
@@ -48,6 +50,8 @@
 [算例说明](../transport/advection_dispersion/ReadMe.md) · [计算脚本](../transport/advection_dispersion/main.py) · [参考数据](../transport/advection_dispersion/result.json)
 
 **问题与模型**：定压单相柱中的一维对流-弥散，比较 Ogata–Banks 瞬态剖面、前缘位置、组分质量与载流体守恒。
+
+![一维对流-弥散（Ogata–Banks 解）的模型概念示意图](../transport/advection_dispersion/model.png)
 
 **参数与数值设置**：L=10 m，200 个内部单元加两端 10⁹ m³ 大储量边界；孔隙度 0.2、k=10⁻¹² m²、截面积 1 m²、边界压差 10⁵ Pa、T=280 K；水物性独立查表 μ≈1.2768×10⁻³ Pa·s、ρ≈1000.29 kg/m³；Darcy 通量 q≈7.83185×10⁻⁶ m³/s、孔隙流速 v≈3.91592×10⁻⁵ m/s；D=10⁻⁵ m²/s，Pe≈39.16；dt=200 s、500 步，在 5×10⁴、10⁵ s 取样。
 

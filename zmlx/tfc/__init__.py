@@ -40,7 +40,8 @@ Cell 的标准键（``temperature`` / ``mc`` / ``pre`` / ``vol`` / ``fv0`` / ``g
 模型的 tag 是**字符串开关**（内核 ``has_tags_ty`` 的 ``std::set``，随模型存档）：常用
 ``has_solid`` / ``disable_flow`` / ``disable_ther`` / ``disable_heat_exchange`` /
 ``disable_update_den`` / ``disable_update_vis`` / ``disable_update_dt`` / ``check_dt`` /
-``recommend_dt``；``has_inertia`` 是遗留 tag。详见 ``zmlx.tfc._main`` 的模块文档。
+``recommend_dt``；``has_inertia`` 是遗留 tag；``implicit_upwind`` 是默认关闭的
+相迎风开关（开启后按本步各相势差迭代选上游）。详见 ``zmlx.tfc._main`` 的模块文档。
 
 Modified by Claude, 2026-08-12
 
@@ -56,6 +57,8 @@ Modified by DeepSeek, 2026-11-20: 文档开头补「先读 tfc/ReadMe.md」的�
 
 Modified by DeepSeek, 2026-12-01: 更正 ``_main`` 再导出层的注释 —— 它已恢复
 ``_base`` 的整份公开 API，``tfc.seepage.get_cell_mask`` 等名字重新可用。
+
+Modified by DeepSeek, 2026-12-30: 模型 tag 摘要补 ``implicit_upwind`` 开关。
 """
 
 

@@ -1,8 +1,23 @@
 # 静水柱与撤去重力对照
 
-[验证图册](../../ReadMe.md) · [单相流分组报告](../../report/flow.md) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
+[验证图册](../../ReadMe.md) · [单相流分组报告](../../report/flow.md) · [模型示意](model.png) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
 
-[全部算例](../../ReadMe.md) · [计算脚本](main.py) · [参考数据](result.json)
+<!-- model-sketch:start -->
+## 模型示意
+
+![静水柱与撤去重力对照的模型概念示意图](model.png)
+
+**主要参数**
+
+| 参数 | 符号 | 取值 |
+|---|---|---|
+| 单元数 / 高差 | N / H | 11 个单元，中心高差 10 m |
+| 顶压 | p_top | 1 MPa |
+| 密度 / 黏度 | ρ / μ | 1000 kg/m³ / 0.001 Pa·s |
+| 孔隙压缩系数 | β | 10⁻⁷ Pa⁻¹（p₀ = 1 MPa） |
+| 重力加速度 | g | 9.81 m/s²（撤去重力组 g = 0） |
+| 时间步 | Δt | 10⁵ s × 10 步，再撤重力走一步 |
+<!-- model-sketch:end -->
 
 ## 模型和判据
 

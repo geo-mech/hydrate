@@ -1,11 +1,11 @@
 # AGENTS.md
 
-**`zmlx/demos/`** 的唯一规范来源。上承 `projects/zml/AGENTS.md` 与仓库根 `AGENTS.md`；冲突时
-以本文件为准。
+本文件规定 `zmlx/demos/` 的组织和编写方式。兼容性和行为回归遵守[包级约定](../../AGENTS.md)。
+已有 demo 也是用户复用的脚本。保留调用入口、默认参数、单位和输出含义。
 
 本 agent **只在 `zmlx/demos/` 内工作**，不改本目录以外的文件。demo 把 `zmlx` 当库用；需要改
 `zmlx` 的 API 时把需求写清楚，交给 Python 侧 agent（见 `projects/zml/AGENTS.md`）。
-C++ 内核（`zml/`）见仓库根 `AGENTS.md`。
+C++ 内核见 ZML C++ 包的 `AGENTS.md`。
 
 ## `desc` 是硬要求
 
@@ -54,9 +54,12 @@ python zmlx/demos/test_import_all_demos.py --module flow_2ph/oil_disp_wat.py  # 
 入口一律 `gui.execute(main, close_after_done=False)`，且**只在 `if __name__ == '__main__'`**
 里调用（`gui.execute` 内部自己处理 GUI / 无头，不要写进函数里）。
 
-⚠️ 批量测试**长耗时**（十几分钟起），**只在用户明确要求「测试」/「跑 demo」时跑**
-（同 `projects/zml/AGENTS.md` 的「4. 批量测试」）。它把每个 demo 以 `--no-gui` 起子进程，
-收集 stdout/stderr 并生成报告（超时与失败分开统计），输出到 `test_output_<时间戳>/`。
+批量测试按[包级约定](../../AGENTS.md)确认范围、以最低优先级启动并限制并发。脚本以
+`--no-gui` 启动子进程，在 `test_output_<时间戳>/test_report.log` 分开记录超时与失败。
+它只检查运行状态。回归时要用原输入对比受影响算例的关键数值、曲线和图形。
+不得缩短模拟时间、修改默认参数或删除困难算例来掩盖失败。需要快速排查时另用临时副本。
+测试结束后按[包级约定](../../AGENTS.md)的「测试记录（必做）」在 `test_logs/` 写记录并更新
+`test_logs/INDEX.md`（含演示总数、通过/失败/超时/错误和报告路径）。
 
 ## 目录组织
 

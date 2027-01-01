@@ -67,8 +67,8 @@ Cell / Face / FluData 的属性一样存在内核的 ``_Myattrs`` 里（内核�
 
 模型的tag（**字符串标签**，不是属性；存在内核的 has_tags_ty（``std::set<std::string>``）
 里，无键名 / 前缀、可任意自定义。读写用 model.add_tag('x') / has_tag('x') / del_tag('x') /
-get_tags() / clear_tags()；随模型存档（版本 >= 8）。**内核不解释任何 tag**，只有
-Python tfc 把它们当开关）：
+get_tags() / clear_tags()；随模型存档（版本 >= 8）。**内核只解释 ``implicit_upwind``，
+其余 tag 由 Python tfc 当开关**）：
 
     has_solid：模型含固体（强约定：**最后一种流体**是固体）。由 create(has_solid=True)
           写；被 _solid.backup / _solid.restore 读：每步在 cond / flow / diffusion 之前
@@ -97,6 +97,13 @@ Python tfc 把它们当开关）：
     has_inertia：**遗留**标签，只被弃用的 TherFlowConfig.iterate 读（决定是否传
           fa_s / fa_q / fa_k）；新 tfc 由 ``get_face_key`` 能否拿到 area / rate /
           inertia 三个 ID 来决定走静态还是动态分支，不需要这个 tag。
+    implicit_upwind：流动求解的相迎风开关（默认关闭）。不设时按上一步各相流量选上游；
+          设后按本步各相势差迭代选上游（压力每轮重解，最多 32 轮，不收敛则报错），
+          通常 1–2 轮收敛。只影响流动求解，不改变输出格式；该 tag 由内核直接读取并
+          随模型存档。可用 create(tags=['implicit_upwind']) 或 model.add_tag('implicit_upwind') 开启。
+          开启后各相按本步收敛的流度与驱动压差分别输运（重力已含在各相流量里，净流量
+          为零时气水仍可相向流动），不再执行旧的 exchange_by_dr；带 check_dt 时某相
+          流出量超过存量会缩步重算，固定步长下则报错。
 
     ⚠️ 除上面这些，tag 完全自由（如 'my_flag'）；不要用 tag 存数值，数值请用模型属性。
     ⚠️ has_solid 的约定很强：必须保证最后一种流体是固体，否则 pop_fluids 会弹错对象。
@@ -296,6 +303,11 @@ Modified by DeepSeek, 2026-12-01: 恢复 ``from zmlx.tfc._base import *``（v1.9
 只导入 _main 自己用到的 27 个名字）。该收窄让 ``tfc.seepage.get_cell_mask`` /
 ``get_attr`` / ``get_p`` 等 16 个再导出名字全部失效 —— 仓内 4 个文件、外部
 igg-hydrate-works 19 个文件因此报 ``module 'zmlx.tfc._main' has no attribute ...``。
+
+Modified by DeepSeek, 2026-12-30: 补 ``implicit_upwind`` tag 表项，并把“内核不解释任何
+tag”改成“内核只解释 implicit_upwind，其余由 tfc 读取”。
+
+Modified by ZCode, 2026-12-30: implicit_upwind 条目改为 C++ 0.1.35 分相输运的最终语义。
 """
 
 import difflib

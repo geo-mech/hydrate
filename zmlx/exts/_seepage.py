@@ -96,6 +96,8 @@ from typing import Any, Iterable, List, Optional, Tuple, Union
 
 from zmlx.exts._dll import core, make_c_char_p
 from zmlx.exts._fmap import FileMap
+import zmlx.exts._flow_steps as _flow_steps
+import zmlx.exts._seepage_topology as _seepage_topology
 from zmlx.exts._interp import Interp1, Interp2
 from zmlx.exts._lexpr import LinearExpr
 
@@ -4764,6 +4766,13 @@ class FlowSol(HasHandle):
                 当cfl给定的时候，则会检查给定的dt是否满足条件。如果不满足，则会降低dt。
 
         Notes:
+            迎风开关：模型带 ``implicit_upwind`` tag 时，用本步各相势差迭代确定
+            每条 Face 的分相上游；不带时保持旧的“按上一步分相流量选上游”算法。
+            开启后输运也改为分相进行：每相按自己的有符号体积搬移（含重力，净流量
+            为零时气水仍可相向流动），不再执行旧的 ``exchange_by_dr``；固定步长下
+            某相流出量超过存量会抛 ``RuntimeError``，带 CFL 控制则缩步重算。
+            详见 :class:`Seepage` 的 tag 说明。
+
             关于惯性：
                 对于Face中的流体，定义其动量为
                     momentum = m*v = k*q
@@ -4836,6 +4845,11 @@ class FlowSol(HasHandle):
         Modified by DeepSeek, 2026-11-20: 补静态/动态分支的精确判定、ca_p / fa_s / fa_q /
             fa_k 的内核语义、cfl 的传入与 dt 回退循环（含 dt_error 时模型不变）、check_dt
             的所在层，以及 recommend_dt 的公式与调用时机。
+
+        Modified by DeepSeek, 2026-12-30: 补 ``implicit_upwind`` 模型 tag 开关说明
+            （默认关闭；不设时旧路径不变）。
+
+        Modified by ZCode, 2026-12-30: 迎风开关说明补分相输运与存量不足时的处理。
         """
         # 检查流动功能是否有授权（feature='flow'；每个 feature 每次运行最多查一次）
         web_license.check_once(feature='flow')
@@ -5251,11 +5265,26 @@ class Seepage(HasHandle, HasCells):
     模型的 tag（字符串开关）：
         一组字符串标签存在内核的 has_tags_ty（``std::set<std::string>``）里，用
         :meth:`add_tag` / :meth:`has_tag` / :meth:`del_tag` / :meth:`get_tags` /
-        :meth:`clear_tags` 读写，随模型存档（版本 >= 8）。内核**不解释** tag；
-        tfc 约定的 tag（has_solid / disable_flow / check_dt …）见
-        ``zmlx.tfc._main`` 的模块文档。
+         :meth:`clear_tags` 读写，随模型存档（版本 >= 8）。内核除下面的
+         ``implicit_upwind`` 外不解释 tag；其余 tfc 约定的 tag（has_solid /
+         disable_flow / check_dt …）见
+         ``zmlx.tfc._main`` 的模块文档。
 
-    Modified by DeepSeek, 2026-11-19: 补充 cond 与 g0 的区别、g0 的存储方式，
+        流动求解的相迎风开关（默认关闭）：
+
+        - ``implicit_upwind``：用 ``model.add_tag('implicit_upwind')`` 开启（默认关闭）。
+          不设时，每条 Face 的各相上游沿用上一步该相流量来选择（旧行为，保持外部脚本
+          复现性）。设该 tag 后，用本步解出的压力与各相驱动压迭代确定上游，压力与
+          分相流度反复求解到方向不再变化；每步通常多解 1–2 次压力，最多 32 轮，
+          不收敛会报错。收敛后**各相分别按自己的有符号体积输运**：第 k 相流过一条
+          Face 的体积 = ``dt`` ×（该相流度）×（压差 + 该相重力驱动压 + 额外驱动压），
+          所以气水上、下相向流动（重力分异）时净流量可以为零而两相都在动；旧的跨相
+          重力交换 ``exchange_by_dr`` 不再执行（重力已含在各相流量里，再做一遍会算两次），
+          报告里 ``exchage_by_dr`` 恒为 0。某网格某相一步内的流出量超过其存量时：
+          带 CFL 控制会缩步重算；固定步长（``cfl=None``）则抛 ``RuntimeError``，模型不变。
+          该 tag 只影响流动求解，随模型存档；不设时计算路径与旧版本一致。
+
+        Modified by DeepSeek, 2026-11-19: 补充 cond 与 g0 的区别、g0 的存储方式，
     以及 update_cond / update_g0 的分工；补模型 tag 的存储与读写方式。
 
     Modified by DeepSeek, 2026-11-19: 复核修正 —— cond/g0 量纲改为 m³，g0 的
@@ -5293,6 +5322,12 @@ class Seepage(HasHandle, HasCells):
 
     Modified by DeepSeek, 2026-11-20: 补内核结构（成员表）、值语义与所有权、
     iterate 与 FlowSol / ThermalSol 的分工，以及线程安全的边界。
+
+    Modified by DeepSeek, 2026-12-30: 补 ``implicit_upwind`` 相迎风开关及其对
+    旧行为兼容性的说明。
+
+    Modified by ZCode, 2026-12-30: 按 C++ 0.1.35 的分相输运语义改写 ``implicit_upwind``
+    说明（重力含在各相流量里、不再执行 exchange_by_dr、固定步长下存量不足报错）。
     """
     Reaction = Reaction
     FluDef = FluDef
@@ -8336,6 +8371,95 @@ class Seepage(HasHandle, HasCells):
             self, dt, q=q, fa_q=fa_q, exchange_by_dr=exchange_by_dr, report=report,
         )
 
+    def uniform_fluid_number(self) -> int:
+        """补齐各 Cell 的相数并返回相数，见 :func:`zmlx.exts._flow_steps.uniform_fluid_number`。
+
+        Created by ZCode, 2026-12-30
+        """
+        return _flow_steps.uniform_fluid_number(self)
+
+    def update_flow_properties(self, *, upwind=None) -> '_flow_steps.FlowCoefficient':
+        """计算一步流动的系数（步初体积、各相导流、驱动势），只读模型；
+        参数见 :func:`zmlx.exts._flow_steps.update_flow_properties`。
+
+        Created by ZCode, 2026-12-30
+        """
+        return _flow_steps.update_flow_properties(self, upwind=upwind)
+
+    def solve_pressure(self, dt: float, *, conductance=None, drive=None, volume=None,
+                       area=None, rate=None, inertia=None, p0=None, cv=None,
+                       coef=None, solver=None) -> '_flow_steps.PressureSolution':
+        """组装并求解一次压力方程，不改模型、不缩步；``conductance`` 必需，给出 ``coef``
+        时可由它带入；参数见 :func:`zmlx.exts._flow_steps.solve_pressure`。
+
+        Created by ZCode, 2026-12-30
+        """
+        return _flow_steps.solve_pressure(
+            self, dt, conductance=conductance, drive=drive, volume=volume,
+            area=area, rate=rate, inertia=inertia, p0=p0, cv=cv, coef=coef, solver=solver,
+        )
+
+    def transport_fluids(self, dt: float, face_dv, coef, *,
+                         cell_volume_target=None, exchange: bool = True) -> dict:
+        """默认路径的输运（按带符号的 Face 总体积搬运各相，再做可选的重力分异）；
+        参数与报告见 :func:`zmlx.exts._flow_steps.transport_fluids`。
+
+        Created by ZCode, 2026-12-30
+        """
+        return _flow_steps.transport_fluids(
+            self, dt, face_dv, coef, cell_volume_target=cell_volume_target, exchange=exchange,
+        )
+
+    def transport_phases(self, volumes, *, strict: bool = True) -> int:
+        """按给定的带符号分相体积搬运流体；参数见
+        :func:`zmlx.exts._flow_steps.transport_phases`。
+
+        Created by ZCode, 2026-12-30
+        """
+        return _flow_steps.transport_phases(self, volumes, strict=strict)
+
+    def init_upwind(self, coef) -> Any:
+        """implicit_upwind 路径的初始方向；参数见
+        :func:`zmlx.exts._flow_steps.init_upwind`。
+
+        Created by ZCode, 2026-12-30
+        """
+        return _flow_steps.init_upwind(self, coef)
+
+    def update_upwind(self, coef, sol, dt: float, *, has_inertia: bool, upwind):
+        """按解出的相势差更新方向；参数见
+        :func:`zmlx.exts._flow_steps.update_upwind`。
+
+        Created by ZCode, 2026-12-30
+        """
+        return _flow_steps.update_upwind(self, coef, sol, dt, has_inertia=has_inertia,
+                                         upwind=upwind)
+
+    def plan_phase_transport(self, coef, sol, dt: float, *, has_inertia: bool):
+        """冻结分相通量并给出耗尽比与 CFL；参数见
+        :func:`zmlx.exts._flow_steps.plan_phase_transport`。
+
+        Created by ZCode, 2026-12-30
+        """
+        return _flow_steps.plan_phase_transport(self, coef, sol, dt, has_inertia=has_inertia)
+
+    def get_topology(self) -> '_seepage_topology.SeepageTopology':
+        """把模型的 Cell / Face 连接关系拷贝为独立的 :class:`SeepageTopology`；见
+        :func:`zmlx.exts._seepage_topology.get_topology`。
+
+        Created by ZCode, 2026-12-31
+        """
+        return _seepage_topology.get_topology(self)
+
+    def set_topology(self, topo) -> None:
+        """用 :class:`SeepageTopology` 替换模型的连接关系，**并把每个 Cell / Face 重置为
+        默认值**（流体、孔隙、导流、属性全部清空；node 数 / link 数须等于 Cell 数 /
+        Face 数）；见 :func:`zmlx.exts._seepage_topology.set_topology`。
+
+        Created by ZCode, 2026-12-31
+        """
+        _seepage_topology.set_topology(self, topo)
+
     def iterate(self, dt, *,
                 fa_s: Optional[int] = None, fa_q: Optional[int] = None,
                 fa_k: Optional[int] = None, ca_p: Optional[int] = None,
@@ -8370,6 +8494,11 @@ class Seepage(HasHandle, HasCells):
         Notes:
             真正的实现是 :meth:`FlowSol.iterate`（内核 ``flow_sol_ty::iterate_auto``）：
 
+            - **迎风开关**：模型带 ``implicit_upwind`` tag 时才启用本步相势迭代；
+              不设时仍走旧的分相流量滞后迎风，外部脚本的复现性不变。开启后各相按
+              自己的有符号体积分别输运（含重力，净流量为零时也能相向流动），不再
+              执行旧的 ``exchange_by_dr``；固定步长（``cfl=None``）下某相一步的流出量
+              超过存量会抛 ``RuntimeError``，带 CFL 控制则缩步重算。
             - **静态 / 动态分支**由 ``fa_s`` / ``fa_q`` / ``fa_k`` 三个属性 ID 是否**都**
               ``< ZML_ATTR_NMAX(1000)`` 决定；``None`` 会被换成 ``1e9``，所以"不传"就是
               静态（纯达西）。动态分支里 ``rate``（``fa_q``）既是初值也是结果，每步结束
@@ -8387,6 +8516,10 @@ class Seepage(HasHandle, HasCells):
 
         Modified by DeepSeek, 2026-11-20: 补静态/动态判定、cfl 的检查与回退、check_dt 的
             归属，以及 suggest-dt 的调用时机。
+
+        Modified by DeepSeek, 2026-12-30: 补 ``implicit_upwind`` 开关说明。
+
+        Modified by ZCode, 2026-12-30: 迎风开关补分相输运与存量不足时的处理。
         """
         return self.get_flow_sol().iterate(
             model=self, dt=dt, fa_s=fa_s, fa_q=fa_q, fa_k=fa_k, ca_p=ca_p, cfl=cfl,

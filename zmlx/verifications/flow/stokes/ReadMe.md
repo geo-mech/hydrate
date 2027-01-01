@@ -1,6 +1,24 @@
 # Stokes 流的解析解验证与规模测试
 
-[验证图册](../../ReadMe.md) · [单相流分组报告](../../report/flow.md) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
+[验证图册](../../ReadMe.md) · [单相流分组报告](../../report/flow.md) · [模型示意](model.png) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
+
+<!-- model-sketch:start -->
+## 模型示意
+
+![Stokes 流的解析解验证与规模测试的模型概念示意图](model.png)
+
+**主要参数**
+
+| 参数 | 符号 | 取值 |
+|---|---|---|
+| 求解域 | — | 单位正方形（二维）与单位立方体（三维） |
+| 黏度 | μ | 1 Pa·s；变黏度组 μ = 1 + x |
+| 二维网格（每轴） | — | 8 / 16 / 32 / 64 |
+| 三维 Mesh3 网格 | — | 8 / 16 / 32；三维变黏度 4 / 8 / 16 |
+| 求解器 / 容差 | — | Schur 或 MINRES；rtol = 10⁻¹⁰ |
+| depth 组 | — | 0.005 m / 1×10¹⁰ m / ∞（n = 12） |
+| 规模测试 | — | 10³–10⁶ 单元（记录在 benchmark.jsonl） |
+<!-- model-sketch:end -->
 
 运行 `python -m zmlx.verifications --case stokes` 做 32 项精度检查。加上 `--output my_results` 可在新目录导出结果与收敛图。规模测试需单独运行，避免常规验证占用大量内存。
 

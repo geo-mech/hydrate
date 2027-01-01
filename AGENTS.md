@@ -1,22 +1,28 @@
 # AGENTS.md
 
-Guidance for AI agents working in `projects/zml/` — the Python side (IGG-Hydrate, package
-`IggHydrate`, `import zmlx`). For the C++ kernel (`zml/`), see the repository-root `AGENTS.md`.
+本约定适用于已发布的 **IGG-Hydrate**（`import zmlx`）及其子目录。
 
-⚠️ **Before running any Git operation** (`提交` / `追加` / `合并` / `发布` / `测试`), read
-**[GIT.md](GIT.md) first**. It holds the workflow: never `git push`, bump the patch version in
-two places and write one CHANGELOG entry per version **when `zmlx/` itself changed**, and use
-`git commit -F <file>` (not `-m`) for multi-line messages. Changes **outside** `zmlx/` are
-committed as usual but are **outside** version-number / CHANGELOG tracking.
+## 首要要求：外部脚本无需修改，已有结果保持一致
 
-> ⚠️ **GIT.md is internal** — it is not in the sync scope and not packaged
-> (`pyproject.toml` only ships `zmlx/`), which is why these rules live there rather than in this
-> file (this file is synced to the release repo). The authoritative full version is in the
-> repository-root [AGENTS.md](../../AGENTS.md), section 「工作流」.
->
-> ⚠️ **跟踪范围只看 `zmlx/`**（2026-11-11）：本文件与仓库根 `AGENTS.md`、`GIT.md`、`PLAN.md`、
-> `pyproject.toml`、`tools/` 等**都在版本号与 CHANGELOG 的跟踪范围之外** —— 只改这些时
-> **不升版本号、不写 CHANGELOG**，但仍然照常提交。
+把现有用户的脚本、参数、模型存档和后处理程序当作兼容性检查的起点。仓库内搜不到调用，
+不能证明外部没有用户。子目录可以补充具体做法，不能放宽本节和行为回归要求。
+
+- **调用方式**。检查 `zmlx/__init__.py` 导出、已公开的子模块路径、历史兼容入口和插件调用。
+  保持参数顺序、关键字、默认值、单位及错误处理。新增参数应有保持旧行为的默认值。
+- **结果与状态**。同一输入、相同设置下，返回类型、键名、维度、顺序、文件格式及含义保持兼容。
+  核对数值、状态更新、存档续算和用于绘图的数据。即使签名未变，修改默认模型或步长策略也可能破坏结果。
+- **变更分类**。以 [CONTRIBUTING.md 第 3 节](CONTRIBUTING.md) 的分类、容差和弃用流程为准。
+  A 类明确错误须有复现、独立判据和回归用例，在 CHANGELOG 标注 `[行为变更]`、影响范围和复核方法。
+  B 类等价优化必须通过新旧对比。C 类新模型或公式使用显式选项或新入口，旧调用继续走原路径。
+  需要迁移时保留转发层并按约定弃用。
+- **工作流**。如当前工作区提供 `GIT.md`，在提交、合并、发布或批量测试前先读该文件。
+  不执行 `git push`。提交涉及包版本时保持 `pyproject.toml` 和 `zmlx/__init__.py` 一致，并同步变更记录。
+  版本号按**语义化规则**升级：修复 / 文档 / 测试升补丁号 z；向后兼容的新增（新公开模块、类、函数、
+  算子、导出、带默认值的新参数等）升次版本号 y 并把 z 归零；不兼容的变更升主版本号 x，须作者批准。
+  基准取自已推送的版本（`origin/master`），一个未推送周期内 y 最多自动 +1，用掉之后的提交一律 z+1；
+  升号前运行 `python tools/version_check.py` 核对。
+  发布（同步到发布仓）不改号。
+  本文件随源码分发，只写下游维护者也能使用的约定。
 
 ## 工作区边界：只动自己维护的东西
 
@@ -40,9 +46,9 @@ committed as usual but are **outside** version-number / CHANGELOG tracking.
 
 | 情形 | 做法 |
 |---|---|
-| **读**工作区之外的文件（仓库根 `AGENTS.md`、`zml/` C++ 内核、`igg-hydrate-works` 下的外部项目等） | ✅ 可以读，用于理解上下文；但不得产生任何副作用 |
+| **读**工作区之外的文件（仓库根 `AGENTS.md`、`cpp/include/zml/` C++ 内核、`igg-hydrate-works` 下的外部项目等） | ✅ 可以读，用于理解上下文；但不得产生任何副作用 |
 | **写 / 删 / 改名 / 移动**工作区之外的文件 —— 别人的项目、别的仓库、发布仓的 clone、系统配置、用户目录 | ❌ **先停下**：把**完整绝对路径**和**要做哪处改动**告诉用户，等到明确的「同意 / 可以」再动手 |
-| 仓库根 `zml/`（同一代码库，但**在本工作区之外**） | ❌ 同样先问一句，除非用户已明确说过「那个也归你改」 |
+| 仓库根 `cpp/`（同一代码库，但**在本工作区之外**） | ❌ 同样先问一句，除非用户已明确说过「那个也归你改」 |
 
 - **沉默不算同意**：用户没回复、之前对别的事说过「可以」、或一句「你看着办」，都**不构成**
   对某个工作区外改动的授权。每一处工作区外的改动都要**单独**、**点名路径**地征得同意。
@@ -79,16 +85,6 @@ committed as usual but are **outside** version-number / CHANGELOG tracking.
 的 docstring；流体定义见 `zmlx/fluids/`，相渗与 gr 曲线见 `zmlx/krs/base.py`。
 （这四类文档在 2026-11-20 统一补全过。）
 
-
-## Public API and release compatibility
-
-This package is published as **IGG-Hydrate** (<https://gitee.com/geomech/zmlx>), so treat
-everything here as **publicly shipped code**:
-
-- **API stability**: `zmlx/__init__.py` defines the public API. 两条线都要守 —— **接口**只可新增、
-  **结果**不可变（容差内）。完整规则见 [CONTRIBUTING.md](CONTRIBUTING.md) 的「兼容性」一节。
-- **Keep this file public-facing**: durable engineering guidance only — no personal notes,
-  scratch reasoning, or pointers to files that do not ship in this directory.
 
 ## Architecture
 
@@ -164,18 +160,76 @@ Produce figures via a callback + `zmlx.ui.plot(on_figure, caption="...")` (the c
 `fig`; add axes to it). It auto-adapts: GUI → new tab, headless → saved file, direct run without
 `fname` → `plt.show()`. Import Qt via `from zmlx.ui.pyqt import ...`, never `from PyQt6 import ...`.
 
-## API stability
+## 验证与验收
 
-**zmlx is a foundational library** — `zmlx/__init__.py` defines the public API.
+每次改动先运行直接相关的检查。修复缺陷时先验证旧版能复现，再验证新版消除缺陷且相邻正常场景保持不变。
+局部界面或文档改动可做针对性检查。新开关须分别覆盖未设置时的旧行为和显式启用后的预期行为。
 
-两条兼容线（接口 + 结果）、A/B/C 三分类、容差与弃用流程，**唯一全文**在
-[CONTRIBUTING.md](CONTRIBUTING.md) 的「兼容性」一节 —— 本节不复制，避免两处规则漂移。
+### 重大改变的行为回归（必做）
 
-⚠️ **别把「测试通过」当成「结果没变」**：`zmlx/demos/test_all_demos.py` 只判断能否跑完
-（退出码 + 超时），**不比对任何数值**。B 类改动要自己导出关键标量（终止时间、步数、累计
-产气 / 产水量、平均压力等）跟旧版比，再下结论。
+**按影响判断**。涉及求解器、物理模型、公共接口、默认值、共享算法、数据结构、配置、存档或
+内核绑定的运行时改动均属重大改变。更换底层计算库、修改其实现、依赖、并行或编译设置时，
+即使 Python 源码未变，只要可能影响本包，也执行同样的回归。仅修改文档、注释或测试且不影响运行时的除外。
 
-- **Small changes**: 1–2 files at a time, then test.
+**先确认全量范围**。说明原因、范围、预计耗时和资源安排，取得用户明确确认后再启动长耗时回归。
+用户已明确要求的范围直接执行，不重复询问。仅要求某个算例、某套测试或针对性验证时，不扩大到其他批次。
+未确认时可进行静态检查和轻量针对性验证。所有测试遵守下节资源约束。
+
+以下三项都要完成。命令从含 `zmlx/` 的项目目录或隔离副本执行。
+
+1. **对比新旧版本**。选取受影响的原有脚本和有代表性的边界算例，优先使用未经改写的外部调用。
+   固定输入、随机种子、线程数和运行环境，分别保存结果。记录基线与待测版本、`zmlx.__file__`、
+   实际加载的内核路径和文件哈希。涉及内核时保留基线并重建待测库，固定同一份 Python 代码单独比较新旧库。
+   涉及两侧时另验最终组合。新增功能另用独立判据验证。
+2. **全量 verifications**。运行 `python -B -X utf8 -m zmlx.verifications`，逐项检查容差。
+   可先用 `--case` 定位问题，用 `--output` 指定独立结果目录。
+3. **全量 demos**。运行 `python -B -X utf8 zmlx/demos/test_all_demos.py --jobs N --timeout T`，
+   按下节选择并发数，按算例耗时设定单例超时秒数。检查 `test_report.log` 中的通过、失败、错误和超时。
+   即使退出码为 0 也可能存在超时，须排查并单独复跑。批量脚本只检查运行状态。
+   对受影响的图形核对数据、单位、曲线走势和关键帧。
+
+**判断结果**。根据算例选取终止时间、步数、累计产量、压力、分相流量、守恒误差、时序或空间分布。
+事先写明指标和适用容差，按 [CONTRIBUTING.md](CONTRIBUTING.md) 第 3 节执行。基准接近零时用有单位、
+有依据的绝对误差。记录实测差异，不得事后放宽容差或覆盖参考结果。出现非预期差异先排查，
+只允许已证明的错误修复在所述影响范围内改变已有结果。
+
+**报告**。列出版本、命令、输入、比较指标、最大差异、容差、各批次统计和结果路径。
+对失败、超时、缺少基线或用户限定范围而未跑的项目，注明原因和复跑方法。缺少必要证据时明确标为
+“未完成验证”，不得宣称全量通过或结果等价。
+
+### 测试记录（必做）
+
+每次测试（demos、verifications、单元测试、针对性检查和新旧版本对比）结束后，都要在
+[`test_logs/`](test_logs/README.md) 写一份记录，并在 [`test_logs/INDEX.md`](test_logs/INDEX.md)
+最上面加一行。无论通过、失败、超时、只跑了用户限定的范围还是未运行，都必须留档。
+
+- 文件命名为 `test_logs/YYYY-MM-DD-<简短主题>.md`，按 [`test_logs/TEMPLATE.md`](test_logs/TEMPLATE.md)
+  填写。同一次改动、同一轮连续测试可以合并为一条记录，但要列出每个命令与结果。
+- 至少写清：触发原因与用户确认、改动与基线版本、`zmlx.__file__` 和内核路径/哈希、测试环境、
+  资源设置（优先级、并发数及依据、线程限制）、命令与范围、各批次的通过/失败/超时/错误统计、
+  关键数值与容差、结果路径、未测项、失败或超时原因、结论和后续动作。
+- 状态如实写为 `通过` / `部分通过` / `失败` / `未完成`；只跑子集、缺少基线或用户限定范围时，
+  不能写成「全量通过」或「结果等价」。退出码为 0 也要单独检查并记录超时。
+- 记录进入版本控制，不删除、不改写历史结论；更正另加带日期的说明。大型 PNG/JSON/原始日志仍放
+  临时目录或既有 `results/`，记录里写清路径和复跑命令，关键数字抄进记录。
+
+### 测试进程的资源约束（必做）
+
+测试会启动大量计算进程，**必须确保测试期间电脑不卡死**：
+
+- **最低优先级**：所有测试进程及其子进程都以尽可能低的优先级启动。Windows 用
+  `start "" /b /low python ...`（cmd）或等价的 Idle 优先级；Linux / macOS 用
+  `nice -n 19 python ...`。不要以普通或更高优先级运行。
+- **并发由 CPU 与内存共同决定**：启动前查看物理 / 逻辑核数和当前可用内存，并估算单个算例的
+  峰值内存。并发数 `N` 取「物理核数 − 1」与「可用内存的一半 ÷ 单进程峰值内存」二者中的较小值，
+  且至少为 1；还要计入单进程自身的线程数，单进程已吃满多核时用 `N = 1` 并限制线程数。
+  没有单进程内存实测数据时从 `N = 1` 或 `2` 开始，观察系统响应后再增加。**不要把逻辑核数或
+  `os.cpu_count()` 直接当作并发数**——`test_all_demos.py` 的 `--jobs` 默认就是 CPU 核数，
+  必须显式传保守值。
+- **串行优先、避免叠加**：`python -m zmlx.verifications` 本身串行执行，不要为了快再并行跑多份；
+  demos 与 verifications **不要同时运行**。需要时限制 OMP / OpenBLAS / MKL 线程数。
+- **运行中监控**：出现卡顿、换页或可用内存紧张时，立即降低并发或停止测试。为每个子进程设超时；
+  输出放临时目录，不污染仓库。
 
 ## Anti-patterns
 
@@ -276,4 +330,3 @@ warn('参数越界，已改用默认值', UserWarning, stacklevel=2)
 
 ⚠️ **改完自检**：用 AST 确认「每个文件的 `from zmlx.system import warn` 行号 < 第一处
 `warn(` 调用行号」，别只用正则 —— 多行调用、别名、条件分支都会骗过正则。
-

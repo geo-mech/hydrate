@@ -1,8 +1,8 @@
 # AGENTS.md
 
 **读者：AI 代理。** 本文件是 `zmlx/operators/` 的目录工作约定，不是对外 API 文档。
-改动本目录或新增算子前，先按本页执行。上游规则沿用 `projects/zml/AGENTS.md` 与仓库
-根约定。[ReadMe.md](ReadMe.md) 只保留目录定位和可用算子索引。
+改动本目录或新增算子前，先读[包级兼容与回归约定](../../AGENTS.md)。
+[ReadMe.md](ReadMe.md) 只保留目录定位和可用算子索引。
 
 ## 目录文档
 
@@ -19,6 +19,14 @@
    可参照 [flow.py](flow.py)。不为单个算子另建 Markdown 文档，也不把详细契约塞回 ReadMe。
 3. **下一步工作清单单独放 [TODO.md](TODO.md)。** 只记待办、验证缺口和优先级；
    完成后勾选并更新日期，不把待办正文混进本文件或 ReadMe。
+
+## 第三方商业软件：TOUGH+HYDRATE
+
+`ToughHydrateOperator` 依赖的 `th.dll` 由商业软件 TOUGH+HYDRATE v1.5 编译。`th.dll`
+与 T+H 源码均**不随仓库/发布包分发**，仅由用户联系作者并按作者指定方式用授权源码在
+本地自行编译。修改本目录涉及 T+H 的文档、报错或构建脚本时，必须保留这一声明；不得
+把 `operators/th.dll` 提交到 git、打入 wheel 或随发布包再分发（`pyproject.toml` 与
+`tools/verification/check_release.py` 已有对应排除/检查）。
 
 ## 导入与导出
 
@@ -44,6 +52,10 @@
 
 ## 测试脚本与 demo
 
+- 对比旧版和新版未启用新算子时的结果，另验显式启用后的物理判据。按算子职责检查时间推进、
+  分相或分组分收支、守恒和中间状态。总量相等可能掩盖方向错误和相互抵消。
+- 接入公共调度或改变求解路径时执行包级重大改动回归。专用测试脚本要单独运行并记录结果，
+  不能假设批量 demo 已经覆盖。
 - 算子的验证/测试脚本统一放在 `zmlx/demos/operators/`，**不需要** `# ** desc = '...'`
   （没有它不会进入 demo 列表）。当前渗流算子测试在 `zmlx/demos/operators/flow.py`。
 - 如果确实要做成正式 demo，按 [../demos/AGENTS.md](../demos/AGENTS.md) 补

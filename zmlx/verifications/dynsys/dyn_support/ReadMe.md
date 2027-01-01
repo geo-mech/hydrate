@@ -1,6 +1,22 @@
 # DynSys 大质量约束与准静力平衡
 
-[验证图册](../../ReadMe.md) · [动力系统分组报告](../../report/dynsys.md) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
+[验证图册](../../ReadMe.md) · [动力系统分组报告](../../report/dynsys.md) · [模型示意](model.png) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
+
+<!-- model-sketch:start -->
+## 模型示意
+
+![DynSys 大质量约束与准静力平衡的模型概念示意图](model.png)
+
+**主要参数**
+
+| 参数 | 符号 | 取值 |
+|---|---|---|
+| 串联弹簧 | k₁ / k₂ | 100 / 50 N/m |
+| 支座质量 | M | 10⁸ 与 10²⁰ kg |
+| 节点 / 自由端质量 | — | 2 kg / 1 kg |
+| 自由端载荷 | F | +10 N |
+| 步长组 | h | 1 / 10 / 100 / 1000 / 10000 s（各一步） |
+<!-- model-sketch:end -->
 
 ## 约束与载荷
 

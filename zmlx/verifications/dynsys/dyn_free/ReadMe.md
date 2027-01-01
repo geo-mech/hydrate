@@ -1,6 +1,21 @@
 # DynSys 自由运动与分段恒力
 
-[验证图册](../../ReadMe.md) · [动力系统分组报告](../../report/dynsys.md) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
+[验证图册](../../ReadMe.md) · [动力系统分组报告](../../report/dynsys.md) · [模型示意](model.png) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
+
+<!-- model-sketch:start -->
+## 模型示意
+
+![DynSys 自由运动与分段恒力的模型概念示意图](model.png)
+
+**主要参数**
+
+| 参数 | 符号 | 取值 |
+|---|---|---|
+| 自由度 m₀ | — | m₀ = 2 kg，x₀ = 0.25 m，v₀ = 0.5 m/s，F₀ = 0 |
+| 自由度 m₁ | — | m₁ = 3 kg，x₀ = 1 m，v₀ = −0.75 m/s |
+| 分段力 F₁ | — | +6 / 0 / −6 N（每 1 s 切换） |
+| 步长 / 总时长 | Δt / t | 0.025 s / 3 s |
+<!-- model-sketch:end -->
 
 ## 加载过程
 

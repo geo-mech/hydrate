@@ -51,7 +51,7 @@ from zmlx.exts._utils import HasHandle, check_ipath, get_index, make_parent
 
 
 class LinearExpr(HasHandle):
-    """线性表达式 ``a·x + b``（内核 ``zml::dyn_sys::linear_expr_ty``）。
+    """线性表达式 ``a·x + b``（内核 ``zml::dyn::linear_expr_ty``）。
 
     「线性」指**对变量序号线性**：内核只保存「序号 -> 系数」的项表和一个
     常数项，不对变量做任何求值 —— 真正的求值在使用方（内核
@@ -506,14 +506,14 @@ class LinearExpr(HasHandle):
         """
         合并同类项并简化表达式。
 
-        内核侧是 ``lexpr_merge`` → ``dyn_sys::merge_and_remove_idle``
+        内核侧是 ``lexpr_merge`` → ``dyn::merge_and_remove_idle``
         ：
 
         1. ``merge()``：按序号归并（内部用 ``std::map``，所以合并后项表按
            **序号升序**排列，且每个序号只剩一项）；
-        2. ``remove_if``：删除 ``|系数| <= ZML_DYN_SYS_LINEAR_EXPR_K_MIN`` 的项。
+        2. ``remove_if``：删除 ``|系数| <= ZML_DYN_LINEAR_EXPR_K_MIN`` 的项。
 
-        ⚠️ 阈值是 ``1.0e-50``（宏 ``ZML_DYN_SYS_LINEAR_EXPR_K_MIN`` 的默认值），
+        ⚠️ 阈值是 ``1.0e-50``（宏 ``ZML_DYN_LINEAR_EXPR_K_MIN`` 的默认值），
         **不是** 1e-15 —— 原文档的 1e-15 与内核不符。
 
         Returns:

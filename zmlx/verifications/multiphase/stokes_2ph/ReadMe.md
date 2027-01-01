@@ -1,6 +1,23 @@
 # 两相变黏度 Stokes 方腔的显式耦合
 
-[验证图册](../../ReadMe.md) · [两相流分组报告](../../report/multiphase.md) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
+[验证图册](../../ReadMe.md) · [两相流分组报告](../../report/multiphase.md) · [模型示意](model.png) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
+
+<!-- model-sketch:start -->
+## 模型示意
+
+![两相变黏度 Stokes 方腔的显式耦合的模型概念示意图](model.png)
+
+**主要参数**
+
+| 参数 | 符号 | 取值 |
+|---|---|---|
+| 方腔 | — | 0.02 m × 0.02 m，厚 0.005 m，16×16 网格 |
+| 顶壁速度 | U | 1 mm/s（其余三壁静止） |
+| 黏度 | μ0 / μ1 | 1 / 8 Pa·s（密度均 1000 kg/m³） |
+| Courant / 步数 | — | 0.35 / 24 步（低 Courant 对照 0.01） |
+| 对照 | — | 均匀两相 s ≡ 0.5 |
+| Reynolds 数 | Re | ≈0.02（按低黏相计） |
+<!-- model-sketch:end -->
 
 运行 `python -m zmlx.verifications --case stokes_2ph` 做 11 项检查；加 `--output my_results` 可在新目录导出结果与对比图。
 

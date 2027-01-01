@@ -1,6 +1,23 @@
 # 液态水与甲烷水合物物性
 
-[验证图册](../../ReadMe.md) · [物性分组报告](../../report/properties.md) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
+[验证图册](../../ReadMe.md) · [物性分组报告](../../report/properties.md) · [模型示意](model.png) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
+
+<!-- model-sketch:start -->
+## 模型示意
+
+![液态水与甲烷水合物物性的模型概念示意图](model.png)
+
+**主要参数**
+
+| 参数 | 符号 | 取值 |
+|---|---|---|
+| 水的默认表 | — | T 272–300 K，p 1–40 MPa |
+| 水密度 | ρ_w(T,p) | 999.8·(1+p/(2×10⁹))·[1−0.0002·((T−277)/5.6)²] kg/m³ |
+| 水黏度 | μ_w(T) | 2×10⁻⁶·exp(1808.5/T) Pa·s |
+| 水合物常数 | ρ_h / c_h | 919.7 kg/m³ / 2100 J/(kg·K)（μ = 10³⁰ 不可流动） |
+| 参考对照 | — | NIST 680 点 + 5 个 CoolProp 点；水合物按 Waite 等（2007） |
+| 水合物比较温度 | — | 1 / 5 / 10 / 15 °C |
+<!-- model-sketch:end -->
 
 本例分别检查液态水经验公式和甲烷水合物固相常数。采用[公共对照方法](../ReadMe.md)。液态水的参考数据来自随包 [NIST 表](https://webbook.nist.gov/chemistry/fluid/)，固相采用独立文献拟合。
 

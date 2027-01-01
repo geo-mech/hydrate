@@ -1,6 +1,22 @@
 # Stokes 方腔流驱动的示踪剂输运
 
-[验证图册](../../ReadMe.md) · [单相流分组报告](../../report/flow.md) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
+[验证图册](../../ReadMe.md) · [单相流分组报告](../../report/flow.md) · [模型示意](model.png) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
+
+<!-- model-sketch:start -->
+## 模型示意
+
+![Stokes 方腔流驱动的示踪剂输运的模型概念示意图](model.png)
+
+**主要参数**
+
+| 参数 | 符号 | 取值 |
+|---|---|---|
+| 方腔网格 | — | 16×16，dx = 1/16 m，厚 1 m，孔隙度 1 |
+| 顶壁速度 | U | 1 m/s（其余三壁静止） |
+| 黏度 | μ | 1 Pa·s |
+| 示踪剂团 | — | 峰值 0.9，中心 (0.35, 0.65) m，exp(−r²/0.02) |
+| 步长 / 步数 | Δt / n | Courant 0.3 → Δt ≈ 0.023 s；8 步 |
+<!-- model-sketch:end -->
 
 运行 `python -m zmlx.verifications --case stokes_transport` 做 9 项检查；加 `--output my_results` 可在新目录导出结果与对比图。
 

@@ -2,7 +2,7 @@
 
 **`zmlx/scen/demo_center/`（示例中心）的唯一规范来源。** 上承
 [`projects/zml/AGENTS.md`](../../../AGENTS.md) 与
-[`zmlx/demos/AGENTS.md`](../../demos/AGENTS.md)；冲突时以本文件为准。
+[`zmlx/demos/AGENTS.md`](../../demos/AGENTS.md)。界面适配细节按本文件执行，保留包级兼容与回归要求。
 
 ## 0. 这份文件回答什么
 
@@ -401,8 +401,8 @@ case.entry(**args); print('run OK')
 - 面板上要有「打开界面」：`python -c "from zmlx.scen.demo_center.cases import has_view;
   print(has_view('flow_1ph/你的文件.py'))"` → `True`。
 
-⚠️ **验证脚本不要留在仓库里**（放系统临时目录）。⚠️ **不要跑 demo 批量测试** —— 那是独立的
-「测试」流程（`zmlx/demos/test_all_demos.py`，十几分钟起），不属于适配界面。
+临时验证脚本放系统临时目录。单纯适配界面时对比无参调用与界面默认值的计算结果，
+无需自行启动批量测试。涉及公共调用、默认参数或计算路径时，按[包级回归约定](../../../AGENTS.md)执行。
 
 ⚠️ 改完 demo 后如果程序**已经开着**：新增/改名的参数不会立刻反映到已打开的界面 ——
 包内 demo 是按模块名 `import` 的，`sys.modules` 里是旧模块对象（`caption`/`icon`/`tip` 是
@@ -456,8 +456,7 @@ case.entry(**args); print('run OK')
 ## 13. 收尾
 
 适配完通常产生两类改动：**新增一个 spec**（必要时再动 demo 的签名 / 清理 demo 里的旧界面
-代码）。提交按 `projects/zml/AGENTS.md` / `GIT.md` 走（升 patch 版本号两处、写
-`zmlx/data/CHANGELOG.md`、**永远不要 `git push`**）。
+代码）。提交时遵守[包级约定](../../../AGENTS.md)，说明默认调用和结果的核对情况。
 
 本目录的 `ReadMe.md` 面向**使用者**（怎么进界面、各部分是什么），`AGENTS.md`（本文件）面向
 **作者 / AI**（怎么写 spec）；两者都不重复 `param_edit.py` 的模块文档 —— 参数定义的完整字段

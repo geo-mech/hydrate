@@ -1,6 +1,22 @@
 # DynSys 单自由度振动与数值耗散
 
-[验证图册](../../ReadMe.md) · [动力系统分组报告](../../report/dynsys.md) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
+[验证图册](../../ReadMe.md) · [动力系统分组报告](../../report/dynsys.md) · [模型示意](model.png) · [查看大图](result.png) · [判据数据](result.json) · [计算脚本](main.py)
+
+<!-- model-sketch:start -->
+## 模型示意
+
+![DynSys 单自由度振动与数值耗散的模型概念示意图](model.png)
+
+**主要参数**
+
+| 参数 | 符号 | 取值 |
+|---|---|---|
+| 质量 / 刚度 | m / k | 2 kg / 8 N/m |
+| 初值 | x₀ / v₀ | 1 m / 0 |
+| 固有频率 / 周期 | ω / T | 2 rad/s / π s |
+| 连续能量 | E | 4 J |
+| 每周期步数 | — | 40 / 80 / 160 / 320 / 640 |
+<!-- model-sketch:end -->
 
 ## 无物理阻尼的单振子
 
